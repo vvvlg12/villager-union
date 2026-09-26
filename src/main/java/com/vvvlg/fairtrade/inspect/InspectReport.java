@@ -1,4 +1,4 @@
-package com.vvvlg.fairtrade.command;
+package com.vvvlg.fairtrade.inspect;
 
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.PriceMath;
@@ -37,13 +37,21 @@ final class InspectReport {
 		return this;
 	}
 
-	InspectReport state(TraderAssessment assessment) {
+	/**
+	 * @param xpMultiplier experience multiplier trades would get right now
+	 */
+	InspectReport state(TraderAssessment assessment, double xpMultiplier) {
 		MutableComponent state = stateName(assessment.primary()).withStyle(assessment.atShop() ? ChatFormatting.GREEN : ChatFormatting.RED);
 		Component price;
 		if (assessment.refused()) {
 			price = ServerText.tr("fairtrade.inspect.refused");
 		} else if (assessment.atShop()) {
-			price = ServerText.tr("fairtrade.inspect.price_at_shop", assessment.shopTier(), PriceMath.percentText(assessment.multiplier()));
+			price = ServerText.tr(
+				"fairtrade.inspect.price_at_shop",
+				assessment.shopTier(),
+				PriceMath.percentText(assessment.multiplier()),
+				PriceMath.percentText(xpMultiplier)
+			);
 		} else {
 			price = ServerText.tr("fairtrade.inspect.price", PriceMath.percentText(assessment.multiplier()));
 		}

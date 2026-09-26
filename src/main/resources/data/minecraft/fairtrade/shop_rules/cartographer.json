@@ -8,7 +8,7 @@
 		{ "type": "block_count", "blocks": ["minecraft:lectern", "#minecraft:wooden_shelves"], "radius": 4, "label": "fairtrade.label.map_stand", "points": 1 },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
-		{ "type": "block_count", "blocks": "#minecraft:all_signs", "radius": 3, "label": "fairtrade.label.sign", "points": 1 },
+		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#fairtrade:shop_signs"], "radius": 3, "label": "fairtrade.label.sign", "points": 1 },
 		{ "type": "block_count", "blocks": ["#c:chests", "#c:barrels"], "radius": 4, "label": "fairtrade.label.storage", "points": 1 }
 	],
 	"tier_thresholds": { "2": 4, "3": 6 }

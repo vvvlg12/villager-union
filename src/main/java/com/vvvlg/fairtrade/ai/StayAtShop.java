@@ -1,0 +1,74 @@
+package com.vvvlg.fairtrade.ai;
+
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
+
+import java.util.Optional;
+
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.behavior.OneShot;
+import net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+
+/**
+ * Part of the WORK activity: a villager with a valid shop that wandered beyond the at-shop radius walks back
+ * to its workstation. It only steps in while no other behavior has a walk target, so vanilla work (restocking
+ * at the workstation, farmers harvesting) keeps priority, and unlike vanilla's SetWalkTargetFromBlockMemory it
+ * never gives up the job site when the way back is blocked.
+ */
+public final class StayAtShop {
+	/** Each villager checks once per second, spread over ticks by entity id. */
+	private static final int CHECK_INTERVAL = 20;
+	/** After a failed path, leave the villager alone for 10 seconds. */
+	private static final long UNREACHABLE_BACKOFF = 200L;
+
+	private StayAtShop() {
+	}
+
+	public static OneShot<Villager> create(float speedModifier) {
+		return BehaviorBuilder.create(i -> i.group(
+				i.absent(MemoryModuleType.WALK_TARGET),
+				i.present(MemoryModuleType.JOB_SITE),
+				i.registered(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
+			)
+			.apply(i, (walkTarget, jobSite, cantReachSince) -> (level, villager, timestamp) -> {
+				if ((timestamp + villager.getId()) % CHECK_INTERVAL != 0) {
+					return false;
+				}
+
+				FairTradeConfig config = ConfigManager.get();
+				if (!config.enabled || !config.features.stayAtShop) {
+					return false;
+				}
+
+				GlobalPos site = i.get(jobSite);
+				double radius = config.detection.atShopRadius;
+				if (!site.dimension().equals(level.dimension()) || site.pos().distToCenterSqr(villager.position()) <= radius * radius) {
+					return false;
+				}
+
+				Optional<Long> unreachableSince = i.tryGet(cantReachSince);
+				if (unreachableSince.isPresent() && timestamp - unreachableSince.get() < UNREACHABLE_BACKOFF) {
+					return false;
+				}
+
+				Holder<VillagerProfession> profession = villager.getVillagerData().profession();
+				if (config.stayAtShop.ignoredProfessions.contains(ShopRuleManager.professionId(profession).toString())) {
+					return false;
+				}
+
+				if (ShopRegistry.INSTANCE.get(level, site.pos(), profession, false).tier() < 1) {
+					return false;
+				}
+
+				walkTarget.set(new WalkTarget(site.pos(), speedModifier, 1));
+				return true;
+			}));
+	}
+}

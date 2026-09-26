@@ -7,6 +7,7 @@
 	"entrypoints": {
 		"fabric-client-gametest": [
 			"com.vvvlg.fairtrade.gametest.TradingScenariosTest",
+			"com.vvvlg.fairtrade.gametest.ShopFeaturesTest",
 			"com.vvvlg.fairtrade.gametest.VillageSurveyTest"
 		]
 	},

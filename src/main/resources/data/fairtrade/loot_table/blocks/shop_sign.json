@@ -1,0 +1,16 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:block", "values": ["fairtrade:shop_sign"] }
+	],
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"rolls": 1,
+			"entries": [
+				{ "type": "minecraft:item", "name": "fairtrade:shop_sign" }
+			],
+			"condition": { "type": "minecraft:survives_explosion" }
+		}
+	],
+	"random_sequence": "fairtrade:blocks/shop_sign"
+}

@@ -1,0 +1,54 @@
+package com.vvvlg.fairtrade.network;
+
+import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.core.PriceMath;
+import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.trader.TradeSession;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+/**
+ * Server to client: state of the trader behind the trading screen that was just opened.
+ * Only sent to clients that have the mod; vanilla clients never see it.
+ *
+ * @param containerId   id of the merchant menu this status belongs to
+ * @param state         {@link TraderState} ordinal
+ * @param tier          shop tier, 0 without a shop
+ * @param pricePercent  price change in percent, e.g. 25 or -5
+ * @param xpPercent     experience bonus in percent, e.g. 25
+ */
+public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent) implements CustomPacketPayload {
+	public static final CustomPacketPayload.Type<TraderStatusPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("trader_status"));
+
+	public static final StreamCodec<RegistryFriendlyByteBuf, TraderStatusPayload> CODEC = StreamCodec.composite(
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::containerId,
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::state,
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::tier,
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::pricePercent,
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::xpPercent,
+		TraderStatusPayload::new
+	);
+
+	public static TraderStatusPayload of(int containerId, TradeSession session) {
+		return new TraderStatusPayload(
+			containerId,
+			session.assessment().primary().ordinal(),
+			session.assessment().shopTier(),
+			PriceMath.percent(session.multiplier()),
+			PriceMath.percent(session.xpMultiplier())
+		);
+	}
+
+	public TraderState traderState() {
+		TraderState[] states = TraderState.values();
+		return this.state >= 0 && this.state < states.length ? states[this.state] : TraderState.AT_SHOP;
+	}
+
+	@Override
+	public CustomPacketPayload.Type<TraderStatusPayload> type() {
+		return TYPE;
+	}
+}

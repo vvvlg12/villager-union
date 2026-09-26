@@ -6,10 +6,13 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.shop.ShopContext;
 import com.vvvlg.fairtrade.text.ServerText;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 
@@ -39,20 +42,21 @@ public record BlockCountCondition(BlockMatcher blocks, int radius, int height, i
 
 	@Override
 	public ConditionResult test(ShopContext context) {
-		int count = 0;
+		List<BlockPos> matches = new ArrayList<>();
 		Set<Block> distinct = new HashSet<>();
 		for (ShopContext.ScannedBlock scanned : context.scan()) {
 			if (scanned.within(this.radius, this.height) && this.blocks.matches(scanned.state())) {
-				count++;
+				matches.add(scanned.pos(context.anchor()));
 				distinct.add(scanned.state().getBlock());
 			}
 		}
 
+		int count = matches.size();
 		boolean passed = count >= this.min && distinct.size() >= this.minDistinct;
 		Component detail = this.minDistinct > 0
 			? ServerText.tr("fairtrade.detail.count_distinct", count, this.min, distinct.size(), this.minDistinct)
 			: ServerText.tr("fairtrade.detail.count", count, this.min);
-		return new ConditionResult(passed, detail);
+		return new ConditionResult(passed, detail, matches);
 	}
 
 	@Override

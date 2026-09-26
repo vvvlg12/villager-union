@@ -1,8 +1,15 @@
 package com.vvvlg.fairtrade.gametest;
 
+import static com.vvvlg.fairtrade.gametest.Arena.player;
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.core.PriceMath;
+import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
+import com.vvvlg.fairtrade.trader.TradeSession;
 
 import java.util.UUID;
 
@@ -12,7 +19,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,7 +26,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
@@ -32,13 +37,14 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Real trades against a real villager in an integrated server: each scenario opens the trading screen through
- * Villager#mobInteract, checks the prices the client receives, closes it and checks nothing stays behind.
+ * Villager#mobInteract, checks the prices and the status badge the client receives, the experience a trade
+ * earns, closes it and checks nothing stays behind.
  */
 public class TradingScenariosTest implements FabricClientGameTest {
-	private static final BlockPos BASE = new BlockPos(0, 200, 0);
-	private static final BlockPos VILLAGER_SPOT = BASE;
-	private static final BlockPos LECTERN = BASE.offset(0, 0, 1);
-	private static final BlockPos BELL = BASE.offset(8, 0, 0);
+	static final BlockPos BASE = new BlockPos(0, 200, 0);
+	static final BlockPos VILLAGER_SPOT = BASE;
+	static final BlockPos LECTERN = BASE.offset(0, 0, 1);
+	static final BlockPos BELL = BASE.offset(8, 0, 0);
 
 	private UUID villagerId;
 
@@ -46,40 +52,38 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			TestServerContext server = singleplayer.getServer();
-			server.runCommand("gamerule advance_time false");
-			server.runCommand("gamerule spawn_mobs false");
-			server.runCommand("time set 3000");
-			server.runOnServer(s -> buildArena(s.overworld()));
+			prepareWorld(server);
+			server.runOnServer(s -> buildShop(s.overworld()));
 			// POIs for placed blocks are registered on the next server tick.
 			context.waitTicks(5);
 			server.runCommand("tp @a 0.5 200 -2.5 0 0");
 			context.waitTicks(20);
-			server.runOnServer(s -> this.spawnLibrarian(s.overworld()));
+			server.runOnServer(s -> this.villagerId = spawnLibrarian(s.overworld()).getUUID());
 			context.waitTicks(5);
 
-			this.trade(context, server, "at_shop_tier1", 1.0, false);
+			this.trade(context, server, "at_shop_tier1", TraderState.AT_SHOP, 1.0, 1.0);
 
 			server.runOnServer(s -> this.villager(s).snapTo(-5.5, 200, 0.5));
 			server.runCommand("tp @a -5.5 200 -2.5 0 0");
 			context.waitTicks(5);
-			this.trade(context, server, "away", 1.25, false);
+			this.trade(context, server, "away", TraderState.AWAY, 1.25, 1.0);
 
 			server.runOnServer(s -> this.villager(s).snapTo(0.5, 200, 0.5));
 			server.runCommand("tp @a 0.5 200 -2.5 0 0");
 			server.runOnServer(s -> setCell(s.overworld(), Blocks.GLASS.defaultBlockState()));
 			context.waitTicks(5);
-			this.trade(context, server, "confined", 2.0, false);
+			this.trade(context, server, "confined", TraderState.CONFINED, 2.0, 1.0);
 			server.runOnServer(s -> setCell(s.overworld(), Blocks.AIR.defaultBlockState()));
 
 			server.runOnServer(s -> s.overworld().setBlockAndUpdate(BELL, Blocks.AIR.defaultBlockState()));
 			context.waitTicks(5);
-			this.trade(context, server, "no_shop", 1.5, false);
+			this.trade(context, server, "no_shop", TraderState.NO_SHOP, 1.5, 1.0);
 			server.runOnServer(s -> s.overworld().setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState()));
 			context.waitTicks(5);
 
 			server.runCommand("time set 13000");
 			context.waitTicks(5);
-			this.trade(context, server, "off_hours", 1.5, false);
+			this.trade(context, server, "off_hours", TraderState.OFF_HOURS, 1.5, 1.0);
 			server.runCommand("time set 3000");
 			context.waitTicks(5);
 
@@ -91,7 +95,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 				require(this.villager(s).startRiding(boat, true, true), "villager did not board the boat");
 			});
 			context.waitTicks(5);
-			this.trade(context, server, "in_vehicle", 1.0, true);
+			this.refusedTrade(context, server, "in_vehicle");
 			server.runOnServer(s -> {
 				Villager villager = this.villager(s);
 				var boat = villager.getVehicle();
@@ -105,7 +109,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 
 			server.runOnServer(s -> decorateShop(s.overworld()));
 			context.waitTicks(5);
-			this.trade(context, server, "at_shop_tier3", 0.9, false);
+			this.trade(context, server, "at_shop_tier3", TraderState.AT_SHOP, 0.9, 1.5);
 
 			// /fairtrade inspect as the player, looking at the villager and then at its lectern.
 			context.runOnClient(mc -> mc.player.connection.sendCommand("fairtrade inspect"));
@@ -127,7 +131,13 @@ public class TradingScenariosTest implements FabricClientGameTest {
 		}
 	}
 
-	private void trade(ClientGameTestContext context, TestServerContext server, String name, double multiplier, boolean refused) {
+	static void prepareWorld(TestServerContext server) {
+		server.runCommand("gamerule advance_time false");
+		server.runCommand("gamerule spawn_mobs false");
+		server.runCommand("time set 3000");
+	}
+
+	private void trade(ClientGameTestContext context, TestServerContext server, String name, TraderState state, double multiplier, double xpMultiplier) {
 		server.runOnServer(s -> {
 			ShopRegistry.INSTANCE.clear();
 			this.villager(s).mobInteract(player(s), InteractionHand.MAIN_HAND);
@@ -135,26 +145,36 @@ public class TradingScenariosTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.takeScreenshot("fairtrade_" + name);
 
+		TraderStatusPayload badge = context.computeOnClient(mc -> TradeStatusBadge.current());
+		require(badge != null, name + ": no status badge received");
+		require(badge.traderState() == state, name + ": badge shows " + badge.traderState() + ", expected " + state);
+		require(badge.pricePercent() == PriceMath.percent(multiplier), name + ": badge price " + badge.pricePercent());
+		require(badge.xpPercent() == PriceMath.percent(xpMultiplier), name + ": badge experience " + badge.xpPercent());
+
 		server.runOnServer(s -> {
 			ServerPlayer player = player(s);
 			Villager villager = this.villager(s);
-			if (refused) {
-				require(!(player.containerMenu instanceof MerchantMenu), name + ": trading screen opened although the villager should refuse");
-				require(villager.getTradingPlayer() == null, name + ": villager still has a trading player");
-				requireNoSpecialPrices(villager, name);
-				return;
-			}
-
 			require(player.containerMenu instanceof MerchantMenu, name + ": trading screen did not open");
-			require(((FairTradeMerchant) villager).fairtrade$getSession() != null, name + ": no trade session");
-			double actual = ((FairTradeMerchant) villager).fairtrade$getSession().multiplier();
-			require(Math.abs(actual - multiplier) < 1.0E-9, name + ": multiplier " + actual + ", expected " + multiplier);
+			TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
+			require(session != null, name + ": no trade session");
+			require(session.assessment().primary() == state, name + ": state " + session.assessment().primary());
+			require(Math.abs(session.multiplier() - multiplier) < 1.0E-9, name + ": multiplier " + session.multiplier() + ", expected " + multiplier);
 			for (MerchantOffer offer : villager.getOffers()) {
 				int base = offer.getBaseCostA().getCount();
 				int expected = Mth.clamp(base + PriceMath.delta(base, multiplier), 1, offer.getBaseCostA().getMaxStackSize());
 				int cost = offer.getCostA().getCount();
 				require(cost == expected, name + ": " + offer.getBaseCostA() + " costs " + cost + ", expected " + expected);
 			}
+
+			// A trade in this session earns the scaled experience (the fraction is paid out at random).
+			MerchantOffer offer = villager.getOffers().getFirst();
+			int before = villager.getVillagerXp();
+			villager.notifyTrade(offer);
+			int gained = villager.getVillagerXp() - before;
+			double exact = offer.getXp() * xpMultiplier;
+			require(gained == (int) Math.floor(exact) || gained == (int) Math.ceil(exact),
+				name + ": trade earned " + gained + " xp, expected about " + exact);
+			offer.resetUses();
 
 			player.closeContainer();
 			require(villager.getTradingPlayer() == null, name + ": trade did not end");
@@ -164,34 +184,32 @@ public class TradingScenariosTest implements FabricClientGameTest {
 		context.waitTicks(5);
 	}
 
-	private static void buildArena(ServerLevel level) {
-		for (int x = -12; x <= 12; x++) {
-			for (int z = -12; z <= 12; z++) {
-				level.setBlockAndUpdate(BASE.offset(x, -1, z), Blocks.STONE.defaultBlockState());
-				for (int y = 0; y <= 6; y++) {
-					level.setBlockAndUpdate(BASE.offset(x, y, z), Blocks.AIR.defaultBlockState());
-				}
-			}
-		}
+	private void refusedTrade(ClientGameTestContext context, TestServerContext server, String name) {
+		server.runOnServer(s -> {
+			ShopRegistry.INSTANCE.clear();
+			this.villager(s).mobInteract(player(s), InteractionHand.MAIN_HAND);
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("fairtrade_" + name);
+		server.runOnServer(s -> {
+			Villager villager = this.villager(s);
+			require(!(player(s).containerMenu instanceof MerchantMenu), name + ": trading screen opened although the villager should refuse");
+			require(villager.getTradingPlayer() == null, name + ": villager still has a trading player");
+			requireNoSpecialPrices(villager, name);
+		});
+		context.waitTicks(5);
+	}
 
+	static void buildShop(ServerLevel level) {
+		Arena.build(level, BASE, 12, false);
 		level.setBlockAndUpdate(LECTERN, Blocks.LECTERN.defaultBlockState());
 		level.setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState());
 	}
 
-	private void spawnLibrarian(ServerLevel level) {
-		Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
-		require(villager != null, "villager not created");
-		villager.snapTo(VILLAGER_SPOT.getX() + 0.5, VILLAGER_SPOT.getY(), VILLAGER_SPOT.getZ() + 0.5);
-		villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.LIBRARIAN).withLevel(1));
-		villager.setVillagerXp(1);
-		// No AI: the villager stays exactly where each scenario puts it.
-		villager.setNoAi(true);
-		level.addFreshEntity(villager);
-		villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), LECTERN));
-		require(level.getPoiManager().take(type -> type.is(PoiTypes.LIBRARIAN), (type, pos) -> pos.equals(LECTERN), LECTERN, 1).isPresent(),
-			"could not claim the lectern");
-		require(!villager.getOffers().isEmpty(), "librarian has no offers");
-		this.villagerId = villager.getUUID();
+	/** A librarian without AI, so it stays exactly where each scenario puts it. */
+	static Villager spawnLibrarian(ServerLevel level) {
+		return Arena.spawnVillager(level, VILLAGER_SPOT.getX() + 0.5, VILLAGER_SPOT.getY(), VILLAGER_SPOT.getZ() + 0.5,
+			VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, true);
 	}
 
 	/** A 1x1 glass cell around the villager, open only towards the lectern (which blocks it anyway). */
@@ -207,7 +225,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	}
 
 	/** Bookshelves, lantern, roof, sign and chest: 7 of the librarian's 8 points, tier 3. */
-	private static void decorateShop(ServerLevel level) {
+	static void decorateShop(ServerLevel level) {
 		for (int z = 2; z <= 4; z++) {
 			for (int y = 0; y <= 1; y++) {
 				level.setBlockAndUpdate(BASE.offset(-2, y, z), Blocks.BOOKSHELF.defaultBlockState());
@@ -225,26 +243,12 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	}
 
 	private Villager villager(MinecraftServer server) {
-		if (server.overworld().getEntity(this.villagerId) instanceof Villager villager) {
-			return villager;
-		}
-
-		throw new AssertionError("test villager is gone");
-	}
-
-	private static ServerPlayer player(MinecraftServer server) {
-		return server.getPlayerList().getPlayers().getFirst();
+		return Arena.villager(server, this.villagerId);
 	}
 
 	private static void requireNoSpecialPrices(Villager villager, String name) {
 		for (MerchantOffer offer : villager.getOffers()) {
 			require(offer.getSpecialPriceDiff() == 0, name + ": special price left behind: " + offer.getSpecialPriceDiff());
-		}
-	}
-
-	private static void require(boolean condition, String message) {
-		if (!condition) {
-			throw new AssertionError(message);
 		}
 	}
 }

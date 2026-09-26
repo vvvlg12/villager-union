@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.shop.ShopContext;
 import com.vvvlg.fairtrade.text.ServerText;
 
+import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
@@ -43,7 +44,7 @@ public record PoiNearbyCondition(Identifier poi, int radius) implements ShopCond
 		}
 
 		int distance = (int) Math.round(Math.sqrt(found.get().distSqr(anchor)));
-		return new ConditionResult(true, ServerText.tr("fairtrade.detail.poi.found", distance));
+		return new ConditionResult(true, ServerText.tr("fairtrade.detail.poi.found", distance), List.of(found.get()));
 	}
 
 	@Override

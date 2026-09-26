@@ -141,5 +141,9 @@ public final class ShopContext {
 		public boolean within(int radius, int height) {
 			return dx * dx + dz * dz <= radius * radius && Math.abs(dy) <= height;
 		}
+
+		public BlockPos pos(BlockPos anchor) {
+			return anchor.offset(this.dx, this.dy, this.dz);
+		}
 	}
 }

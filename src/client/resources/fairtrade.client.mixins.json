@@ -3,6 +3,7 @@
 	"package": "com.vvvlg.fairtrade.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractContainerScreenAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

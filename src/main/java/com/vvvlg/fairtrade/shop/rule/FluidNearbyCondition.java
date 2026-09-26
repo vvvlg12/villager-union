@@ -6,8 +6,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.shop.ShopContext;
 import com.vvvlg.fairtrade.text.ServerText;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.FluidTags;
@@ -34,14 +37,14 @@ public record FluidNearbyCondition(TagKey<Fluid> fluid, int radius, int height, 
 
 	@Override
 	public ConditionResult test(ShopContext context) {
-		int count = 0;
+		List<BlockPos> matches = new ArrayList<>();
 		for (ShopContext.ScannedBlock scanned : context.scan()) {
 			if (scanned.within(this.radius, this.height) && scanned.state().getFluidState().is(this.fluid)) {
-				count++;
+				matches.add(scanned.pos(context.anchor()));
 			}
 		}
 
-		return new ConditionResult(count >= this.min, ServerText.tr("fairtrade.detail.count", count, this.min));
+		return new ConditionResult(matches.size() >= this.min, ServerText.tr("fairtrade.detail.count", matches.size(), this.min), matches);
 	}
 
 	@Override

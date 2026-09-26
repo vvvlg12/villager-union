@@ -29,4 +29,18 @@ public abstract class WanderingTraderMixin {
 			cir.setReturnValue(InteractionResult.SUCCESS_SERVER);
 		}
 	}
+
+	@Inject(
+		method = "mobInteract",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/npc/wanderingtrader/WanderingTrader;openTradingScreen(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/network/chat/Component;I)V",
+			shift = At.Shift.AFTER
+		)
+	)
+	private void fairtrade$sendStatus(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+		if (player instanceof ServerPlayer serverPlayer) {
+			TradeController.afterTradeOpened((WanderingTrader) (Object) this, serverPlayer);
+		}
+	}
 }

@@ -2,6 +2,9 @@ package com.vvvlg.fairtrade;
 
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.content.ShopHighlights;
+import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -9,6 +12,7 @@ import com.vvvlg.fairtrade.text.ServerText;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 
 import net.minecraft.resources.Identifier;
@@ -29,6 +33,15 @@ public class FairTrade implements ModInitializer {
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(id("shop_rules"), ShopRuleManager.INSTANCE);
 		CommandRegistrationCallback.EVENT.register(FairTradeCommand::register);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ShopRegistry.INSTANCE.clear());
+		// Payloads are only sent to clients that announced support, so registering them never locks vanilla clients out.
+		PayloadTypeRegistry.clientboundPlay().register(TraderStatusPayload.TYPE, TraderStatusPayload.CODEC);
+
+		if (ConfigManager.get().registerContent) {
+			FairTradeContent.register();
+			ShopHighlights.register();
+		} else {
+			LOGGER.info("register_content is off: no blocks or items, clients without the mod can join");
+		}
 	}
 
 	public static Identifier id(String path) {

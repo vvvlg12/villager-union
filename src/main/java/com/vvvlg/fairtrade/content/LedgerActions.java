@@ -1,0 +1,84 @@
+package com.vvvlg.fairtrade.content;
+
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.inspect.InspectService;
+
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.PoiTypeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Right-clicking a villager or a workstation with the ledger shows the same report as /fairtrade inspect and
+ * highlights the shop area. Handled through Fabric's use callbacks because they run before the villager opens
+ * its trading screen and before workstations open their own menus.
+ */
+public final class LedgerActions {
+	private LedgerActions() {
+	}
+
+	static void register() {
+		UseEntityCallback.EVENT.register(LedgerActions::onUseEntity);
+		UseBlockCallback.EVENT.register(LedgerActions::onUseBlock);
+	}
+
+	private static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
+		if (!isUsable(player, hand) || !(entity instanceof AbstractVillager)) {
+			return InteractionResult.PASS;
+		}
+
+		if (player instanceof ServerPlayer serverPlayer) {
+			show(serverPlayer, InspectService.inspectEntity(entity));
+		}
+
+		return InteractionResult.SUCCESS;
+	}
+
+	private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+		if (!isUsable(player, hand)) {
+			return InteractionResult.PASS;
+		}
+
+		// The block -> POI mapping is static, so the client can tell a workstation apart as well.
+		boolean workstation = PoiTypes.forState(level.getBlockState(hit.getBlockPos()))
+			.map(type -> type.is(PoiTypeTags.ACQUIRABLE_JOB_SITE))
+			.orElse(false);
+		if (!workstation) {
+			return InteractionResult.PASS;
+		}
+
+		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+			show(serverPlayer, InspectService.inspectBlock(serverLevel, hit.getBlockPos()));
+		}
+
+		return InteractionResult.SUCCESS;
+	}
+
+	private static boolean isUsable(Player player, InteractionHand hand) {
+		return !player.isSpectator() && ConfigManager.get().features.ledger && FairTradeContent.isLedger(player.getItemInHand(hand));
+	}
+
+	private static void show(ServerPlayer player, InspectService.Result result) {
+		result.lines().forEach(player::sendSystemMessage);
+		if (result.shop() != null) {
+			ShopHighlights.start(player, result.shop());
+		}
+
+		player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
+	}
+}

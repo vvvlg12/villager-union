@@ -6,7 +6,7 @@
 	"scored": [
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
-		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners"], "radius": 3, "label": "fairtrade.label.signage", "points": 1 },
+		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 3, "label": "fairtrade.label.signage", "points": 1 },
 		{ "type": "block_count", "blocks": ["#c:chests", "#c:barrels"], "radius": 4, "label": "fairtrade.label.storage", "points": 1 }
 	],
 	"tier_thresholds": { "2": 3, "3": 4 }

@@ -1,4 +1,11 @@
 {
+	"block.fairtrade.shop_sign": "Вывеска лавки",
+	"item.fairtrade.ledger": "Гроссбух торговца",
+
+	"fairtrade.badge.at_shop": "%s (ур. %s, %s)",
+	"fairtrade.badge.at_shop_xp": "%s (ур. %s, %s, опыт %s)",
+	"fairtrade.badge.penalty": "%s (%s)",
+
 	"fairtrade.state.in_vehicle": "В транспорте",
 	"fairtrade.state.confined": "Заперт",
 	"fairtrade.state.no_shop": "Нет лавки",
@@ -48,8 +55,8 @@
 
 	"fairtrade.poi.minecraft.meeting": "Колокол",
 
-	"fairtrade.label.signage": "Табличка или знамя",
-	"fairtrade.label.sign": "Табличка",
+	"fairtrade.label.signage": "Табличка, знамя или вывеска лавки",
+	"fairtrade.label.sign": "Табличка или вывеска лавки",
 	"fairtrade.label.storage": "Сундук или бочка",
 	"fairtrade.label.bookshelves": "Книжные полки",
 	"fairtrade.label.shelves": "Полки или резной книжный шкаф",
@@ -83,7 +90,7 @@
 
 	"fairtrade.inspect.state": "Состояние: %s, %s",
 	"fairtrade.inspect.price": "цена %s",
-	"fairtrade.inspect.price_at_shop": "лавка ур. %s, цена %s",
+	"fairtrade.inspect.price_at_shop": "лавка ур. %s, цена %s, опыт %s",
 	"fairtrade.inspect.refused": "торговать отказывается",
 	"fairtrade.inspect.also": "Также: %s",
 	"fairtrade.inspect.fact.vehicle": "В транспорте: %s",

@@ -37,8 +37,9 @@ public record ShopEvaluation(
 	}
 
 	/**
-	 * @param points points this condition is worth (0 for required conditions)
+	 * @param points  points this condition is worth (0 for required conditions)
+	 * @param matches positions that counted towards the condition
 	 */
-	public record Report(ShopCondition condition, boolean passed, int points, @Nullable Component detail) {
+	public record Report(ShopCondition condition, boolean passed, int points, @Nullable Component detail, List<BlockPos> matches) {
 	}
 }

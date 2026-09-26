@@ -4,6 +4,9 @@ import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Contents of config/fairtrade.json. Field names are written in snake_case by {@link ConfigManager}.
  * Missing fields keep the defaults below, so older files keep working after updates.
@@ -13,9 +16,17 @@ public final class FairTradeConfig {
 	public boolean debugLogging = false;
 	/** Language of server-side texts shown to players who don't have the mod installed. */
 	public String serverLanguage = "en_us";
+	/**
+	 * Register the mod's blocks and items (shop sign, ledger). Read once at startup. Turn off to keep the mod purely
+	 * server-side: with modded content registered, clients without the mod cannot join.
+	 */
+	public boolean registerContent = true;
 	public Pricing pricing = new Pricing();
+	public Experience experience = new Experience();
 	public Detection detection = new Detection();
 	public Commands commands = new Commands();
+	public Features features = new Features();
+	public StayAtShop stayAtShop = new StayAtShop();
 
 	public static final class Pricing {
 		public CombineMode combineMode = CombineMode.MAX;
@@ -38,6 +49,33 @@ public final class FairTradeConfig {
 		public double tier1 = 1.0;
 		public double tier2 = 0.95;
 		public double tier3 = 0.9;
+	}
+
+	/** Multiplier of the villager experience earned per trade at a shop of each tier. */
+	public static final class Experience {
+		public double tier1 = 1.0;
+		public double tier2 = 1.25;
+		public double tier3 = 1.5;
+
+		public double forTier(int tier) {
+			if (tier >= 3) {
+				return this.tier3;
+			}
+
+			return tier == 2 ? this.tier2 : this.tier1;
+		}
+	}
+
+	public static final class Features {
+		public boolean statusBadge = true;
+		public boolean shopSign = true;
+		public boolean ledger = true;
+		public boolean stayAtShop = true;
+	}
+
+	public static final class StayAtShop {
+		/** Professions whose work takes them away from the workstation, e.g. farmers tending their fields. */
+		public List<String> ignoredProfessions = new ArrayList<>(List.of("minecraft:farmer"));
 	}
 
 	public static final class Detection {
@@ -81,6 +119,27 @@ public final class FairTradeConfig {
 		if (this.commands == null) {
 			this.commands = new Commands();
 		}
+
+		if (this.experience == null) {
+			this.experience = new Experience();
+		}
+
+		if (this.features == null) {
+			this.features = new Features();
+		}
+
+		if (this.stayAtShop == null) {
+			this.stayAtShop = new StayAtShop();
+		}
+
+		if (this.stayAtShop.ignoredProfessions == null) {
+			this.stayAtShop.ignoredProfessions = new ArrayList<>();
+		}
+
+		Experience e = this.experience;
+		e.tier1 = clamp(e.tier1, 0.0, 16.0);
+		e.tier2 = clamp(e.tier2, 0.0, 16.0);
+		e.tier3 = clamp(e.tier3, 0.0, 16.0);
 
 		Pricing p = this.pricing;
 		if (p.combineMode == null) {

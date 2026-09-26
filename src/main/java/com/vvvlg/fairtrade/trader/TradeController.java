@@ -3,15 +3,20 @@ package com.vvvlg.fairtrade.trader;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.ExperienceMath;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.network.TraderStatusPayload;
+
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.inventory.MerchantMenu;
 
 /** Entry points called from the trading mixins; keeps the mixins themselves trivial. */
 public final class TradeController {
@@ -39,8 +44,20 @@ public final class TradeController {
 			return true;
 		}
 
-		merchant.fairtrade$setSession(new TradeSession(assessment));
+		merchant.fairtrade$setSession(new TradeSession(assessment, experienceMultiplier(assessment, config)));
 		return false;
+	}
+
+	/** Called at the end of Villager#startTrading, once the trading screen is open. */
+	public static void afterTradeOpened(AbstractVillager trader, ServerPlayer player) {
+		TradeSession session = ((FairTradeMerchant) trader).fairtrade$getSession();
+		if (session == null || !ConfigManager.get().features.statusBadge) {
+			return;
+		}
+
+		if (player.containerMenu instanceof MerchantMenu menu && ServerPlayNetworking.canSend(player, TraderStatusPayload.TYPE)) {
+			ServerPlayNetworking.send(player, TraderStatusPayload.of(menu.containerId, session));
+		}
 	}
 
 	/**
@@ -52,6 +69,16 @@ public final class TradeController {
 		if (session != null) {
 			PriceApplier.apply(villager.getOffers(), session.multiplier());
 		}
+	}
+
+	/** Called from Villager#rewardTradeXp with the experience vanilla is about to add. */
+	public static int scaleTradeXp(Villager villager, int xp) {
+		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
+		if (session == null || session.xpMultiplier() == 1.0) {
+			return xp;
+		}
+
+		return ExperienceMath.scale(xp, session.xpMultiplier(), villager.getRandom().nextDouble());
 	}
 
 	/**
@@ -76,7 +103,8 @@ public final class TradeController {
 			return true;
 		}
 
-		merchant.fairtrade$setSession(new TradeSession(assessment));
+		// Wandering traders don't gain experience, so there is nothing to boost.
+		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0));
 		PriceApplier.apply(trader.getOffers(), assessment.multiplier());
 		return false;
 	}
@@ -92,5 +120,10 @@ public final class TradeController {
 		if (!trader.level().isClientSide()) {
 			PriceApplier.reset(trader.getOffers());
 		}
+	}
+
+	/** The shop's experience bonus only applies while the villager actually works at it. */
+	public static double experienceMultiplier(TraderAssessment assessment, FairTradeConfig config) {
+		return assessment.atShop() ? config.experience.forTier(assessment.shopTier()) : 1.0;
 	}
 }

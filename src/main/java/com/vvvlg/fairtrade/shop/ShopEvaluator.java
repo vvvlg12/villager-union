@@ -31,7 +31,7 @@ public final class ShopEvaluator {
 		for (ShopCondition condition : rule.required()) {
 			ConditionResult result = condition.test(context);
 			requiredMet &= result.passed();
-			required.add(new ShopEvaluation.Report(condition, result.passed(), 0, result.detail()));
+			required.add(new ShopEvaluation.Report(condition, result.passed(), 0, result.detail(), result.matches()));
 		}
 
 		int points = 0;
@@ -42,7 +42,7 @@ public final class ShopEvaluator {
 				points += entry.points();
 			}
 
-			scored.add(new ShopEvaluation.Report(entry.condition(), result.passed(), entry.points(), result.detail()));
+			scored.add(new ShopEvaluation.Report(entry.condition(), result.passed(), entry.points(), result.detail(), result.matches()));
 		}
 
 		ShopScoring.Score score = ShopScoring.score(requiredMet, points, rule.maxPoints(), rule.thresholds().tier2(), rule.thresholds().tier3());

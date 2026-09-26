@@ -1,4 +1,11 @@
 {
+	"block.fairtrade.shop_sign": "Shop Sign",
+	"item.fairtrade.ledger": "Merchant's Ledger",
+
+	"fairtrade.badge.at_shop": "%s (tier %s, %s)",
+	"fairtrade.badge.at_shop_xp": "%s (tier %s, %s, experience %s)",
+	"fairtrade.badge.penalty": "%s (%s)",
+
 	"fairtrade.state.in_vehicle": "In a vehicle",
 	"fairtrade.state.confined": "Confined",
 	"fairtrade.state.no_shop": "No shop",
@@ -48,8 +55,8 @@
 
 	"fairtrade.poi.minecraft.meeting": "Bell",
 
-	"fairtrade.label.signage": "Sign or banner",
-	"fairtrade.label.sign": "Sign",
+	"fairtrade.label.signage": "Sign, banner or shop sign",
+	"fairtrade.label.sign": "Sign or shop sign",
 	"fairtrade.label.storage": "Chest or barrel",
 	"fairtrade.label.bookshelves": "Bookshelves",
 	"fairtrade.label.shelves": "Shelves or chiseled bookshelf",
@@ -83,7 +90,7 @@
 
 	"fairtrade.inspect.state": "State: %s, %s",
 	"fairtrade.inspect.price": "price %s",
-	"fairtrade.inspect.price_at_shop": "shop tier %s, price %s",
+	"fairtrade.inspect.price_at_shop": "shop tier %s, price %s, experience %s",
 	"fairtrade.inspect.refused": "refuses to trade",
 	"fairtrade.inspect.also": "Also: %s",
 	"fairtrade.inspect.fact.vehicle": "In a vehicle: %s",

@@ -336,7 +336,14 @@ Villager#setVillagerData: если профессия сменилась — off
     1 изумруд штраф ×1.25 даёт +0, ×1.5 даёт +1; скидка ×0.95 заметна только от базы 10+. Все формулы —
     в `PriceMath`, покрыты тестами, легко поменять.
 
-15. **Git не установлен** (`git` нет в PATH и в стандартных путях). Коммит в конце фазы пока невозможен — см. конец документа.
+15. ~~Git не установлен~~ — установлен после Фазы 1, коммиты идут по фазам.
+
+16. **Изменение ТЗ 5.2 (решение после Фазы 1, вариант «А»).** Уровень лавки больше не только скидка:
+    он ускоряет опыт жителя — ур. 2 ×1.25, ур. 3 ×1.5 (`experience` в конфиге), скидка остаётся маленькой
+    (5/10%). Так красивая лавка быстрее растит мастера, но торговать всё равно надо. Бонус действует, только
+    когда житель в состоянии `AT_SHOP`. Дробная часть опыта выпадает с соответствующей вероятностью
+    (1 xp × 1.25 даёт 2 xp в четверти сделок), иначе на дешёвых сделках бонус округлялся бы в ноль.
+    Точка вставки: единственный вызов `MerchantOffer#getXp()` в `Villager#rewardTradeXp` (проверено по байткоду).
 
 ---
 
@@ -354,7 +361,8 @@ src/main/java/com/vvvlg/fairtrade/
 │   ├── StateResolver.java              facts + settings → assessment (MAX / MULTIPLY с капом)
 │   ├── PriceMath.java                  (baseCount, multiplier) → delta для specialPriceDiff
 │   ├── PricingSettings.java            record: множители, режим, кап, поведение IN_VEHICLE
-│   └── ShopScoring.java                результаты условий + пороги → tier, очки, «чего не хватает»
+│   ├── ShopScoring.java                результаты условий + пороги → tier, очки, «чего не хватает»
+│   └── ExperienceMath.java             [P2] опыт сделки × множитель, дробная часть — с вероятностью
 ├── config/
 │   ├── FairTradeConfig.java            [P1] POJO с дефолтами (Gson), config/fairtrade.json
 │   └── ConfigManager.java              [P1] загрузка/сохранение/валидация, /fairtrade reload
@@ -386,38 +394,48 @@ src/main/java/com/vvvlg/fairtrade/
 ├── text/ServerText.java                [P1] translatableWithFallback + серверный fallback-язык
 ├── command/
 │   ├── FairTradeCommand.java           [P1] /fairtrade inspect [цель], reload, debug village [радиус]
-│   ├── InspectReport.java              [P1] строки отчёта inspect
 │   └── VillageSurvey.java              [P1] замер: колокол и уровни по всем рабочим местам вокруг
+├── inspect/
+│   ├── InspectService.java             [P2] осмотр жителя/рабочего места — общий для команды и Гроссбуха
+│   └── InspectReport.java              [P1] строки отчёта
 ├── mixin/
 │   ├── AbstractVillagerMixin.java      [P1] поле сессии + конец торговли, см. §5
 │   ├── VillagerMixin.java              [P1] начало торговли и пересчёт цен, см. §5
 │   ├── WanderingTraderMixin.java       [P1] только ради affect_wandering_trader
 │   └── VillagerGoalPackagesMixin.java  [P2] добавить поведение в рабочий пакет
-├── network/TraderStatusPayload.java    [P2] S2C: состояние + tier + процент
-├── ai/StayAtShopBehavior.java          [P2] «держаться лавки» в WORK
+├── network/TraderStatusPayload.java    [P2] S2C: id контейнера, состояние, уровень, % цены, % опыта
+├── ai/StayAtShop.java                  [P2] «держаться лавки» в WORK, см. §5
 └── content/                            [P2/P3] только при register_content = true
-    ├── FairTradeBlocks / FairTradeItems
-    ├── ShopSignBlock (+ BlockEntity)   [P2]
-    ├── LedgerItem                      [P2]
+    ├── FairTradeContent.java           [P2] регистрация блока/предметов, креативные вкладки
+    ├── ShopSignBlock.java              [P2] OPEN/CLOSED, редстоун, компаратор = уровень; свой отложенный тик раз в 1,5 с
+    ├── ShopSigns.java                  [P2] привязка к ближайшему занятому рабочему месту (r 3) и расчёт состояния
+    ├── LedgerActions.java              [P2] Гроссбух: UseEntityCallback / UseBlockCallback → отчёт + подсветка
+    ├── ShopHighlights.java             [P2] частицы для одного игрока 5 с; тикает, только пока подсветка активна
     ├── MarketBoardBlock (+ меню)       [P3]
     └── ContractItem                    [P3]
 
 src/client/java/com/vvvlg/fairtrade/client/
 ├── FairTradeClient.java                [P0]
-├── TradeStatusBadge.java               [P2] ScreenEvents на MerchantScreen
-└── ...                                 [P2/P3] визуализация Гроссбуха, экран доски
+├── TradeStatusBadge.java               [P2] приём пакета + ScreenEvents на MerchantScreen
+├── mixin/AbstractContainerScreenAccessor.java  [P2] leftPos/topPos/imageWidth
+└── ...                                 [P3] экран доски
 
 src/main/resources/
 ├── fabric.mod.json, fairtrade.mixins.json
 ├── data/minecraft/fairtrade/shop_rules/<профессия>.json   [P1] дефолты ванильных профессий
 ├── data/fairtrade/fairtrade/shop_rules/_default.json      [P1]
-└── assets/fairtrade/lang/{en_us,ru_ru}.json               [P1]
+├── data/fairtrade/{recipe,loot_table,tags/block}/...        [P2] с fabric:load_conditions (registry_contains)
+└── assets/fairtrade/{lang,blockstates,models,items,textures}/...  [P1/P2]
+
+tools/GenerateTextures.java             [P2] плейсхолдер-текстуры 16×16: java tools/GenerateTextures.java
 
 src/test/java/...                       [P1] JUnit: StateResolver, PriceMath, ShopScoring, переводы,
                                              разбор всех JSON-правил настоящим кодеком (Minecraft bootstrap)
 src/gametest/java/...                   [P1] клиентские GameTest'ы (не входят в jar мода, `build` их не запускает):
     TradingScenariosTest                     реальная торговля: лавка ур. 1/3, не на месте, клетка 1×1,
                                              без колокола, ночь, лодка; сброс цен после закрытия; inspect
+    ShopFeaturesTest                         [P2] Гроссбух (настоящий ПКМ), Вывеска + лампа + компаратор,
+                                             «держаться лавки» с ИИ (с поведением и без)
     VillageSurveyTest                        замер колоколов и уровней на 25 сгенерированных деревнях
 ```
 
@@ -445,18 +463,38 @@ src/gametest/java/...                   [P1] клиентские GameTest'ы (�
 в NBT — после перезагрузки мира торговли нет, сессии тоже. `Villager#setTradingPlayer` вызывает `super`
 первым, поэтому одна инъекция покрывает и жителей, и странствующих торговцев.
 
-### `VillagerGoalPackagesMixin` (Фаза 2)
+Добавлено в Фазе 2:
+
+| Метод | Точка | Что делаем |
+|---|---|---|
+| `startTrading(Player)V` | `@Inject(at = @At("TAIL"))` | Экран открыт → клиенту с модом уходит `TraderStatusPayload` с id контейнера (плашка). |
+| `rewardTradeXp(MerchantOffer)V` | `@ModifyExpressionValue(at = @At(value = "INVOKE", target = "...MerchantOffer;getXp()I"))` | Опыт сделки × множитель уровня лавки из сессии (вариант «А»). |
+
+### `VillagerGoalPackagesMixin` → `VillagerGoalPackages` (Фаза 2)
 
 `getWorkPackage(Holder<VillagerProfession>, float)` на возврате (`@ModifyReturnValue`, MixinExtras) —
-дописываем в список `Pair.of(priority, StayAtShopBehavior)`. Ванильные `WorkAtPoi`/пополнение товаров
-не трогаем. `start()` этого поведения — естественный момент «житель перешёл в рабочую активность»
-для ленивой переоценки лавки.
+дописываем `Pair.of(2, StayAtShop.create(0.5F))` (тот же приоритет, что у ванильного «вернуться к рабочему
+месту»). Ванильные `WorkAtPoi`/пополнение товаров не трогаем. Поведение:
+- работает только в `WORK` и только когда у жителя **нет** цели ходьбы (`WALK_TARGET` absent) — значит, не
+  перебивает ни работу у верстака, ни сбор урожая;
+- раз в секунду на жителя (разнесено по id): дальше `at_shop_radius` от рабочего места → цель — рабочее место;
+- лавка должна быть валидной (уровень ≥ 1, из кэша `ShopRegistry`);
+- после неудачного пути 10 с не трогает жителя; **никогда не стирает `JOB_SITE`** — в отличие от ванильного
+  `SetWalkTargetFromBlockMemory`, который при долгой недостижимости отпускает рабочее место;
+- фермеры по умолчанию исключены (`stay_at_shop.ignored_professions`): их работа — поля, иначе сломались бы
+  фермы на жителях.
+
+### Клиент: `AbstractContainerScreenAccessor` (Фаза 2)
+
+`@Accessor` для `leftPos`, `topPos`, `imageWidth` экрана — чтобы нарисовать плашку ровно над окном торговли.
+Сама отрисовка — через `ScreenEvents.afterExtract`, без mixin'а в экран.
 
 ### `WanderingTraderMixin` (Фаза 1, опционально)
 
 `mobInteract` перед `INVOKE WanderingTrader.setTradingPlayer(Player)` (cancellable) — оценка только
 `IN_VEHICLE`/`CONFINED` и применение дельт; отказ → `SUCCESS_SERVER` без экрана. Сброс — общий, в
-`AbstractVillagerMixin`. При выключенной опции сразу выходит.
+`AbstractVillagerMixin`. При выключенной опции сразу выходит. С Фазы 2 ещё одна вставка после
+`INVOKE openTradingScreen` — отправка плашки.
 
 ### Что НЕ делаем mixin'ами
 
@@ -596,7 +634,7 @@ BFS от клетки жителя по 4 горизонтальным сосе�
 
 ## 8. Конфиг `config/fairtrade.json`
 
-Фаза 1 (создаётся при первом запуске; недостающие поля дописываются, значения вне диапазона зажимаются;
+Создаётся при первом запуске; недостающие поля дописываются, значения вне диапазона зажимаются;
 битый файл не перезаписывается — остаются прежние настройки и ошибка в логе):
 
 ```json
@@ -604,6 +642,7 @@ BFS от клетки жителя по 4 горизонтальным сосе�
   "enabled": true,
   "debug_logging": false,
   "server_language": "en_us",
+  "register_content": true,
   "pricing": {
     "combine_mode": "MAX",
     "multiply_cap": 3.0,
@@ -612,30 +651,44 @@ BFS от клетки жителя по 4 горизонтальным сосе�
     "tier_bonus": { "tier1": 1.0, "tier2": 0.95, "tier3": 0.9 },
     "affect_wandering_trader": false
   },
+  "experience": { "tier1": 1.0, "tier2": 1.25, "tier3": 1.5 },
   "detection": { "at_shop_radius": 4.0, "min_free_area": 6, "flood_fill_limit": 64, "cache_ttl_seconds": 30 },
-  "commands": { "inspect_for_everyone": true }
+  "commands": { "inspect_for_everyone": true },
+  "features": { "status_badge": true, "shop_sign": true, "ledger": true, "stay_at_shop": true },
+  "stay_at_shop": { "ignored_professions": ["minecraft:farmer"] }
 }
 ```
 
-Добавятся в своих фазах (старые файлы продолжат работать): `register_content`,
-`features { shop_sign, ledger, market_board, contract, stay_at_shop }`, `market_board { radius, require_bell }`.
+- `register_content` читается только при запуске. `false` — ни одного блока/предмета, мод чисто серверный
+  (цены, сообщения, `inspect`), на сервер пускает клиентов без мода. Рецепты и лут-таблица с
+  `fabric:load_conditions` в этом случае просто не загружаются, правила лавок ссылаются на тег
+  `#fairtrade:shop_signs` с необязательным элементом — ошибок нет.
+- `features.*` — переключатели «на лету» (`/fairtrade reload`): выключенная вывеска показывает CLOSED/0,
+  выключенный Гроссбух ничего не делает, без `status_badge` пакет не шлётся.
+- Добавятся в Фазе 3 (старые файлы продолжат работать): `features { market_board, contract }`,
+  `market_board { radius, require_bell }`.
 
-Mod Menu / Cloth Config — опционально в Фазе 2 (`modCompileOnly`-зависимость + entrypoint `modmenu`);
+Mod Menu / Cloth Config — пока не сделано, опционально (`modCompileOnly`-зависимость + entrypoint `modmenu`);
 без них мод работает на одном JSON.
 
 ---
 
 ## 9. Тестирование
 
-- **JUnit** (`./gradlew test`, входит в `build`; 31 тест): выбор состояния и порядок «от худшего», `MAX` / `MULTIPLY` + кап,
+- **JUnit** (`./gradlew test`, входит в `build`; 35 тестов): выбор состояния и порядок «от худшего», `MAX` / `MULTIPLY` + кап,
   отказ vs. штраф для `IN_VEHICLE`, округление `PriceMath` (база=1, скидки, большие базы, погрешность float),
   `ShopScoring` (required → tier 0, пороги, «чего не хватает»); одинаковые ключи и аргументы в `en_us`/`ru_ru`,
   все варианты сообщений, нет символов вне BMP; все JSON-правила разбираются настоящим кодеком после bootstrap
-  Minecraft, у каждой ванильной профессии есть правило, все id блоков существуют, уровень 3 достижим.
-- **Клиентские GameTest'ы** (`./gradlew runClientGameTest`, ~3 мин, открывает окно игры): `TradingScenariosTest` —
+  Minecraft, у каждой ванильной профессии есть правило, все id блоков существуют, уровень 3 достижим;
+  `ExperienceMath` (дробная часть опыта, среднее = множителю).
+- **Клиентские GameTest'ы** (`./gradlew runClientGameTest`, ~6 мин, открывает окно игры): `TradingScenariosTest` —
   лавка ур. 1 (×1.0), не на месте (×1.25), клетка 1×1 (×2.0), колокол убран (×1.5), ночь (×1.5), лодка (отказ,
-  экран не открылся), лавка ур. 3 (×0.9); в каждом — цены, которые получил клиент, и `specialPriceDiff == 0`
-  после закрытия; `/fairtrade inspect` от игрока по жителю и по кафедре. `VillageSurveyTest` — замер из §3 и §7.
+  экран не открылся), лавка ур. 3 (×0.9); в каждом — цены, которые получил клиент, плашка (состояние, % цены,
+  % опыта), опыт за сделку (×1.5 только в лавке ур. 3), и `specialPriceDiff == 0` после закрытия;
+  `/fairtrade inspect` от игрока по жителю и по кафедре. `ShopFeaturesTest` — Гроссбух настоящим ПКМ через клиент
+  (по кафедре и по жителю: отчёт, подсветка, экран торговли не открылся); Вывеска: OPEN + лампа горит +
+  компаратор = 3, житель ушёл → CLOSED + лампа погасла; «держаться лавки» на кузнеце с ИИ.
+  `VillageSurveyTest` — замер из §3 и §7.
   Скриншоты: `build/run/clientGameTest/screenshots/`.
 - **Ручной чеклист** после каждой фазы.
 
@@ -653,13 +706,30 @@ Mod Menu / Cloth Config — опционально в Фазе 2 (`modCompileOnl
 - Правила через datapack + дефолты всех 13 ванильных профессий и `_default`; `ShopRegistry` с TTL-кэшем;
   состояния (включая лодку и клетку); цены через `updateSpecialPrices` со сбросом на закрытии; actionbar;
   `/fairtrade inspect`, `reload`, `debug village`; конфиг; `en_us` + `ru_ru`; странствующий торговец (опция).
-- `./gradlew build` — BUILD SUCCESSFUL, 31 JUnit-тест; `./gradlew runClientGameTest` — все сценарии прошли.
-- **Коммитов нет: Git не установлен в системе.**
+- Коммит `Phase 0-1` (Git поставлен после фазы).
 
-### Известные ограничения Фазы 1
+### Фаза 2 — готово
 
-- `AWAY` при `at_shop_radius = 4` без поведения «держаться лавки» (Фаза 2) срабатывает чаще, чем после неё:
-  ванильный рабочий AI отпускает жителя до ~9 блоков, фермер уходит на поля.
+- Вариант «А» (§3.16): опыт жителя × уровень лавки, скидка осталась маленькой.
+- Плашка статуса над окном торговли (`TraderStatusPayload`, только клиентам с модом).
+- Гроссбух торговца (книга + изумруд): ПКМ по жителю или рабочему месту → отчёт как у `inspect` + подсветка
+  зоны частицами на 5 с. Жителю вместо торговли показывает отчёт.
+- Вывеска лавки (любая табличка + красный факел): ON/OFF, редстоун 15 при ON, компаратор = уровень,
+  засчитывается как вывеска (тег `#fairtrade:shop_signs`), обновление своим отложенным тиком раз в 1,5 с.
+- «Держаться лавки» в рабочем пакете Brain (§5).
+- `register_content`: проверено отдельным прогоном — с `false` мод стартует без блоков/предметов, рецепты,
+  лут и тег пропускаются без ошибок, все сценарии торговли проходят.
+- `./gradlew build` — 35 JUnit-тестов; `./gradlew runClientGameTest` — все три клиентских теста прошли.
+
+### Известные ограничения
+
+- «Держаться лавки» — страховка, а не главный механизм: на открытой площадке ванильный рабочий ИИ сам
+  держит жителя у верстака (замер на кузнеце, 8 блоков от стола, 20 с: с поведением — вернулся за 80 тиков и был в радиусе 100% второй половины замера; без него — за 120 тиков, 70–100% в двух прогонах). Поведение
+  срабатывает, когда житель всё же ушёл дальше `at_shop_radius`, и возвращает его, не отнимая работу.
+- Фермеры в «держаться лавки» не участвуют (поля), поэтому во время сбора урожая могут быть «не на месте».
 - Цена не может превысить 64 (ваниль), поэтому штраф на очень дорогие офферы «упирается в потолок».
 - Кэш лавки живёт 30 с: если сломать колокол и сразу торговать, штраф появится после истечения кэша
-  (или сразу после `/fairtrade inspect`, который всегда пересчитывает).
+  (или сразу после `/fairtrade inspect` / Гроссбуха, которые всегда пересчитывают).
+- Вывеска раз в 1,5 с ищет хозяина рабочего места в радиусе 48 блоков — дёшево для десятков вывесок,
+  но не для тысяч.
+- Плашка и Гроссбух — только с модом на клиенте; блоки/предметы требуют мод на клиенте (или `register_content: false`).
