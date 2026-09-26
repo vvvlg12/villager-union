@@ -10,6 +10,7 @@
 			"com.vvvlg.fairtrade.gametest.ShopFeaturesTest",
 			"com.vvvlg.fairtrade.gametest.MarketBoardTest",
 			"com.vvvlg.fairtrade.gametest.ContractTest",
+			"com.vvvlg.fairtrade.gametest.DemoTest",
 			"com.vvvlg.fairtrade.gametest.VillageSurveyTest"
 		]
 	},

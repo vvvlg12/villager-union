@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -12,11 +13,12 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/** /fairtrade inspect [target], /fairtrade reload, /fairtrade debug village [radius]. */
+/** /fairtrade inspect [target], /fairtrade reload, /fairtrade demo, /fairtrade debug village [radius]. */
 public final class FairTradeCommand {
 	private FairTradeCommand() {
 	}
@@ -31,6 +33,9 @@ public final class FairTradeCommand {
 			.then(Commands.literal("reload")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.executes(ctx -> reload(ctx.getSource())))
+			.then(Commands.literal("demo")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.executes(ctx -> demo(ctx.getSource())))
 			.then(Commands.literal("debug")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("village")
@@ -60,6 +65,19 @@ public final class FairTradeCommand {
 
 		source.sendFailure(ServerText.tr("fairtrade.command.reload.failed"));
 		return 0;
+	}
+
+	/** Builds the showcase market so that the player stands on the plaza, 3 blocks south of the bell. */
+	private static int demo(CommandSourceStack source) {
+		if (!FairTradeContent.isRegistered()) {
+			source.sendFailure(ServerText.tr("fairtrade.demo.no_content"));
+			return 0;
+		}
+
+		BlockPos origin = BlockPos.containing(source.getPosition()).north(3);
+		DemoBuilder.build(source.getLevel(), origin);
+		source.sendSuccess(() -> ServerText.tr("fairtrade.demo.built"), true);
+		return 1;
 	}
 
 	private static int inspectLookTarget(CommandSourceStack source) {

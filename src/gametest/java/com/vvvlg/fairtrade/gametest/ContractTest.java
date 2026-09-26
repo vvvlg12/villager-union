@@ -178,14 +178,32 @@ public class ContractTest implements FabricClientGameTest {
 		});
 	}
 
-	/** Real right-click on the villager from 2.5 blocks north of it. */
+	/** Real right-click on the villager from 2.5 blocks away, from a side where no block (a lectern) is in the way. */
 	private void clickVillager(ClientGameTestContext context, TestServerContext server) {
 		Vec3 pos = server.computeOnServer(s -> {
 			Villager villager = this.villager(s);
 			villager.setNoAi(true);
+			// lookAt aims at a block center; a villager standing off-center would be missed.
+			BlockPos block = villager.blockPosition();
+			villager.snapTo(block.getX() + 0.5, block.getY(), block.getZ() + 0.5);
 			return villager.position();
 		});
-		server.runCommand(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", pos.x, pos.y, pos.z - 2.5));
+		Vec3 stand = server.computeOnServer(s -> {
+			for (Vec3 offset : new Vec3[] {new Vec3(0, 0, -2.5), new Vec3(0, 0, 2.5), new Vec3(2.5, 0, 0), new Vec3(-2.5, 0, 0)}) {
+				boolean clear = true;
+				for (double t = 0.5; t <= 1.0; t += 0.5) {
+					BlockPos at = BlockPos.containing(pos.add(offset.scale(t)));
+					clear &= s.overworld().getBlockState(at).isAir() && s.overworld().getBlockState(at.above()).isAir();
+				}
+
+				if (clear) {
+					return pos.add(offset);
+				}
+			}
+
+			throw new AssertionError("no clear side to click the villager from");
+		});
+		server.runCommand(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", stand.x, stand.y, stand.z));
 		context.waitTicks(5);
 		context.getInput().lookAt(BlockPos.containing(pos.x, pos.y + 1.0, pos.z));
 		context.waitTicks(2);
