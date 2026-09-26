@@ -1,0 +1,16 @@
+{
+	"required": [
+		{ "type": "workstation" },
+		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
+	],
+	"scored": [
+		{ "type": "fluid_nearby", "fluid": "#minecraft:water", "radius": 4, "height": 2, "label": "fairtrade.label.water", "points": 2 },
+		{ "type": "block_count", "blocks": "#c:barrels", "radius": 4, "label": "fairtrade.label.barrels", "points": 1 },
+		{ "type": "block_count", "blocks": "#minecraft:campfires", "radius": 4, "label": "fairtrade.label.campfire", "points": 1 },
+		{ "type": "covered", "points": 1 },
+		{ "type": "light", "min": 8, "points": 1 },
+		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners"], "radius": 3, "label": "fairtrade.label.signage", "points": 1 },
+		{ "type": "block_count", "blocks": "#c:chests", "radius": 4, "label": "fairtrade.label.storage", "points": 1 }
+	],
+	"tier_thresholds": { "2": 4, "3": 6 }
+}

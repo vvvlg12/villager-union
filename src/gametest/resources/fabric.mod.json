@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "fairtrade-gametest",
+	"version": "1.0.0",
+	"name": "Fair Trade in-game tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"com.vvvlg.fairtrade.gametest.TradingScenariosTest",
+			"com.vvvlg.fairtrade.gametest.VillageSurveyTest"
+		]
+	},
+	"depends": {
+		"fairtrade": "*"
+	}
+}

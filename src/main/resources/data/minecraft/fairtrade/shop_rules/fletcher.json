@@ -1,0 +1,14 @@
+{
+	"required": [
+		{ "type": "workstation" },
+		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
+	],
+	"scored": [
+		{ "type": "block_count", "blocks": "minecraft:target", "radius": 5, "label": "fairtrade.label.target", "points": 2 },
+		{ "type": "covered", "points": 1 },
+		{ "type": "light", "min": 8, "points": 1 },
+		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners"], "radius": 3, "label": "fairtrade.label.signage", "points": 1 },
+		{ "type": "block_count", "blocks": ["#c:chests", "#c:barrels"], "radius": 4, "label": "fairtrade.label.storage", "points": 1 }
+	],
+	"tier_thresholds": { "2": 4, "3": 6 }
+}

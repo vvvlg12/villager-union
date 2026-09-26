@@ -1,0 +1,44 @@
+package com.vvvlg.fairtrade.shop;
+
+import com.vvvlg.fairtrade.core.ShopScoring;
+import com.vvvlg.fairtrade.shop.rule.ShopCondition;
+
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Result of evaluating the shop around one anchor.
+ *
+ * @param profession  profession whose rule was used
+ * @param ruleId      id of the rule file that was applied
+ * @param evaluatedAt game time of the evaluation, used for cache expiry
+ */
+public record ShopEvaluation(
+	Identifier profession,
+	Identifier ruleId,
+	BlockPos anchor,
+	List<Report> required,
+	List<Report> scored,
+	ShopScoring.Score score,
+	long evaluatedAt
+) {
+	public ShopEvaluation {
+		required = List.copyOf(required);
+		scored = List.copyOf(scored);
+	}
+
+	public int tier() {
+		return this.score.tier();
+	}
+
+	/**
+	 * @param points points this condition is worth (0 for required conditions)
+	 */
+	public record Report(ShopCondition condition, boolean passed, int points, @Nullable Component detail) {
+	}
+}

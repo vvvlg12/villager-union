@@ -1,0 +1,179 @@
+package com.vvvlg.fairtrade.command;
+
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.PriceMath;
+import com.vvvlg.fairtrade.core.ShopScoring;
+import com.vvvlg.fairtrade.core.TraderAssessment;
+import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.shop.ShopEvaluation;
+import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trader.TraderInspector;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+/** Builds the chat lines printed by /fairtrade inspect. */
+final class InspectReport {
+	private final List<Component> lines = new ArrayList<>();
+
+	List<Component> lines() {
+		return this.lines;
+	}
+
+	InspectReport header(Component title) {
+		this.lines.add(Component.empty().append(Component.literal("== ")).append(title).append(Component.literal(" ==")).withStyle(ChatFormatting.GOLD));
+		return this;
+	}
+
+	InspectReport line(Component line) {
+		this.lines.add(line);
+		return this;
+	}
+
+	InspectReport state(TraderAssessment assessment) {
+		MutableComponent state = stateName(assessment.primary()).withStyle(assessment.atShop() ? ChatFormatting.GREEN : ChatFormatting.RED);
+		Component price;
+		if (assessment.refused()) {
+			price = ServerText.tr("fairtrade.inspect.refused");
+		} else if (assessment.atShop()) {
+			price = ServerText.tr("fairtrade.inspect.price_at_shop", assessment.shopTier(), PriceMath.percentText(assessment.multiplier()));
+		} else {
+			price = ServerText.tr("fairtrade.inspect.price", PriceMath.percentText(assessment.multiplier()));
+		}
+
+		this.lines.add(ServerText.tr("fairtrade.inspect.state", state, price));
+		if (assessment.penalties().size() > 1) {
+			MutableComponent others = Component.empty();
+			boolean first = true;
+			for (TraderState penalty : assessment.penalties()) {
+				if (penalty == assessment.primary()) {
+					continue;
+				}
+
+				if (!first) {
+					others.append(", ");
+				}
+
+				others.append(stateName(penalty));
+				first = false;
+			}
+
+			this.lines.add(ServerText.tr("fairtrade.inspect.also", others).withStyle(ChatFormatting.GRAY));
+		}
+
+		return this;
+	}
+
+	InspectReport facts(TraderInspector.Inspection inspection, FairTradeConfig config) {
+		TraderFacts facts = inspection.facts();
+		this.fact(ServerText.tr("fairtrade.inspect.fact.vehicle", yesNo(facts.inVehicle())), !facts.inVehicle());
+		this.fact(ServerText.tr("fairtrade.inspect.fact.confined", yesNo(facts.confined()), config.detection.minFreeArea), !facts.confined());
+		this.fact(ServerText.tr("fairtrade.inspect.fact.work_hours", yesNo(facts.workHours()), activityName(inspection.scheduled().getName())), facts.workHours());
+		if (inspection.anchor() == null) {
+			this.fact(ServerText.tr("fairtrade.inspect.fact.no_job_site"), false);
+		} else {
+			this.fact(
+				ServerText.tr("fairtrade.inspect.fact.distance", String.format(Locale.ROOT, "%.1f", inspection.distance()), formatRadius(config.detection.atShopRadius)),
+				facts.atShop()
+			);
+		}
+
+		return this;
+	}
+
+	InspectReport wandererFacts(TraderFacts facts, FairTradeConfig config) {
+		this.fact(ServerText.tr("fairtrade.inspect.fact.vehicle", yesNo(facts.inVehicle())), !facts.inVehicle());
+		this.fact(ServerText.tr("fairtrade.inspect.fact.confined", yesNo(facts.confined()), config.detection.minFreeArea), !facts.confined());
+		return this;
+	}
+
+	InspectReport shop(ShopEvaluation shop) {
+		ShopScoring.Score score = shop.score();
+		BlockPos pos = shop.anchor();
+		this.lines.add(ServerText.tr(
+			"fairtrade.inspect.shop",
+			pos.getX() + " " + pos.getY() + " " + pos.getZ(),
+			Component.literal(String.valueOf(score.tier())).withStyle(tierColor(score.tier())),
+			score.points(),
+			score.maxPoints(),
+			shop.ruleId().toString()
+		).withStyle(ChatFormatting.YELLOW));
+
+		if (!shop.required().isEmpty()) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.required"));
+			shop.required().forEach(this::report);
+		}
+
+		if (!shop.scored().isEmpty()) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.scored"));
+			shop.scored().forEach(this::report);
+		}
+
+		if (score.tier() == 0) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.not_a_shop").withStyle(ChatFormatting.RED));
+		} else if (score.nextTier() < 0) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.max_tier").withStyle(ChatFormatting.GREEN));
+		} else if (!score.nextTierReachable()) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.next_tier_unreachable", score.nextTier(), score.maxPoints()).withStyle(ChatFormatting.GRAY));
+		} else {
+			this.lines.add(ServerText.tr("fairtrade.inspect.next_tier", score.nextTier(), score.pointsToNextTier()).withStyle(ChatFormatting.AQUA));
+		}
+
+		return this;
+	}
+
+	private void report(ShopEvaluation.Report report) {
+		MutableComponent line = Component.literal(report.passed() ? "  [+] " : "  [-] ")
+			.withStyle(report.passed() ? ChatFormatting.GREEN : ChatFormatting.RED);
+		if (report.points() > 0) {
+			line.append(Component.literal("+" + report.points() + " ").withStyle(ChatFormatting.AQUA));
+		}
+
+		line.append(report.condition().describe().copy().withStyle(ChatFormatting.WHITE));
+		if (report.detail() != null) {
+			line.append(Component.literal(" - ").withStyle(ChatFormatting.DARK_GRAY));
+			line.append(report.detail().copy().withStyle(ChatFormatting.GRAY));
+		}
+
+		this.lines.add(line);
+	}
+
+	private void fact(Component text, boolean good) {
+		this.lines.add(Component.literal(good ? "  [+] " : "  [-] ").withStyle(good ? ChatFormatting.GREEN : ChatFormatting.RED)
+			.append(text.copy().withStyle(ChatFormatting.WHITE)));
+	}
+
+	static MutableComponent stateName(TraderState state) {
+		return ServerText.tr("fairtrade.state." + state.key());
+	}
+
+	private static Component activityName(String activity) {
+		String key = "fairtrade.activity." + activity;
+		String fallback = ServerText.fallback(key);
+		return Component.translatableWithFallback(key, fallback != null ? fallback : activity);
+	}
+
+	private static Component yesNo(boolean value) {
+		return ServerText.tr(value ? "fairtrade.inspect.yes" : "fairtrade.inspect.no");
+	}
+
+	private static String formatRadius(double radius) {
+		return radius == Math.rint(radius) ? String.valueOf((int) radius) : String.format(Locale.ROOT, "%.1f", radius);
+	}
+
+	private static ChatFormatting tierColor(int tier) {
+		return switch (tier) {
+			case 0 -> ChatFormatting.RED;
+			case 1 -> ChatFormatting.WHITE;
+			case 2 -> ChatFormatting.AQUA;
+			default -> ChatFormatting.LIGHT_PURPLE;
+		};
+	}
+}

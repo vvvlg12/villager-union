@@ -1,0 +1,96 @@
+package com.vvvlg.fairtrade.trader;
+
+import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.StateResolver;
+import com.vvvlg.fairtrade.core.TraderAssessment;
+import com.vvvlg.fairtrade.core.TraderFacts;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+
+/** Entry points called from the trading mixins; keeps the mixins themselves trivial. */
+public final class TradeController {
+	private TradeController() {
+	}
+
+	/**
+	 * Called at the head of Villager#startTrading, before vanilla computes special prices.
+	 *
+	 * @return true if the villager refuses and the trade must not open
+	 */
+	public static boolean onVillagerTradeStart(Villager villager, ServerPlayer player) {
+		FairTradeMerchant merchant = (FairTradeMerchant) villager;
+		merchant.fairtrade$setSession(null);
+		FairTradeConfig config = ConfigManager.get();
+		if (!config.enabled || !(villager.level() instanceof ServerLevel level)) {
+			return false;
+		}
+
+		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
+		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
+		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), villager, inspection.facts(), assessment);
+		TradeFeedback.onTradeStart(villager, player, assessment);
+		if (assessment.refused()) {
+			return true;
+		}
+
+		merchant.fairtrade$setSession(new TradeSession(assessment));
+		return false;
+	}
+
+	/**
+	 * Called from Villager#updateSpecialPrices after vanilla's reputation and hero discounts, each time
+	 * vanilla recomputes prices during an open trade.
+	 */
+	public static void applySession(Villager villager) {
+		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
+		if (session != null) {
+			PriceApplier.apply(villager.getOffers(), session.multiplier());
+		}
+	}
+
+	/**
+	 * Called from WanderingTrader#mobInteract right before it starts trading. Wandering traders don't
+	 * have special prices in vanilla, so the change is applied once here.
+	 *
+	 * @return true if the trader refuses and the trade must not open
+	 */
+	public static boolean onWandererTradeStart(WanderingTrader trader, ServerPlayer player) {
+		FairTradeMerchant merchant = (FairTradeMerchant) trader;
+		merchant.fairtrade$setSession(null);
+		FairTradeConfig config = ConfigManager.get();
+		if (!config.enabled || !config.pricing.affectWanderingTrader) {
+			return false;
+		}
+
+		TraderFacts facts = TraderInspector.inspectWanderer(trader, config);
+		TraderAssessment assessment = StateResolver.resolve(facts, config.pricingSettings());
+		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), trader, facts, assessment);
+		TradeFeedback.onTradeStart(trader, player, assessment);
+		if (assessment.refused()) {
+			return true;
+		}
+
+		merchant.fairtrade$setSession(new TradeSession(assessment));
+		PriceApplier.apply(trader.getOffers(), assessment.multiplier());
+		return false;
+	}
+
+	/** Called when a merchant's trading player is cleared, whatever the reason. */
+	public static void onTradeEnd(AbstractVillager trader) {
+		FairTradeMerchant merchant = (FairTradeMerchant) trader;
+		if (merchant.fairtrade$getSession() == null) {
+			return;
+		}
+
+		merchant.fairtrade$setSession(null);
+		if (!trader.level().isClientSide()) {
+			PriceApplier.reset(trader.getOffers());
+		}
+	}
+}

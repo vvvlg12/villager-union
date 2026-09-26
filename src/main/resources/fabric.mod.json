@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "fairtrade",
+	"version": "${version}",
+	"name": "Fair Trade",
+	"description": "Villagers trade fairly when they are at work in a proper shop, and charge extra (or refuse) when kept in a boat or a 1x1 cell.",
+	"authors": [
+		"vvvlg"
+	],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.vvvlg.fairtrade.FairTrade"
+		],
+		"client": [
+			"com.vvvlg.fairtrade.client.FairTradeClient"
+		]
+	},
+	"mixins": [
+		"fairtrade.mixins.json",
+		{
+			"config": "fairtrade.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

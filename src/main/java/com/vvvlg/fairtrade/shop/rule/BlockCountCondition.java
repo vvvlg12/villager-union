@@ -1,0 +1,73 @@
+package com.vvvlg.fairtrade.shop.rule;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.vvvlg.fairtrade.shop.ShopContext;
+import com.vvvlg.fairtrade.text.ServerText;
+
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
+
+/**
+ * At least {@code min} matching blocks (and optionally {@code min_distinct} different ones) around the anchor.
+ * The anchor block itself never counts.
+ */
+public record BlockCountCondition(BlockMatcher blocks, int radius, int height, int min, int minDistinct, Optional<String> label)
+	implements ShopCondition {
+	public static final String TYPE = "block_count";
+	public static final int MAX_RADIUS = 6;
+	public static final int MAX_HEIGHT = 4;
+
+	public static final MapCodec<BlockCountCondition> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+		BlockMatcher.CODEC.fieldOf("blocks").forGetter(BlockCountCondition::blocks),
+		Codec.intRange(1, MAX_RADIUS).optionalFieldOf("radius", 4).forGetter(BlockCountCondition::radius),
+		Codec.intRange(0, MAX_HEIGHT).optionalFieldOf("height", 3).forGetter(BlockCountCondition::height),
+		Codec.intRange(1, 4096).optionalFieldOf("min", 1).forGetter(BlockCountCondition::min),
+		Codec.intRange(0, 256).optionalFieldOf("min_distinct", 0).forGetter(BlockCountCondition::minDistinct),
+		Codec.STRING.optionalFieldOf("label").forGetter(BlockCountCondition::label)
+	).apply(i, BlockCountCondition::new));
+
+	@Override
+	public String type() {
+		return TYPE;
+	}
+
+	@Override
+	public ConditionResult test(ShopContext context) {
+		int count = 0;
+		Set<Block> distinct = new HashSet<>();
+		for (ShopContext.ScannedBlock scanned : context.scan()) {
+			if (scanned.within(this.radius, this.height) && this.blocks.matches(scanned.state())) {
+				count++;
+				distinct.add(scanned.state().getBlock());
+			}
+		}
+
+		boolean passed = count >= this.min && distinct.size() >= this.minDistinct;
+		Component detail = this.minDistinct > 0
+			? ServerText.tr("fairtrade.detail.count_distinct", count, this.min, distinct.size(), this.minDistinct)
+			: ServerText.tr("fairtrade.detail.count", count, this.min);
+		return new ConditionResult(passed, detail);
+	}
+
+	@Override
+	public Component describe() {
+		Component what = this.label.<Component>map(ServerText::tr).orElseGet(this.blocks::describe);
+		return ServerText.tr("fairtrade.condition.block_count", what, this.radius);
+	}
+
+	@Override
+	public int scanRadius() {
+		return this.radius;
+	}
+
+	@Override
+	public int scanHeight() {
+		return this.height;
+	}
+}
