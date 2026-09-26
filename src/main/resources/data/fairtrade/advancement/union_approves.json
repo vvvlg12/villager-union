@@ -1,0 +1,16 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:block", "values": ["fairtrade:market_board"] }
+	],
+	"parent": "fairtrade:honest_business",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.union_approves.description", "fallback": "Check a market board that lists tier 3 shops of 5 different professions" },
+		"frame": "challenge",
+		"icon": { "id": "minecraft:bell" },
+		"title": { "translate": "advancements.fairtrade.union_approves.title", "fallback": "The Union Approves" }
+	},
+	"requirements": [["fairtrade"]]
+}

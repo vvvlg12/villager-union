@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.honest_business.description", "fallback": "Trade at a tier 3 shop" },
+		"frame": "goal",
+		"icon": { "id": "minecraft:lectern" },
+		"title": { "translate": "advancements.fairtrade.honest_business.title", "fallback": "Honest Business" }
+	},
+	"requirements": [["fairtrade"]]
+}

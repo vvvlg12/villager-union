@@ -1,0 +1,15 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:labor_contract"] }
+	],
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:paper",
+		"minecraft:ink_sac",
+		"minecraft:feather"
+	],
+	"result": {
+		"id": "fairtrade:labor_contract"
+	}
+}

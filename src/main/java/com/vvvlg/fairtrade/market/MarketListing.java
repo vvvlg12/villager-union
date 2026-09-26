@@ -1,0 +1,62 @@
+package com.vvvlg.fairtrade.market;
+
+import com.vvvlg.fairtrade.core.TraderState;
+
+import java.util.Optional;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.MerchantOffers;
+
+/**
+ * One trader on the market board.
+ *
+ * @param entityId       the villager's entity id, sent back when the player picks it
+ * @param profession     profession name, e.g. "Librarian"
+ * @param customName     the villager's own name, if it has one
+ * @param villagerLevel  1 (novice) to 5 (master)
+ * @param tier           shop tier, 0 without a valid shop
+ * @param state          {@link TraderState} ordinal: what trading with it right now would be like
+ * @param pos            where the villager stands
+ * @param icon           the profession's workstation
+ * @param offers         the villager's offers at base price (no reputation, no Fair Trade modifier)
+ */
+public record MarketListing(
+	int entityId,
+	Component profession,
+	Optional<Component> customName,
+	int villagerLevel,
+	int tier,
+	int state,
+	BlockPos pos,
+	ItemStack icon,
+	MerchantOffers offers
+) {
+	public static final StreamCodec<RegistryFriendlyByteBuf, MarketListing> STREAM_CODEC = StreamCodec.composite(
+		ByteBufCodecs.VAR_INT, MarketListing::entityId,
+		ComponentSerialization.STREAM_CODEC, MarketListing::profession,
+		ComponentSerialization.OPTIONAL_STREAM_CODEC, MarketListing::customName,
+		ByteBufCodecs.VAR_INT, MarketListing::villagerLevel,
+		ByteBufCodecs.VAR_INT, MarketListing::tier,
+		ByteBufCodecs.VAR_INT, MarketListing::state,
+		BlockPos.STREAM_CODEC, MarketListing::pos,
+		ItemStack.OPTIONAL_STREAM_CODEC, MarketListing::icon,
+		MerchantOffers.STREAM_CODEC, MarketListing::offers,
+		MarketListing::new
+	);
+
+	public TraderState traderState() {
+		TraderState[] states = TraderState.values();
+		return this.state >= 0 && this.state < states.length ? states[this.state] : TraderState.NO_SHOP;
+	}
+
+	/** Open for business: the villager is at its shop in working hours. */
+	public boolean open() {
+		return this.traderState() == TraderState.AT_SHOP;
+	}
+}

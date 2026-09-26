@@ -1,0 +1,15 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:block", "values": ["fairtrade:market_board"] }
+	],
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.where_is_my_librarian.description", "fallback": "Find a trader using a market board" },
+		"icon": { "id": "minecraft:enchanted_book" },
+		"title": { "translate": "advancements.fairtrade.where_is_my_librarian.title", "fallback": "Where's My Librarian?" }
+	},
+	"requirements": [["fairtrade"]]
+}

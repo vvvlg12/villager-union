@@ -1,0 +1,21 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:market_board"] }
+	],
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"P": "minecraft:paper",
+		"E": "minecraft:emerald",
+		"W": "#minecraft:planks",
+		"S": "minecraft:stick"
+	},
+	"pattern": [
+		"PEP",
+		"WWW",
+		"S S"
+	],
+	"result": {
+		"id": "fairtrade:market_board"
+	}
+}

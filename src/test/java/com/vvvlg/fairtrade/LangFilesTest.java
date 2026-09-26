@@ -94,6 +94,23 @@ class LangFilesTest {
 		}
 	}
 
+	@Test
+	void everyAdvancementTextIsTranslated() throws IOException {
+		Map<String, String> en = lang("en_us");
+		try (Stream<Path> files = Files.list(RESOURCES.resolve("data/fairtrade/advancement"))) {
+			for (Path file : files.toList()) {
+				JsonObject display = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("display");
+				for (String field : new String[] {"title", "description"}) {
+					JsonObject text = display.getAsJsonObject(field);
+					String key = text.get("translate").getAsString();
+					assertTrue(en.containsKey(key), file + " uses untranslated " + key);
+					// Players without the mod see the fallback, which should say the same as the English text.
+					assertEquals(en.get(key), text.get("fallback").getAsString(), file + " fallback differs from en_us " + key);
+				}
+			}
+		}
+	}
+
 	private static int countArguments(String text) {
 		Matcher matcher = ARGUMENT.matcher(text);
 		int count = 0;

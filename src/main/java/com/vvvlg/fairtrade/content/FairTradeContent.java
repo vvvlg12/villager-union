@@ -1,6 +1,8 @@
 package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.contract.ContractActions;
+import com.vvvlg.fairtrade.market.MarketBoard;
 
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 
@@ -27,9 +29,14 @@ public final class FairTradeContent {
 	public static final ResourceKey<Block> SHOP_SIGN_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("shop_sign"));
 	public static final ResourceKey<Item> SHOP_SIGN_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("shop_sign"));
 	public static final ResourceKey<Item> LEDGER_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("ledger"));
+	public static final ResourceKey<Block> MARKET_BOARD_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("market_board"));
+	public static final ResourceKey<Item> MARKET_BOARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("market_board"));
+	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
 
 	private static @Nullable Block shopSign;
+	private static @Nullable Block marketBoard;
 	private static @Nullable Item ledger;
+	private static @Nullable Item laborContract;
 
 	private FairTradeContent() {
 	}
@@ -46,14 +53,35 @@ public final class FairTradeContent {
 			new BlockItem(sign, new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix()));
 		Item ledgerItem = Registry.register(BuiltInRegistries.ITEM, LEDGER_ITEM,
 			new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1)));
+		Block board = Registry.register(BuiltInRegistries.BLOCK, MARKET_BOARD_BLOCK, new MarketBoardBlock(BlockBehaviour.Properties.of()
+			.setId(MARKET_BOARD_BLOCK)
+			.mapColor(MapColor.WOOD)
+			.strength(2.0F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.ignitedByLava()));
+		Item boardItem = Registry.register(BuiltInRegistries.ITEM, MARKET_BOARD_ITEM,
+			new BlockItem(board, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix()));
+		Item contractItem = Registry.register(BuiltInRegistries.ITEM, LABOR_CONTRACT_ITEM,
+			new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16)));
 		shopSign = sign;
+		marketBoard = board;
 		ledger = ledgerItem;
+		laborContract = contractItem;
 
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> output.accept(ledgerItem));
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> output.accept(signItem));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> {
+			output.accept(ledgerItem);
+			output.accept(contractItem);
+		});
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
+			output.accept(signItem);
+			output.accept(boardItem);
+		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> output.accept(signItem));
 
 		LedgerActions.register();
+		ContractActions.register();
+		MarketBoard.register();
 	}
 
 	public static boolean isRegistered() {
@@ -64,7 +92,15 @@ public final class FairTradeContent {
 		return shopSign;
 	}
 
+	public static @Nullable Block marketBoard() {
+		return marketBoard;
+	}
+
 	public static boolean isLedger(ItemStack stack) {
 		return ledger != null && stack.is(ledger);
+	}
+
+	public static boolean isLaborContract(ItemStack stack) {
+		return laborContract != null && stack.is(laborContract);
 	}
 }

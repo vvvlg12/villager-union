@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.inspect;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.contract.Employment;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
@@ -94,6 +96,12 @@ public final class InspectService {
 		Holder<VillagerProfession> profession = villager.getVillagerData().profession();
 		Component title = Component.empty().append(villager.getDisplayName()).append(", ").append(profession.value().name());
 		InspectReport report = new InspectReport().header(title);
+		Employment employment = Contracts.employment(villager);
+		if (employment != null) {
+			ServerPlayer employer = level.getServer().getPlayerList().getPlayer(employment.employer());
+			Component name = employer != null ? employer.getDisplayName() : Component.literal(employment.employer().toString());
+			report.line(ServerText.tr("fairtrade.inspect.hired", name).withStyle(ChatFormatting.AQUA));
+		}
 
 		if (villager.isBaby() || profession.is(VillagerProfession.NONE) || profession.is(VillagerProfession.NITWIT)) {
 			report.line(ServerText.tr("fairtrade.inspect.does_not_trade").withStyle(ChatFormatting.GRAY));

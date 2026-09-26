@@ -27,6 +27,8 @@ public final class FairTradeConfig {
 	public Commands commands = new Commands();
 	public Features features = new Features();
 	public StayAtShop stayAtShop = new StayAtShop();
+	public MarketBoard marketBoard = new MarketBoard();
+	public Contract contract = new Contract();
 
 	public static final class Pricing {
 		public CombineMode combineMode = CombineMode.MAX;
@@ -71,12 +73,38 @@ public final class FairTradeConfig {
 		public boolean shopSign = true;
 		public boolean ledger = true;
 		public boolean stayAtShop = true;
+		public boolean marketBoard = true;
+		public boolean contract = true;
 	}
 
 	public static final class StayAtShop {
 		/** Professions whose work takes them away from the workstation, e.g. farmers tending their fields. */
 		public List<String> ignoredProfessions = new ArrayList<>(List.of("minecraft:farmer"));
 	}
+
+	public static final class MarketBoard {
+		/** Traders within this many blocks of the board, horizontally, are listed. */
+		public int radius = 96;
+		/** The board only works with a bell (a village meeting point) within bell_radius blocks. */
+		public boolean requireBell = true;
+		public int bellRadius = 80;
+		/** How long a trader picked on the board glows. */
+		public int glowSeconds = 15;
+	}
+
+	public static final class Contract {
+		/** Emeralds paid on signing, by villager level: novice, apprentice, journeyman, expert, master. */
+		public List<Integer> signingBonus = new ArrayList<>(DEFAULT_SIGNING_BONUS);
+		/** A hired villager farther than this from its employer teleports next to them, like a tamed wolf. */
+		public double teleportDistance = 12.0;
+
+		public int bonusFor(int villagerLevel) {
+			int index = Math.clamp(villagerLevel, 1, this.signingBonus.size()) - 1;
+			return this.signingBonus.get(index);
+		}
+	}
+
+	private static final List<Integer> DEFAULT_SIGNING_BONUS = List.of(1, 2, 3, 4, 5);
 
 	public static final class Detection {
 		/** Max distance from the villager to its job site to count as "at the shop". */
@@ -135,6 +163,27 @@ public final class FairTradeConfig {
 		if (this.stayAtShop.ignoredProfessions == null) {
 			this.stayAtShop.ignoredProfessions = new ArrayList<>();
 		}
+
+		if (this.marketBoard == null) {
+			this.marketBoard = new MarketBoard();
+		}
+
+		MarketBoard b = this.marketBoard;
+		b.radius = Math.clamp(b.radius, 16, 256);
+		b.bellRadius = Math.clamp(b.bellRadius, 8, 256);
+		b.glowSeconds = Math.clamp(b.glowSeconds, 1, 120);
+
+		if (this.contract == null) {
+			this.contract = new Contract();
+		}
+
+		Contract c = this.contract;
+		if (c.signingBonus == null || c.signingBonus.size() != DEFAULT_SIGNING_BONUS.size() || c.signingBonus.contains(null)) {
+			c.signingBonus = new ArrayList<>(DEFAULT_SIGNING_BONUS);
+		}
+
+		c.signingBonus.replaceAll(bonus -> Math.clamp(bonus, 0, 64));
+		c.teleportDistance = clamp(c.teleportDistance, 6.0, 64.0);
 
 		Experience e = this.experience;
 		e.tier1 = clamp(e.tier1, 0.0, 16.0);

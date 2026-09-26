@@ -1,12 +1,14 @@
 package com.vvvlg.fairtrade.trader;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -40,12 +42,25 @@ public final class TradeController {
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), villager, inspection.facts(), assessment);
 		TradeFeedback.onTradeStart(villager, player, assessment);
+		if (assessment.primary() == TraderState.IN_VEHICLE) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.EXPLOITER);
+		}
+
 		if (assessment.refused()) {
 			return true;
 		}
 
 		merchant.fairtrade$setSession(new TradeSession(assessment, experienceMultiplier(assessment, config)));
 		return false;
+	}
+
+	/** Called after each completed trade (AbstractVillager#notifyTrade), while the trading player is still set. */
+	public static void onTradeCompleted(AbstractVillager trader) {
+		TradeSession session = ((FairTradeMerchant) trader).fairtrade$getSession();
+		if (session != null && trader.getTradingPlayer() instanceof ServerPlayer player
+			&& session.assessment().atShop() && session.assessment().shopTier() >= 3) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.HONEST_BUSINESS);
+		}
 	}
 
 	/** Called at the end of Villager#startTrading, once the trading screen is open. */

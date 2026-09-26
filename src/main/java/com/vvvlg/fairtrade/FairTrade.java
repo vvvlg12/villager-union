@@ -4,6 +4,9 @@ import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.content.ShopHighlights;
+import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.network.LocateTraderPayload;
+import com.vvvlg.fairtrade.network.MarketBoardPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
@@ -35,6 +38,10 @@ public class FairTrade implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ShopRegistry.INSTANCE.clear());
 		// Payloads are only sent to clients that announced support, so registering them never locks vanilla clients out.
 		PayloadTypeRegistry.clientboundPlay().register(TraderStatusPayload.TYPE, TraderStatusPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(MarketBoardPayload.TYPE, MarketBoardPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC);
+		// Hired villagers keep their contract in saved data even while content is off.
+		Contracts.init();
 
 		if (ConfigManager.get().registerContent) {
 			FairTradeContent.register();

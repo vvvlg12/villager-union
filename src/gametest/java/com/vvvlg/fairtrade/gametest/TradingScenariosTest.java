@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.TraderState;
@@ -62,6 +63,10 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			context.waitTicks(5);
 
 			this.trade(context, server, "at_shop_tier1", TraderState.AT_SHOP, 1.0, 1.0);
+			server.runOnServer(s -> {
+				require(FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.ROOT), "a trade did not open the Fair Trade tab");
+				require(!FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.HONEST_BUSINESS), "Honest Business granted at a tier 1 shop");
+			});
 
 			server.runOnServer(s -> this.villager(s).snapTo(-5.5, 200, 0.5));
 			server.runCommand("tp @a -5.5 200 -2.5 0 0");
@@ -97,6 +102,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			this.refusedTrade(context, server, "in_vehicle");
 			server.runOnServer(s -> {
+				require(FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.EXPLOITER), "trying to trade with a villager in a boat did not grant Exploiter");
 				Villager villager = this.villager(s);
 				var boat = villager.getVehicle();
 				villager.stopRiding();
@@ -110,6 +116,8 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			server.runOnServer(s -> decorateShop(s.overworld()));
 			context.waitTicks(5);
 			this.trade(context, server, "at_shop_tier3", TraderState.AT_SHOP, 0.9, 1.5);
+			server.runOnServer(s -> require(FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.HONEST_BUSINESS),
+				"a trade at a tier 3 shop did not grant Honest Business"));
 
 			// /fairtrade inspect as the player, looking at the villager and then at its lectern.
 			context.runOnClient(mc -> mc.player.connection.sendCommand("fairtrade inspect"));
