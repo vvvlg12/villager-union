@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.datafixers.util.Pair;
 import com.vvvlg.fairtrade.ai.Counter;
+import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.ai.StayAtShop;
 import com.vvvlg.fairtrade.contract.FollowEmployer;
 import com.vvvlg.fairtrade.jobsite.JobSites;
@@ -31,7 +32,8 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 public abstract class VillagerGoalPackagesMixin {
 	// The core package runs in every activity. FollowEmployer sits between vanilla's job search picking a site
 	// (priorities 6-8) and claiming it (10), so a site the contract doesn't allow is dropped before the claim.
-	// NoJobWhileCollapsed works the same way for villagers that collapsed from exhaustion.
+	// NoJobWhileCollapsed works the same way for villagers that collapsed from exhaustion. Gates opens fence gates
+	// next to vanilla's InteractWithDoor.
 	@ModifyReturnValue(method = "getCorePackage", at = @At("RETURN"))
 	private static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> fairtrade$addFollowEmployer(
 		ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> original
@@ -40,6 +42,7 @@ public abstract class VillagerGoalPackagesMixin {
 			.addAll(original)
 			.add(Pair.of(FollowEmployer.PRIORITY, FollowEmployer.create(0.6F)))
 			.add(Pair.of(NoJobWhileCollapsed.PRIORITY, NoJobWhileCollapsed.create()))
+			.add(Pair.of(Gates.PRIORITY, Gates.create()))
 			.build();
 	}
 

@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.config;
 
+import com.vvvlg.fairtrade.ai.GatePolicy;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -217,6 +218,10 @@ public final class FairTradeConfig {
 		public int bindRadius = 48;
 		/** The bell's owner and council may send the villagers of shops other players built in their village. */
 		public boolean villageOwnerOverridesShops = true;
+		/** Which fence gates villagers open by themselves: all, those of their own shop, or none (vanilla). */
+		public GatePolicy villagersOpenGates = GatePolicy.OWN_SHOP;
+		/** With OWN_SHOP: gates this many blocks from the villager's workstation are its shop's. */
+		public int gateRadius = 12;
 	}
 
 	public static final class Contract {
@@ -317,6 +322,10 @@ public final class FairTradeConfig {
 		}
 
 		this.shops.bindRadius = Math.clamp(this.shops.bindRadius, 4, 64);
+		this.shops.gateRadius = Math.clamp(this.shops.gateRadius, 2, 32);
+		if (this.shops.villagersOpenGates == null) {
+			this.shops.villagersOpenGates = GatePolicy.OWN_SHOP;
+		}
 
 		if (this.laws == null) {
 			this.laws = new Laws();

@@ -8,11 +8,13 @@
 		"BlockItemMixin",
 		"BrainMixin",
 		"EntityMixin",
+		"NodeEvaluatorAccessor",
 		"ResetProfessionMixin",
 		"ServerExplosionMixin",
 		"VillagerGoalPackagesMixin",
 		"VillagerMixin",
 		"VillagerPricesMixin",
+		"WalkNodeEvaluatorMixin",
 		"WanderingTraderMixin",
 		"WitherBossMixin"
 	],

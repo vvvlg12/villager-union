@@ -6,6 +6,7 @@ import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.vvvlg.fairtrade.ProjectFiles;
+import com.vvvlg.fairtrade.ai.GatePolicy;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
@@ -37,7 +38,7 @@ class ConfigLabelsTest {
 		for (String language : List.of("en_us", "ru_ru")) {
 			Map<String, String> lang = lang(language);
 			collect(new FairTradeConfig(), "", lang, language, missing);
-			for (Class<?> type : List.of(CombineMode.class, VehicleBehavior.class, SchedulePermission.class)) {
+			for (Class<?> type : List.of(CombineMode.class, VehicleBehavior.class, SchedulePermission.class, GatePolicy.class)) {
 				for (Object value : type.getEnumConstants()) {
 					String key = "fairtrade.config.enum." + ((Enum<?>) value).name().toLowerCase(Locale.ROOT);
 					if (!lang.containsKey(key)) {

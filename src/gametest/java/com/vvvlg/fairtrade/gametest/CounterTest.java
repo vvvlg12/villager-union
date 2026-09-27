@@ -3,12 +3,17 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.ai.Counter;
+import com.vvvlg.fairtrade.ai.GatePolicy;
+import com.vvvlg.fairtrade.ai.Gates;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopEvaluator;
 import com.vvvlg.fairtrade.shop.rule.BlockCountCondition;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -21,6 +26,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -28,6 +34,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
@@ -46,6 +53,10 @@ public class CounterTest implements FabricClientGameTest {
 	private static final BlockPos STALL = CENTER.offset(-14, 0, 12);
 	/** Lectern right against a wall. */
 	private static final BlockPos AGAINST_WALL = CENTER.offset(14, 0, 12);
+	/** The gate at the end of the counter. */
+	private static final BlockPos COUNTER_GATE = COUNTER.offset(2, 0, 0);
+	/** Middle of a fenced pen with a gate, 17 blocks from the lectern: farther than the shop's gates reach. */
+	private static final BlockPos PEN = CENTER.offset(-14, 0, -12);
 
 	private UUID librarianId;
 
@@ -78,6 +89,8 @@ public class CounterTest implements FabricClientGameTest {
 			this.standsBehind(context, server);
 			this.hangingSigns(server);
 			this.doorsVillagersOpen(server);
+			this.throughTheCounterGate(context, server);
+			this.penFarFromTheShop(context, server);
 		}
 	}
 
@@ -126,6 +139,91 @@ public class CounterTest implements FabricClientGameTest {
 		System.out.println("[fairtrade] counter: the librarian got there after " + waited + " ticks and stood there " + at + " of " + samples + " times");
 	}
 
+	/**
+	 * The counter closed with fences, a gate at its end and glass over the lectern: the librarian gets behind it
+	 * through the gate, which is its shop's, and closes the gate after itself. With gates off it can't get there.
+	 */
+	private void throughTheCounterGate(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (BlockPos fence : new BlockPos[] {COUNTER.offset(-2, 0, 0), COUNTER.west(), COUNTER.east(), COUNTER.offset(-3, 0, -1), COUNTER.offset(3, 0, -1)}) {
+				level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState());
+			}
+
+			level.setBlockAndUpdate(COUNTER.above(), Blocks.GLASS.defaultBlockState());
+			level.setBlockAndUpdate(COUNTER_GATE, Blocks.OAK_FENCE_GATE.defaultBlockState());
+			this.librarian(s).snapTo(0.5, 200, 4.5);
+		});
+		this.waitBehind(context, server, 600, "the librarian did not get behind its counter through the gate");
+		this.waitFor(context, server, 100, s -> !s.overworld().getBlockState(COUNTER_GATE).getValue(FenceGateBlock.OPEN)
+			&& Gates.toClose(this.librarian(s)).isEmpty(), "the librarian left the counter gate open");
+
+		FairTradeConfig.Shops shops = ConfigManager.get().shops;
+		shops.villagersOpenGates = GatePolicy.NEVER;
+		try {
+			server.runOnServer(s -> this.librarian(s).snapTo(0.5, 200, 4.5));
+			context.waitTicks(300);
+			server.runOnServer(s -> require(!Counter.isAt(this.librarian(s), BEHIND) && this.librarian(s).getZ() > COUNTER.getZ() + 0.5,
+				"with gates off the librarian still got behind its counter: " + this.librarian(s).position()));
+		} finally {
+			shops.villagersOpenGates = GatePolicy.OWN_SHOP;
+		}
+
+		this.waitBehind(context, server, 600, "the librarian did not get behind its counter once gates were on again");
+		System.out.println("[fairtrade] counter: the librarian goes through its counter gate and closes it");
+	}
+
+	/**
+	 * A pen fenced with a gate far from the shop keeps the librarian in with "own shop" gates; with "always" it walks
+	 * out, to its counter.
+	 */
+	private void penFarFromTheShop(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (int x = -2; x <= 2; x++) {
+				for (int z = -2; z <= 2; z++) {
+					if (Math.abs(x) == 2 || Math.abs(z) == 2) {
+						level.setBlockAndUpdate(PEN.offset(x, 0, z), (x == 0 && z == 2 ? Blocks.OAK_FENCE_GATE : Blocks.OAK_FENCE).defaultBlockState());
+					}
+				}
+			}
+
+			this.librarian(s).snapTo(PEN.getX() + 0.5, PEN.getY(), PEN.getZ() + 0.5);
+		});
+		context.waitTicks(300);
+		server.runOnServer(s -> require(this.inPen(this.librarian(s)), "a gate far from its shop let the librarian out: " + this.librarian(s).position()));
+
+		FairTradeConfig.Shops shops = ConfigManager.get().shops;
+		shops.villagersOpenGates = GatePolicy.ALWAYS;
+		try {
+			this.waitBehind(context, server, 900, "with every gate open to it the librarian did not walk out of the pen to its counter");
+		} finally {
+			shops.villagersOpenGates = GatePolicy.OWN_SHOP;
+		}
+
+		System.out.println("[fairtrade] counter: a pen far from the shop keeps the villager in, unless every gate is allowed");
+	}
+
+	private boolean inPen(Villager villager) {
+		return Math.abs(villager.getX() - (PEN.getX() + 0.5)) < 2.0 && Math.abs(villager.getZ() - (PEN.getZ() + 0.5)) < 2.0;
+	}
+
+	private void waitBehind(ClientGameTestContext context, TestServerContext server, int maxTicks, String failure) {
+		this.waitFor(context, server, maxTicks, s -> Counter.isAt(this.librarian(s), BEHIND), failure);
+	}
+
+	private void waitFor(ClientGameTestContext context, TestServerContext server, int maxTicks, Predicate<MinecraftServer> condition, String failure) {
+		for (int waited = 0; waited <= maxTicks; waited += 10) {
+			if (server.computeOnServer(condition::test)) {
+				return;
+			}
+
+			context.waitTicks(10);
+		}
+
+		throw new AssertionError(failure + " (at " + server.computeOnServer(s -> this.librarian(s).position()) + ")");
+	}
+
 	/** A hanging sign above the shop's entrance, a few blocks from the lectern, counts as the shop's sign. */
 	private void hangingSigns(TestServerContext server) {
 		server.runOnServer(s -> {
@@ -140,13 +238,13 @@ public class CounterTest implements FabricClientGameTest {
 		System.out.println("[fairtrade] counter: hanging signs count");
 	}
 
-	/** A fence gate or an iron door is no door for a villager; a wooden or copper one is. */
+	/** An iron door is no door for a villager; a wooden or copper one is, and so is a fence gate (they open those). */
 	private void doorsVillagersOpen(TestServerContext server) {
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
 			BlockPos at = COUNTER.offset(3, 0, 2);
 			level.setBlockAndUpdate(at, Blocks.OAK_FENCE_GATE.defaultBlockState());
-			require(!passed(level, "fairtrade.label.door"), "a fence gate counts as the door");
+			require(passed(level, "fairtrade.label.door"), "a fence gate does not count as the door");
 			door(level, at, Blocks.IRON_DOOR.defaultBlockState());
 			require(!passed(level, "fairtrade.label.door"), "an iron door counts as the door");
 			door(level, at, BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("copper_door")).defaultBlockState());
@@ -174,7 +272,7 @@ public class CounterTest implements FabricClientGameTest {
 			.passed();
 	}
 
-	private Villager librarian(net.minecraft.server.MinecraftServer server) {
+	private Villager librarian(MinecraftServer server) {
 		return Arena.villager(server, this.librarianId);
 	}
 }

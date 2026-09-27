@@ -39,7 +39,7 @@ Three tiers:
 1. **Stall**: a workstation with the village bell nearby.
 2. **Shop**: a stall done up with a roof, light, a sign (hanging signs too), a chest and the trade's own things (bookshelves and candles
    for a librarian, an anvil and a grindstone for a smith, hay for a farmer...).
-3. **Store**: a real building (walls, a floor, windows, a door villagers can open, a counter, many kinds of blocks) with the
+3. **Store**: a real building (walls, a floor, windows, a door or gate villagers can open, a counter, many kinds of blocks) with the
    profession's signature items, which a store can't do without: a library of 12 bookshelves, packed or blue ice for a butcher, a
    forge with lava and an anvil for a smith, a field for a farmer, water for a fisherman, and so on.
 
@@ -48,7 +48,9 @@ and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lis
 what is a must. Rules for every profession live in a datapack and reload with `/reload`.
 
 With a wall behind the workstation, the villager **stands behind its counter** to work, customers in front of
-it, instead of roaming around the workstation and climbing onto it (`stay_at_shop.behind_counter`).
+it, instead of roaming around the workstation and climbing onto it (`stay_at_shop.behind_counter`). Villagers open
+the fence gates of their own shop, such as a gate in the counter; pens and farms fenced with gates farther away
+still keep them in (`shops.villagers_open_gates`: always, own shop, never; `shops.gate_radius`).
 
 - **Merchant's Ledger** (book + emerald): right-click a villager or workstation for a report of what the shop has
   and what it is missing, with particles marking the shop area. **Shift+right-click a workstation, then a
@@ -132,8 +134,8 @@ and Strict price presets and a Reset all button. Highlights:
 - `laws.auto_release_days`: an owner away this long loses the bell to their council (0 = never).
 - `leisure.*`: villagers getting bored without going out, how far counts as going out, the prices, restocks and rest
   of a gloomy villager. `leisure.enabled: false` turns it off.
-- `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, and whether the bell's owner
-  manages other players' shops.
+- `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, which fence gates villagers
+  open, and whether the bell's owner manages other players' shops.
 - `register_content: false`: no blocks or items, so players **without** the mod can join; prices, messages and
   `/fairtrade inspect` still work.
 

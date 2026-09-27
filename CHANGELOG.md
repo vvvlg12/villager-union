@@ -38,7 +38,10 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
 - Villagers stand behind the counter: with a wall behind the workstation, a working villager walks round to the
   free cell beside it with the wall at its back and stays there, instead of roaming around the workstation and
   climbing onto it (`stay_at_shop.behind_counter`).
-- The store's door is one villagers can open (wooden or copper): fence gates and iron doors don't count. Signs are
+- Villagers open fence gates: by default only those of their own shop (12 blocks around the workstation), so the gate
+  in a counter lets them in and out while pens and farms keep them in; or every gate, or none as in vanilla
+  (`shops.villagers_open_gates`, `shops.gate_radius`). The store's door is a wooden or copper door or a fence gate;
+  iron doors don't count. Signs are
   looked for 5 blocks around, so a hanging sign over the entrance counts.
 - Shops side by side don't share decoration: a bookshelf, a chest or a sign counts for the nearest shop only
   (halfway between, for both). Walls, windows and a door may serve two shops; a neighbour's workstation is no wall.

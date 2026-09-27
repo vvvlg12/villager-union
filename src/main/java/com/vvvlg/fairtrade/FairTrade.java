@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade;
 
 import com.vvvlg.fairtrade.ai.Counter;
+import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -61,6 +62,7 @@ public class FairTrade implements ModInitializer {
 		Laws.init();
 		Leisure.init();
 		Counter.init();
+		Gates.init();
 		LawActions.register();
 		JobSites.register();
 		LedgerBinding.register();
