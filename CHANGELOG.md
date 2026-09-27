@@ -31,6 +31,7 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
   sections come first.
 - `/fairtrade inspect` and the ledger show the villager's schedule and fatigue; the market board shows sick leave.
 - Mod icon.
+- New ledger texture: a blue merchant's book with gold corners and an emerald, drawn to sit with the vanilla books.
 
 ### Fixed
 - Villagers got tired without any laws when players slept through the night or the clock was stopped; fatigue now

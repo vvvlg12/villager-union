@@ -14,7 +14,8 @@ Project settings to fill in on Modrinth:
 - Gallery: the pictures in docs/screenshots
 
 Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 2026) apply to this project:
-- The code and the placeholder textures and icon were written with an AI assistant (Claude). The
+- The code, the icon and the placeholder textures were made with an AI assistant (Claude); the ledger
+  texture is the assistant's draft, finished by vvvlg in Aseprite (vvvlg redrew the emerald). The
   "Contains AI-generated content" disclosure must be set.
 - Icons and gallery images may not be created by or derived from generative AI: the icon.png made by the
   assistant cannot be the project icon there; draw your own.
@@ -80,7 +81,8 @@ laws never get tired. A Work Schedule sets the hours of one villager.
 ## How it was made
 
 The code was written with an AI assistant (Claude) following my design: I came up with the features, made the
-decisions and tested everything in game with friends. Textures and icon: see the project gallery.
+decisions and tested everything in game with friends. The ledger texture started as the assistant's draft and I
+finished it in Aseprite; the other textures and the icon: see the project gallery.
 
 ## Differences from similar mods
 
