@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 
 import java.util.Optional;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.behavior.OneShot;
@@ -18,7 +19,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 
 /**
- * Part of the WORK activity: a villager with a valid shop that wandered beyond the at-shop radius walks back
+ * Part of the WORK activity: a villager whose shop has a place behind the counter (see {@link Counter}) walks
+ * there and stays; one with a valid shop without such a place that wandered beyond the at-shop radius walks back
  * to its workstation. It only steps in while no other behavior has a walk target, so vanilla work (restocking
  * at the workstation, farmers harvesting) keeps priority, and unlike vanilla's SetWalkTargetFromBlockMemory it
  * never gives up the job site when the way back is blocked.
@@ -46,6 +48,17 @@ public final class StayAtShop {
 				FairTradeConfig config = ConfigManager.get();
 				if (!config.enabled || !config.features.stayAtShop) {
 					return false;
+				}
+
+				// A shop with a place behind the counter: the villager stands there, not just somewhere near.
+				Optional<BlockPos> spot = Counter.spotOf(villager, level, timestamp);
+				if (spot.isPresent()) {
+					if (Counter.isAt(villager, spot.get())) {
+						return false;
+					}
+
+					walkTarget.set(new WalkTarget(spot.get(), speedModifier, 0));
+					return true;
 				}
 
 				GlobalPos site = i.get(jobSite);

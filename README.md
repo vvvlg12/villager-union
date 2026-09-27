@@ -37,15 +37,18 @@ closes, and is never saved into the villager's offers. A colored line over the t
 Three tiers:
 
 1. **Stall**: a workstation with the village bell nearby.
-2. **Shop**: a stall done up with a roof, light, a sign, a chest and the trade's own things (bookshelves and candles
+2. **Shop**: a stall done up with a roof, light, a sign (hanging signs too), a chest and the trade's own things (bookshelves and candles
    for a librarian, an anvil and a grindstone for a smith, hay for a farmer...).
-3. **Store**: a real building (walls, a floor, windows, a door, a counter, many kinds of blocks) with the
+3. **Store**: a real building (walls, a floor, windows, a door villagers can open, a counter, many kinds of blocks) with the
    profession's signature items, which a store can't do without: a library of 12 bookshelves, packed or blue ice for a butcher, a
    forge with lava and an anvil for a smith, a field for a farmer, water for a fisherman, and so on.
 
 Ordinary village houses stay stalls: the building counts for a store only. Shops and stores give a small discount
 and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lists what is there, what is missing and
 what is a must. Rules for every profession live in a datapack and reload with `/reload`.
+
+With a wall behind the workstation, the villager **stands behind its counter** to work, customers in front of
+it, instead of roaming around the workstation and climbing onto it (`stay_at_shop.behind_counter`).
 
 - **Merchant's Ledger** (book + emerald): right-click a villager or workstation for a report of what the shop has
   and what it is missing, with particles marking the shop area. **Shift+right-click a workstation, then a
@@ -83,7 +86,8 @@ Overworked villagers get **tired** (higher prices), then **exhausted** (they mix
 Death from exhaustion exists, but only if you turn it on.
 
 ### Leisure
-Villagers need to get out in their free time: to the village bell, or 16 blocks away from their shop and bed. One
+Villagers need to get out in their free time: to the village bell, or 16 blocks away from their shop and bed (a bell
+put up inside a trading hall doesn't count: the villager has to leave its workstation and bed behind). One
 that doesn't is **bored** after a day (+10%, no short-day discount) and **gloomy** from the third (+25%, restocks
 once a day, and under a law rests worse). One walk puts it right. A bed in the shop and a villager that never leaves
 it is exactly what this is about. It works with and without laws; babies, nitwits and hired villagers never get

@@ -1,0 +1,180 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.ai.Counter;
+import com.vvvlg.fairtrade.shop.ShopEvaluation;
+import com.vvvlg.fairtrade.shop.ShopEvaluator;
+import com.vvvlg.fairtrade.shop.rule.BlockCountCondition;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+
+/**
+ * The place behind the counter: found where a wall stands behind the workstation, not at an open stall or a
+ * workstation against a wall; a working villager walks there and stays instead of roaming around (and on top
+ * of) its workstation. Also the shop rules around the counter: hanging signs count a few blocks away, and only
+ * doors villagers can open count as the door.
+ */
+public class CounterTest implements FabricClientGameTest {
+	private static final BlockPos CENTER = new BlockPos(0, 200, 0);
+	/** Lectern with a wall two blocks behind it: the place is between them. */
+	private static final BlockPos COUNTER = CENTER;
+	private static final BlockPos BEHIND = COUNTER.north();
+	/** Lectern out in the open. */
+	private static final BlockPos STALL = CENTER.offset(-14, 0, 12);
+	/** Lectern right against a wall. */
+	private static final BlockPos AGAINST_WALL = CENTER.offset(14, 0, 12);
+
+	private UUID librarianId;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			TestServerContext server = singleplayer.getServer();
+			TradingScenariosTest.prepareWorld(server);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Arena.build(level, CENTER, 20, false);
+				for (int x = -3; x <= 3; x++) {
+					for (int y = 0; y <= 2; y++) {
+						level.setBlockAndUpdate(COUNTER.offset(x, y, -2), Blocks.STONE_BRICKS.defaultBlockState());
+						level.setBlockAndUpdate(AGAINST_WALL.offset(x, y, -1), Blocks.STONE_BRICKS.defaultBlockState());
+					}
+				}
+
+				for (BlockPos lectern : new BlockPos[] {COUNTER, STALL, AGAINST_WALL}) {
+					level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
+				}
+
+				level.setBlockAndUpdate(COUNTER.west(), Blocks.OAK_SLAB.defaultBlockState());
+				level.setBlockAndUpdate(COUNTER.east(), Blocks.OAK_SLAB.defaultBlockState());
+			});
+			server.runCommand("tp @a 0.5 200 6.5");
+			context.waitTicks(20);
+
+			this.findsThePlace(server);
+			this.standsBehind(context, server);
+			this.hangingSigns(server);
+			this.doorsVillagersOpen(server);
+		}
+	}
+
+	private void findsThePlace(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Optional<BlockPos> behind = Counter.find(level, COUNTER);
+			require(behind.equals(Optional.of(BEHIND)), "the place behind the counter is " + behind + ", expected " + BEHIND);
+			require(Counter.find(level, STALL).isEmpty(), "an open stall has a place behind the counter");
+			require(Counter.find(level, AGAINST_WALL).isEmpty(), "a lectern against a wall has a place behind it");
+		});
+		System.out.println("[fairtrade] counter: the place is behind the lectern, none at an open stall or against a wall");
+	}
+
+	/** At work, the librarian walks round to the place behind its lectern and stays there. */
+	private void standsBehind(ClientGameTestContext context, TestServerContext server) {
+		this.librarianId = server.computeOnServer(s -> Arena.spawnVillager(s.overworld(), 0.5, 200, 4.5, VillagerProfession.LIBRARIAN, COUNTER, PoiTypes.LIBRARIAN, false)
+			.getUUID());
+		int waited = 0;
+		while (!server.computeOnServer(s -> Counter.isAt(this.librarian(s), BEHIND))) {
+			require(waited < 400, "the librarian did not get behind its counter: at " + server.computeOnServer(s -> this.librarian(s).position()));
+			context.waitTicks(10);
+			waited += 10;
+		}
+
+		int at = 0;
+		int samples = 0;
+		for (int i = 0; i < 30; i++) {
+			context.waitTicks(10);
+			samples++;
+			boolean[] state = server.computeOnServer(s -> {
+				Villager librarian = this.librarian(s);
+				return new boolean[] {librarian.getBrain().isActive(Activity.WORK), Counter.isAt(librarian, BEHIND), librarian.getY() > COUNTER.getY() + 0.5};
+			});
+			require(state[0], "the librarian stopped working");
+			require(!state[2], "the librarian climbed onto its counter");
+			if (state[1]) {
+				at++;
+			}
+		}
+
+		context.getInput().lookAt(COUNTER);
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_behind_counter");
+		require(at >= samples * 8 / 10, "the librarian stood behind its counter only " + at + " of " + samples + " times");
+		System.out.println("[fairtrade] counter: the librarian got there after " + waited + " ticks and stood there " + at + " of " + samples + " times");
+	}
+
+	/** A hanging sign above the shop's entrance, a few blocks from the lectern, counts as the shop's sign. */
+	private void hangingSigns(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			require(!passed(level, "fairtrade.label.signage"), "a sign counted with no sign around");
+			BlockPos sign = COUNTER.offset(4, 3, 2);
+			level.setBlockAndUpdate(sign.above(), Blocks.OAK_PLANKS.defaultBlockState());
+			level.setBlockAndUpdate(sign, Blocks.OAK_HANGING_SIGN.defaultBlockState());
+			require(passed(level, "fairtrade.label.signage"), "a hanging sign 4 blocks away and 3 up does not count");
+			level.removeBlock(sign, false);
+		});
+		System.out.println("[fairtrade] counter: hanging signs count");
+	}
+
+	/** A fence gate or an iron door is no door for a villager; a wooden or copper one is. */
+	private void doorsVillagersOpen(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockPos at = COUNTER.offset(3, 0, 2);
+			level.setBlockAndUpdate(at, Blocks.OAK_FENCE_GATE.defaultBlockState());
+			require(!passed(level, "fairtrade.label.door"), "a fence gate counts as the door");
+			door(level, at, Blocks.IRON_DOOR.defaultBlockState());
+			require(!passed(level, "fairtrade.label.door"), "an iron door counts as the door");
+			door(level, at, BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("copper_door")).defaultBlockState());
+			require(passed(level, "fairtrade.label.door"), "a copper door does not count as the door");
+			door(level, at, Blocks.OAK_DOOR.defaultBlockState());
+			require(passed(level, "fairtrade.label.door"), "a wooden door does not count as the door");
+		});
+		System.out.println("[fairtrade] counter: only doors villagers open count");
+	}
+
+	private static void door(ServerLevel level, BlockPos at, BlockState door) {
+		BlockState lower = door.setValue(DoorBlock.FACING, Direction.EAST);
+		level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+		level.setBlockAndUpdate(at, lower);
+		level.setBlockAndUpdate(at.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+	}
+
+	private static boolean passed(ServerLevel level, String label) {
+		Holder<VillagerProfession> librarian = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.LIBRARIAN);
+		ShopEvaluation shop = ShopEvaluator.evaluate(level, COUNTER, librarian);
+		return shop.scored().stream()
+			.filter(report -> report.condition() instanceof BlockCountCondition count && count.label().equals(Optional.of(label)))
+			.findFirst()
+			.orElseThrow(() -> new AssertionError("no condition " + label))
+			.passed();
+	}
+
+	private Villager librarian(net.minecraft.server.MinecraftServer server) {
+		return Arena.villager(server, this.librarianId);
+	}
+}

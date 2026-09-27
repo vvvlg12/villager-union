@@ -176,34 +176,44 @@ public final class Leisure {
 
 	/**
 	 * Whether the villager is out right now: in its free time (idle or meeting), at the village bell, or far from
-	 * both its workstation and its bed. Without a bell only the second counts.
+	 * both its workstation and its bed. Without a bell only the second counts. The bell counts only a little way
+	 * from the workstation and the bed, so a bell put up in a trading hall is no outing.
 	 */
 	public static boolean isOut(Villager villager, ServerLevel level, Activity scheduled, FairTradeConfig.Leisure config) {
 		if (scheduled != Activity.IDLE && scheduled != Activity.MEET) {
 			return false;
 		}
 
-		Vec3 position = villager.position();
+		double away = awayFromAnchors(villager, level);
 		BlockPos bell = Laws.bellOf(villager, level);
-		if (bell != null && position.closerThan(Vec3.atCenterOf(bell), config.bellRadius)) {
+		if (bell != null && villager.position().closerThan(Vec3.atCenterOf(bell), config.bellRadius)
+			&& (Double.isNaN(away) || away >= config.bellAwayDistance)) {
 			return true;
 		}
 
-		boolean anchored = false;
+		// With neither a workstation nor a bed there is nothing to be away from.
+		return !Double.isNaN(away) && away >= config.outingDistance;
+	}
+
+	/**
+	 * Distance to the nearer of the villager's workstation and bed; infinite when both are in another dimension,
+	 * NaN when it has neither.
+	 */
+	private static double awayFromAnchors(Villager villager, ServerLevel level) {
+		double nearest = Double.NaN;
 		for (MemoryModuleType<GlobalPos> memory : ANCHORS) {
 			Optional<GlobalPos> anchor = villager.getBrain().getMemory(memory);
 			if (anchor.isEmpty()) {
 				continue;
 			}
 
-			anchored = true;
-			if (anchor.get().dimension().equals(level.dimension()) && position.closerThan(Vec3.atCenterOf(anchor.get().pos()), config.outingDistance)) {
-				return false;
-			}
+			double distance = anchor.get().dimension().equals(level.dimension())
+				? Math.sqrt(villager.position().distanceToSqr(Vec3.atCenterOf(anchor.get().pos())))
+				: Double.POSITIVE_INFINITY;
+			nearest = Double.isNaN(nearest) ? distance : Math.min(nearest, distance);
 		}
 
-		// With neither a workstation nor a bed there is nothing to be away from.
-		return anchored;
+		return nearest;
 	}
 
 	/** A gloomy villager scowls now and then. */

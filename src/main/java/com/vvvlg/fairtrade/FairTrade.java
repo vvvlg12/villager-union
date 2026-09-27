@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade;
 
+import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -59,6 +60,7 @@ public class FairTrade implements ModInitializer {
 		// Laws live in saved data too, and bells work without content.
 		Laws.init();
 		Leisure.init();
+		Counter.init();
 		LawActions.register();
 		JobSites.register();
 		LedgerBinding.register();

@@ -14,6 +14,7 @@
 			"com.vvvlg.fairtrade.gametest.DemoTest",
 			"com.vvvlg.fairtrade.gametest.LawsTest",
 			"com.vvvlg.fairtrade.gametest.LeisureTest",
+			"com.vvvlg.fairtrade.gametest.CounterTest",
 			"com.vvvlg.fairtrade.gametest.JobSitesTest",
 			"com.vvvlg.fairtrade.gametest.PersistenceTest",
 			"com.vvvlg.fairtrade.gametest.DedicatedServerTest",

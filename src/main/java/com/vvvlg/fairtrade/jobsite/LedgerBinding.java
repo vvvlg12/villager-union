@@ -28,13 +28,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.PoiTypeTags;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import org.jspecify.annotations.Nullable;
@@ -48,8 +48,6 @@ import org.jspecify.annotations.Nullable;
 public final class LedgerBinding {
 	/** A selected workstation waits this long for the villager: one minute. */
 	private static final int SELECTION_TICKS = 20 * 60;
-	/** Vanilla keeps looking for its job site this far away (AcquirePoi scan range). */
-	private static final double OCCUPANT_SEARCH = 48.0;
 
 	private static final Map<UUID, Selection> SELECTIONS = new HashMap<>();
 
@@ -123,16 +121,20 @@ public final class LedgerBinding {
 		}
 
 		leaveJob(villager);
-		Holder<VillagerProfession> profession = Workstations.professionFor(type).orElseThrow();
-		if (!villager.getVillagerData().profession().value().heldJobSite().test(type)) {
-			villager.setVillagerData(villager.getVillagerData().withProfession(profession));
-			villager.refreshBrain(level);
-		}
-
+		// Nobody around holds it any more: a ticket still out belongs to a villager that is gone (removed without
+		// dying) and would keep the workstation taken for good.
+		poiManager.release(pos);
+		// Claimed first, so a villager that can't have it keeps its profession.
 		if (poiManager.take(t -> true, (t, p) -> p.equals(pos), pos, 1).isEmpty()) {
 			FairTrade.LOGGER.warn("Could not claim the workstation at {} for {}", pos, villager);
 			refuse(player, ServerText.tr("fairtrade.bind.gone"));
 			return;
+		}
+
+		Holder<VillagerProfession> profession = Workstations.professionFor(type).orElseThrow();
+		if (!villager.getVillagerData().profession().value().heldJobSite().test(type)) {
+			villager.setVillagerData(villager.getVillagerData().withProfession(profession));
+			villager.refreshBrain(level);
 		}
 
 		villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, site);
@@ -205,9 +207,12 @@ public final class LedgerBinding {
 		return villager.getVillagerXp() > 0 || villager.getVillagerData().level() > 1;
 	}
 
-	/** Villagers that work at this workstation or are on their way to take it. */
-	private static List<Villager> occupants(ServerLevel level, GlobalPos site) {
-		return level.getEntitiesOfClass(Villager.class, new AABB(site.pos()).inflate(OCCUPANT_SEARCH), villager ->
+	/**
+	 * Villagers that work at this workstation or are on their way to take it, however far they wandered: every
+	 * loaded villager is asked, it happens once per use of the ledger.
+	 */
+	private static List<? extends Villager> occupants(ServerLevel level, GlobalPos site) {
+		return level.getEntities(EntityTypes.VILLAGER, villager ->
 			villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).map(site::equals).orElse(false)
 				|| villager.getBrain().getMemory(MemoryModuleType.POTENTIAL_JOB_SITE).map(site::equals).orElse(false));
 	}

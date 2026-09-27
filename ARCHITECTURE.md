@@ -726,7 +726,7 @@ BFS от клетки жителя по 4 горизонтальным сосе�
             "sick_leave_hours": 24.0, "cleric_speedup": 2.0, "cleric_radius": 64,
             "death_enabled": false, "death_chance": 0.25, "protect_owned_bells": true,
             "explosion_proof_owned_bells": true, "schedule_without_owner": "FIRST_SETTER", "auto_release_days": 0 },
-  "leisure": { "enabled": true, "bell_radius": 10, "outing_distance": 16, "gloomy_after_days": 3, "bored_price": 1.1,
+  "leisure": { "enabled": true, "bell_radius": 10, "bell_away_distance": 8, "outing_distance": 16, "gloomy_after_days": 3, "bored_price": 1.1,
                "gloomy_price": 1.25, "gloomy_restocks_per_day": 1, "gloomy_recovery": 0.5 },
   "effects": { "fatigue_sounds": true, "fatigue_particles": true, "boredom_particles": true, "sign_click": true }
 }
@@ -1003,7 +1003,8 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 - Против «кровать прямо в лавке, житель никуда не ходит». Работает с законами и без (`leisure.enabled`).
 - `leisure/Leisure` раз в секунду (из `VillagerMixin#customServerAiStep`, рядом с усталостью): прогулка — это
   свободное время по расписанию (`IDLE` или `MEET`, законы учтены через `Laws.scheduledActivity`) и житель либо
-  ближе `bell_radius` к колоколу своей деревни (`MEETING_POINT`), либо дальше `outing_distance` и от `JOB_SITE`, и
+  ближе `bell_radius` к колоколу своей деревни (`MEETING_POINT`) и при этом не ближе `bell_away_distance` (8) к своему
+  станку и кровати (колокол в торговом зале — не прогулка), либо дальше `outing_distance` и от `JOB_SITE`, и
   от `HOME`. Без колокола — только второе; без станка и кровати — прогулкой не считается ничего.
 - Состояние — вложение `fairtrade:leisure` (`LeisureState`: дней без прогулки, текущий игровой день, тики бодрствования
   в нём, гулял ли). День (`LeisureMath.day`, с рассвета) закрывается при смене дня: без прогулки и с ≥3 ч бодрствования
@@ -1022,6 +1023,18 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 - Тесты: `LeisureTest` (счёт дней и выгрузка, цена и отображение, пополнение через рефлексию на
   `numberOfRestocksToday`/`lastRestockGameTime`, прогулка только в свободное время, выключатель, малыш и нанятый).
   JUnit: `LeisureMathTest`, `FatigueMathTest.gloomyVillagersRecoverSlower`.
+
+### За стойкой; двери и таблички
+
+- `ai/Counter`: место за стойкой — соседняя со станком свободная клетка (на его уровне или на один ниже), за
+  которой стена ближе 6 клеток; клетка, за которой пусто, — сторона покупателя, её не берём. Из нескольких —
+  с ближайшей стеной, при равенстве — где перед станком больше места. Кэш на жителе (`fairtrade:counter_spot`, не
+  сохраняется, 5 с). Пока место есть, `VillagerGoalPackagesMixin` глушит ванильные `StrollAroundPoi`/`StrollToPoi`
+  рабочего пакета (обёртки `Counter.unlessBehind`), а `StayAtShop` ведёт жителя на место и держит его там. Не дошёл
+  (`CANT_REACH_WALK_TARGET_SINCE`) — 10 с гуляет как в ванилле. Фермеры (`ignored_professions`) не участвуют.
+  Переключатель `stay_at_shop.behind_counter`. Тест: `CounterTest`.
+- Дверь магазина — `#minecraft:mob_interactable_doors` (деревянные и медные: их жители открывают сами); калитки,
+  люки и железные двери не считаются. Табличка/знамя ищутся в радиусе 5 и по высоте ±4 (навесная над входом).
 
 ### Известные ограничения
 

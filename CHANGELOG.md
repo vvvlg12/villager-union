@@ -35,6 +35,11 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
   and the profession's signature items, which it can't do without). New rule conditions `floor`, `variety`,
   `enclosure`; `required_for` makes a condition a must for a tier, `from_tier` counts its points for that tier only.
   Village houses stay stalls. The `/fairtrade demo` library is a store now.
+- Villagers stand behind the counter: with a wall behind the workstation, a working villager walks round to the
+  free cell beside it with the wall at its back and stays there, instead of roaming around the workstation and
+  climbing onto it (`stay_at_shop.behind_counter`).
+- The store's door is one villagers can open (wooden or copper): fence gates and iron doors don't count. Signs are
+  looked for 5 blocks around, so a hanging sign over the entrance counts.
 - Shops side by side don't share decoration: a bookshelf, a chest or a sign counts for the nearest shop only
   (halfway between, for both). Walls, windows and a door may serve two shops; a neighbour's workstation is no wall.
 - Sending villagers with the ledger: Shift+right-click a workstation, then a villager. A jobless villager takes the

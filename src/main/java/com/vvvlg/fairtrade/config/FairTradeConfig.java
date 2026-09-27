@@ -92,6 +92,8 @@ public final class FairTradeConfig {
 	}
 
 	public static final class StayAtShop {
+		/** In a shop with a wall behind the workstation, the villager stands behind its counter to work. */
+		public boolean behindCounter = true;
 		/** Professions whose work takes them away from the workstation, e.g. farmers tending their fields. */
 		public List<String> ignoredProfessions = new ArrayList<>(List.of("minecraft:farmer"));
 	}
@@ -160,6 +162,8 @@ public final class FairTradeConfig {
 		public boolean enabled = true;
 		/** Going out: within this many blocks of the village bell... */
 		public int bellRadius = 10;
+		/** The bell counts only this far from the workstation and the bed: a bell in a trading hall is no outing. */
+		public int bellAwayDistance = 8;
 		/** ...or at least this many blocks from both its workstation and its bed, in its free time. */
 		public int outingDistance = 16;
 		/** Days without going out from which a bored villager is gloomy. */
@@ -347,6 +351,7 @@ public final class FairTradeConfig {
 
 		Leisure r = this.leisure;
 		r.bellRadius = Math.clamp(r.bellRadius, 2, 64);
+		r.bellAwayDistance = Math.clamp(r.bellAwayDistance, 0, 64);
 		r.outingDistance = Math.clamp(r.outingDistance, 4, 128);
 		r.gloomyAfterDays = Math.clamp(r.gloomyAfterDays, 2, 30);
 		r.boredPrice = clamp(r.boredPrice, 0.01, 64.0);

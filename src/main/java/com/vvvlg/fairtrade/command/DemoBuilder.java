@@ -40,12 +40,14 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -134,7 +136,10 @@ public final class DemoBuilder {
 			}
 		}
 
-		place(level, origin, LIBRARY.offset(3, 0, 1), Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+		// A door the villagers can open themselves.
+		BlockState door = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+		place(level, origin, LIBRARY.offset(3, 0, 1), door);
+		place(level, origin, LIBRARY.offset(3, 1, 1), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 		place(level, origin, LIBRARY.offset(-1, 0, 2), Blocks.SPRUCE_SLAB.defaultBlockState());
 		place(level, origin, LIBRARY.offset(1, 0, 2), Blocks.SPRUCE_SLAB.defaultBlockState());
 		place(level, origin, LIBRARY.offset(-2, 0, -2), Blocks.POTTED_FERN.defaultBlockState());

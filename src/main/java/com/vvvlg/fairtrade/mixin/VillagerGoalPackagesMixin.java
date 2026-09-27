@@ -2,7 +2,10 @@ package com.vvvlg.fairtrade.mixin;
 
 import com.google.common.collect.ImmutableList;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.datafixers.util.Pair;
+import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.StayAtShop;
 import com.vvvlg.fairtrade.contract.FollowEmployer;
 import com.vvvlg.fairtrade.jobsite.JobSites;
@@ -11,9 +14,13 @@ import com.vvvlg.fairtrade.laws.NoJobWhileCollapsed;
 import java.util.function.BiPredicate;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.ai.behavior.OneShot;
 import net.minecraft.world.entity.ai.behavior.VillagerGoalPackages;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -48,6 +55,34 @@ public abstract class VillagerGoalPackagesMixin {
 	)
 	private static BiPredicate<ServerLevel, BlockPos> fairtrade$markJobSiteSearch(BiPredicate<ServerLevel, BlockPos> validPoi) {
 		return new JobSites.Filter(validPoi);
+	}
+
+	// Vanilla's work strolls around the workstation put a villager anywhere near it, on top of it too. A villager
+	// with a place behind its counter skips them and StayAtShop keeps it there (see Counter).
+	@WrapOperation(
+		method = "getWorkPackage",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/ai/behavior/StrollAroundPoi;create(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FI)Lnet/minecraft/world/entity/ai/behavior/OneShot;"
+		)
+	)
+	private static OneShot<PathfinderMob> fairtrade$strollAroundUnlessBehindCounter(
+		MemoryModuleType<GlobalPos> memory, float speedModifier, int maxDistance, Operation<OneShot<PathfinderMob>> original
+	) {
+		return Counter.unlessBehind(original.call(memory, speedModifier, maxDistance));
+	}
+
+	@WrapOperation(
+		method = "getWorkPackage",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/ai/behavior/StrollToPoi;create(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FII)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;"
+		)
+	)
+	private static BehaviorControl<PathfinderMob> fairtrade$strollToUnlessBehindCounter(
+		MemoryModuleType<GlobalPos> memory, float speedModifier, int closeEnough, int maxDistance, Operation<BehaviorControl<PathfinderMob>> original
+	) {
+		return Counter.unlessBehind(original.call(memory, speedModifier, closeEnough, maxDistance));
 	}
 
 	// Same priority as vanilla's own "walk back to the job site" (SetWalkTargetFromBlockMemory, priority 2).

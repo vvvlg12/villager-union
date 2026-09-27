@@ -1,8 +1,12 @@
 package com.vvvlg.fairtrade.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 /**
  * The building a store (tier 3) needs, around a workstation, for tests: plank floor and roof, stone brick walls on
@@ -34,7 +38,9 @@ final class Stores {
 
 		level.setBlockAndUpdate(anchor.offset(3, 1, 0), Blocks.GLASS_PANE.defaultBlockState());
 		level.setBlockAndUpdate(anchor.offset(3, 1, 1), Blocks.GLASS_PANE.defaultBlockState());
-		level.setBlockAndUpdate(anchor.offset(3, 0, 2), Blocks.OAK_FENCE_GATE.defaultBlockState());
+		BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+		level.setBlockAndUpdate(anchor.offset(3, 0, 2), door);
+		level.setBlockAndUpdate(anchor.offset(3, 1, 2), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 		level.setBlockAndUpdate(anchor.offset(-2, 0, -1), Blocks.OAK_SLAB.defaultBlockState());
 		level.setBlockAndUpdate(anchor.offset(2, 0, -1), Blocks.OAK_SLAB.defaultBlockState());
 		level.setBlockAndUpdate(anchor.offset(1, 0, 3), Blocks.POTTED_POPPY.defaultBlockState());

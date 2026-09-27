@@ -239,6 +239,13 @@ public class LeisureTest implements FabricClientGameTest {
 			require(!Leisure.isOut(librarian, level, free, config), "next to its shop and bed counts as going out");
 			librarian.snapTo(-20.5, 200, 20.5);
 			require(Leisure.isOut(librarian, level, free, config), "far from shop and bed does not count as going out");
+			librarian.snapTo(1.5, 200, 1.5);
+			require(Leisure.isOut(librarian, level, free, config), "at the bell does not count as going out");
+			// A bell in the trading hall: the bed (or the workstation) right next to it.
+			GlobalPos home = librarian.getBrain().getMemory(MemoryModuleType.HOME).orElseThrow();
+			librarian.getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), BELL.offset(3, 0, 0)));
+			require(!Leisure.isOut(librarian, level, free, config), "a bell next to the bed counts as going out");
+			librarian.getBrain().setMemory(MemoryModuleType.HOME, home);
 			librarian.snapTo(24.5, 200, -0.5);
 		});
 
