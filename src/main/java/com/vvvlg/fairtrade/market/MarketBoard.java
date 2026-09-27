@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.Compass;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
@@ -155,7 +156,8 @@ public final class MarketBoard {
 				assessment.primary().ordinal(),
 				villager.blockPosition(),
 				new ItemStack(icon(profession)),
-				basePriceOffers(villager)
+				basePriceOffers(villager),
+				Laws.level(villager).ordinal()
 			));
 		}
 

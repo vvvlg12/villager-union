@@ -154,6 +154,11 @@ public final class Laws {
 			&& !villager.getVillagerData().profession().is(VillagerProfession.NITWIT);
 	}
 
+	/** Whether fatigue counts for this villager: laws apply to it and fatigue_enabled is on. */
+	public static boolean fatigueApplies(Villager villager) {
+		return appliesTo(villager) && ConfigManager.get().laws.fatigueEnabled;
+	}
+
 	/**
 	 * What the laws make the villager do right now, in place of vanilla's timeline; null to leave it to vanilla.
 	 * Called by the brain each time it looks at the schedule.
@@ -173,7 +178,7 @@ public final class Laws {
 			return null;
 		}
 
-		if (fatigue(villager).collapsed()) {
+		if (fatigueApplies(villager) && fatigue(villager).collapsed()) {
 			return Activity.REST;
 		}
 
@@ -201,7 +206,7 @@ public final class Laws {
 	}
 
 	public static FatigueMath.Level level(Villager villager) {
-		if (!appliesTo(villager)) {
+		if (!fatigueApplies(villager)) {
 			return FatigueMath.Level.RESTED;
 		}
 
@@ -245,7 +250,7 @@ public final class Laws {
 			restoreConfused(villager);
 		}
 
-		if (!appliesTo(villager)) {
+		if (!fatigueApplies(villager)) {
 			return;
 		}
 
@@ -385,6 +390,10 @@ public final class Laws {
 
 	/** Tells the players around the villager and the owner of its village's bell. */
 	private static void announce(Villager villager, ServerLevel level, Component message) {
+		if (!ConfigManager.get().messages.collapseNews) {
+			return;
+		}
+
 		Set<UUID> told = new HashSet<>();
 		for (ServerPlayer player : level.players()) {
 			if (player.distanceTo(villager) <= NEWS_RADIUS && told.add(player.getUUID())) {

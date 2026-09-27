@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.trader;
 
+import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -27,7 +28,8 @@ public final class TradeFeedback {
 			trader.makeSound(trader instanceof WanderingTrader ? SoundEvents.WANDERING_TRADER_NO : SoundEvents.VILLAGER_NO);
 		}
 
-		if (!assessment.atShop()) {
+		// A refusal is always explained; the other penalties only while trade feedback is on.
+		if (!assessment.atShop() && (assessment.refused() || ConfigManager.get().messages.tradeFeedback)) {
 			player.sendOverlayMessage(message(assessment, trader.getRandom()));
 		}
 	}

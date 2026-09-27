@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.client;
 
 import com.vvvlg.fairtrade.client.mixin.AbstractContainerScreenAccessor;
+import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
@@ -45,7 +46,7 @@ public final class TradeStatusBadge {
 	private static void draw(MerchantScreen screen, GuiGraphicsExtractor graphics) {
 		TraderStatusPayload status = current;
 		// The status belongs to one specific trading screen; an older one must not leak into the next trade.
-		if (status == null || status.containerId() != screen.getMenu().containerId) {
+		if (status == null || !ConfigManager.get().client.showStatusBadge || status.containerId() != screen.getMenu().containerId) {
 			return;
 		}
 

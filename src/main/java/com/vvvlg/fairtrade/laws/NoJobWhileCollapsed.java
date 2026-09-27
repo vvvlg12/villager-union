@@ -19,7 +19,7 @@ public final class NoJobWhileCollapsed {
 	public static OneShot<Villager> create() {
 		return BehaviorBuilder.create(i -> i.group(i.present(MemoryModuleType.POTENTIAL_JOB_SITE))
 			.apply(i, potentialJobSite -> (level, villager, timestamp) -> {
-				if (!Laws.appliesTo(villager) || !Laws.fatigue(villager).collapsed()) {
+				if (!Laws.fatigueApplies(villager) || !Laws.fatigue(villager).collapsed()) {
 					return false;
 				}
 

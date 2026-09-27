@@ -151,8 +151,9 @@ public final class TradeController {
 		}
 
 		// Wandering traders don't gain experience, so there is nothing to boost.
-		merchant.fairtrade$setSession(TradeSession.of(assessment, 1.0));
-		PriceApplier.apply(trader.getOffers(), assessment.multiplier());
+		double total = totalMultiplier(assessment.multiplier(), 1.0, config.pricing);
+		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0, total / assessment.multiplier(), FatigueMath.Level.RESTED, List.of()));
+		PriceApplier.apply(trader.getOffers(), total);
 		return false;
 	}
 
@@ -174,6 +175,14 @@ public final class TradeController {
 		}
 	}
 
+	/**
+	 * The final price multiplier: state and shop tier times the laws' change, kept within min_multiplier and
+	 * max_multiplier.
+	 */
+	public static double totalMultiplier(double stateMultiplier, double lawMultiplier, FairTradeConfig.Pricing pricing) {
+		return Math.clamp(stateMultiplier * lawMultiplier, pricing.minMultiplier, pricing.maxMultiplier);
+	}
+
 	/** Price change from the village laws: fatigue makes it dearer, a content villager a little cheaper. */
 	public static double lawMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
 		return switch (Laws.level(villager)) {
@@ -188,7 +197,8 @@ public final class TradeController {
 		double xpMultiplier = experienceMultiplier(assessment, config);
 		FatigueMath.Level fatigue = Laws.level(villager);
 		FairTradeConfig.Laws laws = config.laws;
-		double multiplier = lawMultiplier(villager, level, laws);
+		// The laws' part of the change, cut back if the total would leave the configured bounds.
+		double multiplier = totalMultiplier(assessment.multiplier(), lawMultiplier(villager, level, laws), config.pricing) / assessment.multiplier();
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
 		List<TradeSession.Confusion> confused = new ArrayList<>();
@@ -203,7 +213,7 @@ public final class TradeController {
 			}
 		}
 
-		if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
+		if ((fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) && config.messages.tradeFeedback) {
 			Component message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
 			player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.GOLD));
 		}

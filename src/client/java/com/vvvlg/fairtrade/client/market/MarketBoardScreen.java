@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.client.market;
 
 import com.vvvlg.fairtrade.core.Compass;
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.SearchQuery;
 import com.vvvlg.fairtrade.market.MarketListing;
 import com.vvvlg.fairtrade.network.LocateTraderPayload;
@@ -341,8 +342,18 @@ public class MarketBoardScreen extends Screen {
 		}
 
 		details.append(" · ").append(this.distance(listing.pos()));
-		if (!listing.open()) {
-			details.append(" · ").append(Component.translatable("fairtrade.state." + listing.traderState().key()));
+		FatigueMath.Level fatigue = listing.fatigueLevel();
+		if (fatigue == FatigueMath.Level.COLLAPSED) {
+			// Sick leave explains a closed shop better than the state it causes (off hours).
+			details.append(" · ").append(Component.translatable("fairtrade.fatigue.collapsed"));
+		} else {
+			if (!listing.open()) {
+				details.append(" · ").append(Component.translatable("fairtrade.state." + listing.traderState().key()));
+			}
+
+			if (fatigue != FatigueMath.Level.RESTED) {
+				details.append(" · ").append(Component.translatable("fairtrade.fatigue." + fatigue.key()));
+			}
 		}
 
 		return details;

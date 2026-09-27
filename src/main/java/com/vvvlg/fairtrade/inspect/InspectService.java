@@ -110,7 +110,7 @@ public final class InspectService {
 
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, true);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
-		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).facts(inspection, config);
+		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).laws(villager, level, config).facts(inspection, config);
 		if (inspection.shop() != null) {
 			report.shop(inspection.shop());
 		}

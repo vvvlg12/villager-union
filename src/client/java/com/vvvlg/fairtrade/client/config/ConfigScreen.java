@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client.config;
 
 import com.google.gson.FieldNamingPolicy;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.ConfigValues;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 
 import java.lang.reflect.Field;
@@ -9,6 +10,7 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +28,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -44,9 +47,13 @@ public class ConfigScreen extends Screen {
 	private static final int ROW_HEIGHT = 24;
 	private static final int ERROR = 0xFFFF5555;
 	private static final int TEXT = 0xFFE0E0E0;
+	/** Sections people change most come first, the technical ones last; anything not listed goes after these. */
+	private static final List<String> SECTION_ORDER = List.of("features", "messages", "client", "pricing", "experience", "laws", "effects",
+		"market_board", "contract", "stay_at_shop", "commands", "detection");
 
 	private final @Nullable Screen parent;
-	private final FairTradeConfig edited = ConfigManager.copy();
+	private FairTradeConfig edited = ConfigManager.copy();
+	private boolean confirmingReset;
 	/** Every option by its path, e.g. "laws.death_enabled", in screen order. */
 	private final Map<String, Option> options = new LinkedHashMap<>();
 	private @Nullable OptionList list;
@@ -59,13 +66,26 @@ public class ConfigScreen extends Screen {
 	@Override
 	protected void init() {
 		this.options.clear();
-		this.list = this.addRenderableWidget(new OptionList(this.minecraft, this.width, this.height - 64, 32));
+		this.confirmingReset = false;
+		this.list = this.addRenderableWidget(new OptionList(this.minecraft, this.width, this.height - 88, 32));
 		if (this.minecraft.getConnection() != null && !this.minecraft.isLocalServer()) {
 			this.list.add(new NoteEntry(Component.translatable("fairtrade.config.remote_server")));
 		}
 
 		this.list.add(new HeaderEntry(label("section.general", "General")));
 		this.addFields(this.edited, "");
+		// Price presets and a reset, on a row of their own above Done and Cancel.
+		int presetsY = this.height - 50;
+		int x = this.width / 2 - 154;
+		for (ConfigValues.Preset preset : ConfigValues.Preset.values()) {
+			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.config.preset." + preset.name().toLowerCase(Locale.ROOT)), button -> this.preset(preset))
+				.tooltip(Tooltip.create(Component.translatable("fairtrade.config.preset." + preset.name().toLowerCase(Locale.ROOT) + ".tooltip")))
+				.bounds(x, presetsY, 74, 20).build());
+			x += 78;
+		}
+
+		this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.config.reset"), this::reset)
+			.bounds(x, presetsY, 74, 20).build());
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.done())
 			.bounds(this.width / 2 - 154, this.height - 26, 150, 20).build());
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose())
@@ -86,12 +106,49 @@ public class ConfigScreen extends Screen {
 			}
 		}
 
+		if (path.isEmpty()) {
+			sections.sort(Comparator.comparingInt(field -> {
+				int index = SECTION_ORDER.indexOf(snake(field));
+				return index < 0 ? SECTION_ORDER.size() : index;
+			}));
+		}
+
 		for (Field field : sections) {
 			String key = path.isEmpty() ? snake(field) : path + "." + snake(field);
 			Object section = get(field, target);
 			if (section != null) {
 				Objects.requireNonNull(this.list).add(new HeaderEntry(label("section." + key, prettify(snake(field)))));
 				this.addFields(section, key);
+			}
+		}
+	}
+
+	/** Keeps what was typed so far, sets the preset's prices and shows the result; nothing is saved before Done. */
+	private void preset(ConfigValues.Preset preset) {
+		this.keepTyped();
+		ConfigValues.apply(this.edited, preset);
+		this.rebuildWidgets();
+	}
+
+	/** Every setting back to its default, after a second click; saved on Done. */
+	private void reset(@Nullable Button button) {
+		if (!this.confirmingReset) {
+			this.confirmingReset = true;
+			if (button != null) {
+				button.setMessage(Component.translatable("fairtrade.config.reset_confirm"));
+			}
+
+			return;
+		}
+
+		this.edited = new FairTradeConfig();
+		this.rebuildWidgets();
+	}
+
+	private void keepTyped() {
+		for (Option option : this.options.values()) {
+			if (option.valid()) {
+				option.write();
 			}
 		}
 	}
@@ -108,7 +165,15 @@ public class ConfigScreen extends Screen {
 			option.write();
 		}
 
-		ConfigManager.apply(this.edited);
+		FairTradeConfig result = this.edited;
+		// In a single player world the server thread reads the settings and the shop cache: change them there.
+		IntegratedServer server = this.minecraft.getSingleplayerServer();
+		if (server != null) {
+			server.execute(() -> ConfigManager.apply(result));
+		} else {
+			ConfigManager.apply(result);
+		}
+
 		this.onClose();
 	}
 
@@ -116,6 +181,16 @@ public class ConfigScreen extends Screen {
 	public @Nullable AbstractWidget widget(String key) {
 		Option option = this.options.get(key);
 		return option != null ? option.widget : null;
+	}
+
+	/** Presses a preset button, for tests. */
+	public void pressPreset(ConfigValues.Preset preset) {
+		this.preset(preset);
+	}
+
+	/** Presses Reset all, for tests (twice to confirm). */
+	public void pressReset() {
+		this.reset(null);
 	}
 
 	/** Presses Done, for tests. */
@@ -234,18 +309,19 @@ public class ConfigScreen extends Screen {
 			if (type == int.class || type == double.class || type == String.class || type == List.class) {
 				EditBox box = new EditBox(screen.font, 0, 0, WIDGET_WIDTH, 20, label);
 				box.setMaxLength(256);
-				box.setValue(text(value));
+				ConfigValues.Kind kind = type == double.class ? ConfigValues.kind(key) : ConfigValues.Kind.NUMBER;
+				box.setValue(type == double.class ? ConfigValues.format(kind, (Double) value) : text(value));
 				widget = box;
 				tooltip(widget, key);
 				Option option = new Option(field, target, label, widget) {
 					@Override
 					boolean valid() {
-						return parse(this.field, box.getValue()) != null;
+						return parse(this.field, kind, box.getValue()) != null;
 					}
 
 					@Override
 					void write() {
-						set(this.field, this.target, Objects.requireNonNull(parse(this.field, box.getValue())));
+						set(this.field, this.target, Objects.requireNonNull(parse(this.field, kind, box.getValue())));
 					}
 				};
 				box.setResponder(text -> box.setTextColor(option.valid() ? TEXT : ERROR));
@@ -255,10 +331,14 @@ public class ConfigScreen extends Screen {
 			return null;
 		}
 
+		/** The setting's own tooltip, or for percent fields a general one on how to type them. */
 		private static void tooltip(AbstractWidget widget, String key) {
 			String tooltipKey = "fairtrade.config." + key + ".tooltip";
+			ConfigValues.Kind kind = ConfigValues.kind(key);
 			if (Language.getInstance().has(tooltipKey)) {
 				widget.setTooltip(Tooltip.create(Component.translatable(tooltipKey)));
+			} else if (kind != ConfigValues.Kind.NUMBER) {
+				widget.setTooltip(Tooltip.create(Component.translatable("fairtrade.config.hint." + kind.name().toLowerCase(Locale.ROOT))));
 			}
 		}
 
@@ -271,14 +351,13 @@ public class ConfigScreen extends Screen {
 		}
 
 		/** The value typed into a box, or null if it isn't one; ranges are clamped later by the config itself. */
-		private static @Nullable Object parse(Field field, String text) {
+		private static @Nullable Object parse(Field field, ConfigValues.Kind kind, String text) {
 			String trimmed = text.trim();
 			try {
 				if (field.getType() == int.class) {
 					return Integer.parseInt(trimmed);
 				} else if (field.getType() == double.class) {
-					double number = Double.parseDouble(trimmed.replace(',', '.'));
-					return Double.isFinite(number) ? number : null;
+					return ConfigValues.parse(kind, trimmed);
 				} else if (field.getType() == String.class) {
 					return trimmed.isEmpty() ? null : trimmed;
 				}

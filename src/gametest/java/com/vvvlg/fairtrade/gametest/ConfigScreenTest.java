@@ -5,6 +5,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.config.ConfigValues;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
 
 import java.io.IOException;
@@ -64,6 +65,51 @@ public class ConfigScreenTest implements FabricClientGameTest {
 			require(applied.contract.bonusFor(1) == 2 && applied.contract.bonusFor(5) == 6, "the list was not applied: " + applied.contract.signingBonus);
 			String file = Files.readString(ConfigManager.path(), StandardCharsets.UTF_8);
 			require(file.contains("\"sign_click\": false") && file.contains("\"schedule_without_owner\": \"OPERATORS\""), "the file was not written:\n" + file);
+
+			// Price changes read as percent, a preset fills them in, Reset all brings the defaults back.
+			context.runOnClient(mc -> mc.gui.setScreen(new ConfigScreen(null)));
+			context.waitTicks(2);
+			require(context.computeOnClient(mc -> ((EditBox) widget((ConfigScreen) mc.gui.screen(), "pricing.multipliers.away")).getValue()).equals("+25%"),
+				"the away markup is not shown as +25%");
+			require(context.computeOnClient(mc -> ((EditBox) widget((ConfigScreen) mc.gui.screen(), "laws.death_chance")).getValue()).equals("25%"),
+				"the death chance is not shown as 25%");
+			context.runOnClient(mc -> {
+				ConfigScreen screen = (ConfigScreen) mc.gui.screen();
+				((EditBox) widget(screen, "laws.sick_leave_hours")).setValue("30");
+				screen.pressPreset(ConfigValues.Preset.STRICT);
+			});
+			context.waitTicks(2);
+			require(context.computeOnClient(mc -> ((EditBox) widget((ConfigScreen) mc.gui.screen(), "pricing.multipliers.confined")).getValue()).equals("+200%"),
+				"the strict preset did not fill in its markups");
+			require(context.computeOnClient(mc -> ((EditBox) widget((ConfigScreen) mc.gui.screen(), "laws.sick_leave_hours")).getValue()).equals("30"),
+				"a preset threw away what was typed elsewhere");
+			context.takeScreenshot("fairtrade_config_strict");
+			context.runOnClient(mc -> {
+				ConfigScreen screen = (ConfigScreen) mc.gui.screen();
+				((EditBox) widget(screen, "pricing.multipliers.away")).setValue("+40%");
+				screen.pressDone();
+			});
+			context.waitTicks(2);
+			require(ConfigManager.get().pricing.multipliers.confined == 3.0 && Math.abs(ConfigManager.get().pricing.multipliers.away - 1.4) < 1.0E-9,
+				"the preset and the typed percent were not saved");
+			require(ConfigManager.get().laws.sickLeaveHours == 30.0, "the typed hours were lost");
+
+			// Reset all asks for a second click, then everything is back to the defaults.
+			context.runOnClient(mc -> mc.gui.setScreen(new ConfigScreen(null)));
+			context.waitTicks(2);
+			context.runOnClient(mc -> ((ConfigScreen) mc.gui.screen()).pressReset());
+			require(context.computeOnClient(mc -> ((EditBox) widget((ConfigScreen) mc.gui.screen(), "pricing.multipliers.confined")).getValue()).equals("+200%"),
+				"one click on Reset all already reset");
+			context.runOnClient(mc -> {
+				ConfigScreen screen = (ConfigScreen) mc.gui.screen();
+				screen.pressReset();
+				screen.pressDone();
+			});
+			context.waitTicks(2);
+			FairTradeConfig defaults = new FairTradeConfig();
+			require(ConfigManager.get().pricing.multipliers.confined == defaults.pricing.multipliers.confined
+				&& ConfigManager.get().laws.sickLeaveHours == defaults.laws.sickLeaveHours && ConfigManager.get().effects.signClick,
+				"Reset all did not bring the defaults back");
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		} finally {

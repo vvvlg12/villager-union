@@ -91,10 +91,15 @@ mod. It refuses to build over existing blocks unless you add `force`.
 
 ## Configuration
 `config/fairtrade.json`, created on first start. With **Mod Menu** installed, every setting is also on a settings
-screen (Mod Menu → Village Guilds → Configure). Highlights:
+screen (Mod Menu → Village Guilds → Configure). Price changes are shown there in percent (+25%, -10%), with Gentle, Standard
+and Strict price presets and a Reset all button. Highlights:
 
 - `pricing.multipliers.*`, `pricing.tier_bonus.*`: the price changes above; `combine_mode`: worst penalty or multiplied.
 - `features.*`: turn the badge, sign, ledger, board, contract or stay-at-shop behavior off.
+- `messages.*`: the trade messages over the hotbar, tips in chat, sick leave news. `client.show_status_badge`:
+  hide the trading badge just for you, on any server.
+- `pricing.min_multiplier`, `pricing.max_multiplier`: bounds of the final price change, all causes together.
+- `laws.fatigue_enabled`: laws without fatigue (they only set the hours).
 - `laws.enabled`: village laws and fatigue on or off. `laws.death_enabled`: off by default.
 - `laws.protect_owned_bells`, `laws.explosion_proof_owned_bells`: who and what may destroy an owned bell.
 - `laws.schedule_without_owner`: who may set a villager's schedule when its village has no owned bell.

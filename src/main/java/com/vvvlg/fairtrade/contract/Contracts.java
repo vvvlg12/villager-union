@@ -96,7 +96,9 @@ public final class Contracts {
 
 		hire(villager, player);
 		player.sendOverlayMessage(ServerText.tr("fairtrade.contract.signed", villager.getDisplayName(), bonus));
-		player.sendSystemMessage(ServerText.tr("fairtrade.contract.how_it_works", villager.getDisplayName()).withStyle(ChatFormatting.GRAY));
+		if (ConfigManager.get().messages.tips) {
+			player.sendSystemMessage(ServerText.tr("fairtrade.contract.how_it_works", villager.getDisplayName()).withStyle(ChatFormatting.GRAY));
+		}
 		villager.makeSound(SoundEvents.VILLAGER_YES);
 		// Same green sparkles as a villager that just got a job.
 		player.level().broadcastEntityEvent(villager, (byte) 14);

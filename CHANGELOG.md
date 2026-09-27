@@ -22,6 +22,12 @@ Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep thei
 - Tired villagers sigh, exhausted ones sweat, sick ones snore; shop signs click when they open or close. All of it
   can be turned off (`effects.*`).
 - `/fairtrade debug perf [seconds]`: how much of the tick the mod takes.
+- Switches for what may annoy: trade messages, chat tips, sick leave news (`messages.*`), fatigue separately from the
+  laws (`laws.fatigue_enabled`), and the trading badge per player (`client.show_status_badge`).
+- Bounds for the final price change (`pricing.min_multiplier`, `pricing.max_multiplier`).
+- Settings screen: price changes and chances in percent, Gentle / Standard / Strict presets, Reset all; the most used
+  sections come first.
+- `/fairtrade inspect` and the ledger show the villager's schedule and fatigue; the market board shows sick leave.
 - Mod icon.
 
 ### Fixed
@@ -32,6 +38,7 @@ Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep thei
 - `/fairtrade demo` built over whatever was there; now it refuses unless forced, and doesn't duplicate its villagers.
 - The market board could be asked to highlight any villager in range.
 - Saved data now carries a format version.
+- The settings screen changed the settings from the render thread while the server thread was using them.
 
 ## 0.1.0 — private
 

@@ -1,13 +1,18 @@
 package com.vvvlg.fairtrade.inspect;
 
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.ShopScoring;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.laws.FatigueState;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
 import java.util.ArrayList;
@@ -18,6 +23,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.villager.Villager;
 
 /** Builds the chat lines printed by /fairtrade inspect. */
 final class InspectReport {
@@ -77,6 +84,44 @@ final class InspectReport {
 		}
 
 		return this;
+	}
+
+	/** Which working day the villager keeps, and how tired it is. */
+	InspectReport laws(Villager villager, ServerLevel level, FairTradeConfig config) {
+		if (!Laws.appliesTo(villager)) {
+			return this;
+		}
+
+		Laws.Governing governing = Laws.governing(villager, level);
+		WorkSchedule schedule = governing.schedule();
+		if (governing.source() == Laws.Source.DEFAULT) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.schedule_default").withStyle(ChatFormatting.GRAY));
+		} else {
+			this.lines.add(ServerText.tr("fairtrade.inspect.schedule." + governing.source().key(),
+				clock(schedule.workStart()), clock(schedule.workEnd()), clock(schedule.bedtime())));
+		}
+
+		if (!Laws.fatigueApplies(villager)) {
+			return this;
+		}
+
+		FatigueState fatigue = Laws.fatigue(villager);
+		FatigueMath.Level fatigueLevel = Laws.level(villager);
+		if (fatigueLevel == FatigueMath.Level.COLLAPSED) {
+			boolean cleric = Laws.hasCleric(villager, level, config.laws);
+			this.lines.add(ServerText.tr(cleric ? "fairtrade.laws.sick_leave_cleric" : "fairtrade.laws.sick_leave", (int) Math.ceil(fatigue.sickHoursLeft()))
+				.withStyle(ChatFormatting.RED));
+		} else {
+			double law = TradeController.lawMultiplier(villager, level, config.laws);
+			this.lines.add(ServerText.tr("fairtrade.inspect.fatigue", ServerText.tr("fairtrade.fatigue." + fatigueLevel.key()), (int) Math.round(fatigue.value()),
+				PriceMath.percentText(law)).withStyle(fatigueLevel == FatigueMath.Level.RESTED ? ChatFormatting.GRAY : ChatFormatting.GOLD));
+		}
+
+		return this;
+	}
+
+	private static String clock(int hour) {
+		return String.format(Locale.ROOT, "%02d:00", hour);
 	}
 
 	InspectReport facts(TraderInspector.Inspection inspection, FairTradeConfig config) {

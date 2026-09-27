@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.market;
 
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
 
 import java.util.Optional;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.trading.MerchantOffers;
  * @param pos            where the villager stands
  * @param icon           the profession's workstation
  * @param offers         the villager's offers at base price (no reputation, no Fair Trade modifier)
+ * @param fatigue        {@link FatigueMath.Level} ordinal
  */
 public record MarketListing(
 	int entityId,
@@ -35,7 +37,8 @@ public record MarketListing(
 	int state,
 	BlockPos pos,
 	ItemStack icon,
-	MerchantOffers offers
+	MerchantOffers offers,
+	int fatigue
 ) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, MarketListing> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.VAR_INT, MarketListing::entityId,
@@ -47,12 +50,18 @@ public record MarketListing(
 		BlockPos.STREAM_CODEC, MarketListing::pos,
 		ItemStack.OPTIONAL_STREAM_CODEC, MarketListing::icon,
 		MerchantOffers.STREAM_CODEC, MarketListing::offers,
+		ByteBufCodecs.VAR_INT, MarketListing::fatigue,
 		MarketListing::new
 	);
 
 	public TraderState traderState() {
 		TraderState[] states = TraderState.values();
 		return this.state >= 0 && this.state < states.length ? states[this.state] : TraderState.NO_SHOP;
+	}
+
+	public FatigueMath.Level fatigueLevel() {
+		FatigueMath.Level[] levels = FatigueMath.Level.values();
+		return this.fatigue >= 0 && this.fatigue < levels.length ? levels[this.fatigue] : FatigueMath.Level.RESTED;
 	}
 
 	/** Open for business: the villager is at its shop in working hours. */

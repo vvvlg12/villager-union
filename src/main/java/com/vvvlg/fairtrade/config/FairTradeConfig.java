@@ -35,6 +35,8 @@ public final class FairTradeConfig {
 	public Contract contract = new Contract();
 	public Laws laws = new Laws();
 	public Effects effects = new Effects();
+	public Messages messages = new Messages();
+	public Client client = new Client();
 
 	public static final class Pricing {
 		public CombineMode combineMode = CombineMode.MAX;
@@ -43,6 +45,9 @@ public final class FairTradeConfig {
 		public Multipliers multipliers = new Multipliers();
 		public TierBonus tierBonus = new TierBonus();
 		public boolean affectWanderingTrader = false;
+		/** Bounds of the final price change, all causes together (state, shop tier, fatigue): x0.5 to x4 by default. */
+		public double minMultiplier = 0.5;
+		public double maxMultiplier = 4.0;
 	}
 
 	public static final class Multipliers {
@@ -99,8 +104,10 @@ public final class FairTradeConfig {
 	}
 
 	public static final class Laws {
-		/** Villagers follow the laws set at bells and with work schedules, and get tired. */
+		/** Villagers follow the laws set at bells and with work schedules. */
 		public boolean enabled = true;
+		/** Long days tire villagers: prices, mixed-up offers, sick leave. Off: laws only set the hours. */
+		public boolean fatigueEnabled = true;
 		/** Fatigue per in-game hour of work and of other waking time; recovery per hour of rest and of sleep in a bed. */
 		public double workRate = 2.0;
 		public double awakeRate = 1.0;
@@ -142,6 +149,22 @@ public final class FairTradeConfig {
 		public FatigueMath fatigue() {
 			return new FatigueMath(this.workRate, this.awakeRate, this.restRate, this.sleepRate, this.tiredAt, this.exhaustedAt, this.recoveredAt);
 		}
+	}
+
+	/** Messages the mod sends to players. */
+	public static final class Messages {
+		/** Action bar line when a trade opens with a villager that isn't at its shop, or is tired. */
+		public boolean tradeFeedback = true;
+		/** Tips in chat, like how a labor contract works after signing one. */
+		public boolean tips = true;
+		/** Chat news when a villager goes on sick leave or dies of exhaustion. */
+		public boolean collapseNews = true;
+	}
+
+	/** Preferences of this game client; they apply on any server. */
+	public static final class Client {
+		/** The colored status line over the trading screen. */
+		public boolean showStatusBadge = true;
 	}
 
 	/** Sounds and particles. */
@@ -278,6 +301,14 @@ public final class FairTradeConfig {
 			this.effects = new Effects();
 		}
 
+		if (this.messages == null) {
+			this.messages = new Messages();
+		}
+
+		if (this.client == null) {
+			this.client = new Client();
+		}
+
 		Experience e = this.experience;
 		e.tier1 = clamp(e.tier1, 0.0, 16.0);
 		e.tier2 = clamp(e.tier2, 0.0, 16.0);
@@ -301,6 +332,8 @@ public final class FairTradeConfig {
 		}
 
 		p.multiplyCap = clamp(p.multiplyCap, 1.0, 64.0);
+		p.minMultiplier = clamp(p.minMultiplier, 0.01, 1.0);
+		p.maxMultiplier = clamp(p.maxMultiplier, 1.0, 64.0);
 		Multipliers m = p.multipliers;
 		m.inVehicle = clamp(m.inVehicle, 0.01, 64.0);
 		m.confined = clamp(m.confined, 0.01, 64.0);

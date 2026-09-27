@@ -12,10 +12,13 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.market.MarketBoard;
+import com.vvvlg.fairtrade.market.MarketListing;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
@@ -245,6 +248,36 @@ public class LawsTest implements FabricClientGameTest {
 		require(badge != null && badge.fatigueLevel() == FatigueMath.Level.TIRED, "the badge does not show the fatigue");
 		context.takeScreenshot("fairtrade_laws_tired");
 		this.closeTrade(context, server);
+
+		// /fairtrade inspect and the ledger tell the schedule and the fatigue.
+		List<String> report = server.computeOnServer(s -> InspectService.inspectEntity(this.librarian(s)).lines().stream().map(Component::getString).toList());
+		require(report.stream().anyMatch(line -> line.contains("06:00-02:00")), "the inspect report does not show the village schedule: " + report);
+		require(report.stream().anyMatch(line -> line.contains("50/100") && line.contains("+20%")), "the inspect report does not show the fatigue: " + report);
+
+		// All causes together stay within max_multiplier.
+		FairTradeConfig.Pricing pricing = ConfigManager.get().pricing;
+		double max = pricing.maxMultiplier;
+		pricing.maxMultiplier = 1.1;
+		try {
+			TradeSession capped = this.openTrade(context, server);
+			require(Math.abs(capped.multiplier() - 1.1) < 1.0E-9, "the price went over max_multiplier: " + capped.multiplier());
+			this.closeTrade(context, server);
+		} finally {
+			pricing.maxMultiplier = max;
+		}
+
+		// With fatigue switched off the laws still set the hours, but nobody tires.
+		FairTradeConfig.Laws laws = ConfigManager.get().laws;
+		laws.fatigueEnabled = false;
+		try {
+			server.runOnServer(s -> require(Laws.level(this.librarian(s)) == FatigueMath.Level.RESTED, "fatigue counts with fatigue switched off"));
+			TradeSession session2 = this.openTrade(context, server);
+			require(session2.fatigue() == FatigueMath.Level.RESTED && Math.abs(session2.lawMultiplier() - 1.0) < 1.0E-9, "a tired price with fatigue off");
+			this.closeTrade(context, server);
+			server.runOnServer(s -> require(this.librarian(s).getBrain().isActive(Activity.WORK), "the law's hours stopped with fatigue off"));
+		} finally {
+			laws.fatigueEnabled = true;
+		}
 	}
 
 	/** Exhausted: offers mixed up (sold out) for the trade and put back afterwards. */
@@ -317,6 +350,12 @@ public class LawsTest implements FabricClientGameTest {
 		server.runCommand("time add 1000");
 		this.waitFor(context, server, 100, s -> Laws.fatigue(this.librarian(s)).collapsed(), "the librarian did not collapse at 100 fatigue");
 		this.waitFor(context, server, 100, s -> this.librarian(s).getBrain().isActive(Activity.REST), "the collapsed librarian keeps working");
+		// The market board shows it on sick leave rather than just off duty.
+		server.runOnServer(s -> {
+			MarketListing listing = MarketBoard.survey(s.overworld(), CENTER, ConfigManager.get()).listings().stream()
+				.filter(l -> l.entityId() == this.librarian(s).getId()).findFirst().orElse(null);
+			require(listing != null && listing.fatigueLevel() == FatigueMath.Level.COLLAPSED, "the board does not show the sick leave: " + listing);
+		});
 		server.runOnServer(s -> {
 			Villager librarian = this.librarian(s);
 			require(librarian.getBrain().getMemory(MemoryModuleType.JOB_SITE).isEmpty(), "the collapsed librarian kept its job site");
