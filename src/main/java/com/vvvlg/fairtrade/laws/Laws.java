@@ -151,7 +151,7 @@ public final class Laws {
 	}
 
 	public static boolean appliesTo(Villager villager) {
-		return ConfigManager.get().laws.enabled && !villager.isBaby()
+		return ConfigManager.get().enabled && ConfigManager.get().laws.enabled && !villager.isBaby()
 			&& !villager.getVillagerData().profession().is(VillagerProfession.NONE)
 			&& !villager.getVillagerData().profession().is(VillagerProfession.NITWIT);
 	}

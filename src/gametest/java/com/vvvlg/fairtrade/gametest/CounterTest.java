@@ -163,7 +163,7 @@ public class CounterTest implements FabricClientGameTest {
 		try {
 			server.runOnServer(s -> this.librarian(s).snapTo(0.5, 200, 4.5));
 			context.waitTicks(300);
-			server.runOnServer(s -> require(!Counter.isAt(this.librarian(s), BEHIND) && this.librarian(s).getZ() > COUNTER.getZ() + 0.5,
+			server.runOnServer(s -> require(!this.behindTheCounter(this.librarian(s)),
 				"with gates off the librarian still got behind its counter: " + this.librarian(s).position()));
 		} finally {
 			shops.villagersOpenGates = GatePolicy.OWN_SHOP;
@@ -202,6 +202,13 @@ public class CounterTest implements FabricClientGameTest {
 		}
 
 		System.out.println("[fairtrade] counter: a pen far from the shop keeps the villager in, unless every gate is allowed");
+	}
+
+	/** Inside the fenced strip between the counter and the wall (walking round to the back of the wall is fine). */
+	private boolean behindTheCounter(Villager villager) {
+		double x = villager.getX() - COUNTER.getX();
+		double z = villager.getZ() - COUNTER.getZ();
+		return x > -2.0 && x < 3.0 && z > -1.0 && z < 0.0;
 	}
 
 	private boolean inPen(Villager villager) {
