@@ -35,6 +35,8 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
   and the profession's signature items, which it can't do without). New rule conditions `floor`, `variety`,
   `enclosure`; `required_for` makes a condition a must for a tier, `from_tier` counts its points for that tier only.
   Village houses stay stalls. The `/fairtrade demo` library is a store now.
+- Shops side by side don't share decoration: a bookshelf, a chest or a sign counts for the nearest shop only
+  (halfway between, for both). Walls, windows and a door may serve two shops; a neighbour's workstation is no wall.
 - Sending villagers with the ledger: Shift+right-click a workstation, then a villager. A jobless villager takes the
   job; one that already traded moves to a new workstation of its profession and keeps its offers. No other villager
   takes a workstation bound this way.

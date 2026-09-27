@@ -8,7 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.ChunkPos;
@@ -29,6 +31,7 @@ public final class ShopContext {
 	private final int scanHeight;
 	private @Nullable List<ScannedBlock> scan;
 	private @Nullable Workstation workstation;
+	private @Nullable List<BlockPos> neighbours;
 
 	public ShopContext(ServerLevel level, BlockPos anchor, Holder<VillagerProfession> profession, int scanRadius, int scanHeight) {
 		this.level = level;
@@ -48,6 +51,30 @@ public final class ShopContext {
 
 	public Holder<VillagerProfession> profession() {
 		return this.profession;
+	}
+
+	/**
+	 * Whether a decoration block at pos belongs to this shop: no other claimed workstation is closer to it. Two
+	 * shops side by side can't both count the same bookshelves; a block halfway between them counts for both.
+	 */
+	public boolean ownsDecoration(BlockPos pos) {
+		if (this.neighbours == null) {
+			// Anything farther than twice the scan radius can't be closer to a scanned block than the anchor.
+			this.neighbours = this.level.getPoiManager()
+				.getInRange(type -> type.is(PoiTypeTags.ACQUIRABLE_JOB_SITE), this.anchor, 2 * this.scanRadius + 1, PoiManager.Occupancy.IS_OCCUPIED)
+				.map(PoiRecord::getPos)
+				.filter(other -> !other.equals(this.anchor))
+				.toList();
+		}
+
+		double own = pos.distSqr(this.anchor);
+		for (BlockPos other : this.neighbours) {
+			if (pos.distSqr(other) < own) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/** Non-air blocks around the anchor (anchor excluded), within the rule's scan box. */

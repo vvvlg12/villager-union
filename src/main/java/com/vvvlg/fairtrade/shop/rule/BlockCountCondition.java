@@ -19,9 +19,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * At least {@code min} matching blocks (and optionally {@code min_distinct} different ones) around the anchor.
- * The anchor block itself never counts.
+ * The anchor block itself never counts, nor does a block closer to another claimed workstation, unless the blocks
+ * are {@code shared} (windows and a door can serve two shops side by side).
  */
-public record BlockCountCondition(BlockMatcher blocks, int radius, int height, int min, int minDistinct, Optional<String> label)
+public record BlockCountCondition(BlockMatcher blocks, int radius, int height, int min, int minDistinct, Optional<String> label, boolean shared)
 	implements ShopCondition {
 	public static final String TYPE = "block_count";
 	public static final int MAX_RADIUS = 6;
@@ -33,7 +34,8 @@ public record BlockCountCondition(BlockMatcher blocks, int radius, int height, i
 		Codec.intRange(0, MAX_HEIGHT).optionalFieldOf("height", 3).forGetter(BlockCountCondition::height),
 		Codec.intRange(1, 4096).optionalFieldOf("min", 1).forGetter(BlockCountCondition::min),
 		Codec.intRange(0, 256).optionalFieldOf("min_distinct", 0).forGetter(BlockCountCondition::minDistinct),
-		Codec.STRING.optionalFieldOf("label").forGetter(BlockCountCondition::label)
+		Codec.STRING.optionalFieldOf("label").forGetter(BlockCountCondition::label),
+		Codec.BOOL.optionalFieldOf("shared", false).forGetter(BlockCountCondition::shared)
 	).apply(i, BlockCountCondition::new));
 
 	@Override
@@ -46,7 +48,8 @@ public record BlockCountCondition(BlockMatcher blocks, int radius, int height, i
 		List<BlockPos> matches = new ArrayList<>();
 		Set<Block> distinct = new HashSet<>();
 		for (ShopContext.ScannedBlock scanned : context.scan()) {
-			if (scanned.within(this.radius, this.height) && this.blocks.matches(scanned.state())) {
+			if (scanned.within(this.radius, this.height) && this.blocks.matches(scanned.state())
+				&& (this.shared || context.ownsDecoration(scanned.pos(context.anchor())))) {
 				matches.add(scanned.pos(context.anchor()));
 				distinct.add(scanned.state().getBlock());
 			}

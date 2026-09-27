@@ -8,6 +8,9 @@ import com.vvvlg.fairtrade.jobsite.DecorProtection;
 import com.vvvlg.fairtrade.jobsite.JobSite;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
+import com.vvvlg.fairtrade.shop.ShopEvaluation;
+import com.vvvlg.fairtrade.shop.ShopEvaluator;
+import com.vvvlg.fairtrade.shop.rule.BlockCountCondition;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +23,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -41,7 +46,8 @@ import net.minecraft.world.level.block.Blocks;
  * it becomes a fisherman there, bound to it;</li>
  * <li>a lectern the player placed is theirs; a librarian that has traded moves to it with its offers, and refuses a
  * barrel (another profession); doing it again for the villager working there unbinds it;</li>
- * <li>a bound villager that dies frees its workstation.</li>
+ * <li>a bound villager that dies frees its workstation;</li>
+ * <li>two shops side by side don't share decoration: bookshelves count for the nearer one.</li>
  * </ul>
  */
 public class JobSitesTest implements FabricClientGameTest {
@@ -79,7 +85,8 @@ public class JobSitesTest implements FabricClientGameTest {
 			this.decorStaysFree(context, server);
 			this.ledgerSendsVillager(context, server);
 			this.librarianMoves(context, server);
-			System.out.println("[fairtrade] job sites: decoration kept, ledger sent a villager, a librarian moved with its offers");
+			this.sharedDecoration(server);
+			System.out.println("[fairtrade] job sites: decoration kept, ledger sent a villager, a librarian moved with its offers, neighbours share no decoration");
 		}
 	}
 
@@ -205,6 +212,37 @@ public class JobSitesTest implements FabricClientGameTest {
 			JobSite site = JobSites.get(level, NEW_LECTERN);
 			require(site != null && site.bound().isEmpty() && site.isOwner(player(s).getUUID()), "sending it again did not unbind it: " + site);
 		});
+	}
+
+	/**
+	 * Two librarians four blocks apart, a wall of 12 bookshelves next to the first: the library counts for the
+	 * nearer shop only, so the second doesn't get a store out of its neighbour's bookshelves.
+	 */
+	private void sharedDecoration(TestServerContext server) {
+		BlockPos first = CENTER.offset(-2, 0, 12);
+		BlockPos second = CENTER.offset(2, 0, 12);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(first, Blocks.LECTERN.defaultBlockState());
+			level.setBlockAndUpdate(second, Blocks.LECTERN.defaultBlockState());
+			for (int z = 11; z <= 13; z++) {
+				for (int y = 0; y <= 3; y++) {
+					level.setBlockAndUpdate(CENTER.offset(-1, y, z), Blocks.BOOKSHELF.defaultBlockState());
+				}
+			}
+
+			Arena.spawnVillager(level, first.getX() + 0.5, 200, first.getZ() - 0.5, VillagerProfession.LIBRARIAN, first, PoiTypes.LIBRARIAN, true);
+			Arena.spawnVillager(level, second.getX() + 0.5, 200, second.getZ() - 0.5, VillagerProfession.LIBRARIAN, second, PoiTypes.LIBRARIAN, true);
+			Holder<VillagerProfession> librarian = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.LIBRARIAN);
+			require(library(ShopEvaluator.evaluate(level, first, librarian)), "the bookshelves next to the first librarian don't count for it");
+			require(!library(ShopEvaluator.evaluate(level, second, librarian)), "the second librarian counted its neighbour's bookshelves");
+		});
+	}
+
+	private static boolean library(ShopEvaluation shop) {
+		return shop.scored().stream()
+			.filter(report -> report.condition() instanceof BlockCountCondition count && count.label().equals(Optional.of("fairtrade.label.library")))
+			.allMatch(ShopEvaluation.Report::passed);
 	}
 
 	private UUID spawnJobless(TestServerContext server, double x, double z, boolean noAi) {

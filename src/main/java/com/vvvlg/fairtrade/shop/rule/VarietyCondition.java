@@ -37,7 +37,8 @@ public record VarietyCondition(int radius, int height, int min, BlockMatcher ign
 	public ConditionResult test(ShopContext context) {
 		Set<Block> kinds = new HashSet<>();
 		for (ShopContext.ScannedBlock scanned : context.scan()) {
-			if (scanned.within(this.radius, this.height) && !this.ignored.matches(scanned.state())) {
+			if (scanned.within(this.radius, this.height) && !this.ignored.matches(scanned.state())
+				&& context.ownsDecoration(scanned.pos(context.anchor()))) {
 				kinds.add(scanned.state().getBlock());
 			}
 		}

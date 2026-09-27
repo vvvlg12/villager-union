@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.shop.rule;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.shop.ShopContext;
 import com.vvvlg.fairtrade.text.ServerText;
 
@@ -11,6 +12,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Walls around the counter: looking out from the workstation at head height, in at least {@code min} of the 8
@@ -49,7 +51,9 @@ public record EnclosureCondition(int radius, int min) implements ShopCondition {
 	private boolean solidWithin(ServerLevel level, BlockPos from, int dx, int dz) {
 		for (int step = 1; step <= this.radius; step++) {
 			BlockPos pos = from.offset(dx * step, 0, dz * step);
-			if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+			BlockState state = level.getBlockState(pos);
+			// A neighbour's workstation is no wall: a row of lecterns doesn't make a room.
+			if (!state.getCollisionShape(level, pos).isEmpty() && !JobSites.isWorkstation(state)) {
 				return true;
 			}
 		}
