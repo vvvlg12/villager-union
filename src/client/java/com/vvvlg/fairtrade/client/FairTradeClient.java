@@ -15,6 +15,7 @@ public class FairTradeClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(MarketBoardPayload.TYPE,
 			(payload, context) -> context.client().gui.setScreen(new MarketBoardScreen(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(LawsScreenPayload.TYPE,
-			(payload, context) -> context.client().gui.setScreen(new LawsScreen(payload)));
+			(payload, context) -> context.client().gui.setScreen(new LawsScreen(payload,
+				context.client().gui.screen() instanceof LawsScreen open && open.showsCouncilOf(payload))));
 	}
 }

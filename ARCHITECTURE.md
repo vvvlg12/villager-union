@@ -723,7 +723,10 @@ BFS от клетки жителя по 4 горизонтальным сосе�
   "laws": { "enabled": true, "work_rate": 2.0, "awake_rate": 1.0, "rest_rate": 2.0, "sleep_rate": 3.0,
             "tired_at": 40.0, "exhausted_at": 70.0, "recovered_at": 40.0, "tired_price": 1.2, "exhausted_price": 1.4,
             "confused_offer_chance": 0.35, "content_price": 0.95, "content_work_hours": 6, "lose_job_chance": 0.5,
-            "death_enabled": false, "death_chance": 0.25, "protect_owned_bells": true }
+            "sick_leave_hours": 24.0, "cleric_speedup": 2.0, "cleric_radius": 64,
+            "death_enabled": false, "death_chance": 0.25, "protect_owned_bells": true,
+            "explosion_proof_owned_bells": true, "schedule_without_owner": "FIRST_SETTER", "auto_release_days": 0 },
+  "effects": { "fatigue_sounds": true, "fatigue_particles": true, "sign_click": true }
 }
 ```
 
@@ -868,6 +871,44 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 - Новые GameTest'ы: `PersistenceTest` (перезаход), `DedicatedServerTest` (настоящий сервер + сеть),
   `StressTest` (200 жителей; `-Pfairtrade.soakTicks=12000` — ещё 10 минут для проверки лога). Все GameTest'ы идут
   с `-Dmixin.debug.verify=true`.
+
+### Раунд 2, этап B — полировка и подготовка к релизу
+
+- **Название для игроков — Village Guilds / «Гильдии деревни»** («Fair Trade» на Modrinth уже занят другим модом).
+  Mod id, пространство имён, команды и данные остались `fairtrade`: миры не теряют данные. Jar — `village-guilds-*.jar`,
+  версия 0.2.0, иконка `assets/fairtrade/icon.png`.
+- **Совет деревни** (`VillageLaws.council`, до 16 человек): владелец и совет меняют законы и графики; владелец (и
+  операторы) добавляет/убирает членов, передаёт колокол (прежний владелец остаётся в совете), отказывается от него.
+  Всё через `CouncilPayload`, сервер проверяет колокол, дистанцию и права; добавить можно только игрока в сети. В мире
+  одного игрока (не LAN, не сервер) страницы совета нет и сообщения о владении не пишутся. `Ownership` — права,
+  «последний раз в сети» (attachment `fairtrade:last_seen` на верхнем мире, обновляется при входе/выходе) и
+  авто-освобождение (`laws.auto_release_days`, по умолчанию выкл.): колокол уходит члену совета, заходившему последним,
+  иначе становится ничьим; проверяется лениво, когда игроки имеют дело с колоколом.
+- **Личный график без владельца колокола** — `laws.schedule_without_owner`: ANYONE / FIRST_SETTER (по умолчанию) /
+  OPERATORS. `PersonalSchedule` помнит, кто поставил (`set_by`, `set_by_name`), старые графики читаются.
+- **Больничный вместо обморока**: при 100 усталости житель на `sick_leave_hours` (24 ч) в постели (REST, в том числе
+  днём), не торгует и не ищет работу; время идёт реальное + пропущенное; священник с лавкой ур. 1+ в `cleric_radius`
+  ускоряет в `cleric_speedup` раз (2). После — усталость не выше `recovered_at`. Смерть — только опция.
+- **Защита колокола с владельцем**: `protect_owned_bells` (чужие не ломают колокол и блоки вплотную к нему — на них он
+  держится), `explosion_proof_owned_bells` (взрывы — `ServerExplosionMixin`, иссушитель — `WitherBossMixin` — щадят
+  колокол и соседние блоки). Поршни колокол не двигают (block entity), огонь его не жжёт, `/fill` — операторы.
+- **Экран настроек** (`client/config/ConfigScreen`) строится по полям `FairTradeConfig` рефлексией: переключатели,
+  выборы, числа, списки через запятую; подписи и подсказки — `fairtrade.config.*` в lang (тест `ConfigLabelsTest`
+  требует подпись у каждой настройки). Готово применяет как `/fairtrade reload`. Mod Menu — `compileOnly`,
+  entrypoint `modmenu`.
+- **Jade** (26.3.2, `compileOnly` + в рантайме тестов): сервер считает состояние, уровень, цену и усталость
+  (`compat/JadeVillagerData`), клиент рисует строки (`client/compat/JadeVillagerTooltip`), entrypoint `jade`.
+  WTHIT под 26.3 не вышел.
+- **Звуки и частицы** (`effects.*`): усталый вздыхает, измотанный вздыхает и «потеет», на больничном храпит;
+  вывеска щёлкает при OPEN/CLOSED.
+- Найдено по ходу: поле `format` не записывалось (у optional-поля со значением по умолчанию Mojang-кодек его
+  опускает) — теперь пишется всегда (`VillageLawsTest`).
+- README.md, CHANGELOG.md, docs/modrinth.md (текст страницы и что заполнить при загрузке).
+- Тесты: JUnit `VillageLawsTest`, `ConfigLabelsTest`; GameTest `ConfigScreenTest`; `LawsTest` — больничный в
+  постели днём, священник ×2, возвращение, взрыв TNT рядом с колоколом с владельцем (цел он и пол под ним; с
+  выключенной настройкой — разрушен), подсказка Jade; `PersistenceTest` — совет, `set_by`, больничный, авто-
+  освобождение; `DedicatedServerTest` (теперь идёт: `-Pfairtrade.acceptEula`, согласие пользователя) — страница
+  совета у владельца, чужой личный график не меняется подделанным пакетом.
 
 ### Известные ограничения
 

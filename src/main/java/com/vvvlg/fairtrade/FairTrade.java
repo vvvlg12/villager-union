@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.network.CouncilPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LocateTraderPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
@@ -47,6 +48,7 @@ public class FairTrade implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(LawsScreenPayload.TYPE, LawsScreenPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(SaveLawsPayload.TYPE, SaveLawsPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(CouncilPayload.TYPE, CouncilPayload.CODEC);
 		// Hired villagers keep their contract in saved data even while content is off.
 		Contracts.init();
 		// Laws live in saved data too, and bells work without content.

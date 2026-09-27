@@ -3,6 +3,8 @@ package com.vvvlg.fairtrade.core;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import java.util.Optional;
+
 /**
  * Version of the data the mod saves in the world (contracts, village laws, schedules, fatigue). Written into every
  * saved record as "format", so a future version can tell old data apart and migrate it. Data saved before the
@@ -14,8 +16,11 @@ public final class DataFormat {
 	private DataFormat() {
 	}
 
-	/** The "format" field of a record codec: written as {@link #VERSION}, read and ignored for now. */
-	public static <T> RecordCodecBuilder<T, Integer> field() {
-		return Codec.INT.optionalFieldOf("format", 1).forGetter(value -> VERSION);
+	/**
+	 * The "format" field of a record codec: always written as {@link #VERSION} (an optional field with a default would
+	 * be left out when it equals the default), read and ignored for now; missing means version 1.
+	 */
+	public static <T> RecordCodecBuilder<T, Optional<Integer>> field() {
+		return Codec.INT.optionalFieldOf("format").forGetter(value -> Optional.of(VERSION));
 	}
 }

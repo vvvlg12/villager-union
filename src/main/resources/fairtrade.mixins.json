@@ -7,9 +7,11 @@
 		"BrainMixin",
 		"EntityMixin",
 		"ResetProfessionMixin",
+		"ServerExplosionMixin",
 		"VillagerGoalPackagesMixin",
 		"VillagerMixin",
-		"WanderingTraderMixin"
+		"WanderingTraderMixin",
+		"WitherBossMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

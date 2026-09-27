@@ -6,6 +6,7 @@
 	"environment": "client",
 	"entrypoints": {
 		"fabric-client-gametest": [
+			"com.vvvlg.fairtrade.gametest.ConfigScreenTest",
 			"com.vvvlg.fairtrade.gametest.TradingScenariosTest",
 			"com.vvvlg.fairtrade.gametest.ShopFeaturesTest",
 			"com.vvvlg.fairtrade.gametest.MarketBoardTest",

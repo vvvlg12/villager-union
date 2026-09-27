@@ -11,6 +11,8 @@ import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.Ownership;
+import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
@@ -49,6 +51,9 @@ public class PersistenceTest implements FabricClientGameTest {
 	private static final WorkSchedule VILLAGE = new WorkSchedule(5, 7, 19, 22);
 	private static final WorkSchedule PERSONAL = new WorkSchedule(7, 9, 13, 21);
 
+	private static final UUID FRIEND = UUID.fromString("00000000-0000-0000-0000-00000000f00d");
+	private static final UUID GONE = UUID.fromString("00000000-0000-0000-0000-0000000060e0");
+
 	private UUID librarianId;
 	private UUID hiredId;
 	private UUID playerId;
@@ -73,15 +78,16 @@ public class PersistenceTest implements FabricClientGameTest {
 				this.playerId = player(s).getUUID();
 				Villager librarian = Arena.spawnVillager(level, -2.5, 200, 0.5, VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, true);
 				librarian.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
-				librarian.setAttached(Laws.PERSONAL_SCHEDULE, PERSONAL);
-				Laws.setFatigue(librarian, new FatigueState(77.5, true));
+				librarian.setAttached(Laws.PERSONAL_SCHEDULE, new PersonalSchedule(PERSONAL, Optional.of(this.playerId), "Player0"));
+				Laws.setFatigue(librarian, new FatigueState(77.5, true, 12.5));
 				this.librarianId = librarian.getUUID();
 
 				Villager hired = Arena.spawnVillager(level, 2.5, 200, 0.5, VillagerProfession.LIBRARIAN, LECTERN.offset(8, 0, 0), PoiTypes.LIBRARIAN, true);
 				Contracts.hire(hired, player(s));
 				this.hiredId = hired.getUUID();
 
-				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(this.playerId), "Owner"));
+				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(this.playerId), "Owner")
+					.withCouncilMember(new VillageLaws.Member(FRIEND, "Friend")));
 			});
 			context.waitTicks(20);
 			save = singleplayer.getWorldSave();
@@ -95,17 +101,21 @@ public class PersistenceTest implements FabricClientGameTest {
 				VillageLaws laws = Laws.villageLaws(level, BELL);
 				require(laws != null && laws.schedule().equals(VILLAGE), "village laws lost: " + laws);
 				require(laws.isOwner(this.playerId) && laws.ownerName().equals("Owner"), "bell owner lost: " + laws);
+				require(laws.isCouncil(FRIEND), "council lost: " + laws);
 
 				Villager librarian = Arena.villager(s, this.librarianId);
-				require(PERSONAL.equals(librarian.getAttached(Laws.PERSONAL_SCHEDULE)), "personal schedule lost");
+				PersonalSchedule personal = librarian.getAttached(Laws.PERSONAL_SCHEDULE);
+				require(personal != null && PERSONAL.equals(personal.schedule()) && personal.setBy().equals(Optional.of(this.playerId)), "personal schedule lost: " + personal);
 				FatigueState fatigue = Laws.fatigue(librarian);
-				require(Math.abs(fatigue.value() - 77.5) < 1.0 && fatigue.collapsed(), "fatigue lost: " + fatigue);
+				require(Math.abs(fatigue.value() - 77.5) < 1.0 && fatigue.collapsed() && Math.abs(fatigue.sickHoursLeft() - 12.5) < 1.0, "fatigue lost: " + fatigue);
 
 				Employment employment = Contracts.employment(Arena.villager(s, this.hiredId));
 				require(employment != null && employment.employer().equals(this.playerId), "labor contract lost: " + employment);
 				require(employment.formerJobSite().map(site -> site.pos().equals(LECTERN.offset(8, 0, 0))).orElse(false), "former job site lost");
 			});
 			System.out.println("[fairtrade] persistence: laws, owner, schedule, fatigue and contract survived a reload");
+
+			this.autoRelease(server);
 
 			// The owner is gone for good: an operator frees the bell, the laws stay.
 			server.runCommand("fairtrade laws release " + BELL.getX() + " " + BELL.getY() + " " + BELL.getZ());
@@ -117,6 +127,38 @@ public class PersistenceTest implements FabricClientGameTest {
 			server.runOnServer(s -> require(Laws.villageLaws(s.overworld(), BELL) == null, "clear did not remove the laws"));
 
 			this.wandererLeftovers(context, server);
+		}
+	}
+
+	/**
+	 * An owner away longer than auto_release_days: the council member seen last takes the bell; with nobody left on
+	 * the council it becomes free. Ends with the player owning the bell again.
+	 */
+	private void autoRelease(TestServerContext server) {
+		FairTradeConfig config = ConfigManager.get();
+		int days = config.laws.autoReleaseDays;
+		config.laws.autoReleaseDays = 2;
+		try {
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				long longAgo = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000;
+				Ownership.seenAt(s, GONE, longAgo);
+				Ownership.seenAt(s, FRIEND, longAgo);
+				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(GONE), "Gone")
+					.withCouncilMember(new VillageLaws.Member(FRIEND, "Friend"))
+					.withCouncilMember(new VillageLaws.Member(this.playerId, "Player0")));
+				VillageLaws laws = Ownership.current(level, BELL);
+				require(laws != null && laws.isOwner(this.playerId) && !laws.isCouncil(GONE) && laws.isCouncil(FRIEND),
+					"the bell of an owner gone for days did not go to the council member seen last: " + laws);
+
+				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(GONE), "Gone"));
+				laws = Ownership.current(level, BELL);
+				require(laws != null && !laws.isOwned() && laws.schedule().equals(VILLAGE), "a bell nobody could inherit was not freed: " + laws);
+
+				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(this.playerId), "Player0"));
+			});
+		} finally {
+			config.laws.autoReleaseDays = days;
 		}
 	}
 

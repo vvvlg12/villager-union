@@ -1,8 +1,12 @@
 package com.vvvlg.fairtrade.content;
 
+import com.vvvlg.fairtrade.config.ConfigManager;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -71,6 +75,10 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 		if (updated != state) {
 			// UPDATE_ALL notifies neighbours and comparators of the new signal.
 			level.setBlock(pos, updated, Block.UPDATE_ALL);
+			if (updated.getValue(OPEN) != state.getValue(OPEN) && ConfigManager.get().effects.signClick) {
+				level.playSound(null, pos, updated.getValue(OPEN) ? SoundEvents.WOODEN_BUTTON_CLICK_ON : SoundEvents.WOODEN_BUTTON_CLICK_OFF,
+					SoundSource.BLOCKS, 0.5F, updated.getValue(OPEN) ? 0.8F : 0.6F);
+			}
 		}
 
 		level.scheduleTick(pos, this, UPDATE_INTERVAL);

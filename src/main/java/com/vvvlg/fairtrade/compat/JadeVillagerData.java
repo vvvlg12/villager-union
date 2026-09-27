@@ -1,0 +1,64 @@
+package com.vvvlg.fairtrade.compat;
+
+import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.PriceMath;
+import com.vvvlg.fairtrade.core.TraderAssessment;
+import com.vvvlg.fairtrade.core.StateResolver;
+import com.vvvlg.fairtrade.laws.FatigueState;
+import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.trader.TradeController;
+import com.vvvlg.fairtrade.trader.TraderInspector;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.villager.Villager;
+
+import snownee.jade.api.EntityAccessor;
+import snownee.jade.api.IServerDataProvider;
+
+/**
+ * Jade integration, server side: what the villager under the crosshair is up to, worked out on the server (where
+ * shops, laws and fatigue live) and sent with Jade's own data request. Only loaded when Jade is installed.
+ */
+public final class JadeVillagerData implements IServerDataProvider<EntityAccessor> {
+	public static final JadeVillagerData INSTANCE = new JadeVillagerData();
+	public static final Identifier UID = FairTrade.id("villager");
+
+	public static final String STATE = "fairtrade_state";
+	public static final String TIER = "fairtrade_tier";
+	public static final String PRICE = "fairtrade_price";
+	public static final String FATIGUE = "fairtrade_fatigue";
+	public static final String SICK_HOURS = "fairtrade_sick_hours";
+
+	private JadeVillagerData() {
+	}
+
+	@Override
+	public void appendServerData(CompoundTag data, EntityAccessor accessor) {
+		FairTradeConfig config = ConfigManager.get();
+		if (!config.enabled || !(accessor.getEntity() instanceof Villager villager) || !(villager.level() instanceof ServerLevel level)
+			|| villager.isBaby()) {
+			return;
+		}
+
+		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
+		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
+		data.putString(STATE, assessment.primary().key());
+		data.putInt(TIER, inspection.shop() != null ? inspection.shop().tier() : 0);
+		data.putInt(PRICE, assessment.refused() ? Integer.MIN_VALUE
+			: PriceMath.percent(assessment.multiplier() * TradeController.lawMultiplier(villager, level, config.laws)));
+		if (Laws.appliesTo(villager)) {
+			FatigueState fatigue = Laws.fatigue(villager);
+			data.putString(FATIGUE, Laws.level(villager).key());
+			data.putInt(SICK_HOURS, (int) Math.ceil(fatigue.sickHoursLeft()));
+		}
+	}
+
+	@Override
+	public Identifier getUid() {
+		return UID;
+	}
+}

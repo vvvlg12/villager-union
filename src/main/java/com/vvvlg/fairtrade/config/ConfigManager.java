@@ -5,6 +5,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.text.ServerText;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -66,6 +68,23 @@ public final class ConfigManager {
 			FairTrade.LOGGER.error("Failed to read {}, keeping previous settings", path, e);
 			return false;
 		}
+	}
+
+	/** A deep copy of the settings in force, to edit without touching them. */
+	public static FairTradeConfig copy() {
+		return GSON.fromJson(GSON.toJson(current), FairTradeConfig.class);
+	}
+
+	/**
+	 * Puts edited settings in force and writes them to the file, as /fairtrade reload would after editing it.
+	 * Out-of-range values are clamped first. register_content still needs a restart.
+	 */
+	public static void apply(FairTradeConfig edited) {
+		edited.sanitize();
+		current = edited;
+		save(edited);
+		ServerText.load(edited.serverLanguage);
+		ShopRegistry.INSTANCE.clear();
 	}
 
 	private static void save(FairTradeConfig config) {

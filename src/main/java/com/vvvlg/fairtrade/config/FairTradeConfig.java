@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
+import com.vvvlg.fairtrade.laws.SchedulePermission;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,7 @@ public final class FairTradeConfig {
 	public MarketBoard marketBoard = new MarketBoard();
 	public Contract contract = new Contract();
 	public Laws laws = new Laws();
+	public Effects effects = new Effects();
 
 	public static final class Pricing {
 		public CombineMode combineMode = CombineMode.MAX;
@@ -106,7 +108,7 @@ public final class FairTradeConfig {
 		public double sleepRate = 3.0;
 		public double tiredAt = 40.0;
 		public double exhaustedAt = 70.0;
-		/** A collapsed villager rests until its fatigue falls to this value. */
+		/** Fatigue a villager comes back with from sick leave (at most). */
 		public double recoveredAt = 40.0;
 		public double tiredPrice = 1.2;
 		public double exhaustedPrice = 1.4;
@@ -117,15 +119,39 @@ public final class FairTradeConfig {
 		public int contentWorkHours = 6;
 		/** Chance that a villager loses its job site when it collapses. */
 		public double loseJobChance = 0.5;
-		/** Collapsing villagers may die. Off by default. */
+		/** In-game hours a collapsed villager stays in bed on sick leave. */
+		public double sickLeaveHours = 24.0;
+		/** A cleric with a shop (tier 1+) this close makes sick leave pass this many times faster. */
+		public double clericSpeedup = 2.0;
+		public int clericRadius = 64;
+		/** Collapsing villagers may die instead of going on sick leave. Off by default. */
 		public boolean deathEnabled = false;
 		public double deathChance = 0.25;
-		/** Only the owner can break an owned bell (operators always can). */
+		/** Only the owner, the council and operators can break an owned bell. */
 		public boolean protectOwnedBells = true;
+		/** Owned bells survive explosions (creepers, TNT, beds and anchors, withers) and withers breaking blocks. */
+		public boolean explosionProofOwnedBells = true;
+		/** Who may give a villager of a village without an owned bell its own schedule. */
+		public SchedulePermission scheduleWithoutOwner = SchedulePermission.FIRST_SETTER;
+		/**
+		 * An owner away this many real days loses the bell: the council member seen last takes it over, or it is
+		 * free. 0 turns this off.
+		 */
+		public int autoReleaseDays = 0;
 
 		public FatigueMath fatigue() {
 			return new FatigueMath(this.workRate, this.awakeRate, this.restRate, this.sleepRate, this.tiredAt, this.exhaustedAt, this.recoveredAt);
 		}
+	}
+
+	/** Sounds and particles. */
+	public static final class Effects {
+		/** Tired villagers sigh and yawn now and then. */
+		public boolean fatigueSounds = true;
+		/** Particles over tired, exhausted and sick villagers. */
+		public boolean fatigueParticles = true;
+		/** A shop sign clicks when it switches between OPEN and CLOSED. */
+		public boolean signClick = true;
 	}
 
 	public static final class Contract {
@@ -240,6 +266,17 @@ public final class FairTradeConfig {
 		l.confusedOfferChance = clamp(l.confusedOfferChance, 0.0, 1.0);
 		l.loseJobChance = clamp(l.loseJobChance, 0.0, 1.0);
 		l.deathChance = clamp(l.deathChance, 0.0, 1.0);
+		l.sickLeaveHours = clamp(l.sickLeaveHours, 1.0, 240.0);
+		l.clericSpeedup = clamp(l.clericSpeedup, 1.0, 10.0);
+		l.clericRadius = Math.clamp(l.clericRadius, 8, 128);
+		l.autoReleaseDays = Math.clamp(l.autoReleaseDays, 0, 3650);
+		if (l.scheduleWithoutOwner == null) {
+			l.scheduleWithoutOwner = SchedulePermission.FIRST_SETTER;
+		}
+
+		if (this.effects == null) {
+			this.effects = new Effects();
+		}
 
 		Experience e = this.experience;
 		e.tier1 = clamp(e.tier1, 0.0, 16.0);

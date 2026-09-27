@@ -1,0 +1,37 @@
+# Changelog
+
+## 0.2.0 — first public version
+
+Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep their data).
+
+### Added
+- Village council: the owner of a bell adds friends who may change the laws and schedules too, and can hand the
+  bell over or give it up. Nothing of it shows in a single player world.
+- Bells can go to the council member seen last when the owner has been away `laws.auto_release_days` days (off by
+  default). Operators: `/fairtrade laws release|clear <pos>`.
+- Sick leave instead of death: an exhausted villager spends a day in bed and doesn't trade; a cleric with a shop
+  nearby makes it pass twice as fast. Death from exhaustion is still there, off by default.
+- Owned bells survive explosions and withers (`laws.explosion_proof_owned_bells`), and only the owner, the council
+  and operators can break them (`laws.protect_owned_bells`).
+- Who may set a villager's own schedule in a village without an owned bell: `laws.schedule_without_owner`
+  (default: whoever set it first, and operators).
+- Settings screen for Mod Menu (optional).
+- Jade tooltip for villagers: state, shop tier, price change, fatigue (optional).
+- Tired villagers sigh, exhausted ones sweat, sick ones snore; shop signs click when they open or close. All of it
+  can be turned off (`effects.*`).
+- `/fairtrade debug perf [seconds]`: how much of the tick the mod takes.
+- Mod icon.
+
+### Fixed
+- Villagers got tired without any laws when players slept through the night or the clock was stopped; fatigue now
+  follows the in-game clock and only builds up under a law.
+- Offers an exhausted villager mixed up could stay sold out after a crash.
+- A wandering trader's price change could add up after a crash (only with `affect_wandering_trader`).
+- `/fairtrade demo` built over whatever was there; now it refuses unless forced, and doesn't duplicate its villagers.
+- The market board could be asked to highlight any villager in range.
+- Saved data now carries a format version.
+
+## 0.1.0 — private
+
+Fair prices by villager state, shop tiers from datapack rules, trading badge, Merchant's Ledger, Shop Sign, stay at
+the shop, market board, labor contract, advancements, village laws with fatigue, `/fairtrade demo`.

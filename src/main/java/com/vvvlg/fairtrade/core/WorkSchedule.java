@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.core;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 /**
@@ -17,13 +18,15 @@ public record WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) 
 	/** Clock hour at day time 0. */
 	public static final int SUNRISE_HOUR = 6;
 
-	public static final Codec<WorkSchedule> CODEC = RecordCodecBuilder.create(i -> i.group(
+	/** The schedule's fields, to embed in other records. */
+	public static final MapCodec<WorkSchedule> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 		DataFormat.field(),
 		Codec.intRange(0, 23).fieldOf("wake_up").forGetter(WorkSchedule::wakeUp),
 		Codec.intRange(0, 23).fieldOf("work_start").forGetter(WorkSchedule::workStart),
 		Codec.intRange(0, 23).fieldOf("work_end").forGetter(WorkSchedule::workEnd),
 		Codec.intRange(0, 23).fieldOf("bedtime").forGetter(WorkSchedule::bedtime)
 	).apply(i, (format, wakeUp, workStart, workEnd, bedtime) -> new WorkSchedule(wakeUp, workStart, workEnd, bedtime)));
+	public static final Codec<WorkSchedule> CODEC = MAP_CODEC.codec();
 
 	public enum Slot {
 		IDLE,

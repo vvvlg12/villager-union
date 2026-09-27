@@ -4,20 +4,29 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
+import com.vvvlg.fairtrade.client.compat.JadeVillagerTooltip;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
+import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -27,7 +36,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -37,12 +49,22 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import snownee.jade.api.EntityAccessor;
+import snownee.jade.api.ITooltip;
 
 /**
  * Village laws in a real client: the bell screen opened by a real sneak + right-click, saving claims the bell,
@@ -54,6 +76,9 @@ public class LawsTest implements FabricClientGameTest {
 	private static final BlockPos BELL = CENTER.offset(0, 0, 3);
 	private static final BlockPos LECTERN = CENTER.offset(-4, 0, 0);
 	private static final BlockPos SMITHING_TABLE = CENTER.offset(4, 0, 0);
+	private static final BlockPos BED_FOOT = CENTER.offset(-6, 0, 4);
+	private static final BlockPos BREWING_STAND = CENTER.offset(6, 0, -4);
+	private static final BlockPos SECOND_BELL = CENTER.offset(14, 0, 14);
 	/** Works from sunrise to 2:00 and sleeps four hours. */
 	private static final WorkSchedule HARSH = new WorkSchedule(6, 6, 2, 2);
 	/** Personal schedule: short day shift. */
@@ -97,9 +122,11 @@ public class LawsTest implements FabricClientGameTest {
 			this.panicBeatsLaw(context, server);
 			this.personalSchedule(context, server);
 			this.tired(context, server);
+			this.jadeTooltip(context, server);
 			this.exhausted(context, server);
 			this.collapse(context, server);
 			this.death(context, server);
+			this.explosions(context, server);
 		}
 	}
 
@@ -110,7 +137,7 @@ public class LawsTest implements FabricClientGameTest {
 	private void vanillaEvening(ClientGameTestContext context, TestServerContext server) {
 		server.runCommand("time set 3000");
 		this.waitFor(context, server, 100, s -> this.librarian(s).getBrain().isActive(Activity.WORK), "the librarian does not work at 9:00");
-		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(30.0, false)));
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), FatigueState.of(30.0)));
 		context.waitTicks(200);
 		server.runCommand("time add 5000");
 		context.waitTicks(40);
@@ -189,13 +216,15 @@ public class LawsTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			Villager toolsmith = this.toolsmith(s);
 			toolsmith.setNoAi(false);
-			require(SHORT.equals(toolsmith.getAttached(Laws.PERSONAL_SCHEDULE)), "the personal schedule was not saved");
+			PersonalSchedule personal = toolsmith.getAttached(Laws.PERSONAL_SCHEDULE);
+			require(personal != null && SHORT.equals(personal.schedule()), "the personal schedule was not saved");
+			require(personal.setBy().map(player(s).getUUID()::equals).orElse(false), "the schedule does not remember who set it");
 			require(Laws.governing(toolsmith, s.overworld()).source() == Laws.Source.PERSONAL, "the personal schedule does not govern");
 		});
 		this.waitFor(context, server, 200, s -> this.toolsmith(s).getBrain().isActive(Activity.REST), "the toolsmith does not rest at 19:00 on its own schedule");
 		server.runOnServer(s -> require(this.librarian(s).getBrain().isActive(Activity.WORK), "the librarian stopped working"));
 		// A night slept through under a law counts as rest (the toolsmith has no bed: 11 h awake rest, -22).
-		server.runOnServer(s -> Laws.setFatigue(this.toolsmith(s), new FatigueState(50.0, false)));
+		server.runOnServer(s -> Laws.setFatigue(this.toolsmith(s), FatigueState.of(50.0)));
 		context.waitTicks(40);
 		server.runCommand("time add 11000");
 		context.waitTicks(40);
@@ -208,7 +237,7 @@ public class LawsTest implements FabricClientGameTest {
 
 	/** Tired: prices up by tired_price, shown on the badge. */
 	private void tired(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(50.0, false)));
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), FatigueState.of(50.0)));
 		TradeSession session = this.openTrade(context, server);
 		require(session.fatigue() == FatigueMath.Level.TIRED, "fatigue 50 is not tired: " + session.fatigue());
 		require(Math.abs(session.lawMultiplier() - ConfigManager.get().laws.tiredPrice) < 1.0E-9, "tired price multiplier " + session.lawMultiplier());
@@ -225,7 +254,7 @@ public class LawsTest implements FabricClientGameTest {
 		laws.confusedOfferChance = 1.0;
 		int[] usesBefore = server.computeOnServer(s -> {
 			Villager librarian = this.librarian(s);
-			Laws.setFatigue(librarian, new FatigueState(80.0, false));
+			Laws.setFatigue(librarian, FatigueState.of(80.0));
 			return librarian.getOffers().stream().mapToInt(MerchantOffer::getUses).toArray();
 		});
 		TradeSession session = this.openTrade(context, server);
@@ -281,7 +310,7 @@ public class LawsTest implements FabricClientGameTest {
 		FairTradeConfig.Laws laws = ConfigManager.get().laws;
 		laws.loseJobChance = 1.0;
 		laws.deathEnabled = false;
-		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(FatigueMath.MAX - 0.01, false)));
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), FatigueState.of(FatigueMath.MAX - 0.01)));
 		context.waitTicks(40);
 		// Time stands still in this world: fatigue only grows as in-game hours pass.
 		server.runOnServer(s -> require(!Laws.fatigue(this.librarian(s)).collapsed(), "fatigue grew while the clock stood still"));
@@ -297,10 +326,127 @@ public class LawsTest implements FabricClientGameTest {
 		});
 		context.waitTicks(5);
 		context.takeScreenshot("fairtrade_laws_collapsed");
-		// Recovery: once fatigue is down to recovered_at, it goes back to the law's hours.
-		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(laws.recoveredAt, true)));
-		this.waitFor(context, server, 100, s -> !Laws.fatigue(this.librarian(s)).collapsed(), "the librarian never recovered");
+
+		// Sick leave means bed, even at 9:00 when the law says work.
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+			level.setBlockAndUpdate(BED_FOOT, bed.setValue(BedBlock.PART, BedPart.FOOT));
+			level.setBlockAndUpdate(BED_FOOT.north(), bed.setValue(BedBlock.PART, BedPart.HEAD));
+			require(level.getPoiManager().take(t -> t.is(PoiTypes.HOME), (t, p) -> p.equals(BED_FOOT.north()), BED_FOOT.north(), 1).isPresent(), "could not claim the bed");
+			this.librarian(s).getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), BED_FOOT.north()));
+		});
+		server.runCommand("time set 3000");
+		this.waitFor(context, server, 600, s -> this.librarian(s).isSleeping(), "the librarian on sick leave did not go to bed in the morning");
+		server.runCommand("tp @a -5.5 200 0.5 0 40");
+		context.waitTicks(10);
+		context.takeScreenshot("fairtrade_laws_sick_leave");
+
+		// A cleric with a shop nearby makes sick leave pass twice as fast (0.1 h of real time counts 0.2 h).
+		server.runOnServer(s -> {
+			s.overworld().setBlockAndUpdate(BREWING_STAND, Blocks.BREWING_STAND.defaultBlockState());
+			Arena.spawnVillager(s.overworld(), BREWING_STAND.getX() + 0.5, 200, BREWING_STAND.getZ() + 1.5, VillagerProfession.CLERIC, BREWING_STAND, PoiTypes.CLERIC, true)
+				.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(s.overworld().dimension(), BELL));
+			require(Laws.hasCleric(this.librarian(s), s.overworld(), laws), "the cleric at its brewing stand does not count");
+			Laws.setFatigue(this.librarian(s), new FatigueState(FatigueMath.MAX, true, 10.0));
+		});
+		context.waitTicks(100);
+		double left = server.computeOnServer(s -> Laws.fatigue(this.librarian(s)).sickHoursLeft());
+		require(left < 9.85 && left > 9.0, "with a cleric sick leave did not pass twice as fast: " + left + " h left");
+
+		// Back from sick leave: the rest of the leave runs out, fatigue drops to recovered_at.
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(FatigueMath.MAX, true, 0.01)));
+		this.waitFor(context, server, 100, s -> !Laws.fatigue(this.librarian(s)).collapsed(), "the librarian never came back from sick leave");
+		server.runOnServer(s -> require(Laws.fatigue(this.librarian(s)).value() <= laws.recoveredAt, "back from sick leave but still exhausted"));
+		server.runCommand(EVENING);
 		laws.loseJobChance = 0.5;
+	}
+
+	/** Owned bells survive explosions by default; with the setting off, or unowned, they don't. */
+	private void explosions(ClientGameTestContext context, TestServerContext server) {
+		FairTradeConfig.Laws laws = ConfigManager.get().laws;
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(SECOND_BELL, Blocks.BELL.defaultBlockState());
+			Laws.setVillageLaws(level, SECOND_BELL, new VillageLaws(WorkSchedule.VANILLA, Optional.of(player(s).getUUID()), "Player0"));
+		});
+		this.blowUp(context, server);
+		server.runOnServer(s -> {
+			require(s.overworld().getBlockState(SECOND_BELL).is(Blocks.BELL), "an explosion destroyed an owned bell");
+			require(!s.overworld().getBlockState(SECOND_BELL.east(2)).is(Blocks.STONE), "the explosion did not happen");
+			require(!s.overworld().getBlockState(SECOND_BELL.below()).isAir(), "the explosion took the block the owned bell stands on");
+		});
+
+		laws.explosionProofOwnedBells = false;
+		try {
+			this.blowUp(context, server);
+			server.runOnServer(s -> require(!s.overworld().getBlockState(SECOND_BELL).is(Blocks.BELL), "with the setting off an owned bell survived"));
+		} finally {
+			laws.explosionProofOwnedBells = true;
+		}
+	}
+
+	/** Primed TNT right next to the second bell, with a stone block two blocks away as a witness. */
+	private void blowUp(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(SECOND_BELL.east(2), Blocks.STONE.defaultBlockState());
+			PrimedTnt tnt = new PrimedTnt(level, SECOND_BELL.getX() + 0.5, SECOND_BELL.getY(), SECOND_BELL.getZ() + 1.5, null);
+			tnt.setFuse(1);
+			level.addFreshEntity(tnt);
+		});
+		context.waitTicks(10);
+	}
+
+	/** Jade's tooltip over the librarian: state, tier and price come from the server. */
+	private void jadeTooltip(ClientGameTestContext context, TestServerContext server) {
+		BlockPos head = server.computeOnServer(s -> {
+			Villager librarian = this.librarian(s);
+			librarian.setNoAi(true);
+			return BlockPos.containing(librarian.getX(), librarian.getEyeY(), librarian.getZ());
+		});
+		server.runCommand(String.format(Locale.ROOT, "tp @a %d.5 200 %d.5", head.getX(), head.getZ() - 2));
+		context.waitTicks(5);
+		context.getInput().lookAt(head);
+		context.waitTicks(20);
+		System.out.println("[fairtrade] jade: crosshair on " + context.computeOnClient(mc -> mc.hitResult instanceof EntityHitResult hit
+			? hit.getEntity().toString() : String.valueOf(mc.hitResult != null ? mc.hitResult.getType() : null)));
+		context.takeScreenshot("fairtrade_jade_tooltip");
+
+		// The plugin itself, without depending on the overlay: server data, then the lines the client makes of it.
+		CompoundTag data = server.computeOnServer(s -> {
+			CompoundTag tag = new CompoundTag();
+			JadeVillagerData.INSTANCE.appendServerData(tag, accessor(this.librarian(s), tag));
+			return tag;
+		});
+		require(data.getStringOr(JadeVillagerData.STATE, "").equals(TraderState.AT_SHOP.key()), "Jade data has no state: " + data);
+		require(data.getStringOr(JadeVillagerData.FATIGUE, "").equals(FatigueMath.Level.TIRED.key()), "Jade data has no fatigue: " + data);
+		List<String> lines = context.computeOnClient(mc -> {
+			List<String> added = new ArrayList<>();
+			ITooltip tooltip = (ITooltip) Proxy.newProxyInstance(ITooltip.class.getClassLoader(), new Class<?>[] {ITooltip.class}, (proxy, method, args) -> {
+				if (method.getName().equals("add") && args != null && args.length == 1 && args[0] instanceof Component line) {
+					added.add(line.getString());
+				}
+
+				return method.getReturnType() == boolean.class ? false : method.getReturnType() == int.class ? 0 : null;
+			});
+			JadeVillagerTooltip.INSTANCE.appendTooltip(tooltip, accessor(null, data), null);
+			return added;
+		});
+		System.out.println("[fairtrade] jade: tooltip lines " + lines);
+		require(lines.size() == 2 && lines.get(0).contains("+20%") && lines.get(1).equals(Component.translatable("fairtrade.fatigue.tired").getString()),
+			"unexpected Jade lines: " + lines);
+		server.runOnServer(s -> this.librarian(s).setNoAi(false));
+	}
+
+	/** A stand-in for Jade's accessor: just the entity and the server data. */
+	private static EntityAccessor accessor(Villager villager, CompoundTag data) {
+		return (EntityAccessor) Proxy.newProxyInstance(EntityAccessor.class.getClassLoader(), new Class<?>[] {EntityAccessor.class}, (proxy, method, args) ->
+			switch (method.getName()) {
+				case "getEntity", "getRawEntity", "getTarget" -> villager;
+				case "getServerData" -> data;
+				default -> method.getReturnType() == boolean.class ? false : null;
+			});
 	}
 
 	/** With death enabled and certain, a collapsing villager dies. The librarian: jobless, it stays awake and tires. */
@@ -315,7 +461,7 @@ public class LawsTest implements FabricClientGameTest {
 			require(g != null, "golem not created");
 			g.snapTo(librarian.getX() + 2.0, librarian.getY(), librarian.getZ());
 			s.overworld().addFreshEntity(g);
-			Laws.setFatigue(librarian, new FatigueState(FatigueMath.MAX - 0.01, false));
+			Laws.setFatigue(librarian, FatigueState.of(FatigueMath.MAX - 0.01));
 			return g.getUUID();
 		});
 		context.waitTicks(40);
@@ -335,6 +481,10 @@ public class LawsTest implements FabricClientGameTest {
 	}
 
 	private TradeSession openTrade(ClientGameTestContext context, TestServerContext server) {
+		// Stand next to the villager: vanilla closes a trade at once when the player is out of reach.
+		Vec3 at = server.computeOnServer(s -> this.librarian(s).position());
+		server.runCommand(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", at.x + 1.5, at.y, at.z));
+		context.waitTicks(2);
 		server.runOnServer(s -> this.librarian(s).mobInteract(player(s), InteractionHand.MAIN_HAND));
 		context.waitTicks(5);
 		TradeSession session = server.computeOnServer(s -> ((FairTradeMerchant) this.librarian(s)).fairtrade$getSession());

@@ -1,0 +1,79 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.client.config.ConfigScreen;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.laws.SchedulePermission;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
+
+/**
+ * The settings screen (what Mod Menu's Configure button opens): every setting is there, a switch, a choice and
+ * a number are changed, Done puts them in force and writes them to config/fairtrade.json; a bad number keeps the
+ * screen open and changes nothing.
+ */
+public class ConfigScreenTest implements FabricClientGameTest {
+	@Override
+	@SuppressWarnings("unchecked")
+	public void runTest(ClientGameTestContext context) {
+		FairTradeConfig original = ConfigManager.copy();
+		try {
+			context.runOnClient(mc -> mc.gui.setScreen(new ConfigScreen(null)));
+			context.waitTicks(5);
+			context.takeScreenshot("fairtrade_config_screen");
+			for (String key : new String[] {"enabled", "pricing.multipliers.confined", "laws.death_enabled", "laws.schedule_without_owner",
+				"contract.signing_bonus", "effects.sign_click", "laws.explosion_proof_owned_bells"}) {
+				require(context.computeOnClient(mc -> ((ConfigScreen) mc.gui.screen()).widget(key) != null), "the settings screen has no " + key);
+			}
+
+			// A number that isn't one: Done keeps the screen open and changes nothing.
+			context.runOnClient(mc -> {
+				ConfigScreen screen = (ConfigScreen) mc.gui.screen();
+				((EditBox) widget(screen, "laws.sick_leave_hours")).setValue("twelve");
+				screen.pressDone();
+			});
+			context.waitTicks(2);
+			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ConfigScreen), "Done closed the screen with a bad number");
+			require(ConfigManager.get().laws.sickLeaveHours == original.laws.sickLeaveHours, "a bad number changed the setting");
+
+			context.runOnClient(mc -> {
+				ConfigScreen screen = (ConfigScreen) mc.gui.screen();
+				((CycleButton<Boolean>) widget(screen, "effects.sign_click")).setValue(false);
+				((CycleButton<Object>) widget(screen, "laws.schedule_without_owner")).setValue(SchedulePermission.OPERATORS);
+				((EditBox) widget(screen, "laws.sick_leave_hours")).setValue("12,5");
+				((EditBox) widget(screen, "contract.signing_bonus")).setValue("2, 3, 4, 5, 6");
+				screen.pressDone();
+			});
+			context.waitTicks(2);
+			require(context.computeOnClient(mc -> !(mc.gui.screen() instanceof ConfigScreen)), "Done did not close the screen");
+			FairTradeConfig applied = ConfigManager.get();
+			require(!applied.effects.signClick, "the switch was not applied");
+			require(applied.laws.scheduleWithoutOwner == SchedulePermission.OPERATORS, "the choice was not applied");
+			require(applied.laws.sickLeaveHours == 12.5, "the number was not applied: " + applied.laws.sickLeaveHours);
+			require(applied.contract.bonusFor(1) == 2 && applied.contract.bonusFor(5) == 6, "the list was not applied: " + applied.contract.signingBonus);
+			String file = Files.readString(ConfigManager.path(), StandardCharsets.UTF_8);
+			require(file.contains("\"sign_click\": false") && file.contains("\"schedule_without_owner\": \"OPERATORS\""), "the file was not written:\n" + file);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		} finally {
+			ConfigManager.apply(original);
+		}
+	}
+
+	private static AbstractWidget widget(ConfigScreen screen, String key) {
+		AbstractWidget widget = screen.widget(key);
+		require(widget != null, "no widget for " + key);
+		return widget;
+	}
+}

@@ -4,6 +4,18 @@ plugins {
 
 repositories {
 	// Loom adds the Minecraft, Fabric and library repositories automatically.
+	// Optional integrations (Mod Menu, Jade) come from Modrinth's maven, only for compiling against them.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
 }
 
 loom {
@@ -61,6 +73,12 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Optional: the mod works without them. Compile-only, so they are never bundled or required.
+	compileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+	compileOnly "maven.modrinth:jade:${project.jade_version}"
+	// The in-game tests run with Jade, to check that its plugin loads and to show its tooltip.
+	gametestCompileOnly "maven.modrinth:jade:${project.jade_version}"
+	gametestRuntimeOnly "maven.modrinth:jade:${project.jade_version}"
 
 	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
 	testImplementation "org.junit.jupiter:junit-jupiter"
@@ -85,6 +103,10 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
 	it.options.encoding = "UTF-8"
+}
+
+base {
+	archivesName = "village-guilds"
 }
 
 java {

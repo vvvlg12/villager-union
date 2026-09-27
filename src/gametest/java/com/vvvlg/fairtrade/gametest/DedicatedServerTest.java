@@ -9,11 +9,14 @@ import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -80,6 +83,7 @@ public class DedicatedServerTest implements FabricClientGameTest {
 				this.badge(context, server);
 				this.board(context, server);
 				this.laws(context, server);
+				this.foreignSchedule(context, server);
 				System.out.println("[fairtrade] dedicated server: badge, board, laws screen and save all went over the network");
 			}
 		}
@@ -130,5 +134,45 @@ public class DedicatedServerTest implements FabricClientGameTest {
 			require(laws != null && laws.schedule().equals(LAW) && laws.isOwner(player(s).getUUID()), "the laws were not saved over the network: " + laws);
 		});
 		context.takeScreenshot("fairtrade_dedicated_laws");
+
+		// On a server the owner has a council page; reopening shows it.
+		context.getInput().holdKey(options -> options.keyShift);
+		context.waitTicks(2);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(10);
+		context.getInput().releaseKey(options -> options.keyShift);
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof LawsScreen screen && !screen.data().rights().solo()
+			&& screen.data().rights().canManage()), "the owner on a server does not get to manage the council");
+		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).showCouncilPage());
+		context.waitTicks(5);
+		context.takeScreenshot("fairtrade_dedicated_council");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.waitTicks(5);
+	}
+
+	/**
+	 * Without an owned bell, a villager's schedule belongs to whoever set it first: another player (not an
+	 * operator) may not change it.
+	 */
+	private void foreignSchedule(ClientGameTestContext context, TestDedicatedServerContext server) {
+		WorkSchedule theirs = new WorkSchedule(6, 8, 14, 20);
+		server.runCommand("give @a fairtrade:work_schedule");
+		server.runOnServer(s -> Arena.villager(s, this.librarianId)
+			.setAttached(Laws.PERSONAL_SCHEDULE, new PersonalSchedule(theirs, Optional.of(UUID.randomUUID()), "Someone")));
+		context.waitTicks(5);
+		server.runOnServer(s -> LawActions.openVillager(player(s), Arena.villager(s, this.librarianId)));
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof LawsScreen screen && !screen.data().rights().canEdit()),
+			"another player's villager schedule was editable");
+		context.runOnClient(mc -> {
+			LawsScreen screen = (LawsScreen) mc.gui.screen();
+			screen.setSchedule(LAW);
+			screen.save();
+		});
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			PersonalSchedule personal = Arena.villager(s, this.librarianId).getAttached(Laws.PERSONAL_SCHEDULE);
+			require(personal != null && personal.schedule().equals(theirs), "a forged save changed another player's schedule: " + personal);
+		});
 	}
 }

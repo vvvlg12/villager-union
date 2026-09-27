@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
@@ -33,14 +34,15 @@ import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.phys.AABB;
 
 import org.jspecify.annotations.Nullable;
 
 /**
  * Village laws: the working day set at a bell for every villager that meets there, or with a work schedule for
  * one villager, and the fatigue a villager builds up when the day is too long. Tired villagers charge more,
- * exhausted ones mix up their offers, and a villager that collapses stops working until it has recovered; it may
- * lose its job and, if the server allows it, die.
+ * exhausted ones mix up their offers, and a villager that collapses goes on sick leave: a day in bed, shorter with
+ * a cleric nearby. It may lose its job and, only if the server allows it, die.
  */
 public final class Laws {
 	/** On the bell's block entity. Registered even without content so saved data survives. */
@@ -49,9 +51,9 @@ public final class Laws {
 		builder -> builder.persistent(VillageLaws.CODEC)
 	);
 	/** On a villager: its own working day, set with a work schedule. Overrides the village laws. */
-	public static final AttachmentType<WorkSchedule> PERSONAL_SCHEDULE = AttachmentRegistry.create(
+	public static final AttachmentType<PersonalSchedule> PERSONAL_SCHEDULE = AttachmentRegistry.create(
 		FairTrade.id("personal_schedule"),
-		builder -> builder.persistent(WorkSchedule.CODEC)
+		builder -> builder.persistent(PersonalSchedule.CODEC)
 	);
 	public static final AttachmentType<FatigueState> FATIGUE = AttachmentRegistry.create(
 		FairTrade.id("fatigue"),
@@ -136,9 +138,9 @@ public final class Laws {
 	public static Governing governing(Villager villager, ServerLevel level) {
 		BlockPos bell = bellOf(villager, level);
 		VillageLaws village = bell != null ? villageLaws(level, bell) : null;
-		WorkSchedule personal = villager.getAttached(PERSONAL_SCHEDULE);
+		PersonalSchedule personal = villager.getAttached(PERSONAL_SCHEDULE);
 		if (personal != null) {
-			return new Governing(personal, Source.PERSONAL, bell, village);
+			return new Governing(personal.schedule(), Source.PERSONAL, bell, village);
 		} else if (village != null) {
 			return new Governing(village.schedule(), Source.VILLAGE, bell, village);
 		}
@@ -287,17 +289,40 @@ public final class Laws {
 		}
 
 		if (state.collapsed()) {
-			if (math.recovered(value)) {
-				setFatigue(villager, new FatigueState(value, false));
-				FairTrade.debug("{} recovered from exhaustion", villager);
+			// Sick leave runs in real time plus skipped time, like recovery: a frozen clock doesn't keep it going.
+			double hours = (real + Math.min(skipped, WorkSchedule.HOURS_PER_DAY * WorkSchedule.TICKS_PER_HOUR)) / (double) WorkSchedule.TICKS_PER_HOUR;
+			double left = state.sickHoursLeft() - hours * (hasCleric(villager, level, config) ? config.clericSpeedup : 1.0);
+			if (left <= 0.0) {
+				setFatigue(villager, FatigueState.of(Math.min(value, config.recoveredAt)));
+				FairTrade.debug("{} is back from sick leave", villager);
 			} else {
-				setFatigue(villager, new FatigueState(value, true));
+				setFatigue(villager, new FatigueState(value, true, left));
 			}
 		} else if (value >= FatigueMath.MAX && governing.source() != Source.DEFAULT) {
 			collapse(villager, level, config);
 		} else if (value != state.value()) {
-			setFatigue(villager, new FatigueState(value, false));
+			setFatigue(villager, FatigueState.of(value));
 		}
+
+		FatigueEffects.play(villager, level, level(villager));
+	}
+
+	/**
+	 * Whether a cleric looks after the villager: a cleric (not on sick leave itself) within cleric_radius whose
+	 * workstation is a shop of tier 1 or more.
+	 */
+	public static boolean hasCleric(Villager villager, ServerLevel level, FairTradeConfig.Laws config) {
+		AABB area = villager.getBoundingBox().inflate(config.clericRadius);
+		for (Villager cleric : level.getEntitiesOfClass(Villager.class, area, v -> v != villager && v.isAlive()
+			&& v.getVillagerData().profession().is(VillagerProfession.CLERIC) && !fatigue(v).collapsed())) {
+			Optional<GlobalPos> site = cleric.getBrain().getMemory(MemoryModuleType.JOB_SITE);
+			if (site.isPresent() && site.get().dimension().equals(level.dimension())
+				&& ShopRegistry.INSTANCE.get(level, site.get().pos(), cleric.getVillagerData().profession(), false).tier() >= 1) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/** Puts back offers an exhausted villager mixed up for a trade. Skips an offer restocked in the meantime. */
@@ -332,9 +357,12 @@ public final class Laws {
 		return villager.getBrain().isActive(Activity.WORK) ? FatigueMath.Condition.WORKING : FatigueMath.Condition.AWAKE;
 	}
 
-	/** The villager worked itself to exhaustion: it stops, may lose its job, and may die. */
+	/**
+	 * The villager worked itself to exhaustion: sick leave in bed for sick_leave_hours, and it may lose its job;
+	 * only with death enabled may it die instead.
+	 */
 	public static void collapse(Villager villager, ServerLevel level, FairTradeConfig.Laws config) {
-		setFatigue(villager, new FatigueState(FatigueMath.MAX, true));
+		setFatigue(villager, new FatigueState(FatigueMath.MAX, true, config.sickLeaveHours));
 		Component name = villager.getDisplayName();
 		BlockPos pos = villager.blockPosition();
 		FairTrade.debug("{} collapsed from exhaustion", villager);

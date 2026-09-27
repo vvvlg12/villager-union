@@ -174,16 +174,21 @@ public final class TradeController {
 		}
 	}
 
+	/** Price change from the village laws: fatigue makes it dearer, a content villager a little cheaper. */
+	public static double lawMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
+		return switch (Laws.level(villager)) {
+			case TIRED -> laws.tiredPrice;
+			case EXHAUSTED -> laws.exhaustedPrice;
+			default -> Laws.isContent(villager, level) ? laws.contentPrice : 1.0;
+		};
+	}
+
 	/** Adds what the village laws do to the trade: fatigue raises prices and mixes up offers, a content villager gives a discount. */
 	private static TradeSession lawSession(Villager villager, ServerLevel level, ServerPlayer player, TraderAssessment assessment, FairTradeConfig config) {
 		double xpMultiplier = experienceMultiplier(assessment, config);
 		FatigueMath.Level fatigue = Laws.level(villager);
 		FairTradeConfig.Laws laws = config.laws;
-		double multiplier = switch (fatigue) {
-			case TIRED -> laws.tiredPrice;
-			case EXHAUSTED -> laws.exhaustedPrice;
-			default -> Laws.isContent(villager, level) ? laws.contentPrice : 1.0;
-		};
+		double multiplier = lawMultiplier(villager, level, laws);
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
 		List<TradeSession.Confusion> confused = new ArrayList<>();

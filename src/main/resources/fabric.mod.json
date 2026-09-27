@@ -2,12 +2,13 @@
 	"schemaVersion": 1,
 	"id": "fairtrade",
 	"version": "${version}",
-	"name": "Fair Trade",
-	"description": "Villagers trade fairly when they are at work in a proper shop, and charge extra (or refuse) when kept in a boat or a 1x1 cell.",
+	"name": "Village Guilds",
+	"description": "Villagers trade fairly when they work in a proper shop, and overcharge (or refuse) when kept in a boat or a 1x1 cell. Decorated shops earn tiers, a market board finds any trade in the village, and bell laws set the working day.",
 	"authors": [
 		"vvvlg"
 	],
 	"license": "All-Rights-Reserved",
+	"icon": "assets/fairtrade/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
@@ -15,6 +16,12 @@
 		],
 		"client": [
 			"com.vvvlg.fairtrade.client.FairTradeClient"
+		],
+		"modmenu": [
+			"com.vvvlg.fairtrade.client.compat.ModMenuIntegration"
+		],
+		"jade": [
+			"com.vvvlg.fairtrade.client.compat.JadePlugin"
 		]
 	},
 	"mixins": [
@@ -28,6 +35,10 @@
 		"fabricloader": ">=0.19.5",
 		"minecraft": "~26.3",
 		"java": ">=25",
-		"fabric-api": "*"
+		"fabric-api": ">=0.161.0"
+	},
+	"suggests": {
+		"modmenu": "*",
+		"jade": "*"
 	}
 }

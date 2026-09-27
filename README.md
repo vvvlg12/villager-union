@@ -1,0 +1,121 @@
+# Village Guilds
+
+**Villagers trade fairly when they are at work.** A villager at its workstation, in a proper shop, during work
+hours sells at the normal price. Kept in a boat or a 1x1 cell, it overcharges or refuses to trade. Decorated shops
+earn tiers and a small discount, a market board shows who sells what in the whole village, and the village bell
+sets the working day.
+
+The mod doesn't forbid trading halls. It makes a decent market with real stalls worth more than a basement full
+of villagers in boxes.
+
+For Minecraft Java **26.3**, Fabric.
+
+![Market](docs/screenshots/market.png)
+<!-- screenshot: the /fairtrade demo market from above -->
+
+## Features
+
+### Fair prices
+The price depends on how the villager is doing when you open the trade:
+
+| State | Default |
+|---|---|
+| At its shop, work hours | tier 1: normal, tier 2: −5%, tier 3: −10% |
+| Away from the shop | +25% |
+| Off hours | +50% |
+| No shop (tier 0) | +50% |
+| Locked in (1x1 cell) | +100% |
+| In a boat or minecart | refuses to trade |
+
+The change stacks on top of vanilla discounts (reputation, curing, Hero of the Village), is removed when the trade
+closes, and is never saved into the villager's offers. A colored line over the trading screen tells you why.
+
+![Trading badge](docs/screenshots/badge.png)
+<!-- screenshot: trading screen with the green "At the shop (tier 3, -10%)" line -->
+
+### Shops and tiers
+A shop is a workstation with the village bell nearby (tier 1). Theme blocks add points: bookshelves and candles for
+a librarian, an anvil and a grindstone for a smith, hay for a farmer, and so on, plus a roof, light, a sign and a
+chest. Tier 2 and tier 3 shops give a small discount and **level the villager up faster** (×1.25 / ×1.5 experience).
+Rules for every profession live in a datapack and reload with `/reload`.
+
+- **Merchant's Ledger** (book + emerald): right-click a villager or workstation for a report of what the shop has
+  and what it is missing, with particles marking the shop area.
+- **Shop Sign**: shows OPEN or CLOSED, gives a redstone signal while open, and a comparator reads the shop tier.
+
+![Ledger](docs/screenshots/ledger.png)
+<!-- screenshot: ledger report in chat with the particle outline -->
+
+### Market board
+Right-click it to see every trader around the village: profession, shop tier, open or closed, distance and
+direction, and all offers. Enchanted books are listed on their own line. Search for "Mending" and click the
+librarian: it glows for 15 seconds.
+
+![Market board](docs/screenshots/board.png)
+<!-- screenshot: market board with a search -->
+
+### Labor contract
+Hire a villager (paper + ink sac + feather, plus a signing bonus in emeralds): it follows you like a pet,
+teleports after you, never gets into a boat, and the contract ends when it takes a new workstation. The humane way
+to move a villager.
+
+### Village laws
+Sneak and right-click the bell with an empty hand to set the village's working day: wake up, work hours, bedtime.
+The first player to save the laws owns the bell; they can add friends to the **village council** and hand the bell
+over. A **Work Schedule** (2 paper + clock) sets the hours of one villager.
+
+Overworked villagers get **tired** (higher prices), then **exhausted** (they mix up their goods), and finally go on
+**sick leave**: a day in bed, shorter with a cleric at a shop nearby. Villagers without laws never get tired.
+Death from exhaustion exists, but only if you turn it on.
+
+![Laws screen](docs/screenshots/laws.png)
+<!-- screenshot: the laws screen at a bell -->
+
+### Advancements
+Exploiter, Honest Business, Union Approves, Where's My Librarian?
+
+## Try it
+`/fairtrade demo` (operators) builds a small showcase market around you: three shops of different tiers, a villager
+locked in a cell, one in a boat, the market board, a shop sign with a lamp, beds, and a chest with every item of the
+mod. It refuses to build over existing blocks unless you add `force`.
+
+## Commands
+| Command | Who | What |
+|---|---|---|
+| `/fairtrade inspect [target]` | everyone (configurable) | shop report of the villager or workstation you look at |
+| `/fairtrade reload` | operators | reload `config/fairtrade.json` |
+| `/fairtrade demo [force]` | operators | build the showcase market |
+| `/fairtrade laws release\|clear <pos>` | operators | free a bell whose owner is gone / remove its laws |
+| `/fairtrade debug perf [seconds]` | operators | how much of the server tick the mod takes |
+| `/fairtrade debug village [radius]` | operators | shop tiers of the villagers around you |
+
+## Configuration
+`config/fairtrade.json`, created on first start. With **Mod Menu** installed, every setting is also on a settings
+screen (Mod Menu → Village Guilds → Configure). Highlights:
+
+- `pricing.multipliers.*`, `pricing.tier_bonus.*`: the price changes above; `combine_mode`: worst penalty or multiplied.
+- `features.*`: turn the badge, sign, ledger, board, contract or stay-at-shop behavior off.
+- `laws.enabled`: village laws and fatigue on or off. `laws.death_enabled`: off by default.
+- `laws.protect_owned_bells`, `laws.explosion_proof_owned_bells`: who and what may destroy an owned bell.
+- `laws.schedule_without_owner`: who may set a villager's schedule when its village has no owned bell.
+- `laws.auto_release_days`: an owner away this long loses the bell to their council (0 = never).
+- `register_content: false`: no blocks or items, so players **without** the mod can join; prices, messages and
+  `/fairtrade inspect` still work.
+
+Shop rules: `data/<namespace>/fairtrade/shop_rules/<profession>.json`, with `_default.json` for professions
+without their own rule (modded ones included).
+
+## Compatibility
+- **Required:** Fabric Loader 0.19.5+, Fabric API 0.161.0+.
+- **Optional:** Mod Menu (settings screen), Jade (villager state, shop tier, price and fatigue when you look at a
+  villager). WTHIT isn't available for 26.3 yet.
+- **Server:** the mod must be on the server. Players without it can join when `register_content` is off (no
+  blocks or items); with it on, everyone needs the mod. The trading badge, board, laws screen and settings screen
+  need the mod on the client.
+- **Iron farms and breeding** are untouched as long as you don't set laws there. A law without sleep stops golems
+  spawning from gossip (villagers must have slept within a day); a law without free time slows breeding.
+- Modded professions use the `_default` shop rule and follow laws like everyone else. Wandering traders are left
+  alone unless `affect_wandering_trader` is on.
+
+## License
+All rights reserved for now. <!-- the license is still to be chosen -->

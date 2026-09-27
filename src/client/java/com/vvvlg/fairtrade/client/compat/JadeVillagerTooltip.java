@@ -1,0 +1,54 @@
+package com.vvvlg.fairtrade.client.compat;
+
+import com.vvvlg.fairtrade.compat.JadeVillagerData;
+import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.TraderState;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import snownee.jade.api.EntityAccessor;
+import snownee.jade.api.IEntityComponentProvider;
+import snownee.jade.api.ITooltip;
+import snownee.jade.api.config.IPluginConfig;
+
+/** Jade tooltip lines for a villager, from what {@link JadeVillagerData} sent. Nothing without the server part. */
+public final class JadeVillagerTooltip implements IEntityComponentProvider {
+	public static final JadeVillagerTooltip INSTANCE = new JadeVillagerTooltip();
+
+	private JadeVillagerTooltip() {
+	}
+
+	@Override
+	public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
+		CompoundTag data = accessor.getServerData();
+		String state = data.getStringOr(JadeVillagerData.STATE, "");
+		if (state.isEmpty()) {
+			return;
+		}
+
+		int price = data.getIntOr(JadeVillagerData.PRICE, 0);
+		int tier = data.getIntOr(JadeVillagerData.TIER, 0);
+		Component priceText = price == Integer.MIN_VALUE
+			? Component.translatable("fairtrade.jade.refuses")
+			: Component.literal((price > 0 ? "+" : "") + price + "%");
+		Component line = state.equals(TraderState.AT_SHOP.key())
+			? Component.translatable("fairtrade.jade.at_shop", tier, priceText)
+			: Component.translatable("fairtrade.jade.state", Component.translatable("fairtrade.state." + state), priceText);
+		tooltip.add(line.copy().withStyle(state.equals(TraderState.AT_SHOP.key()) ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+
+		String fatigue = data.getStringOr(JadeVillagerData.FATIGUE, FatigueMath.Level.RESTED.key());
+		if (fatigue.equals(FatigueMath.Level.COLLAPSED.key())) {
+			tooltip.add(Component.translatable("fairtrade.laws.sick_leave", data.getIntOr(JadeVillagerData.SICK_HOURS, 0)).withStyle(ChatFormatting.RED));
+		} else if (!fatigue.equals(FatigueMath.Level.RESTED.key())) {
+			tooltip.add(Component.translatable("fairtrade.fatigue." + fatigue).withStyle(ChatFormatting.YELLOW));
+		}
+	}
+
+	@Override
+	public Identifier getUid() {
+		return JadeVillagerData.UID;
+	}
+}

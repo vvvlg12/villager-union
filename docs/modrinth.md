@@ -1,0 +1,83 @@
+<!--
+Modrinth project page for Village Guilds. Paste everything below the line into the "Description" field.
+
+Project settings to fill in on Modrinth:
+- Name: Village Guilds
+- URL: village-guilds
+- Summary: Villagers trade fairly at a proper shop and overcharge from a boat or a 1x1 cell. Decorated shops, a market board, labor contracts and village laws.
+- Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
+- Environment: Client and server (required on the server; on the client for the screens, blocks and items)
+- License: to be chosen
+- Version upload: village-guilds-0.2.0.jar, game version 26.3, loader Fabric,
+  dependencies: Fabric API (required), Mod Menu (optional), Jade (optional)
+- Gallery: the pictures in docs/screenshots
+-->
+
+# Village Guilds
+
+**Stop trading with villagers in boxes. Build them a market.**
+
+Villagers trade fairly when they are *at work*: at their own workstation, in a proper shop, during work hours.
+Shove one into a boat or a 1x1 cell and it overcharges, or refuses to trade at all. Decorate a shop and it earns a
+tier, a small discount and a villager that levels up faster.
+
+The mod doesn't ban trading halls. It makes a real market with stalls worth more than a basement full of prisoners,
+and it solves the reason people build those basements: finding the librarian with the right book.
+
+## What you get
+
+**Fair prices.** The price depends on how the villager is doing: at its shop (normal, or cheaper at a good shop),
+away from it (+25%), after hours (+50%), without a shop (+50%), locked in (+100%), in a boat (refuses). Vanilla
+discounts still apply on top, and nothing is ever baked into the offers. A colored line over the trading screen
+tells you why.
+
+**Shops with tiers.** A workstation near the village bell is a shop. Theme blocks raise its tier: bookshelves and
+candles for a librarian, an anvil and a grindstone for a smith, hay for a farmer, and so on. Tier 2 and 3 shops trade
+a bit cheaper and level their villager up 25% / 50% faster. All rules are datapack JSON.
+
+**Merchant's Ledger.** Right-click a villager or workstation to see what the shop has and what it lacks, with the
+shop area outlined in particles.
+
+**Shop Sign.** OPEN or CLOSED depending on whether the shopkeeper is at work. Gives a redstone signal while open,
+and a comparator reads the shop tier: build an "open" lamp, a door, a whole market display.
+
+**Market board.** Every trader in the village on one screen: profession, shop tier, open or closed, distance,
+direction and all offers, enchanted books spelled out. Search for "Mending", click the librarian, and it glows.
+
+**Labor contract.** Hire a villager for a few emeralds: it follows you like a pet, teleports after you, never gets
+into a boat, and settles down when it claims a new workstation. The humane way to move villagers.
+
+**Village laws.** Set the working day at the village bell: wake up, work hours, bedtime. The first player to set
+laws owns the bell, with a village council of friends. Overworked villagers get tired (prices up), exhausted (they
+mix up their goods) and finally go on sick leave for a day; a cleric nearby gets them back sooner. Villagers without
+laws never get tired. A Work Schedule sets the hours of one villager.
+
+**Showcase.** `/fairtrade demo` builds a small market around you with every feature labeled on signs.
+
+## Compatibility
+
+- Fabric, Minecraft 26.3. Requires Fabric API.
+- Optional: **Mod Menu** (settings screen), **Jade** (villager state, shop tier, price and fatigue at a glance).
+- Server side: install on the server. With `register_content: false` in the config, players without the mod can
+  join too: prices and messages work, blocks and items are off.
+- Iron farms, breeding, raids, restocking and zombie curing work as in vanilla (laws only change the villagers you
+  put under them). Wandering traders are left alone
+  by default.
+- Everything is configurable in `config/fairtrade.json` or through Mod Menu.
+
+## Differences from similar mods
+
+- *Find My Villager* remembers villagers you have already opened; the market board here lists every trader
+  around it without visiting them, and shows whether their shop is open.
+- *Villager Rebalance* fights reroll and curing exploits; Village Guilds changes prices by where and how the
+  villager works, and adds shops, the board, contracts and laws.
+
+---
+
+## По-русски
+
+**Гильдии деревни** — жители торгуют честно, когда они на работе: у своего верстака, в нормальной лавке, в рабочее
+время. Житель в лодке или клетке 1×1 торгует втридорога или отказывается. Украшенная лавка получает уровень,
+небольшую скидку и быстрее растит мастера. Доска объявлений показывает всех торговцев деревни с поиском по книгам,
+трудовой договор позволяет перевести жителя без лодки, а законы у колокола задают рабочий день — с усталостью и
+больничным. Настройки — в `config/fairtrade.json` или через Mod Menu.
