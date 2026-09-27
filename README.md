@@ -40,7 +40,7 @@ Three tiers:
 2. **Shop**: a stall done up with a roof, light, a sign, a chest and the trade's own things (bookshelves and candles
    for a librarian, an anvil and a grindstone for a smith, hay for a farmer...).
 3. **Store**: a real building (walls, a floor, windows, a door, a counter, many kinds of blocks) with the
-   profession's signature items, which a store can't do without: a library of 12 bookshelves, ice for a butcher, a
+   profession's signature items, which a store can't do without: a library of 12 bookshelves, packed or blue ice for a butcher, a
    forge with lava and an anvil for a smith, a field for a farmer, water for a fisherman, and so on.
 
 Ordinary village houses stay stalls: the building counts for a store only. Shops and stores give a small discount
