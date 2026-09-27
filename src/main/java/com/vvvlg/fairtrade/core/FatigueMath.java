@@ -40,6 +40,12 @@ public record FatigueMath(double workRate, double awakeRate, double restRate, do
 		SLEEPING
 	}
 
+	/** The same fatigue with rest and sleep working the given share as well: 0.5 recovers half as fast. */
+	public FatigueMath withRecovery(double factor) {
+		return factor == 1.0 ? this
+			: new FatigueMath(this.workRate, this.awakeRate, this.restRate * factor, this.sleepRate * factor, this.tiredAt, this.exhaustedAt, this.recoveredAt);
+	}
+
 	/** Fatigue after spending the given number of in-game hours in the given condition, within 0 and {@link #MAX}. */
 	public double step(double fatigue, Condition condition, double hours) {
 		double change = switch (condition) {

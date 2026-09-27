@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.client;
 import com.vvvlg.fairtrade.client.mixin.AbstractContainerScreenAccessor;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
@@ -14,6 +15,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 import org.jspecify.annotations.Nullable;
 
@@ -54,18 +56,25 @@ public final class TradeStatusBadge {
 		Font font = Minecraft.getInstance().font;
 		int x = bounds.fairtrade$getLeftPos() + bounds.fairtrade$getImageWidth() / 2;
 		int y = bounds.fairtrade$getTopPos() - font.lineHeight - 4;
-		int color = status.fatigueLevel() == FatigueMath.Level.RESTED ? color(status.traderState()) : RED;
+		int color = status.fatigueLevel() != FatigueMath.Level.RESTED ? RED
+			: status.moodLevel() != LeisureMath.Mood.FINE && status.traderState() == TraderState.AT_SHOP ? GOLD
+			: color(status.traderState());
 		graphics.centeredText(font, text(status), x, y, color);
 	}
 
 	public static Component text(TraderStatusPayload status) {
-		Component text = stateText(status);
+		MutableComponent text = Component.empty().append(stateText(status));
 		FatigueMath.Level fatigue = status.fatigueLevel();
-		if (fatigue == FatigueMath.Level.RESTED) {
-			return text;
+		if (fatigue != FatigueMath.Level.RESTED) {
+			text.append(" · ").append(Component.translatable("fairtrade.fatigue." + fatigue.key()));
 		}
 
-		return Component.empty().append(text).append(" · ").append(Component.translatable("fairtrade.fatigue." + fatigue.key()));
+		LeisureMath.Mood mood = status.moodLevel();
+		if (mood != LeisureMath.Mood.FINE) {
+			text.append(" · ").append(Component.translatable("fairtrade.mood." + mood.key()));
+		}
+
+		return text;
 	}
 
 	private static Component stateText(TraderStatusPayload status) {

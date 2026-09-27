@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
@@ -32,6 +33,8 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 	public static final String PRICE = "fairtrade_price";
 	public static final String FATIGUE = "fairtrade_fatigue";
 	public static final String SICK_HOURS = "fairtrade_sick_hours";
+	public static final String MOOD = "fairtrade_mood";
+	public static final String DAYS_INDOORS = "fairtrade_days_indoors";
 
 	private JadeVillagerData() {
 	}
@@ -49,11 +52,16 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 		data.putString(STATE, assessment.primary().key());
 		data.putInt(TIER, inspection.shop() != null ? inspection.shop().tier() : 0);
 		data.putInt(PRICE, assessment.refused() ? Integer.MIN_VALUE
-			: PriceMath.percent(TradeController.totalMultiplier(assessment.multiplier(), TradeController.lawMultiplier(villager, level, config.laws), config.pricing)));
+			: PriceMath.percent(TradeController.totalMultiplier(assessment.multiplier(), TradeController.wellbeingMultiplier(villager, level, config.laws), config.pricing)));
 		if (Laws.appliesTo(villager)) {
 			FatigueState fatigue = Laws.fatigue(villager);
 			data.putString(FATIGUE, Laws.level(villager).key());
 			data.putInt(SICK_HOURS, (int) Math.ceil(fatigue.sickHoursLeft()));
+		}
+
+		if (Leisure.appliesTo(villager)) {
+			data.putString(MOOD, Leisure.mood(villager).key());
+			data.putInt(DAYS_INDOORS, Leisure.days(villager));
 		}
 	}
 

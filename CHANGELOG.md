@@ -44,6 +44,10 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
   villagers (`shops.protect_decor`).
 - Shop owners: whoever placed a workstation may send villagers to it; the bell's owner and council manage all shops
   in their village unless `shops.village_owner_overrides_shops` is off. The ledger shows the owner.
+- Leisure: villagers need to go out in their free time (to the bell, or 16 blocks from their shop and bed). A day or
+  two indoors and a villager is bored (+10%), from the third day gloomy (+25%, restocks once a day, rests worse under
+  a law). Shown on the trading badge, in the ledger and in Jade; angry particles over gloomy villagers. With and
+  without laws; `leisure.*`, off with `leisure.enabled`.
 - Mod icon.
 - New ledger texture: a blue merchant's book with gold corners and an emerald, drawn to sit with the vanilla books.
 

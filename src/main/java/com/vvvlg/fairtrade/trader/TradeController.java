@@ -7,12 +7,14 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.text.ServerText;
 
@@ -79,7 +81,7 @@ public final class TradeController {
 			return true;
 		}
 
-		merchant.fairtrade$setSession(lawSession(villager, level, player, assessment, config));
+		merchant.fairtrade$setSession(wellbeingSession(villager, level, player, assessment, config));
 		return false;
 	}
 
@@ -158,7 +160,7 @@ public final class TradeController {
 
 		// Wandering traders don't gain experience, so there is nothing to boost.
 		double total = totalMultiplier(assessment.multiplier(), 1.0, config.pricing);
-		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0, total / assessment.multiplier(), FatigueMath.Level.RESTED, List.of()));
+		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0, total / assessment.multiplier(), FatigueMath.Level.RESTED, LeisureMath.Mood.FINE, List.of()));
 		PriceApplier.apply(trader.getOffers(), total);
 		return false;
 	}
@@ -182,15 +184,20 @@ public final class TradeController {
 	}
 
 	/**
-	 * The final price multiplier: state and shop tier times the laws' change, kept within min_multiplier and
+	 * The final price multiplier: state and shop tier times how the villager feels, kept within min_multiplier and
 	 * max_multiplier.
 	 */
-	public static double totalMultiplier(double stateMultiplier, double lawMultiplier, FairTradeConfig.Pricing pricing) {
-		return Math.clamp(stateMultiplier * lawMultiplier, pricing.minMultiplier, pricing.maxMultiplier);
+	public static double totalMultiplier(double stateMultiplier, double wellbeingMultiplier, FairTradeConfig.Pricing pricing) {
+		return Math.clamp(stateMultiplier * wellbeingMultiplier, pricing.minMultiplier, pricing.maxMultiplier);
+	}
+
+	/** Price change from how the villager feels: fatigue and boredom make it dearer, a content villager a little cheaper. */
+	public static double wellbeingMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
+		return fatigueMultiplier(villager, level, laws) * Leisure.priceMultiplier(villager);
 	}
 
 	/** Price change from the village laws: fatigue makes it dearer, a content villager a little cheaper. */
-	public static double lawMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
+	public static double fatigueMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
 		return switch (Laws.level(villager)) {
 			case TIRED -> laws.tiredPrice;
 			case EXHAUSTED -> laws.exhaustedPrice;
@@ -198,13 +205,17 @@ public final class TradeController {
 		};
 	}
 
-	/** Adds what the village laws do to the trade: fatigue raises prices and mixes up offers, a content villager gives a discount. */
-	private static TradeSession lawSession(Villager villager, ServerLevel level, ServerPlayer player, TraderAssessment assessment, FairTradeConfig config) {
+	/**
+	 * Adds how the villager feels to the trade: fatigue raises prices and mixes up offers, boredom raises prices, a
+	 * content villager gives a discount.
+	 */
+	private static TradeSession wellbeingSession(Villager villager, ServerLevel level, ServerPlayer player, TraderAssessment assessment, FairTradeConfig config) {
 		double xpMultiplier = experienceMultiplier(assessment, config);
 		FatigueMath.Level fatigue = Laws.level(villager);
+		LeisureMath.Mood mood = Leisure.mood(villager);
 		FairTradeConfig.Laws laws = config.laws;
-		// The laws' part of the change, cut back if the total would leave the configured bounds.
-		double multiplier = totalMultiplier(assessment.multiplier(), lawMultiplier(villager, level, laws), config.pricing) / assessment.multiplier();
+		// This part of the change, cut back if the total would leave the configured bounds.
+		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws), config.pricing) / assessment.multiplier();
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
 		List<TradeSession.Confusion> confused = new ArrayList<>();
@@ -219,16 +230,25 @@ public final class TradeController {
 			}
 		}
 
-		if ((fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) && config.messages.tradeFeedback) {
-			Component message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
-			player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.GOLD));
+		if (config.messages.tradeFeedback) {
+			// One line over the hotbar: fatigue if any, it matters more; the ledger tells the rest.
+			Component message = null;
+			if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
+				message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
+			} else if (mood != LeisureMath.Mood.FINE) {
+				message = ServerText.tr("fairtrade.leisure.trade_" + mood.key(), villager.getDisplayName(), Leisure.days(villager), PriceMath.percentText(multiplier));
+			}
+
+			if (message != null) {
+				player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.GOLD));
+			}
 		}
 
 		if (!confused.isEmpty()) {
 			villager.setAttached(Laws.CONFUSED_OFFERS, List.copyOf(confused));
 		}
 
-		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, List.copyOf(confused));
+		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, mood, List.copyOf(confused));
 	}
 
 	/** The shop's experience bonus only applies while the villager actually works at it. */

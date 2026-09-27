@@ -82,6 +82,13 @@ Overworked villagers get **tired** (higher prices), then **exhausted** (they mix
 **sick leave**: a day in bed, shorter with a cleric at a shop nearby. Villagers without laws never get tired.
 Death from exhaustion exists, but only if you turn it on.
 
+### Leisure
+Villagers need to get out in their free time: to the village bell, or 16 blocks away from their shop and bed. One
+that doesn't is **bored** after a day (+10%, no short-day discount) and **gloomy** from the third (+25%, restocks
+once a day, and under a law rests worse). One walk puts it right. A bed in the shop and a villager that never leaves
+it is exactly what this is about. It works with and without laws; babies, nitwits and hired villagers never get
+bored, and days a villager spends in unloaded chunks don't count. The ledger tells how many days and where to go.
+
 ![Laws screen](docs/screenshots/laws.png)
 <!-- screenshot: the laws screen at a bell -->
 
@@ -119,6 +126,8 @@ and Strict price presets and a Reset all button. Highlights:
 - `laws.protect_owned_bells`, `laws.explosion_proof_owned_bells`: who and what may destroy an owned bell.
 - `laws.schedule_without_owner`: who may set a villager's schedule when its village has no owned bell.
 - `laws.auto_release_days`: an owner away this long loses the bell to their council (0 = never).
+- `leisure.*`: villagers getting bored without going out, how far counts as going out, the prices, restocks and rest
+  of a gloomy villager. `leisure.enabled: false` turns it off.
 - `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, and whether the bell's owner
   manages other players' shops.
 - `register_content: false`: no blocks or items, so players **without** the mod can join; prices, messages and

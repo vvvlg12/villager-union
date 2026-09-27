@@ -65,6 +65,10 @@ laws owns the bell, with a village council of friends. Overworked villagers get 
 mix up their goods) and finally go on sick leave for a day; a cleric nearby gets them back sooner. Villagers without
 laws never get tired. A Work Schedule sets the hours of one villager.
 
+**Leisure.** Villagers need to get out in their free time, to the bell or away from their shop and bed. Kept indoors
+they get bored (a bit dearer), and after a few days gloomy (dearer, restock once a day). One walk puts them right, so
+a bed in the shop and a villager that never leaves it stops paying off.
+
 **Showcase.** `/fairtrade demo` builds a small market around you with every feature labeled on signs.
 
 ## Compatibility
@@ -74,7 +78,7 @@ laws never get tired. A Work Schedule sets the hours of one villager.
 - Server side: install on the server. With `register_content: false` in the config, players without the mod can
   join too: prices and messages work, blocks and items are off.
 - Iron farms, breeding, raids, restocking and zombie curing work as in vanilla (laws only change the villagers you
-  put under them). Wandering traders are left alone
+  put under them; a villager kept from going out for days restocks once a day). Wandering traders are left alone
   by default.
 - Everything is configurable in `config/fairtrade.json`, with `/fairtrade config` or through Mod Menu.
 

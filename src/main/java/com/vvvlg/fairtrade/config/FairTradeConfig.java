@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.config;
 
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
@@ -35,6 +36,7 @@ public final class FairTradeConfig {
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
+	public Leisure leisure = new Leisure();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
 	public Client client = new Client();
@@ -152,6 +154,28 @@ public final class FairTradeConfig {
 		}
 	}
 
+	/** Villagers need to go out in their free time; with and without laws. */
+	public static final class Leisure {
+		/** Villagers kept from going out get bored: dearer, and when gloomy they restock less and recover slower. */
+		public boolean enabled = true;
+		/** Going out: within this many blocks of the village bell... */
+		public int bellRadius = 10;
+		/** ...or at least this many blocks from both its workstation and its bed, in its free time. */
+		public int outingDistance = 16;
+		/** Days without going out from which a bored villager is gloomy. */
+		public int gloomyAfterDays = 3;
+		public double boredPrice = 1.1;
+		public double gloomyPrice = 1.25;
+		/** Restocks a day while gloomy (vanilla: 2). */
+		public int gloomyRestocksPerDay = 1;
+		/** How fast a gloomy villager recovers from fatigue under a law: 0.5 is half as fast. */
+		public double gloomyRecovery = 0.5;
+
+		public LeisureMath math() {
+			return new LeisureMath(this.gloomyAfterDays);
+		}
+	}
+
 	/** Messages the mod sends to players. */
 	public static final class Messages {
 		/** Action bar line when a trade opens with a villager that isn't at its shop, or is tired. */
@@ -174,6 +198,8 @@ public final class FairTradeConfig {
 		public boolean fatigueSounds = true;
 		/** Particles over tired, exhausted and sick villagers. */
 		public boolean fatigueParticles = true;
+		/** Angry particles over gloomy villagers now and then. */
+		public boolean boredomParticles = true;
 		/** A shop sign clicks when it switches between OPEN and CLOSED. */
 		public boolean signClick = true;
 	}
@@ -314,6 +340,19 @@ public final class FairTradeConfig {
 		if (l.scheduleWithoutOwner == null) {
 			l.scheduleWithoutOwner = SchedulePermission.FIRST_SETTER;
 		}
+
+		if (this.leisure == null) {
+			this.leisure = new Leisure();
+		}
+
+		Leisure r = this.leisure;
+		r.bellRadius = Math.clamp(r.bellRadius, 2, 64);
+		r.outingDistance = Math.clamp(r.outingDistance, 4, 128);
+		r.gloomyAfterDays = Math.clamp(r.gloomyAfterDays, 2, 30);
+		r.boredPrice = clamp(r.boredPrice, 0.01, 64.0);
+		r.gloomyPrice = clamp(r.gloomyPrice, 0.01, 64.0);
+		r.gloomyRestocksPerDay = Math.clamp(r.gloomyRestocksPerDay, 1, 2);
+		r.gloomyRecovery = clamp(r.gloomyRecovery, 0.1, 1.0);
 
 		if (this.effects == null) {
 			this.effects = new Effects();

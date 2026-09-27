@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.network;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.trader.TradeSession;
@@ -21,8 +22,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param pricePercent  price change in percent, e.g. 25 or -5
  * @param xpPercent     experience bonus in percent, e.g. 25
  * @param fatigue       {@link FatigueMath.Level} ordinal
+ * @param mood          {@link LeisureMath.Mood} ordinal
  */
-public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue) implements CustomPacketPayload {
+public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue, int mood) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<TraderStatusPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("trader_status"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, TraderStatusPayload> CODEC = StreamCodec.composite(
@@ -32,6 +34,7 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 		ByteBufCodecs.VAR_INT, TraderStatusPayload::pricePercent,
 		ByteBufCodecs.VAR_INT, TraderStatusPayload::xpPercent,
 		ByteBufCodecs.VAR_INT, TraderStatusPayload::fatigue,
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::mood,
 		TraderStatusPayload::new
 	);
 
@@ -42,13 +45,19 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 			session.assessment().shopTier(),
 			PriceMath.percent(session.multiplier()),
 			PriceMath.percent(session.xpMultiplier()),
-			session.fatigue().ordinal()
+			session.fatigue().ordinal(),
+			session.mood().ordinal()
 		);
 	}
 
 	public FatigueMath.Level fatigueLevel() {
 		FatigueMath.Level[] levels = FatigueMath.Level.values();
 		return this.fatigue >= 0 && this.fatigue < levels.length ? levels[this.fatigue] : FatigueMath.Level.RESTED;
+	}
+
+	public LeisureMath.Mood moodLevel() {
+		LeisureMath.Mood[] moods = LeisureMath.Mood.values();
+		return this.mood >= 0 && this.mood < moods.length ? moods[this.mood] : LeisureMath.Mood.FINE;
 	}
 
 	public TraderState traderState() {

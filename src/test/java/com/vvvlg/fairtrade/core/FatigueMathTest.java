@@ -77,4 +77,14 @@ class FatigueMathTest {
 		assertTrue(DEFAULTS.recovered(40.0));
 		assertFalse(DEFAULTS.recovered(40.1));
 	}
+
+	@Test
+	void gloomyVillagersRecoverSlower() {
+		FatigueMath half = DEFAULTS.withRecovery(0.5);
+		assertEquals(48.5, half.step(50.0, Condition.SLEEPING, 1.0), EPS);
+		assertEquals(49.0, half.step(50.0, Condition.RESTING, 1.0), EPS);
+		// Work tires as before.
+		assertEquals(52.0, half.step(50.0, Condition.WORKING, 1.0), EPS);
+		assertEquals(DEFAULTS, DEFAULTS.withRecovery(1.0));
+	}
 }

@@ -5,7 +5,9 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
@@ -214,9 +216,9 @@ public final class Laws {
 		return ConfigManager.get().laws.fatigue().level(state.value(), state.collapsed());
 	}
 
-	/** Whether the villager works a short day under a law and is rested: it trades a little cheaper. */
+	/** Whether the villager works a short day under a law, is rested and not bored: it trades a little cheaper. */
 	public static boolean isContent(Villager villager, ServerLevel level) {
-		if (!appliesTo(villager) || level(villager) != FatigueMath.Level.RESTED) {
+		if (!appliesTo(villager) || level(villager) != FatigueMath.Level.RESTED || Leisure.mood(villager) != LeisureMath.Mood.FINE) {
 			return false;
 		}
 
@@ -271,7 +273,8 @@ public final class Laws {
 		}
 
 		FairTradeConfig.Laws config = ConfigManager.get().laws;
-		FatigueMath math = config.fatigue();
+		// A gloomy villager (see Leisure) recovers slower.
+		FatigueMath math = config.fatigue().withRecovery(Leisure.recoveryFactor(villager));
 		boolean hasBed = villager.getBrain().hasMemoryValue(MemoryModuleType.HOME);
 		FatigueMath.Condition resting = villager.isSleeping() ? FatigueMath.Condition.SLEEPING : FatigueMath.Condition.RESTING;
 		long passed = clock - last.clock();

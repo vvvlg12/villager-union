@@ -115,7 +115,8 @@ public final class InspectService {
 
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, true);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
-		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).laws(villager, level, config).facts(inspection, config);
+		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).laws(villager, level, config).leisure(villager, config)
+			.facts(inspection, config);
 		villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
 			.filter(site -> site.dimension().equals(level.dimension()))
 			.ifPresent(site -> jobSite(report, level, site.pos()));

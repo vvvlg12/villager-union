@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client.compat;
 
 import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
 
 import net.minecraft.ChatFormatting;
@@ -44,6 +45,12 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 			tooltip.add(Component.translatable("fairtrade.laws.sick_leave", data.getIntOr(JadeVillagerData.SICK_HOURS, 0)).withStyle(ChatFormatting.RED));
 		} else if (!fatigue.equals(FatigueMath.Level.RESTED.key())) {
 			tooltip.add(Component.translatable("fairtrade.fatigue." + fatigue).withStyle(ChatFormatting.YELLOW));
+		}
+
+		String mood = data.getStringOr(JadeVillagerData.MOOD, LeisureMath.Mood.FINE.key());
+		if (!mood.equals(LeisureMath.Mood.FINE.key())) {
+			tooltip.add(Component.translatable("fairtrade.jade.mood." + mood, data.getIntOr(JadeVillagerData.DAYS_INDOORS, 0))
+				.withStyle(mood.equals(LeisureMath.Mood.GLOOMY.key()) ? ChatFormatting.RED : ChatFormatting.YELLOW));
 		}
 	}
 

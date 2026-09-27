@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ModProfiler {
 	public enum Section {
-		/** Fatigue and the laws' schedule, every villager. */
+		/** Fatigue, leisure and the laws' schedule, every villager. */
 		LAWS("laws"),
 		/** Stay-at-shop behavior, working villagers. */
 		STAY_AT_SHOP("stay_at_shop"),
