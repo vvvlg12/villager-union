@@ -40,7 +40,13 @@ chest. Tier 2 and tier 3 shops give a small discount and **level the villager up
 Rules for every profession live in a datapack and reload with `/reload`.
 
 - **Merchant's Ledger** (book + emerald): right-click a villager or workstation for a report of what the shop has
-  and what it is missing, with particles marking the shop area.
+  and what it is missing, with particles marking the shop area. **Shift+right-click a workstation, then a
+  villager**, to send the villager to work there: a jobless one takes the job, one that already traded moves to a
+  new workstation of its own profession with all its offers. Nobody else takes a workstation bound this way.
+- **Decoration stays decoration**: a workstation that a working villager's shop counts as decoration (a barrel as
+  the librarian's storage, a lectern as the cartographer's map stand) isn't taken by jobless villagers.
+- **Shop owners**: whoever places a workstation owns that shop and may send villagers to it without asking anyone.
+  In a village with an owned bell, the bell's owner and council manage every shop (`shops.village_owner_overrides_shops`).
 - **Shop Sign**: shows OPEN or CLOSED, gives a redstone signal while open, and a comparator reads the shop tier.
 
 ![Ledger](docs/screenshots/ledger.png)
@@ -105,6 +111,8 @@ and Strict price presets and a Reset all button. Highlights:
 - `laws.protect_owned_bells`, `laws.explosion_proof_owned_bells`: who and what may destroy an owned bell.
 - `laws.schedule_without_owner`: who may set a villager's schedule when its village has no owned bell.
 - `laws.auto_release_days`: an owner away this long loses the bell to their council (0 = never).
+- `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, and whether the bell's owner
+  manages other players' shops.
 - `register_content: false`: no blocks or items, so players **without** the mod can join; prices, messages and
   `/fairtrade inspect` still work.
 

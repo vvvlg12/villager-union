@@ -5,14 +5,20 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.datafixers.util.Pair;
 import com.vvvlg.fairtrade.ai.StayAtShop;
 import com.vvvlg.fairtrade.contract.FollowEmployer;
+import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.NoJobWhileCollapsed;
 
+import java.util.function.BiPredicate;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.behavior.VillagerGoalPackages;
 import net.minecraft.world.entity.npc.villager.Villager;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(VillagerGoalPackages.class)
 public abstract class VillagerGoalPackagesMixin {
@@ -28,6 +34,20 @@ public abstract class VillagerGoalPackagesMixin {
 			.add(Pair.of(FollowEmployer.PRIORITY, FollowEmployer.create(0.6F)))
 			.add(Pair.of(NoJobWhileCollapsed.PRIORITY, NoJobWhileCollapsed.create()))
 			.build();
+	}
+
+	// Marks the job site search (the only AcquirePoi in the core package with two memories) so AcquirePoiMixin keeps
+	// villagers off other shops' decoration and off workstations bound to someone else.
+	@ModifyArg(
+		method = "getCorePackage",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/ai/behavior/AcquirePoi;create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;"
+		),
+		index = 5
+	)
+	private static BiPredicate<ServerLevel, BlockPos> fairtrade$markJobSiteSearch(BiPredicate<ServerLevel, BlockPos> validPoi) {
+		return new JobSites.Filter(validPoi);
 	}
 
 	// Same priority as vanilla's own "walk back to the job site" (SetWalkTargetFromBlockMemory, priority 2).

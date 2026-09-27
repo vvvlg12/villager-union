@@ -30,6 +30,13 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
 - Settings screen: price changes and chances in percent, Gentle / Standard / Strict presets, Reset all; the most used
   sections come first.
 - `/fairtrade inspect` and the ledger show the villager's schedule and fatigue; the market board shows sick leave.
+- Sending villagers with the ledger: Shift+right-click a workstation, then a villager. A jobless villager takes the
+  job; one that already traded moves to a new workstation of its profession and keeps its offers. No other villager
+  takes a workstation bound this way.
+- Workstations that decorate a working villager's shop (a barrel as a librarian's storage) aren't taken by jobless
+  villagers (`shops.protect_decor`).
+- Shop owners: whoever placed a workstation may send villagers to it; the bell's owner and council manage all shops
+  in their village unless `shops.village_owner_overrides_shops` is off. The ledger shows the owner.
 - Mod icon.
 - New ledger texture: a blue merchant's book with gold corners and an emerald, drawn to sit with the vanilla books.
 

@@ -7,6 +7,10 @@ import com.vvvlg.fairtrade.contract.Employment;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.jobsite.DecorProtection;
+import com.vvvlg.fairtrade.jobsite.JobSite;
+import com.vvvlg.fairtrade.jobsite.JobSites;
+import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -25,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -111,11 +116,39 @@ public final class InspectService {
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, true);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).laws(villager, level, config).facts(inspection, config);
+		villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
+			.filter(site -> site.dimension().equals(level.dimension()))
+			.ifPresent(site -> jobSite(report, level, site.pos()));
 		if (inspection.shop() != null) {
 			report.shop(inspection.shop());
+			protectedDecor(report, level, inspection.shop());
 		}
 
 		return new Result(true, report.lines(), inspection.shop());
+	}
+
+	/** Who owns the shop at this workstation, and whether the ledger bound a villager to it. */
+	private static void jobSite(InspectReport report, ServerLevel level, BlockPos pos) {
+		JobSite site = JobSites.get(level, pos);
+		if (site == null) {
+			return;
+		}
+
+		if (site.owner().isPresent()) {
+			report.line(ServerText.tr("fairtrade.inspect.shop_owner", site.ownerName()));
+		}
+
+		if (site.bound().isPresent()) {
+			report.line(ServerText.tr("fairtrade.inspect.bound").withStyle(ChatFormatting.GRAY));
+		}
+	}
+
+	/** Workstations this shop counts as decoration: villagers leave them alone. */
+	private static void protectedDecor(InspectReport report, ServerLevel level, ShopEvaluation shop) {
+		int count = DecorProtection.protectedIn(level, shop);
+		if (count > 0) {
+			report.line(ServerText.tr("fairtrade.inspect.protected_decor", count).withStyle(ChatFormatting.GRAY));
+		}
 	}
 
 	public static Result inspectBlock(ServerLevel level, BlockPos pos) {
@@ -141,9 +174,20 @@ public final class InspectService {
 			report.line(ServerText.tr("fairtrade.inspect.owner", owner.getDisplayName(), InspectReport.stateName(assessment.primary())));
 		} else {
 			report.line(ServerText.tr("fairtrade.inspect.no_owner").withStyle(ChatFormatting.GRAY));
+			DecorProtection.decorOf(level, pos).ifPresent(anchor -> report.line(
+				ServerText.tr("fairtrade.inspect.decor_of", anchor.getX(), anchor.getY(), anchor.getZ()).withStyle(ChatFormatting.YELLOW)));
 		}
 
+		jobSite(report, level, pos);
 		report.shop(shop);
+		if (owner != null) {
+			protectedDecor(report, level, shop);
+		}
+
+		if (LedgerBinding.enabled() && ConfigManager.get().messages.tips) {
+			report.line(ServerText.tr("fairtrade.inspect.bind_tip").withStyle(ChatFormatting.DARK_GRAY));
+		}
+
 		return new Result(true, report.lines(), shop);
 	}
 

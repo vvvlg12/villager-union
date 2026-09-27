@@ -7,9 +7,13 @@ import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.jobsite.JobSites;
+import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
@@ -28,7 +32,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerCon
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
@@ -86,7 +94,8 @@ public class DedicatedServerTest implements FabricClientGameTest {
 				this.laws(context, server);
 				this.foreignSchedule(context, server);
 				this.configCommand(context);
-				System.out.println("[fairtrade] dedicated server: badge, board, laws screen, save and /fairtrade config all went over the network");
+				this.shopOwners(context, server);
+				System.out.println("[fairtrade] dedicated server: badge, board, laws screen, save, /fairtrade config and shop owners all went over the network");
 			}
 		}
 	}
@@ -150,6 +159,52 @@ public class DedicatedServerTest implements FabricClientGameTest {
 		context.takeScreenshot("fairtrade_dedicated_council");
 		context.runOnClient(mc -> mc.gui.setScreen(null));
 		context.waitTicks(5);
+	}
+
+	/**
+	 * A shop belongs to whoever placed its workstation. The player owns the bell (since the laws step): by default
+	 * they may send villagers to another player's lectern in their village too; with village_owner_overrides_shops
+	 * off only to their own.
+	 */
+	private void shopOwners(ClientGameTestContext context, TestDedicatedServerContext server) {
+		BlockPos theirs = CENTER.offset(6, 0, 6);
+		BlockPos mine = CENTER.offset(6, 0, -6);
+		UUID villagerId = server.computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(theirs, Blocks.LECTERN.defaultBlockState());
+			level.setBlockAndUpdate(mine, Blocks.LECTERN.defaultBlockState());
+			JobSites.placed(level, theirs, UUID.randomUUID(), "Someone");
+			JobSites.placed(level, mine, player(s).getUUID(), player(s).getScoreboardName());
+			Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			require(villager != null, "villager not created");
+			villager.snapTo(5.5, 200, 0.5);
+			villager.setNoAi(true);
+			level.addFreshEntity(villager);
+			return villager.getUUID();
+		});
+		context.waitTicks(5);
+
+		FairTradeConfig.Shops shops = ConfigManager.get().shops;
+		shops.villageOwnerOverridesShops = false;
+		try {
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				ServerPlayer player = player(s);
+				LedgerBinding.select(player, level, theirs);
+				require(LedgerBinding.selected(player) == null, "another player's shop could be used with the override off");
+				LedgerBinding.select(player, level, mine);
+				LedgerBinding.bind(player, Arena.villager(s, villagerId));
+				require(Arena.villager(s, villagerId).getBrain().getMemory(MemoryModuleType.JOB_SITE).map(site -> site.pos().equals(mine)).orElse(false),
+					"the villager was not sent to the player's own lectern");
+			});
+		} finally {
+			shops.villageOwnerOverridesShops = true;
+		}
+
+		server.runOnServer(s -> {
+			LedgerBinding.select(player(s), s.overworld(), theirs);
+			require(theirs.equals(LedgerBinding.selected(player(s))), "the bell's owner could not use another player's shop in their village");
+		});
 	}
 
 	/** Anyone may open the settings screen on a server; it says the server's own settings apply there. */

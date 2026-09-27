@@ -15,6 +15,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * At least {@code min} matching blocks (and optionally {@code min_distinct} different ones) around the anchor.
@@ -63,6 +64,12 @@ public record BlockCountCondition(BlockMatcher blocks, int radius, int height, i
 	public Component describe() {
 		Component what = this.label.<Component>map(ServerText::tr).orElseGet(this.blocks::describe);
 		return ServerText.tr("fairtrade.condition.block_count", what, this.radius);
+	}
+
+	@Override
+	public boolean counts(int dx, int dy, int dz, BlockState state) {
+		boolean anchor = dx == 0 && dy == 0 && dz == 0;
+		return !anchor && new ShopContext.ScannedBlock(dx, dy, dz, state).within(this.radius, this.height) && this.blocks.matches(state);
 	}
 
 	@Override

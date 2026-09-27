@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.contract;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.Optional;
@@ -121,6 +122,10 @@ public final class Contracts {
 
 		ResourceKey<VillagerProfession> profession = villager.getVillagerData().profession().unwrapKey().orElse(VillagerProfession.NONE);
 		villager.setAttached(EMPLOYMENT, new Employment(employer.getUUID(), formerJobSite, profession));
+		// A workstation the ledger bound it to is free for others now; it gets a new one near its employer.
+		if (villager.level() instanceof ServerLevel level) {
+			JobSites.unbind(level, villager.getUUID());
+		}
 		FairTrade.debug("{} hired {} (former job site {})", employer.getScoreboardName(), villager, formerJobSite);
 	}
 

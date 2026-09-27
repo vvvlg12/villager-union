@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.inspect.InspectService;
+import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -16,6 +17,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -25,8 +27,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Right-clicking a villager or a workstation with the ledger shows the same report as /fairtrade inspect and
- * highlights the shop area. Handled through Fabric's use callbacks because they run before the villager opens
- * its trading screen and before workstations open their own menus.
+ * highlights the shop area. Shift+right-click a workstation, then a villager, to send the villager to work there
+ * (LedgerBinding). Handled through Fabric's use callbacks because they run before the villager opens its trading
+ * screen and before workstations open their own menus.
  */
 public final class LedgerActions {
 	private LedgerActions() {
@@ -43,7 +46,11 @@ public final class LedgerActions {
 		}
 
 		if (player instanceof ServerPlayer serverPlayer) {
-			show(serverPlayer, InspectService.inspectEntity(entity));
+			if (player.isShiftKeyDown() && entity instanceof Villager villager && LedgerBinding.enabled()) {
+				LedgerBinding.bind(serverPlayer, villager);
+			} else {
+				show(serverPlayer, InspectService.inspectEntity(entity));
+			}
 		}
 
 		return InteractionResult.SUCCESS;
@@ -63,7 +70,11 @@ public final class LedgerActions {
 		}
 
 		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
-			show(serverPlayer, InspectService.inspectBlock(serverLevel, hit.getBlockPos()));
+			if (player.isShiftKeyDown() && LedgerBinding.enabled()) {
+				LedgerBinding.select(serverPlayer, serverLevel, hit.getBlockPos());
+			} else {
+				show(serverPlayer, InspectService.inspectBlock(serverLevel, hit.getBlockPos()));
+			}
 		}
 
 		return InteractionResult.SUCCESS;

@@ -33,6 +33,7 @@ public final class FairTradeConfig {
 	public StayAtShop stayAtShop = new StayAtShop();
 	public MarketBoard marketBoard = new MarketBoard();
 	public Contract contract = new Contract();
+	public Shops shops = new Shops();
 	public Laws laws = new Laws();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
@@ -177,6 +178,17 @@ public final class FairTradeConfig {
 		public boolean signClick = true;
 	}
 
+	public static final class Shops {
+		/** A workstation that a working villager's shop counts as decoration (a barrel for storage) isn't taken by other villagers. */
+		public boolean protectDecor = true;
+		/** Shift+right-click a workstation, then a villager, with the ledger: the villager works there. */
+		public boolean ledgerBinding = true;
+		/** How far from the workstation the villager may be; vanilla gives a job site up beyond ~100 blocks. */
+		public int bindRadius = 48;
+		/** The bell's owner and council may send the villagers of shops other players built in their village. */
+		public boolean villageOwnerOverridesShops = true;
+	}
+
 	public static final class Contract {
 		/** Emeralds paid on signing, by villager level: novice, apprentice, journeyman, expert, master. */
 		public List<Integer> signingBonus = new ArrayList<>(DEFAULT_SIGNING_BONUS);
@@ -269,6 +281,12 @@ public final class FairTradeConfig {
 
 		c.signingBonus.replaceAll(bonus -> Math.clamp(bonus, 0, 64));
 		c.teleportDistance = clamp(c.teleportDistance, 6.0, 64.0);
+
+		if (this.shops == null) {
+			this.shops = new Shops();
+		}
+
+		this.shops.bindRadius = Math.clamp(this.shops.bindRadius, 4, 64);
 
 		if (this.laws == null) {
 			this.laws = new Laws();
