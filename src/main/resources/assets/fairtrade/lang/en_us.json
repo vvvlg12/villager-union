@@ -210,6 +210,8 @@
 
 	"fairtrade.command.reload.success": "Village Guilds config reloaded.",
 	"fairtrade.command.reload.failed": "Could not read config/fairtrade.json, see the log. Previous settings are kept.",
+	"fairtrade.command.config.player_only": "The settings screen opens on a player's game. Here, edit config/fairtrade.json and run /fairtrade reload.",
+	"fairtrade.command.config.needs_client_mod": "The settings screen needs Village Guilds installed on your client.",
 
 	"item.fairtrade.work_schedule": "Work Schedule",
 	"fairtrade.fatigue.rested": "Rested",

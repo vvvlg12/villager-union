@@ -9,10 +9,13 @@ import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.network.OpenConfigPayload;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.Optional;
+
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -27,7 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
- * /fairtrade inspect [target], reload, demo [force], laws release|clear &lt;bell&gt;, debug village [radius], debug perf [seconds].
+ * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;, debug village [radius], debug perf [seconds].
  */
 public final class FairTradeCommand {
 	private FairTradeCommand() {
@@ -40,6 +43,8 @@ public final class FairTradeCommand {
 				.executes(ctx -> inspectLookTarget(ctx.getSource()))
 				.then(Commands.argument("target", EntityArgument.entity())
 					.executes(ctx -> send(ctx.getSource(), InspectService.inspectEntity(EntityArgument.getEntity(ctx, "target"))))))
+			.then(Commands.literal("config")
+				.executes(ctx -> openConfig(ctx.getSource())))
 			.then(Commands.literal("reload")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.executes(ctx -> reload(ctx.getSource())))
@@ -70,6 +75,26 @@ public final class FairTradeCommand {
 
 	private static boolean canInspect(CommandSourceStack source) {
 		return ConfigManager.get().commands.inspectForEveryone || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+	}
+
+	/**
+	 * Opens the settings screen on the player's own client, for everyone: it edits that client's config file, which
+	 * on a server only matters for the client's own section (the screen says so).
+	 */
+	private static int openConfig(CommandSourceStack source) {
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(ServerText.tr("fairtrade.command.config.player_only"));
+			return 0;
+		}
+
+		if (!ServerPlayNetworking.canSend(player, OpenConfigPayload.TYPE)) {
+			source.sendFailure(ServerText.tr("fairtrade.command.config.needs_client_mod"));
+			return 0;
+		}
+
+		ServerPlayNetworking.send(player, OpenConfigPayload.INSTANCE);
+		return 1;
 	}
 
 	private static int reload(CommandSourceStack source) {

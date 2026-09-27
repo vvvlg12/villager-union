@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.gametest;
 
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -14,15 +15,17 @@ import java.nio.file.Files;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 /**
  * The settings screen (what Mod Menu's Configure button opens): every setting is there, a switch, a choice and
  * a number are changed, Done puts them in force and writes them to config/fairtrade.json; a bad number keeps the
- * screen open and changes nothing.
+ * screen open and changes nothing. /fairtrade config typed in chat opens it too.
  */
 public class ConfigScreenTest implements FabricClientGameTest {
 	@Override
@@ -110,11 +113,29 @@ public class ConfigScreenTest implements FabricClientGameTest {
 			require(ConfigManager.get().pricing.multipliers.confined == defaults.pricing.multipliers.confined
 				&& ConfigManager.get().laws.sickLeaveHours == defaults.laws.sickLeaveHours && ConfigManager.get().effects.signClick,
 				"Reset all did not bring the defaults back");
+
+			// Without Mod Menu: /fairtrade config typed in chat opens the same screen, in one's own world without the server note.
+			try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+				context.waitTicks(20);
+				typeCommand(context, "/fairtrade config");
+				require(context.computeOnClient(mc -> mc.gui.screen() instanceof ConfigScreen screen && !screen.onRemoteServer()),
+					"/fairtrade config did not open the settings screen");
+				context.runOnClient(mc -> mc.gui.setScreen(null));
+				context.waitTicks(2);
+			}
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		} finally {
 			ConfigManager.apply(original);
 		}
+	}
+
+	/** Types a command into the chat and presses Enter, the way a player does; the chat closes on its own. */
+	static void typeCommand(ClientGameTestContext context, String command) {
+		context.runOnClient(mc -> mc.gui.setScreen(new ChatScreen(command, false)));
+		context.waitTicks(2);
+		context.getInput().pressKey(InputConstants.KEY_RETURN);
+		context.waitTicks(10);
 	}
 
 	private static AbstractWidget widget(ConfigScreen screen, String key) {

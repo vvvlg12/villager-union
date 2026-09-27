@@ -83,6 +83,7 @@ mod. It refuses to build over existing blocks unless you add `force`.
 | Command | Who | What |
 |---|---|---|
 | `/fairtrade inspect [target]` | everyone (configurable) | shop report of the villager or workstation you look at |
+| `/fairtrade config` | everyone | open the settings screen (needs the mod on your client) |
 | `/fairtrade reload` | operators | reload `config/fairtrade.json` |
 | `/fairtrade demo [force]` | operators | build the showcase market |
 | `/fairtrade laws release\|clear <pos>` | operators | free a bell whose owner is gone / remove its laws |
@@ -90,8 +91,8 @@ mod. It refuses to build over existing blocks unless you add `force`.
 | `/fairtrade debug village [radius]` | operators | shop tiers of the villagers around you |
 
 ## Configuration
-`config/fairtrade.json`, created on first start. With **Mod Menu** installed, every setting is also on a settings
-screen (Mod Menu → Village Guilds → Configure). Price changes are shown there in percent (+25%, -10%), with Gentle, Standard
+`config/fairtrade.json`, created on first start. Every setting is also on a settings screen: `/fairtrade config`, or
+with **Mod Menu** installed, Mod Menu → Village Guilds → Configure. Price changes are shown there in percent (+25%, -10%), with Gentle, Standard
 and Strict price presets and a Reset all button. Highlights:
 
 - `pricing.multipliers.*`, `pricing.tier_bonus.*`: the price changes above; `combine_mode`: worst penalty or multiplied.

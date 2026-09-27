@@ -68,13 +68,13 @@ laws never get tired. A Work Schedule sets the hours of one villager.
 ## Compatibility
 
 - Fabric, Minecraft 26.3. Requires Fabric API.
-- Optional: **Mod Menu** (settings screen), **Jade** (villager state, shop tier, price and fatigue at a glance).
+- Optional: **Mod Menu** (settings screen, also opened by `/fairtrade config`), **Jade** (villager state, shop tier, price and fatigue at a glance).
 - Server side: install on the server. With `register_content: false` in the config, players without the mod can
   join too: prices and messages work, blocks and items are off.
 - Iron farms, breeding, raids, restocking and zombie curing work as in vanilla (laws only change the villagers you
   put under them). Wandering traders are left alone
   by default.
-- Everything is configurable in `config/fairtrade.json` or through Mod Menu.
+- Everything is configurable in `config/fairtrade.json`, with `/fairtrade config` or through Mod Menu.
 
 ## How it was made
 
@@ -96,4 +96,4 @@ decisions and tested everything in game with friends. Textures and icon: see the
 время. Житель в лодке или клетке 1×1 торгует втридорога или отказывается. Украшенная лавка получает уровень,
 небольшую скидку и быстрее растит мастера. Доска объявлений показывает всех торговцев деревни с поиском по книгам,
 трудовой договор позволяет перевести жителя без лодки, а законы у колокола задают рабочий день — с усталостью и
-больничным. Настройки — в `config/fairtrade.json` или через Mod Menu.
+больничным. Настройки — в `config/fairtrade.json`, командой `/fairtrade config` или через Mod Menu.

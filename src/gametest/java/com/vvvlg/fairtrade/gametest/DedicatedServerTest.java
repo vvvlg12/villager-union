@@ -4,6 +4,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
+import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -37,7 +38,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 /**
  * A real dedicated server (Fabric's in-test one; opt-in, it needs eula=true) with the client connected over the network:
  * every payload of the mod is encoded and decoded for real. Trade status badge (S2C), the market board (S2C with
- * offers), the laws screen (S2C) and saving it (C2S), with the player not an operator.
+ * offers), the laws screen (S2C) and saving it (C2S), with the player not an operator; /fairtrade config (S2C).
  */
 public class DedicatedServerTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 0);
@@ -84,7 +85,8 @@ public class DedicatedServerTest implements FabricClientGameTest {
 				this.board(context, server);
 				this.laws(context, server);
 				this.foreignSchedule(context, server);
-				System.out.println("[fairtrade] dedicated server: badge, board, laws screen and save all went over the network");
+				this.configCommand(context);
+				System.out.println("[fairtrade] dedicated server: badge, board, laws screen, save and /fairtrade config all went over the network");
 			}
 		}
 	}
@@ -146,6 +148,16 @@ public class DedicatedServerTest implements FabricClientGameTest {
 		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).showCouncilPage());
 		context.waitTicks(5);
 		context.takeScreenshot("fairtrade_dedicated_council");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.waitTicks(5);
+	}
+
+	/** Anyone may open the settings screen on a server; it says the server's own settings apply there. */
+	private void configCommand(ClientGameTestContext context) {
+		ConfigScreenTest.typeCommand(context, "/fairtrade config");
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof ConfigScreen screen && screen.onRemoteServer()),
+			"/fairtrade config did not open the settings screen with the server note");
+		context.takeScreenshot("fairtrade_dedicated_config");
 		context.runOnClient(mc -> mc.gui.setScreen(null));
 		context.waitTicks(5);
 	}

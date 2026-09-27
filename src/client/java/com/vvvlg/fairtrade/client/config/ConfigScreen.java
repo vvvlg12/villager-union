@@ -33,11 +33,12 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * The settings of config/fairtrade.json as a screen, for Mod Menu. Built from the config class itself, so every
+ * The settings of config/fairtrade.json as a screen, for Mod Menu and /fairtrade config. Built from the config class itself, so every
  * setting shows up without extra code: on/off switches, choices, numbers and lists. Labels and tooltips come from
  * the lang files ("fairtrade.config.laws.death_enabled"), falling back to the field name. Changes apply on Done,
  * exactly like editing the file and running /fairtrade reload.
@@ -68,8 +69,11 @@ public class ConfigScreen extends Screen {
 		this.options.clear();
 		this.confirmingReset = false;
 		this.list = this.addRenderableWidget(new OptionList(this.minecraft, this.width, this.height - 88, 32));
-		if (this.minecraft.getConnection() != null && !this.minecraft.isLocalServer()) {
-			this.list.add(new NoteEntry(Component.translatable("fairtrade.config.remote_server")));
+		if (this.onRemoteServer()) {
+			// One row per line: the note is longer than a row on a small window.
+			for (FormattedCharSequence line : this.font.split(Component.translatable("fairtrade.config.remote_server"), this.list.getRowWidth() - 8)) {
+				this.list.add(new NoteEntry(line));
+			}
 		}
 
 		this.list.add(new HeaderEntry(label("section.general", "General")));
@@ -175,6 +179,11 @@ public class ConfigScreen extends Screen {
 		}
 
 		this.onClose();
+	}
+
+	/** Connected to someone else's server, whose own settings apply: the screen then shows a note saying so. */
+	public boolean onRemoteServer() {
+		return this.minecraft.getConnection() != null && !this.minecraft.isLocalServer();
 	}
 
 	/** The widget of one setting, by path ("laws.death_enabled"), for tests. */
@@ -445,9 +454,9 @@ public class ConfigScreen extends Screen {
 	}
 
 	private class NoteEntry extends Row {
-		private final Component text;
+		private final FormattedCharSequence text;
 
-		NoteEntry(Component text) {
+		NoteEntry(FormattedCharSequence text) {
 			this.text = text;
 		}
 

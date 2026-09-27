@@ -17,7 +17,7 @@ Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep thei
   and operators can break them (`laws.protect_owned_bells`).
 - Who may set a villager's own schedule in a village without an owned bell: `laws.schedule_without_owner`
   (default: whoever set it first, and operators).
-- Settings screen for Mod Menu (optional).
+- Settings screen: `/fairtrade config`, or Configure in Mod Menu (optional).
 - Jade tooltip for villagers: state, shop tier, price change, fatigue (optional).
 - Tired villagers sigh, exhausted ones sweat, sick ones snore; shop signs click when they open or close. All of it
   can be turned off (`effects.*`).

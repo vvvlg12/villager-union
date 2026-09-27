@@ -303,8 +303,11 @@ public class LawsTest implements FabricClientGameTest {
 		});
 
 		// A trade that never ends properly (the server crashed after an autosave): the session is gone, the offers
-		// are still sold out. The saved list puts them back within a second.
-		this.openTrade(context, server);
+		// are still sold out. The saved list puts them back within a second. Resting since the last trade may have
+		// taken the librarian just under exhausted, so it is worn out again first, with room to spare.
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), FatigueState.of(90.0)));
+		TradeSession crashed = this.openTrade(context, server);
+		require(crashed.confused().size() == usesBefore.length, "the second trade did not mix the offers up: " + crashed.confused().size());
 		server.runOnServer(s -> {
 			((FairTradeMerchant) this.librarian(s)).fairtrade$setSession(null);
 			player(s).closeContainer();

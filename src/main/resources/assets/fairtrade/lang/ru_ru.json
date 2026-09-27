@@ -210,6 +210,8 @@
 
 	"fairtrade.command.reload.success": "Конфиг Village Guilds перезагружен.",
 	"fairtrade.command.reload.failed": "Не удалось прочитать config/fairtrade.json, подробности в логе. Оставлены прежние настройки.",
+	"fairtrade.command.config.player_only": "Экран настроек открывается в игре у игрока. Здесь правь config/fairtrade.json и выполни /fairtrade reload.",
+	"fairtrade.command.config.needs_client_mod": "Для экрана настроек нужен мод Village Guilds на клиенте.",
 
 	"item.fairtrade.work_schedule": "Трудовой график",
 	"fairtrade.fatigue.rested": "Бодр",
