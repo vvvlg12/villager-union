@@ -18,11 +18,12 @@ public record WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) 
 	public static final int SUNRISE_HOUR = 6;
 
 	public static final Codec<WorkSchedule> CODEC = RecordCodecBuilder.create(i -> i.group(
+		DataFormat.field(),
 		Codec.intRange(0, 23).fieldOf("wake_up").forGetter(WorkSchedule::wakeUp),
 		Codec.intRange(0, 23).fieldOf("work_start").forGetter(WorkSchedule::workStart),
 		Codec.intRange(0, 23).fieldOf("work_end").forGetter(WorkSchedule::workEnd),
 		Codec.intRange(0, 23).fieldOf("bedtime").forGetter(WorkSchedule::bedtime)
-	).apply(i, WorkSchedule::new));
+	).apply(i, (format, wakeUp, workStart, workEnd, bedtime) -> new WorkSchedule(wakeUp, workStart, workEnd, bedtime)));
 
 	public enum Slot {
 		IDLE,

@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.shop;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 
 import java.util.HashMap;
@@ -32,6 +33,15 @@ public final class ShopRegistry {
 	 * when the anchor block is gone, or when {@code fresh} is requested.
 	 */
 	public ShopEvaluation get(ServerLevel level, BlockPos anchor, Holder<VillagerProfession> profession, boolean fresh) {
+		long started = ModProfiler.start();
+		try {
+			return this.lookUp(level, anchor, profession, fresh);
+		} finally {
+			ModProfiler.stop(ModProfiler.Section.SHOP_EVALUATION, started);
+		}
+	}
+
+	private ShopEvaluation lookUp(ServerLevel level, BlockPos anchor, Holder<VillagerProfession> profession, boolean fresh) {
 		GlobalPos key = GlobalPos.of(level.dimension(), anchor.immutable());
 		long now = level.getGameTime();
 		long ttl = ConfigManager.get().detection.cacheTtlSeconds * 20L;

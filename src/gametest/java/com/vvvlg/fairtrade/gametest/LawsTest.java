@@ -17,6 +17,7 @@ import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -30,8 +31,13 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
@@ -88,6 +94,7 @@ public class LawsTest implements FabricClientGameTest {
 			this.vanillaEvening(context, server);
 			this.bellScreen(context, server);
 			this.workAtNight(context, server);
+			this.panicBeatsLaw(context, server);
 			this.personalSchedule(context, server);
 			this.tired(context, server);
 			this.exhausted(context, server);
@@ -96,8 +103,21 @@ public class LawsTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Without laws nothing changes: at 19:00 the schedule says rest. */
+	/**
+	 * Without laws nothing changes: at 19:00 the schedule says rest, and nobody gets tired, not even at work with
+	 * the clock stopped (advance_time is off here) or over a skipped workday.
+	 */
 	private void vanillaEvening(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("time set 3000");
+		this.waitFor(context, server, 100, s -> this.librarian(s).getBrain().isActive(Activity.WORK), "the librarian does not work at 9:00");
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(30.0, false)));
+		context.waitTicks(200);
+		server.runCommand("time add 5000");
+		context.waitTicks(40);
+		server.runOnServer(s -> require(Laws.fatigue(this.librarian(s)).value() < 30.0,
+			"fatigue grew at work without a law: " + Laws.fatigue(this.librarian(s))));
+		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), FatigueState.RESTED));
+
 		server.runCommand(EVENING);
 		this.waitFor(context, server, 100, s -> this.librarian(s).getBrain().isActive(Activity.REST), "the librarian does not rest at 19:00 without laws");
 		server.runOnServer(s -> require(Laws.governing(this.librarian(s), s.overworld()).source() == Laws.Source.DEFAULT, "laws apply without a law"));
@@ -174,6 +194,16 @@ public class LawsTest implements FabricClientGameTest {
 		});
 		this.waitFor(context, server, 200, s -> this.toolsmith(s).getBrain().isActive(Activity.REST), "the toolsmith does not rest at 19:00 on its own schedule");
 		server.runOnServer(s -> require(this.librarian(s).getBrain().isActive(Activity.WORK), "the librarian stopped working"));
+		// A night slept through under a law counts as rest (the toolsmith has no bed: 11 h awake rest, -22).
+		server.runOnServer(s -> Laws.setFatigue(this.toolsmith(s), new FatigueState(50.0, false)));
+		context.waitTicks(40);
+		server.runCommand("time add 11000");
+		context.waitTicks(40);
+		double afterNight = server.computeOnServer(s -> Laws.fatigue(this.toolsmith(s)).value());
+		require(afterNight < 30.0, "a skipped night did not count as rest: fatigue " + afterNight);
+		server.runCommand(EVENING);
+		server.runOnServer(s -> Laws.setFatigue(this.toolsmith(s), FatigueState.RESTED));
+		this.waitFor(context, server, 200, s -> this.librarian(s).getBrain().isActive(Activity.WORK), "the librarian does not work at 19:00 again");
 	}
 
 	/** Tired: prices up by tired_price, shown on the badge. */
@@ -204,11 +234,46 @@ public class LawsTest implements FabricClientGameTest {
 		server.runOnServer(s -> require(this.librarian(s).getOffers().stream().allMatch(MerchantOffer::isOutOfStock), "mixed-up offers are not sold out"));
 		context.takeScreenshot("fairtrade_laws_exhausted");
 		this.closeTrade(context, server);
-		laws.confusedOfferChance = chance;
 		server.runOnServer(s -> {
 			int[] usesAfter = this.librarian(s).getOffers().stream().mapToInt(MerchantOffer::getUses).toArray();
-			require(java.util.Arrays.equals(usesBefore, usesAfter), "mixed-up offers were not put back");
+			require(Arrays.equals(usesBefore, usesAfter), "mixed-up offers were not put back");
+			require(!this.librarian(s).hasAttached(Laws.CONFUSED_OFFERS), "the saved list of mixed-up offers was not cleared");
 		});
+
+		// A trade that never ends properly (the server crashed after an autosave): the session is gone, the offers
+		// are still sold out. The saved list puts them back within a second.
+		this.openTrade(context, server);
+		server.runOnServer(s -> {
+			((FairTradeMerchant) this.librarian(s)).fairtrade$setSession(null);
+			player(s).closeContainer();
+			require(this.librarian(s).getOffers().stream().allMatch(MerchantOffer::isOutOfStock), "the crash simulation already put the offers back");
+		});
+		this.waitFor(context, server, 60, s -> Arrays.equals(usesBefore, this.librarian(s).getOffers().stream().mapToInt(MerchantOffer::getUses).toArray()),
+			"offers mixed up before a crash were not put back");
+		laws.confusedOfferChance = chance;
+	}
+
+	/** A zombie next to a villager working late under the law: panic wins over the schedule. */
+	private void panicBeatsLaw(ClientGameTestContext context, TestServerContext server) {
+		UUID zombie = server.computeOnServer(s -> {
+			Villager librarian = this.librarian(s);
+			Zombie z = EntityTypes.ZOMBIE.create(s.overworld(), EntitySpawnReason.COMMAND);
+			require(z != null, "zombie not created");
+			z.setNoAi(true);
+			z.snapTo(librarian.getX() + 3.0, librarian.getY(), librarian.getZ());
+			s.overworld().addFreshEntity(z);
+			return z.getUUID();
+		});
+		this.waitFor(context, server, 200, s -> this.librarian(s).getBrain().isActive(Activity.PANIC), "a zombie next to the working librarian did not make it panic");
+		server.runOnServer(s -> {
+			Entity z = s.overworld().getEntity(zombie);
+			if (z != null) {
+				z.discard();
+			}
+		});
+		this.waitFor(context, server, 800, s -> this.librarian(s).getBrain().isActive(Activity.WORK), "the librarian did not go back to work after the panic");
+		// Walk back to the lectern before the trading checks.
+		server.runOnServer(s -> this.librarian(s).snapTo(-2.5, 200, 0.5));
 	}
 
 	/** Collapse: the librarian stops working, loses its lectern, refuses to trade, and the player hears about it. */
@@ -217,6 +282,10 @@ public class LawsTest implements FabricClientGameTest {
 		laws.loseJobChance = 1.0;
 		laws.deathEnabled = false;
 		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(FatigueMath.MAX - 0.01, false)));
+		context.waitTicks(40);
+		// Time stands still in this world: fatigue only grows as in-game hours pass.
+		server.runOnServer(s -> require(!Laws.fatigue(this.librarian(s)).collapsed(), "fatigue grew while the clock stood still"));
+		server.runCommand("time add 1000");
 		this.waitFor(context, server, 100, s -> Laws.fatigue(this.librarian(s)).collapsed(), "the librarian did not collapse at 100 fatigue");
 		this.waitFor(context, server, 100, s -> this.librarian(s).getBrain().isActive(Activity.REST), "the collapsed librarian keeps working");
 		server.runOnServer(s -> {
@@ -239,10 +308,26 @@ public class LawsTest implements FabricClientGameTest {
 		FairTradeConfig.Laws laws = ConfigManager.get().laws;
 		laws.deathEnabled = true;
 		laws.deathChance = 1.0;
-		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), new FatigueState(FatigueMath.MAX - 0.01, false)));
+		// An iron golem watches: a death from exhaustion is nobody's fault, it must not turn on the player.
+		UUID golem = server.computeOnServer(s -> {
+			Villager librarian = this.librarian(s);
+			IronGolem g = EntityTypes.IRON_GOLEM.create(s.overworld(), EntitySpawnReason.COMMAND);
+			require(g != null, "golem not created");
+			g.snapTo(librarian.getX() + 2.0, librarian.getY(), librarian.getZ());
+			s.overworld().addFreshEntity(g);
+			Laws.setFatigue(librarian, new FatigueState(FatigueMath.MAX - 0.01, false));
+			return g.getUUID();
+		});
+		context.waitTicks(40);
+		server.runCommand("time add 1000");
 		this.waitFor(context, server, 100, s -> !(s.overworld().getEntity(this.librarianId) instanceof Villager v) || !v.isAlive(),
 			"the librarian did not die with death enabled");
-		context.waitTicks(20);
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			IronGolem g = (IronGolem) s.overworld().getEntity(golem);
+			require(g != null && g.getTarget() == null, "the iron golem went after someone when the villager died of exhaustion");
+			g.discard();
+		});
 		context.takeScreenshot("fairtrade_laws_death");
 		laws.deathEnabled = false;
 		laws.deathChance = 0.25;

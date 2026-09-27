@@ -3,11 +3,15 @@ package com.vvvlg.fairtrade.laws;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trader.FairTradeMerchant;
+import com.vvvlg.fairtrade.trader.TradeSession;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +30,8 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 import org.jspecify.annotations.Nullable;
@@ -52,8 +58,22 @@ public final class Laws {
 		builder -> builder.persistent(FatigueState.CODEC)
 	);
 
+	/**
+	 * Offers an exhausted villager mixed up for the trade that is open, with their real uses. Saved, so they are
+	 * put back even if the trade never ends properly (a crash after an autosave).
+	 */
+	public static final AttachmentType<List<TradeSession.Confusion>> CONFUSED_OFFERS = AttachmentRegistry.create(
+		FairTrade.id("confused_offers"),
+		builder -> builder.persistent(TradeSession.Confusion.CODEC.listOf())
+	);
+	/** When fatigue was last updated. Not saved: a villager that was unloaded doesn't catch up on the gap. */
+	private static final AttachmentType<LastUpdate> LAST_UPDATE = AttachmentRegistry.create(FairTrade.id("fatigue_clock"));
+
 	private static final int UPDATE_INTERVAL = 20;
-	private static final double HOURS_PER_UPDATE = UPDATE_INTERVAL / (double) WorkSchedule.TICKS_PER_HOUR;
+	/** More ticks than this between two updates means the villager wasn't ticking. */
+	private static final long MAX_TICK_GAP = 3L * UPDATE_INTERVAL;
+	/** The clock running ahead of the ticks by more than this is a skip (sleeping, /time add), not lag. */
+	private static final long SKIP_THRESHOLD = 100L;
 	/** Players this close to a villager hear about its collapse. */
 	private static final double NEWS_RADIUS = 48.0;
 
@@ -79,6 +99,9 @@ public final class Laws {
 		public String key() {
 			return this.key;
 		}
+	}
+
+	private record LastUpdate(long gameTime, long clock) {
 	}
 
 	/**
@@ -134,6 +157,15 @@ public final class Laws {
 	 * Called by the brain each time it looks at the schedule.
 	 */
 	public static @Nullable Activity scheduledOverride(Villager villager) {
+		long started = ModProfiler.start();
+		try {
+			return override(villager);
+		} finally {
+			ModProfiler.stop(ModProfiler.Section.LAWS, started);
+		}
+	}
+
+	private static @Nullable Activity override(Villager villager) {
 		// The first schedule update runs inside the constructor, before the brain is assigned.
 		if (!(villager.level() instanceof ServerLevel level) || villager.getBrain() == null || !appliesTo(villager)) {
 			return null;
@@ -185,16 +217,75 @@ public final class Laws {
 		return governing.source() != Source.DEFAULT && governing.schedule().workHours() <= ConfigManager.get().laws.contentWorkHours;
 	}
 
-	/** Called every server tick of every villager. */
+	/**
+	 * Called every server tick of every villager; does its work once a second.
+	 *
+	 * <p>Fatigue follows the in-game clock, not the ticks: it doesn't build up while time stands still
+	 * ({@code advance_time false}), and a night the players sleep through counts as a night the villager slept.
+	 * Without a law nothing builds up at all, whatever the clock does: vanilla's day never tires anyone.
+	 */
 	public static void tick(Villager villager, ServerLevel level) {
-		if ((villager.tickCount + villager.getId()) % UPDATE_INTERVAL != 0 || !appliesTo(villager)) {
+		long started = ModProfiler.start();
+		try {
+			update(villager, level);
+		} finally {
+			ModProfiler.stop(ModProfiler.Section.LAWS, started);
+		}
+	}
+
+	private static void update(Villager villager, ServerLevel level) {
+		if ((villager.tickCount + villager.getId()) % UPDATE_INTERVAL != 0) {
+			return;
+		}
+
+		if (villager.hasAttached(CONFUSED_OFFERS) && ((FairTradeMerchant) villager).fairtrade$getSession() == null) {
+			// Left over from a trade that never ended properly, e.g. the server crashed after an autosave.
+			restoreConfused(villager);
+		}
+
+		if (!appliesTo(villager)) {
+			return;
+		}
+
+		long now = level.getGameTime();
+		long clock = level.getOverworldClockTime();
+		LastUpdate last = villager.getAttached(LAST_UPDATE);
+		villager.setAttached(LAST_UPDATE, new LastUpdate(now, clock));
+		long real = last != null ? now - last.gameTime() : 0;
+		// Just loaded, or it wasn't ticking (unloaded chunk): no catching up on the gap.
+		if (real <= 0 || real > MAX_TICK_GAP) {
+			return;
+		}
+
+		FatigueState state = fatigue(villager);
+		Governing governing = governing(villager, level);
+		if (governing.source() == Source.DEFAULT && state.value() <= 0.0 && !state.collapsed()) {
 			return;
 		}
 
 		FairTradeConfig.Laws config = ConfigManager.get().laws;
 		FatigueMath math = config.fatigue();
-		FatigueState state = fatigue(villager);
-		double value = math.step(state.value(), condition(villager), HOURS_PER_UPDATE);
+		boolean hasBed = villager.getBrain().hasMemoryValue(MemoryModuleType.HOME);
+		FatigueMath.Condition resting = villager.isSleeping() ? FatigueMath.Condition.SLEEPING : FatigueMath.Condition.RESTING;
+		long passed = clock - last.clock();
+		long skipped = passed - real > SKIP_THRESHOLD ? passed - real : 0;
+		double value;
+		if (governing.source() == Source.DEFAULT || state.collapsed()) {
+			// Only recovery here, and recovery goes on in real time too: a frozen clock never leaves anyone stuck.
+			value = math.step(state.value(), resting, real / (double) WorkSchedule.TICKS_PER_HOUR);
+			value = math.step(value, hasBed ? FatigueMath.Condition.SLEEPING : FatigueMath.Condition.RESTING,
+				Math.min(skipped, WorkSchedule.HOURS_PER_DAY * WorkSchedule.TICKS_PER_HOUR) / (double) WorkSchedule.TICKS_PER_HOUR);
+		} else {
+			FatigueMath.Condition condition = condition(villager);
+			boolean recovering = condition == FatigueMath.Condition.RESTING || condition == FatigueMath.Condition.SLEEPING;
+			long lived = recovering ? real : Math.clamp(passed, 0L, real);
+			value = math.step(state.value(), condition, lived / (double) WorkSchedule.TICKS_PER_HOUR);
+			if (skipped > 0) {
+				boolean hasJob = villager.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE);
+				value = math.skip(value, governing.schedule(), last.clock() + real, skipped, hasBed, hasJob);
+			}
+		}
+
 		if (state.collapsed()) {
 			if (math.recovered(value)) {
 				setFatigue(villager, new FatigueState(value, false));
@@ -202,10 +293,32 @@ public final class Laws {
 			} else {
 				setFatigue(villager, new FatigueState(value, true));
 			}
-		} else if (value >= FatigueMath.MAX) {
+		} else if (value >= FatigueMath.MAX && governing.source() != Source.DEFAULT) {
 			collapse(villager, level, config);
 		} else if (value != state.value()) {
 			setFatigue(villager, new FatigueState(value, false));
+		}
+	}
+
+	/** Puts back offers an exhausted villager mixed up for a trade. Skips an offer restocked in the meantime. */
+	public static void restoreConfused(Villager villager) {
+		List<TradeSession.Confusion> confused = villager.getAttached(CONFUSED_OFFERS);
+		villager.removeAttached(CONFUSED_OFFERS);
+		if (confused == null) {
+			return;
+		}
+
+		MerchantOffers offers = villager.getOffers();
+		for (TradeSession.Confusion confusion : confused) {
+			if (confusion.index() < offers.size()) {
+				MerchantOffer offer = offers.get(confusion.index());
+				if (offer.getUses() >= offer.getMaxUses()) {
+					offer.resetUses();
+					for (int i = 0; i < confusion.uses(); i++) {
+						offer.increaseUses();
+					}
+				}
+			}
 		}
 	}
 

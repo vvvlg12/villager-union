@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.content.ShopHighlights;
 import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
@@ -51,6 +52,7 @@ public class FairTrade implements ModInitializer {
 		// Laws live in saved data too, and bells work without content.
 		Laws.init();
 		LawActions.register();
+		ModProfiler.register();
 
 		if (ConfigManager.get().registerContent) {
 			FairTradeContent.register();

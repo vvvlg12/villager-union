@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.ai;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 
@@ -37,7 +38,7 @@ public final class StayAtShop {
 				i.present(MemoryModuleType.JOB_SITE),
 				i.registered(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
 			)
-			.apply(i, (walkTarget, jobSite, cantReachSince) -> (level, villager, timestamp) -> {
+			.apply(i, (walkTarget, jobSite, cantReachSince) -> (level, villager, timestamp) -> ModProfiler.time(ModProfiler.Section.STAY_AT_SHOP, () -> {
 				if ((timestamp + villager.getId()) % CHECK_INTERVAL != 0) {
 					return false;
 				}
@@ -69,6 +70,6 @@ public final class StayAtShop {
 
 				walkTarget.set(new WalkTarget(site.pos(), speedModifier, 1));
 				return true;
-			}));
+			})));
 	}
 }

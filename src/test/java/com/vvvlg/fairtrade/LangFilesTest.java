@@ -9,6 +9,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.trader.TradeFeedback;
 
@@ -17,6 +18,8 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -108,6 +111,56 @@ class LangFilesTest {
 					assertEquals(en.get(key), text.get("fallback").getAsString(), file + " fallback differs from en_us " + key);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Every complete key written in the code ("fairtrade.laws.saved") exists. Keys the code builds from a prefix
+	 * ("fairtrade.fatigue." + level.key()) are checked against the values the prefix is completed with.
+	 */
+	@Test
+	void everyKeyUsedInTheCodeExists() throws IOException {
+		Map<String, String> en = lang("en_us");
+		Pattern literal = Pattern.compile("\"((?:fairtrade|block\\.fairtrade|item\\.fairtrade)\\.[a-z0-9_.]*)\"");
+		List<String> missing = new ArrayList<>();
+		int found = 0;
+		for (Path root : List.of(Path.of("src/main/java"), Path.of("src/client/java"))) {
+			try (Stream<Path> files = Files.walk(root)) {
+				for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+					Matcher matcher = literal.matcher(Files.readString(file, StandardCharsets.UTF_8));
+					while (matcher.find()) {
+						String key = matcher.group(1);
+						found++;
+						if (key.endsWith(".") || key.endsWith("_")) {
+							// A prefix: something with it must exist.
+							if (en.keySet().stream().noneMatch(k -> k.startsWith(key))) {
+								missing.add(key + "* (" + file.getFileName() + ")");
+							}
+						} else if (!en.containsKey(key) && !key.equals("fairtrade.id")) {
+							missing.add(key + " (" + file.getFileName() + ")");
+						}
+					}
+				}
+			}
+		}
+
+		assertTrue(found > 50, "the key scan found only " + found + " keys, the pattern is probably broken");
+		assertTrue(missing.isEmpty(), "keys used in the code but missing in en_us: " + missing);
+
+		for (FatigueMath.Level level : FatigueMath.Level.values()) {
+			assertTrue(en.containsKey("fairtrade.fatigue." + level.key()), "fatigue level " + level);
+		}
+
+		for (String source : List.of("default", "village", "personal")) {
+			assertTrue(en.containsKey("fairtrade.laws.source." + source), "laws source " + source);
+		}
+
+		for (String field : List.of("wake_up", "work_start", "work_end", "bedtime")) {
+			assertTrue(en.containsKey("fairtrade.laws.field." + field), "laws field " + field);
+		}
+
+		for (TraderState state : TraderState.values()) {
+			assertTrue(en.containsKey("fairtrade.state." + state.key()), "state " + state);
 		}
 	}
 

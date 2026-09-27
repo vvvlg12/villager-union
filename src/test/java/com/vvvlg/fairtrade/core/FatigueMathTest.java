@@ -41,6 +41,32 @@ class FatigueMathTest {
 	}
 
 	@Test
+	void skippedNightIsSlept() {
+		// Players go to bed at 19:00 (day time 13000) and wake up at 6:00: eleven hours of sleep in a bed.
+		assertEquals(50.0 - 33.0, DEFAULTS.skip(50.0, WorkSchedule.VANILLA, 13000, 11000, true, true), EPS);
+		// Without a bed the villager rests awake.
+		assertEquals(50.0 - 22.0, DEFAULTS.skip(50.0, WorkSchedule.VANILLA, 13000, 11000, false, true), EPS);
+	}
+
+	@Test
+	void skippedWorkdayTires() {
+		// /time add 7000 from 8:00: seven hours of work, or of idling for a jobless villager.
+		assertEquals(14.0, DEFAULTS.skip(0.0, WorkSchedule.VANILLA, 2000, 7000, true, true), EPS);
+		assertEquals(7.0, DEFAULTS.skip(0.0, WorkSchedule.VANILLA, 2000, 7000, true, false), EPS);
+		// A span over a slot boundary: 8:30 to 15:30 is 6.5 h work and 0.5 h meeting.
+		assertEquals(13.5, DEFAULTS.skip(0.0, WorkSchedule.VANILLA, 2500, 7000, true, true), EPS);
+	}
+
+	@Test
+	void skipCountsAtMostOneDay() {
+		WorkSchedule noSleep = new WorkSchedule(6, 6, 4, 6);
+		double oneDay = DEFAULTS.skip(0.0, noSleep, 0, 24000, true, true);
+		assertEquals(46.0, oneDay, EPS);
+		assertEquals(oneDay, DEFAULTS.skip(0.0, noSleep, 0, 24000L * 30, true, true), EPS);
+		assertEquals(0.0, DEFAULTS.skip(0.0, noSleep, 0, -500, true, true), EPS);
+	}
+
+	@Test
 	void levels() {
 		assertEquals(Level.RESTED, DEFAULTS.level(39.9, false));
 		assertEquals(Level.TIRED, DEFAULTS.level(40.0, false));

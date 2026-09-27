@@ -247,5 +247,12 @@
 	"fairtrade.laws.trade_exhausted": "%s is exhausted and mixes up its goods: prices %s",
 	"fairtrade.laws.collapsed": "%s collapsed from exhaustion at %s %s %s.",
 	"fairtrade.laws.collapsed_lost_job": "%s collapsed from exhaustion at %s %s %s and lost its job.",
-	"fairtrade.laws.died": "%s worked itself to death at %s %s %s."
+	"fairtrade.laws.died": "%s worked itself to death at %s %s %s.",
+	"fairtrade.demo.occupied": "The demo would destroy %s things here (it clears %s blocks square around you). Find a flat empty spot, or use /fairtrade demo force to build over them.",
+	"fairtrade.command.laws.no_bell": "There is no bell at %s %s %s.",
+	"fairtrade.command.laws.no_laws": "This bell has no laws.",
+	"fairtrade.command.laws.released": "The bell is free now (owner was %s); its laws stay in force.",
+	"fairtrade.command.laws.cleared": "The bell's laws are removed (owner was %s).",
+	"fairtrade.perf.started": "Measuring Fair Trade for %s s...",
+	"fairtrade.perf.header": "Fair Trade over %s ticks: %s ms/tick (server average %s ms/tick)"
 }

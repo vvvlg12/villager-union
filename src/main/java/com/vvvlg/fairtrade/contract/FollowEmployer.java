@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.contract;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 
 import java.util.Optional;
 
@@ -52,7 +53,7 @@ public final class FollowEmployer {
 				i.registered(MemoryModuleType.JOB_SITE),
 				i.registered(MemoryModuleType.POTENTIAL_JOB_SITE)
 			)
-			.apply(i, (walkTarget, lookTarget, jobSite, potentialJobSite) -> (level, villager, timestamp) -> {
+			.apply(i, (walkTarget, lookTarget, jobSite, potentialJobSite) -> (level, villager, timestamp) -> ModProfiler.time(ModProfiler.Section.FOLLOW_EMPLOYER, () -> {
 				// Villagers without a contract have no attachments at all: this is a null check.
 				Employment employment = Contracts.employment(villager);
 				FairTradeConfig config = ConfigManager.get();
@@ -104,7 +105,7 @@ public final class FollowEmployer {
 				}
 
 				return true;
-			}));
+			})));
 	}
 
 	private static boolean mayClaim(GlobalPos site, Employment employment, ServerPlayer employer, ServerLevel level) {

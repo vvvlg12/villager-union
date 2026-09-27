@@ -17,11 +17,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.vehicle.boat.Boat;
@@ -44,6 +47,7 @@ import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 
 /**
  * /fairtrade demo: builds a small showcase market around the player, to show the mod to friends. Every station has
@@ -54,6 +58,8 @@ public final class DemoBuilder {
 	/** Half size of the cleared square; the demo needs about 53x53 blocks and 10 of height. */
 	public static final int HALF = 26;
 	private static final int HEIGHT = 10;
+	/** Marks the villagers and the boat the demo spawned, so building it again replaces them instead of adding more. */
+	public static final String ENTITY_TAG = "fairtrade_demo";
 
 	public static final BlockPos LIBRARY = new BlockPos(-12, 0, -12);
 	public static final BlockPos TOOLSMITH = new BlockPos(12, 0, -12);
@@ -68,6 +74,36 @@ public final class DemoBuilder {
 
 	/** Villagers that were spawned, by station name, for tests. */
 	public record Result(List<Villager> villagers) {
+	}
+
+	/**
+	 * What the demo would destroy: blocks that aren't air or plants in the space it clears, block entities (chests,
+	 * furnaces, ...) down to its foundation, and hanging items or armor stands. Natural ground under the demo is fine.
+	 */
+	public static int obstructions(ServerLevel level, BlockPos origin) {
+		int count = 0;
+		for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-HALF, -2, -HALF), origin.offset(HALF, HEIGHT, HALF))) {
+			BlockState state = level.getBlockState(pos);
+			boolean above = pos.getY() >= origin.getY();
+			if (level.getBlockEntity(pos) != null || (above && !state.canBeReplaced())) {
+				count++;
+			}
+		}
+
+		count += level.getEntitiesOfClass(Entity.class, area(origin),
+			entity -> entity instanceof HangingEntity || entity instanceof ArmorStand).size();
+		return count;
+	}
+
+	/** Removes the villagers and boat of a demo built here before. */
+	public static void removeOldDemo(ServerLevel level, BlockPos origin) {
+		for (Entity entity : level.getEntitiesOfClass(Entity.class, area(origin), entity -> entity.entityTags().contains(ENTITY_TAG))) {
+			entity.discard();
+		}
+	}
+
+	private static AABB area(BlockPos origin) {
+		return AABB.encapsulatingFullBlocks(origin.offset(-HALF, -2, -HALF), origin.offset(HALF, HEIGHT, HALF));
 	}
 
 	/** Builds the demo with {@code origin} at the bell in the middle of the plaza. */
@@ -140,6 +176,7 @@ public final class DemoBuilder {
 		Boat boat = EntityTypes.OAK_BOAT.create(level, EntitySpawnReason.COMMAND);
 		if (boat != null) {
 			boat.snapTo(fletcher.getX(), fletcher.getY(), fletcher.getZ());
+			boat.addTag(ENTITY_TAG);
 			level.addFreshEntity(boat);
 			fletcher.startRiding(boat, true, true);
 		}
@@ -243,6 +280,7 @@ public final class DemoBuilder {
 		villager.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 		villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), profession).withLevel(2));
 		villager.setVillagerXp(10);
+		villager.addTag(ENTITY_TAG);
 		level.addFreshEntity(villager);
 		villager.refreshBrain(level);
 		if (level.getPoiManager().take(type -> type.is(poi), (type, p) -> p.equals(jobSite), jobSite, 1).isPresent()) {

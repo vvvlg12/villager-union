@@ -1,5 +1,7 @@
 package com.vvvlg.fairtrade.trader;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 
@@ -12,7 +14,7 @@ import java.util.List;
  * @param xpMultiplier   multiplier of the villager experience earned by trades in this session
  * @param lawMultiplier  price change from the village laws: fatigue, or a content villager's discount
  * @param fatigue        how tired the villager was when the trade opened
- * @param confused       offers an exhausted villager mixed up for this trade, to put back when it ends
+ * @param confused       offers an exhausted villager mixed up for this trade (also saved on the villager)
  */
 public record TradeSession(TraderAssessment assessment, double xpMultiplier, double lawMultiplier, FatigueMath.Level fatigue, List<Confusion> confused) {
 	public static TradeSession of(TraderAssessment assessment, double xpMultiplier) {
@@ -34,5 +36,9 @@ public record TradeSession(TraderAssessment assessment, double xpMultiplier, dou
 	 * @param uses   its real uses, restored when the trade ends
 	 */
 	public record Confusion(int index, int uses) {
+		public static final Codec<Confusion> CODEC = RecordCodecBuilder.create(i -> i.group(
+			Codec.INT.fieldOf("index").forGetter(Confusion::index),
+			Codec.INT.fieldOf("uses").forGetter(Confusion::uses)
+		).apply(i, Confusion::new));
 	}
 }

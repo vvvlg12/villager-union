@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.contract;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.vvvlg.fairtrade.core.DataFormat;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -21,8 +22,9 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
  */
 public record Employment(UUID employer, Optional<GlobalPos> formerJobSite, ResourceKey<VillagerProfession> profession) {
 	public static final Codec<Employment> CODEC = RecordCodecBuilder.create(i -> i.group(
+		DataFormat.field(),
 		UUIDUtil.CODEC.fieldOf("employer").forGetter(Employment::employer),
 		GlobalPos.CODEC.optionalFieldOf("former_job_site").forGetter(Employment::formerJobSite),
 		ResourceKey.codec(Registries.VILLAGER_PROFESSION).optionalFieldOf("profession", VillagerProfession.NONE).forGetter(Employment::profession)
-	).apply(i, Employment::new));
+	).apply(i, (format, employer, formerJobSite, profession) -> new Employment(employer, formerJobSite, profession)));
 }

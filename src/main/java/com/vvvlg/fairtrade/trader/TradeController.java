@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.StateResolver;
@@ -43,6 +44,15 @@ public final class TradeController {
 	 * @return true if the villager refuses and the trade must not open
 	 */
 	public static boolean onVillagerTradeStart(Villager villager, ServerPlayer player) {
+		long started = ModProfiler.start();
+		try {
+			return startVillagerTrade(villager, player);
+		} finally {
+			ModProfiler.stop(ModProfiler.Section.TRADE_START, started);
+		}
+	}
+
+	private static boolean startVillagerTrade(Villager villager, ServerPlayer player) {
 		FairTradeMerchant merchant = (FairTradeMerchant) villager;
 		merchant.fairtrade$setSession(null);
 		FairTradeConfig config = ConfigManager.get();
@@ -124,6 +134,9 @@ public final class TradeController {
 	public static boolean onWandererTradeStart(WanderingTrader trader, ServerPlayer player) {
 		FairTradeMerchant merchant = (FairTradeMerchant) trader;
 		merchant.fairtrade$setSession(null);
+		// Wandering traders have no special prices of their own: whatever is there was left by a trade that never
+		// ended properly (a crash after an autosave) and would otherwise add up.
+		PriceApplier.reset(trader.getOffers());
 		FairTradeConfig config = ConfigManager.get();
 		if (!config.enabled || !config.pricing.affectWanderingTrader) {
 			return false;
@@ -153,7 +166,10 @@ public final class TradeController {
 
 		merchant.fairtrade$setSession(null);
 		if (!trader.level().isClientSide()) {
-			restoreConfused(trader.getOffers(), session.confused());
+			if (trader instanceof Villager villager) {
+				Laws.restoreConfused(villager);
+			}
+
 			PriceApplier.reset(trader.getOffers());
 		}
 	}
@@ -168,6 +184,8 @@ public final class TradeController {
 			case EXHAUSTED -> laws.exhaustedPrice;
 			default -> Laws.isContent(villager, level) ? laws.contentPrice : 1.0;
 		};
+		// Whatever an earlier trade left mixed up goes back first.
+		Laws.restoreConfused(villager);
 		List<TradeSession.Confusion> confused = new ArrayList<>();
 		if (fatigue == FatigueMath.Level.EXHAUSTED) {
 			MerchantOffers offers = villager.getOffers();
@@ -185,19 +203,11 @@ public final class TradeController {
 			player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.GOLD));
 		}
 
-		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, List.copyOf(confused));
-	}
-
-	private static void restoreConfused(MerchantOffers offers, List<TradeSession.Confusion> confused) {
-		for (TradeSession.Confusion confusion : confused) {
-			if (confusion.index() < offers.size()) {
-				MerchantOffer offer = offers.get(confusion.index());
-				offer.resetUses();
-				for (int i = 0; i < confusion.uses(); i++) {
-					offer.increaseUses();
-				}
-			}
+		if (!confused.isEmpty()) {
+			villager.setAttached(Laws.CONFUSED_OFFERS, List.copyOf(confused));
 		}
+
+		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, List.copyOf(confused));
 	}
 
 	/** The shop's experience bonus only applies while the villager actually works at it. */

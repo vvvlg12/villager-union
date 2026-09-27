@@ -19,6 +19,31 @@ loom {
 	}
 }
 
+loom.runs.matching { it.name == "clientGameTest" }.configureEach {
+	// Mixin verification: a mixin that no longer fits its target fails loudly instead of silently.
+	vmArg "-Dmixin.debug.verify=true"
+	// -Pfairtrade.soakTicks=12000 keeps StressTest's world running for 10 more minutes, to check the log.
+	if (project.hasProperty("fairtrade.soakTicks")) {
+		vmArg "-Dfairtrade.soakTicks=${project.property("fairtrade.soakTicks")}"
+	}
+	// DedicatedServerTest starts a real dedicated server, which needs eula=true: agreeing to the Minecraft EULA
+	// (https://aka.ms/MinecraftEULA) is up to whoever runs the build, by passing -Pfairtrade.acceptEula.
+	if (project.hasProperty("fairtrade.acceptEula")) {
+		vmArg "-Dfairtrade.dedicatedServer=true"
+	}
+}
+
+def acceptEula = project.hasProperty("fairtrade.acceptEula")
+def gameTestRunDir = file("build/run/clientGameTest")
+tasks.matching { it.name == "runClientGameTest" }.configureEach {
+	doFirst {
+		if (acceptEula) {
+			gameTestRunDir.mkdirs()
+			new File(gameTestRunDir, "eula.txt").text = "# Accepted with -Pfairtrade.acceptEula, see https://aka.ms/MinecraftEULA\neula=true\n"
+		}
+	}
+}
+
 fabricApi {
 	// In-game tests run in a real client with an integrated server (src/gametest, `runClientGameTest`).
 	// Dedicated-server GameTests stay off: they need eula = true, which the user hasn't agreed to.

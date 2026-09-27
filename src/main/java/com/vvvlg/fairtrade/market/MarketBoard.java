@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.Compass;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.network.LocateTraderPayload;
@@ -116,6 +117,15 @@ public final class MarketBoard {
 
 	/** Traders around the board, nearest first. Generates offers of villagers nobody has talked to yet. */
 	public static Survey survey(ServerLevel level, BlockPos board, FairTradeConfig config) {
+		long started = ModProfiler.start();
+		try {
+			return surveyNow(level, board, config);
+		} finally {
+			ModProfiler.stop(ModProfiler.Section.MARKET_BOARD, started);
+		}
+	}
+
+	private static Survey surveyNow(ServerLevel level, BlockPos board, FairTradeConfig config) {
 		int radius = config.marketBoard.radius;
 		Vec3 center = Vec3.atCenterOf(board);
 		List<Villager> villagers = new ArrayList<>(level.getEntitiesOfClass(
@@ -167,7 +177,7 @@ public final class MarketBoard {
 
 		Entity entity = level.getEntity(payload.entityId());
 		int radius = config.marketBoard.radius;
-		if (!(entity instanceof Villager villager) || !villager.isAlive()
+		if (!(entity instanceof Villager villager) || !isTrader(villager)
 			|| horizontalDistanceSqr(villager.position(), Vec3.atCenterOf(board)) > (radius + 16.0) * (radius + 16.0)) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.board.gone"));
 			return;

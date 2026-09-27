@@ -13,6 +13,8 @@ import java.util.List;
  * Missing fields keep the defaults below, so older files keep working after updates.
  */
 public final class FairTradeConfig {
+	/** Version of this file's layout, for migrating it after future changes. */
+	public int configVersion = 1;
 	public boolean enabled = true;
 	public boolean debugLogging = false;
 	/** Language of server-side texts shown to players who don't have the mod installed. */

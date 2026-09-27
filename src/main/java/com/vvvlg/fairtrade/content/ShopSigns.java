@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.content;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.StateResolver;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 import com.vvvlg.fairtrade.trader.Workstations;
 
@@ -26,6 +27,15 @@ public final class ShopSigns {
 	}
 
 	public static BlockState refresh(BlockState state, ServerLevel level, BlockPos pos) {
+		long started = ModProfiler.start();
+		try {
+			return compute(state, level, pos);
+		} finally {
+			ModProfiler.stop(ModProfiler.Section.SHOP_SIGNS, started);
+		}
+	}
+
+	private static BlockState compute(BlockState state, ServerLevel level, BlockPos pos) {
 		FairTradeConfig config = ConfigManager.get();
 		if (!config.enabled || !config.features.shopSign) {
 			return closed(state, 0);

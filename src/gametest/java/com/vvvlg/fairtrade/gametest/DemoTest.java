@@ -24,6 +24,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.phys.AABB;
 
@@ -42,7 +43,15 @@ public class DemoTest implements FabricClientGameTest {
 			server.runCommand("setblock 0 199 3 minecraft:stone");
 			server.runCommand("tp @a 0.5 200 3.5 180 10");
 			context.waitTicks(20);
+			// Something in the way: the demo refuses and destroys nothing.
+			server.runCommand("setblock 5 200 -5 minecraft:chest");
 			server.runCommand("execute as @p at @p run fairtrade demo");
+			context.waitTicks(10);
+			server.runOnServer(s -> {
+				require(!s.overworld().getBlockState(ORIGIN).is(Blocks.BELL), "the demo was built over a chest without force");
+				require(s.overworld().getBlockState(new BlockPos(5, 200, -5)).is(Blocks.CHEST), "the refused demo destroyed the chest");
+			});
+			server.runCommand("execute as @p at @p run fairtrade demo force");
 			context.waitTicks(60);
 
 			server.runOnServer(s -> {
@@ -92,6 +101,15 @@ public class DemoTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("fairtrade_demo_night");
 			require(sleeping >= 3, "only " + sleeping + " villagers went to bed");
+
+			// Building it again in the same place replaces the villagers instead of adding five more.
+			server.runCommand("time set 3000");
+			server.runCommand("tp @a 0.5 200 3.5 180 10");
+			context.waitTicks(10);
+			server.runCommand("execute as @p at @p run fairtrade demo force");
+			context.waitTicks(20);
+			int count = server.computeOnServer(s -> villagers(s).size());
+			require(count == 5, "building the demo twice left " + count + " villagers");
 		}
 	}
 

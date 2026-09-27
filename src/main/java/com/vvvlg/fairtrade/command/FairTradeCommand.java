@@ -5,20 +5,30 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.inspect.InspectService;
+import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
+
+import java.util.Optional;
 
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BellBlockEntity;
 
-/** /fairtrade inspect [target], /fairtrade reload, /fairtrade demo, /fairtrade debug village [radius]. */
+/**
+ * /fairtrade inspect [target], reload, demo [force], laws release|clear &lt;bell&gt;, debug village [radius], debug perf [seconds].
+ */
 public final class FairTradeCommand {
 	private FairTradeCommand() {
 	}
@@ -35,13 +45,27 @@ public final class FairTradeCommand {
 				.executes(ctx -> reload(ctx.getSource())))
 			.then(Commands.literal("demo")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-				.executes(ctx -> demo(ctx.getSource())))
+				.executes(ctx -> demo(ctx.getSource(), false))
+				.then(Commands.literal("force")
+					.executes(ctx -> demo(ctx.getSource(), true))))
+			.then(Commands.literal("laws")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("release")
+					.then(Commands.argument("bell", BlockPosArgument.blockPos())
+						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), false))))
+				.then(Commands.literal("clear")
+					.then(Commands.argument("bell", BlockPosArgument.blockPos())
+						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), true)))))
 			.then(Commands.literal("debug")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("village")
 					.executes(ctx -> VillageSurvey.run(ctx.getSource(), VillageSurvey.DEFAULT_RADIUS))
 					.then(Commands.argument("radius", IntegerArgumentType.integer(16, 256))
-						.executes(ctx -> VillageSurvey.run(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius")))))));
+						.executes(ctx -> VillageSurvey.run(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius")))))
+				.then(Commands.literal("perf")
+					.executes(ctx -> perf(ctx.getSource(), 10))
+					.then(Commands.argument("seconds", IntegerArgumentType.integer(1, 300))
+						.executes(ctx -> perf(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "seconds")))))));
 	}
 
 	private static boolean canInspect(CommandSourceStack source) {
@@ -67,16 +91,53 @@ public final class FairTradeCommand {
 		return 0;
 	}
 
-	/** Builds the showcase market so that the player stands on the plaza, 3 blocks south of the bell. */
-	private static int demo(CommandSourceStack source) {
+	/**
+	 * Builds the showcase market so that the player stands on the plaza, 3 blocks south of the bell. Refuses when
+	 * something would be destroyed, unless forced; forcing also replaces the villagers of a demo built there before.
+	 */
+	private static int demo(CommandSourceStack source, boolean force) {
 		if (!FairTradeContent.isRegistered()) {
 			source.sendFailure(ServerText.tr("fairtrade.demo.no_content"));
 			return 0;
 		}
 
 		BlockPos origin = BlockPos.containing(source.getPosition()).north(3);
+		int obstructions = DemoBuilder.obstructions(source.getLevel(), origin);
+		if (obstructions > 0 && !force) {
+			source.sendFailure(ServerText.tr("fairtrade.demo.occupied", obstructions, DemoBuilder.HALF * 2 + 1));
+			return 0;
+		}
+
+		DemoBuilder.removeOldDemo(source.getLevel(), origin);
 		DemoBuilder.build(source.getLevel(), origin);
 		source.sendSuccess(() -> ServerText.tr("fairtrade.demo.built"), true);
+		return 1;
+	}
+
+	/** Measures the mod's share of the server tick for a while and reports it to whoever asked. */
+	private static int perf(CommandSourceStack source, int seconds) {
+		ModProfiler.begin(seconds * 20, source);
+		source.sendSuccess(() -> ServerText.tr("fairtrade.perf.started", seconds), false);
+		return 1;
+	}
+
+	/** Op tool for a bell whose owner is gone for good: frees it (laws stay), or removes its laws altogether. */
+	private static int releaseBell(CommandSourceStack source, BlockPos bell, boolean clear) {
+		ServerLevel level = source.getLevel();
+		if (!(level.getBlockEntity(bell) instanceof BellBlockEntity)) {
+			source.sendFailure(ServerText.tr("fairtrade.command.laws.no_bell", bell.getX(), bell.getY(), bell.getZ()));
+			return 0;
+		}
+
+		VillageLaws laws = Laws.villageLaws(level, bell);
+		if (laws == null) {
+			source.sendFailure(ServerText.tr("fairtrade.command.laws.no_laws"));
+			return 0;
+		}
+
+		Laws.setVillageLaws(level, bell, clear ? null : new VillageLaws(laws.schedule(), Optional.empty(), ""));
+		String key = clear ? "fairtrade.command.laws.cleared" : "fairtrade.command.laws.released";
+		source.sendSuccess(() -> ServerText.tr(key, laws.ownerName().isEmpty() ? "-" : laws.ownerName()), true);
 		return 1;
 	}
 

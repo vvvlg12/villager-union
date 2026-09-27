@@ -247,5 +247,12 @@
 	"fairtrade.laws.trade_exhausted": "%s измотан и путает товары: цены %s",
 	"fairtrade.laws.collapsed": "%s свалился от усталости на %s %s %s.",
 	"fairtrade.laws.collapsed_lost_job": "%s свалился от усталости на %s %s %s и потерял работу.",
-	"fairtrade.laws.died": "%s заработался до смерти на %s %s %s."
+	"fairtrade.laws.died": "%s заработался до смерти на %s %s %s.",
+	"fairtrade.demo.occupied": "Демо снесёт здесь %s блоков и предметов (оно расчищает квадрат %s блоков вокруг тебя). Найди ровное пустое место или используй /fairtrade demo force, чтобы строить поверх.",
+	"fairtrade.command.laws.no_bell": "На %s %s %s нет колокола.",
+	"fairtrade.command.laws.no_laws": "У этого колокола нет законов.",
+	"fairtrade.command.laws.released": "Колокол свободен (владельцем был %s), законы остаются в силе.",
+	"fairtrade.command.laws.cleared": "Законы колокола отменены (владельцем был %s).",
+	"fairtrade.perf.started": "Замеряю Fair Trade %s с...",
+	"fairtrade.perf.header": "Fair Trade за %s тиков: %s мс/тик (сервер в среднем %s мс/тик)"
 }
