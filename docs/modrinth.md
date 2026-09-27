@@ -7,10 +7,18 @@ Project settings to fill in on Modrinth:
 - Summary: Villagers trade fairly at a proper shop and overcharge from a boat or a 1x1 cell. Decorated shops, a market board, labor contracts and village laws.
 - Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
 - Environment: Client and server (required on the server; on the client for the screens, blocks and items)
-- License: to be chosen
+- License: MIT
 - Version upload: village-guilds-0.2.0.jar, game version 26.3, loader Fabric,
   dependencies: Fabric API (required), Mod Menu (optional), Jade (optional)
 - Gallery: the pictures in docs/screenshots
+
+Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 2026) apply to this project:
+- The code and the placeholder textures and icon were written with an AI assistant (Claude). The
+  "Contains AI-generated content" disclosure must be set.
+- Icons and gallery images may not be created by or derived from generative AI: the icon.png made by the
+  assistant cannot be the project icon there; draw your own.
+- Projects whose contents are primarily or entirely AI output may not be published publicly. Read the rules
+  and decide before uploading; don't hide how the mod was made.
 -->
 
 # Village Guilds

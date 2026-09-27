@@ -2,6 +2,8 @@
 
 ## 0.2.0 — first public version
 
+Licensed under MIT.
+
 Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep their data).
 
 ### Added

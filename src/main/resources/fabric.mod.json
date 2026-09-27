@@ -7,7 +7,7 @@
 	"authors": [
 		"vvvlg"
 	],
-	"license": "All-Rights-Reserved",
+	"license": "MIT",
 	"icon": "assets/fairtrade/icon.png",
 	"environment": "*",
 	"entrypoints": {

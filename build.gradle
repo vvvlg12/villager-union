@@ -91,6 +91,12 @@ test {
 	useJUnitPlatform()
 }
 
+jar {
+	from("LICENSE") {
+		rename { "${it}_village-guilds" }
+	}
+}
+
 processResources {
 	def version = project.version
 	inputs.property "version", version

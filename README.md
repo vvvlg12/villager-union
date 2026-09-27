@@ -118,4 +118,4 @@ without their own rule (modded ones included).
   alone unless `affect_wandering_trader` is on.
 
 ## License
-All rights reserved for now. <!-- the license is still to be chosen -->
+MIT, see [LICENSE](LICENSE).
