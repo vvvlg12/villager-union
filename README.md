@@ -8,7 +8,7 @@ sets the working day.
 The mod doesn't forbid trading halls. It makes a decent market with real stalls worth more than a basement full
 of villagers in boxes.
 
-For Minecraft Java **26.3**, Fabric.
+For Minecraft Java **26.2** and **26.3**, Fabric (one jar per game version).
 
 ![Market](docs/screenshots/market.png)
 <!-- screenshot: the /fairtrade demo market from above -->

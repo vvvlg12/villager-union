@@ -8,7 +8,8 @@ Project settings to fill in on Modrinth:
 - Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
 - Environment: Client and server (required on the server; on the client for the screens, blocks and items)
 - License: MIT
-- Version upload: village-guilds-0.2.0.jar, game version 26.3, loader Fabric,
+- Version upload: build/libs/village-guilds-fabric-0.2.0+26.2.jar (game version 26.2) and
+  village-guilds-fabric-0.2.0+26.3.jar (game version 26.3), both in one version, loader Fabric,
   dependencies: Fabric API (required), Mod Menu (optional), Jade (optional)
 - Gallery: the pictures in docs/screenshots
 
@@ -67,7 +68,7 @@ laws never get tired. A Work Schedule sets the hours of one villager.
 
 ## Compatibility
 
-- Fabric, Minecraft 26.3. Requires Fabric API.
+- Fabric, Minecraft 26.2 and 26.3. Requires Fabric API.
 - Optional: **Mod Menu** (settings screen, also opened by `/fairtrade config`), **Jade** (villager state, shop tier, price and fatigue at a glance).
 - Server side: install on the server. With `register_content: false` in the config, players without the mod can
   join too: prices and messages work, blocks and items are off.

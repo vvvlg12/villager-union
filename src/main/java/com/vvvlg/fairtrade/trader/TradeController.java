@@ -115,6 +115,12 @@ public final class TradeController {
 		}
 	}
 
+	/** An exhausted villager is in a trade with offers it mixed up (they stay sold out until the trade ends). */
+	public static boolean hasMixedUpOffers(Villager villager) {
+		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
+		return session != null && !session.confused().isEmpty();
+	}
+
 	/** Called from Villager#rewardTradeXp with the experience vanilla is about to add. */
 	public static int scaleTradeXp(Villager villager, int xp) {
 		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();

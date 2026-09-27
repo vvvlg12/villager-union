@@ -294,6 +294,10 @@ public class LawsTest implements FabricClientGameTest {
 		require(session.fatigue() == FatigueMath.Level.EXHAUSTED, "fatigue 80 is not exhausted");
 		require(session.confused().size() == usesBefore.length, "not every offer was mixed up: " + session.confused().size());
 		server.runOnServer(s -> require(this.librarian(s).getOffers().stream().allMatch(MerchantOffer::isOutOfStock), "mixed-up offers are not sold out"));
+		// At its lectern it works, and sold-out offers make it want to restock: not until the trade is over.
+		server.runOnServer(s -> require(!this.librarian(s).shouldRestock(s.overworld()), "an exhausted villager would restock mid-trade"));
+		context.waitTicks(40);
+		server.runOnServer(s -> require(this.librarian(s).getOffers().stream().allMatch(MerchantOffer::isOutOfStock), "mixed-up offers came back mid-trade"));
 		context.takeScreenshot("fairtrade_laws_exhausted");
 		this.closeTrade(context, server);
 		server.runOnServer(s -> {
@@ -445,6 +449,8 @@ public class LawsTest implements FabricClientGameTest {
 		BlockPos head = server.computeOnServer(s -> {
 			Villager librarian = this.librarian(s);
 			librarian.setNoAi(true);
+			// Working at night it may have strolled off; the tooltip is checked at the lectern.
+			librarian.snapTo(-2.5, 200, 0.5);
 			return BlockPos.containing(librarian.getX(), librarian.getEyeY(), librarian.getZ());
 		});
 		server.runCommand(String.format(Locale.ROOT, "tp @a %d.5 200 %d.5", head.getX(), head.getZ() - 2));

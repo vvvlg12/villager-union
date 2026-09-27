@@ -1,0 +1,2 @@
+// Fabric build for Minecraft 26.3; everything is in gradle/fabric.gradle.
+apply from: rootProject.file('gradle/fabric.gradle')

@@ -16,8 +16,10 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
 - **Screenshots:** your own, taken in game.
 
 ## File
-- **File:** `build/libs/village-guilds-0.2.0.jar` (not the `-sources` jar).
+- **Files:** one upload per game version, from `build/libs` (not the `-sources` jars):
+  `village-guilds-fabric-0.2.0+26.2.jar` tagged 26.2, `village-guilds-fabric-0.2.0+26.3.jar` tagged 26.3.
+  Everything below is the same for both.
 - **Release type:** Beta for the first upload, then Release once friends have played it.
-- **Game version:** 26.3. **Mod loader:** Fabric. **Environment:** client and server.
+- **Game version:** 26.2 or 26.3, matching the file. **Mod loader:** Fabric. **Environment:** client and server.
 - **Changelog:** the 0.2.0 section of `CHANGELOG.md`.
 - **Relations:** Fabric API — required dependency; Mod Menu — optional dependency; Jade — optional dependency.

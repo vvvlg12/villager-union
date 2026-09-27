@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import com.vvvlg.fairtrade.ProjectFiles;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
@@ -15,7 +16,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 /** The settings screen labels every setting and section from the lang files: a new setting needs its text. */
 class ConfigLabelsTest {
 	private static Map<String, String> lang(String language) throws IOException {
-		try (Reader reader = Files.newBufferedReader(Path.of("src/main/resources/assets/fairtrade/lang/" + language + ".json"), StandardCharsets.UTF_8)) {
+		try (Reader reader = Files.newBufferedReader(ProjectFiles.of("src/main/resources/assets/fairtrade/lang/" + language + ".json"), StandardCharsets.UTF_8)) {
 			return new Gson().fromJson(reader, new TypeToken<Map<String, String>>() { }.getType());
 		}
 	}

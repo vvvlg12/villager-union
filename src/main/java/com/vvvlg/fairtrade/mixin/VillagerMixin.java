@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.trader.TradeController;
@@ -34,18 +35,7 @@ public abstract class VillagerMixin {
 		}
 	}
 
-	// The only getTradingPlayer() call in updateSpecialPrices sits after the reputation / hero discount loop
-	// and before the offers are sent to the client.
-	@Inject(
-		method = "updateSpecialPrices",
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/world/entity/npc/villager/Villager;getTradingPlayer()Lnet/minecraft/world/entity/player/Player;"
-		)
-	)
-	private void fairtrade$applyTraderState(Player player, CallbackInfo ci) {
-		TradeController.applySession((Villager) (Object) this);
-	}
+	// The price change itself goes in with updateSpecialPrices, which differs between versions: VillagerPricesMixin.
 
 	// Every brain the villager gets (also after refreshBrain) asks the laws before its schedule; set before the
 	// first schedule update at the end of this method.
@@ -67,5 +57,12 @@ public abstract class VillagerMixin {
 	)
 	private int fairtrade$scaleTradeXp(int xp) {
 		return TradeController.scaleTradeXp((Villager) (Object) this, xp);
+	}
+
+	// An exhausted villager at its workstation would restock mid-trade and so undo its mixed-up offers: it
+	// restocks once the trade is over instead. Only the answer changes; the method's own bookkeeping still runs.
+	@ModifyReturnValue(method = "shouldRestock", at = @At("RETURN"))
+	private boolean fairtrade$noRestockWhileMixedUp(boolean original) {
+		return original && !TradeController.hasMixedUpOffers((Villager) (Object) this);
 	}
 }

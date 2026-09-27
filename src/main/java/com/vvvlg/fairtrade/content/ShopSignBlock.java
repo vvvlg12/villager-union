@@ -1,6 +1,8 @@
 package com.vvvlg.fairtrade.content;
 
+import com.mojang.serialization.MapCodec;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.version.VersionBridge;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,6 +46,11 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 			.setValue(FACING, Direction.NORTH)
 			.setValue(OPEN, false)
 			.setValue(TIER, 0));
+	}
+
+	/** Minecraft 26.2 asks every block for a codec of its type; in 26.3 this overrides nothing. */
+	protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
+		return VersionBridge.blockCodec(ShopSignBlock::new);
 	}
 
 	@Override

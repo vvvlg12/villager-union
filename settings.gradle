@@ -10,3 +10,10 @@ pluginManagement {
 }
 
 rootProject.name = 'fairtrade'
+
+// One Fabric project per Minecraft version, all built from the same sources in src/ (see gradle/fabric.gradle).
+for (String minecraft : providers.gradleProperty('minecraft_versions').get().split(',')) {
+	String name = "fabric-${minecraft.trim()}"
+	include name
+	project(":$name").projectDir = file("versions/${minecraft.trim()}/fabric")
+}

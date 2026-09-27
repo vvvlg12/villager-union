@@ -127,6 +127,7 @@ public class PersistenceTest implements FabricClientGameTest {
 			server.runOnServer(s -> require(Laws.villageLaws(s.overworld(), BELL) == null, "clear did not remove the laws"));
 
 			this.wandererLeftovers(context, server);
+			this.villagerLeftovers(server);
 		}
 	}
 
@@ -193,5 +194,32 @@ public class PersistenceTest implements FabricClientGameTest {
 		} finally {
 			config.pricing.affectWanderingTrader = affect;
 		}
+	}
+
+	/**
+	 * The same for a villager: 26.3 starts every trade from the real prices by itself, 26.2 would add the new
+	 * price change to the one saved mid-trade (VillagerPricesMixin makes it start from the real prices there too).
+	 */
+	private void villagerLeftovers(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			require(villager != null, "villager not created");
+			villager.snapTo(0.5, 200, -1.0);
+			villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.LIBRARIAN).withLevel(1));
+			villager.setNoAi(true);
+			level.addFreshEntity(villager);
+			MerchantOffer offer = villager.getOffers().getFirst();
+			offer.setSpecialPriceDiff(10);
+			int base = offer.getBaseCostA().getCount();
+			villager.mobInteract(player(s), InteractionHand.MAIN_HAND);
+			TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
+			require(session != null, "the villager did not trade");
+			int expected = PriceMath.delta(base, session.multiplier());
+			require(offer.getSpecialPriceDiff() == expected,
+				"a villager's leftover price change added up: diff " + offer.getSpecialPriceDiff() + ", expected " + expected);
+			player(s).closeContainer();
+			villager.discard();
+		});
 	}
 }

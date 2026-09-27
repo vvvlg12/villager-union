@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import com.vvvlg.fairtrade.ProjectFiles;
 import com.vvvlg.fairtrade.shop.rule.BlockCountCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopRule;
@@ -32,7 +33,7 @@ import org.junit.jupiter.api.Test;
 
 /** Parses the shipped rule files with the real codec, against the real block registry. */
 class DefaultRulesTest {
-	private static final Path DATA = Path.of("src/main/resources/data");
+	private static final Path DATA = ProjectFiles.of("src/main/resources/data");
 
 	@BeforeAll
 	static void bootstrap() {

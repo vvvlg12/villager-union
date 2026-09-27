@@ -1,0 +1,33 @@
+package com.vvvlg.fairtrade.version;
+
+import com.mojang.serialization.MapCodec;
+
+import java.util.List;
+import java.util.function.Function;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+/**
+ * The few calls that differ between the Minecraft versions the mod is built for. Every version has its own copy
+ * of this class under versions/&lt;version&gt;/src; this one is for 26.3.
+ */
+public final class VersionBridge {
+	private VersionBridge() {
+	}
+
+	/** Sets the front text of a sign, the same line on the filtered side. */
+	public static void setFrontText(SignBlockEntity sign, List<Component> lines, DyeColor color, boolean glowing) {
+		sign.setText(new SignText(lines, lines, color, glowing), SignTextSlot.FRONT);
+	}
+
+	/** 26.3 has no block codecs: nothing calls a block's codec(). */
+	public static <B extends Block> MapCodec<B> blockCodec(Function<BlockBehaviour.Properties, B> factory) {
+		throw new UnsupportedOperationException("Minecraft 26.3 has no block codecs");
+	}
+}

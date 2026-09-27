@@ -1,0 +1,155 @@
+// The Fabric build for one Minecraft version, applied by versions/<version>/fabric/build.gradle.
+// Every version compiles the shared sources in src/ plus its own few classes in versions/<version>/src
+// (whatever differs between Minecraft versions, see VersionBridge). IntelliJ shows a shared folder under one
+// of the version projects only; Gradle builds both.
+apply plugin: 'net.fabricmc.fabric-loom'
+
+def gameVersion = project.name - 'fabric-'
+def versionDir = rootProject.file("versions/$gameVersion")
+def mc = new Properties()
+new File(versionDir, 'version.properties').withInputStream { mc.load(it) }
+
+version = "${rootProject.mod_version}+${gameVersion}"
+group = rootProject.group
+
+repositories {
+	// Loom adds the Minecraft, Fabric and library repositories automatically.
+	// Optional integrations (Mod Menu, Jade) come from Modrinth's maven, only for compiling against them.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
+loom {
+	// Client-only code lives in src/client and cannot be referenced from src/main,
+	// which keeps the pricing core usable on a dedicated server without the client mod.
+	splitEnvironmentSourceSets()
+
+	mods {
+		"fairtrade" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	// In-game tests run in a real client with an integrated server (src/gametest, `runClientGameTest`).
+	// Dedicated-server GameTests stay off; DedicatedServerTest starts its own server instead (see below).
+	configureTests {
+		createSourceSet = true
+		modId = "fairtrade-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = false
+	}
+}
+
+// Shared sources first, then this version's own.
+for (String name : ['main', 'client', 'gametest', 'test']) {
+	sourceSets.named(name) {
+		java.srcDirs = [rootProject.file("src/$name/java"), new File(versionDir, "src/$name/java")]
+		resources.srcDirs = [rootProject.file("src/$name/resources"), new File(versionDir, "src/$name/resources")]
+	}
+}
+
+loom.runs.matching { it.name == "clientGameTest" }.configureEach {
+	// Mixin verification: a mixin that no longer fits its target fails loudly instead of silently.
+	vmArg "-Dmixin.debug.verify=true"
+	// -Pfairtrade.soakTicks=12000 keeps StressTest's world running for 10 more minutes, to check the log.
+	if (project.hasProperty("fairtrade.soakTicks")) {
+		vmArg "-Dfairtrade.soakTicks=${project.property("fairtrade.soakTicks")}"
+	}
+	// DedicatedServerTest starts a real dedicated server, which needs eula=true: agreeing to the Minecraft EULA
+	// (https://aka.ms/MinecraftEULA) is up to whoever runs the build, by passing -Pfairtrade.acceptEula.
+	if (project.hasProperty("fairtrade.acceptEula")) {
+		vmArg "-Dfairtrade.dedicatedServer=true"
+	}
+}
+
+def acceptEula = project.hasProperty("fairtrade.acceptEula")
+def gameTestRunDir = file("build/run/clientGameTest")
+def minecraftVersions = providers.gradleProperty('minecraft_versions').get().split(',')*.trim()
+def earlierVersions = minecraftVersions.take(minecraftVersions.indexOf(gameVersion))
+tasks.matching { it.name == "runClientGameTest" }.configureEach {
+	// Every version opens a game window of its own: one after another, not side by side.
+	for (String earlier : earlierVersions) {
+		mustRunAfter ":fabric-$earlier:runClientGameTest"
+	}
+
+	doFirst {
+		if (acceptEula) {
+			gameTestRunDir.mkdirs()
+			new File(gameTestRunDir, "eula.txt").text = "# Accepted with -Pfairtrade.acceptEula, see https://aka.ms/MinecraftEULA\neula=true\n"
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see versions/<version>/version.properties and gradle.properties
+	minecraft "com.mojang:minecraft:${mc.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${mc.fabric_api_version}"
+	// Optional: the mod works without them. Compile-only, so they are never bundled or required.
+	compileOnly "maven.modrinth:modmenu:${mc.modmenu_version}"
+	compileOnly "maven.modrinth:jade:${mc.jade_version}"
+	// The in-game tests run with Jade, to check that its plugin loads and to show its tooltip.
+	gametestCompileOnly "maven.modrinth:jade:${mc.jade_version}"
+	gametestRuntimeOnly "maven.modrinth:jade:${mc.jade_version}"
+
+	testImplementation platform("org.junit:junit-bom:${rootProject.junit_version}")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	// Runs JUnit tests inside Fabric Loader so Minecraft can be bootstrapped for data-file checks.
+	testImplementation "net.fabricmc:fabric-loader-junit:${rootProject.loader_version}"
+}
+
+test {
+	useJUnitPlatform()
+	// Tests that read the lang, data or source files find them at the root (see ProjectFiles).
+	systemProperty "fairtrade.projectDir", rootProject.projectDir.absolutePath
+}
+
+jar {
+	from(rootProject.file("LICENSE")) {
+		rename { "${it}_village-guilds" }
+	}
+}
+
+processResources {
+	def properties = [version: project.version, minecraft: mc.minecraft_dependency]
+	inputs.properties properties
+
+	filesMatching("fabric.mod.json") {
+		expand properties
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+// All versions' jars side by side in build/libs at the root: village-guilds-fabric-<mod>+<minecraft>.jar
+tasks.withType(Jar).configureEach {
+	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
+}
+
+base {
+	archivesName = "village-guilds-fabric"
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

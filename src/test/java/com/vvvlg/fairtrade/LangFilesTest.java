@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class LangFilesTest {
-	private static final Path RESOURCES = Path.of("src/main/resources");
+	private static final Path RESOURCES = ProjectFiles.of("src/main/resources");
 	private static final Pattern ARGUMENT = Pattern.compile("%(\\d+\\$)?s");
 
 	private static Map<String, String> lang(String language) throws IOException {
@@ -124,7 +124,13 @@ class LangFilesTest {
 		Pattern literal = Pattern.compile("\"((?:fairtrade|block\\.fairtrade|item\\.fairtrade)\\.[a-z0-9_.]*)\"");
 		List<String> missing = new ArrayList<>();
 		int found = 0;
-		for (Path root : List.of(Path.of("src/main/java"), Path.of("src/client/java"))) {
+		List<Path> roots = new ArrayList<>(List.of(ProjectFiles.of("src/main/java"), ProjectFiles.of("src/client/java")));
+		// And what differs per Minecraft version, versions/<version>/src.
+		try (Stream<Path> versions = Files.list(ProjectFiles.of("versions"))) {
+			versions.map(version -> version.resolve("src")).filter(Files::isDirectory).forEach(roots::add);
+		}
+
+		for (Path root : roots) {
 			try (Stream<Path> files = Files.walk(root)) {
 				for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
 					Matcher matcher = literal.matcher(Files.readString(file, StandardCharsets.UTF_8));

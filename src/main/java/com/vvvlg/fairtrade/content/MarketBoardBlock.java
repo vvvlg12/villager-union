@@ -1,6 +1,8 @@
 package com.vvvlg.fairtrade.content;
 
+import com.mojang.serialization.MapCodec;
 import com.vvvlg.fairtrade.market.MarketBoard;
+import com.vvvlg.fairtrade.version.VersionBridge;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +31,11 @@ public class MarketBoardBlock extends HorizontalDirectionalBlock {
 	public MarketBoardBlock(BlockBehaviour.Properties properties) {
 		super(properties);
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+	}
+
+	/** Minecraft 26.2 asks every block for a codec of its type; in 26.3 this overrides nothing. */
+	protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
+		return VersionBridge.blockCodec(MarketBoardBlock::new);
 	}
 
 	@Override

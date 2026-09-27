@@ -6,6 +6,8 @@ Licensed under MIT.
 
 Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep their data).
 
+Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
+
 ### Added
 - Village council: the owner of a bell adds friends who may change the laws and schedules too, and can hand the
   bell over or give it up. Nothing of it shows in a single player world.
@@ -34,6 +36,8 @@ Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep thei
 - Villagers got tired without any laws when players slept through the night or the clock was stopped; fatigue now
   follows the in-game clock and only builds up under a law.
 - Offers an exhausted villager mixed up could stay sold out after a crash.
+- An exhausted villager at its workstation could restock in the middle of a trade and so undo its mixed-up offers;
+  it restocks after the trade now.
 - A wandering trader's price change could add up after a crash (only with `affect_wandering_trader`).
 - `/fairtrade demo` built over whatever was there; now it refuses unless forced, and doesn't duplicate its villagers.
 - The market board could be asked to highlight any villager in range.

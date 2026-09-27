@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.command;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.version.VersionBridge;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,8 +43,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignText;
-import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -260,7 +259,7 @@ public final class DemoBuilder {
 				lines.add(ServerText.tr("fairtrade.demo." + name + "." + line));
 			}
 
-			sign.setText(new SignText(lines, lines, DyeColor.BLACK, true), SignTextSlot.FRONT);
+			VersionBridge.setFrontText(sign, lines, DyeColor.BLACK, true);
 			sign.setWaxed(true);
 		}
 	}
