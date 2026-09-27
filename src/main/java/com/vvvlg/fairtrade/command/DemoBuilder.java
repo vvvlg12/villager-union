@@ -193,7 +193,7 @@ public final class DemoBuilder {
 		}
 
 		List<ItemStack> kit = new ArrayList<>();
-		for (String id : List.of("ledger", "labor_contract", "shop_sign", "market_board")) {
+		for (String id : List.of("ledger", "labor_contract", "work_schedule", "shop_sign", "market_board")) {
 			BuiltInRegistries.ITEM.getOptional(FairTrade.id(id)).ifPresent(item -> kit.add(new ItemStack(item, item.getDefaultMaxStackSize() > 1 ? 4 : 1)));
 		}
 

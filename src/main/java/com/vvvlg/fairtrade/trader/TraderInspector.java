@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.trader;
 
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 
@@ -10,7 +11,6 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -54,7 +54,7 @@ public final class TraderInspector {
 		}
 
 		boolean hasShop = shop != null && shop.tier() >= 1;
-		Activity scheduled = level.environmentAttributes().getValue(EnvironmentAttributes.VILLAGER_ACTIVITY, villager.position());
+		Activity scheduled = Laws.scheduledActivity(villager, level);
 		boolean workHours = scheduled == Activity.WORK;
 		boolean atShop = distance <= config.detection.atShopRadius;
 

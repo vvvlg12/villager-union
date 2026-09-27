@@ -5,20 +5,32 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
+import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.text.ServerText;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 
 /** Entry points called from the trading mixins; keeps the mixins themselves trivial. */
 public final class TradeController {
@@ -38,6 +50,13 @@ public final class TradeController {
 			return false;
 		}
 
+		if (Laws.level(villager) == FatigueMath.Level.COLLAPSED) {
+			villager.setUnhappyCounter(40);
+			villager.makeSound(SoundEvents.VILLAGER_NO);
+			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.too_tired", villager.getDisplayName()).withStyle(ChatFormatting.RED));
+			return true;
+		}
+
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), villager, inspection.facts(), assessment);
@@ -50,7 +69,7 @@ public final class TradeController {
 			return true;
 		}
 
-		merchant.fairtrade$setSession(new TradeSession(assessment, experienceMultiplier(assessment, config)));
+		merchant.fairtrade$setSession(lawSession(villager, level, player, assessment, config));
 		return false;
 	}
 
@@ -119,7 +138,7 @@ public final class TradeController {
 		}
 
 		// Wandering traders don't gain experience, so there is nothing to boost.
-		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0));
+		merchant.fairtrade$setSession(TradeSession.of(assessment, 1.0));
 		PriceApplier.apply(trader.getOffers(), assessment.multiplier());
 		return false;
 	}
@@ -127,13 +146,57 @@ public final class TradeController {
 	/** Called when a merchant's trading player is cleared, whatever the reason. */
 	public static void onTradeEnd(AbstractVillager trader) {
 		FairTradeMerchant merchant = (FairTradeMerchant) trader;
-		if (merchant.fairtrade$getSession() == null) {
+		TradeSession session = merchant.fairtrade$getSession();
+		if (session == null) {
 			return;
 		}
 
 		merchant.fairtrade$setSession(null);
 		if (!trader.level().isClientSide()) {
+			restoreConfused(trader.getOffers(), session.confused());
 			PriceApplier.reset(trader.getOffers());
+		}
+	}
+
+	/** Adds what the village laws do to the trade: fatigue raises prices and mixes up offers, a content villager gives a discount. */
+	private static TradeSession lawSession(Villager villager, ServerLevel level, ServerPlayer player, TraderAssessment assessment, FairTradeConfig config) {
+		double xpMultiplier = experienceMultiplier(assessment, config);
+		FatigueMath.Level fatigue = Laws.level(villager);
+		FairTradeConfig.Laws laws = config.laws;
+		double multiplier = switch (fatigue) {
+			case TIRED -> laws.tiredPrice;
+			case EXHAUSTED -> laws.exhaustedPrice;
+			default -> Laws.isContent(villager, level) ? laws.contentPrice : 1.0;
+		};
+		List<TradeSession.Confusion> confused = new ArrayList<>();
+		if (fatigue == FatigueMath.Level.EXHAUSTED) {
+			MerchantOffers offers = villager.getOffers();
+			for (int i = 0; i < offers.size(); i++) {
+				MerchantOffer offer = offers.get(i);
+				if (!offer.isOutOfStock() && villager.getRandom().nextDouble() < laws.confusedOfferChance) {
+					confused.add(new TradeSession.Confusion(i, offer.getUses()));
+					offer.setToOutOfStock();
+				}
+			}
+		}
+
+		if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
+			Component message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
+			player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.GOLD));
+		}
+
+		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, List.copyOf(confused));
+	}
+
+	private static void restoreConfused(MerchantOffers offers, List<TradeSession.Confusion> confused) {
+		for (TradeSession.Confusion confusion : confused) {
+			if (confusion.index() < offers.size()) {
+				MerchantOffer offer = offers.get(confusion.index());
+				offer.resetUses();
+				for (int i = 0; i < confusion.uses(); i++) {
+					offer.increaseUses();
+				}
+			}
 		}
 	}
 

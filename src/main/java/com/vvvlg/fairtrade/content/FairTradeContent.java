@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.contract.ContractActions;
+import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.market.MarketBoard;
 
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -32,11 +33,13 @@ public final class FairTradeContent {
 	public static final ResourceKey<Block> MARKET_BOARD_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("market_board"));
 	public static final ResourceKey<Item> MARKET_BOARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("market_board"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
+	public static final ResourceKey<Item> WORK_SCHEDULE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("work_schedule"));
 
 	private static @Nullable Block shopSign;
 	private static @Nullable Block marketBoard;
 	private static @Nullable Item ledger;
 	private static @Nullable Item laborContract;
+	private static @Nullable Item workSchedule;
 
 	private FairTradeContent() {
 	}
@@ -64,14 +67,18 @@ public final class FairTradeContent {
 			new BlockItem(board, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix()));
 		Item contractItem = Registry.register(BuiltInRegistries.ITEM, LABOR_CONTRACT_ITEM,
 			new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16)));
+		Item scheduleItem = Registry.register(BuiltInRegistries.ITEM, WORK_SCHEDULE_ITEM,
+			new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1)));
 		shopSign = sign;
 		marketBoard = board;
 		ledger = ledgerItem;
 		laborContract = contractItem;
+		workSchedule = scheduleItem;
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> {
 			output.accept(ledgerItem);
 			output.accept(contractItem);
+			output.accept(scheduleItem);
 		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
 			output.accept(signItem);
@@ -81,6 +88,7 @@ public final class FairTradeContent {
 
 		LedgerActions.register();
 		ContractActions.register();
+		LawActions.registerItem();
 		MarketBoard.register();
 	}
 
@@ -98,6 +106,10 @@ public final class FairTradeContent {
 
 	public static boolean isLedger(ItemStack stack) {
 		return ledger != null && stack.is(ledger);
+	}
+
+	public static boolean isWorkSchedule(ItemStack stack) {
+		return workSchedule != null && stack.is(workSchedule);
 	}
 
 	public static boolean isLaborContract(ItemStack stack) {

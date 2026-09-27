@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.client;
 
 import com.vvvlg.fairtrade.client.mixin.AbstractContainerScreenAccessor;
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
@@ -52,10 +53,21 @@ public final class TradeStatusBadge {
 		Font font = Minecraft.getInstance().font;
 		int x = bounds.fairtrade$getLeftPos() + bounds.fairtrade$getImageWidth() / 2;
 		int y = bounds.fairtrade$getTopPos() - font.lineHeight - 4;
-		graphics.centeredText(font, text(status), x, y, color(status.traderState()));
+		int color = status.fatigueLevel() == FatigueMath.Level.RESTED ? color(status.traderState()) : RED;
+		graphics.centeredText(font, text(status), x, y, color);
 	}
 
 	public static Component text(TraderStatusPayload status) {
+		Component text = stateText(status);
+		FatigueMath.Level fatigue = status.fatigueLevel();
+		if (fatigue == FatigueMath.Level.RESTED) {
+			return text;
+		}
+
+		return Component.empty().append(text).append(" · ").append(Component.translatable("fairtrade.fatigue." + fatigue.key()));
+	}
+
+	private static Component stateText(TraderStatusPayload status) {
 		TraderState state = status.traderState();
 		Component name = Component.translatable("fairtrade.state." + state.key());
 		String price = signed(status.pricePercent());

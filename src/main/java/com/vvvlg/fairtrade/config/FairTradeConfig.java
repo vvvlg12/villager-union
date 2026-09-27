@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.config;
 
 import com.vvvlg.fairtrade.core.CombineMode;
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 
@@ -29,6 +30,7 @@ public final class FairTradeConfig {
 	public StayAtShop stayAtShop = new StayAtShop();
 	public MarketBoard marketBoard = new MarketBoard();
 	public Contract contract = new Contract();
+	public Laws laws = new Laws();
 
 	public static final class Pricing {
 		public CombineMode combineMode = CombineMode.MAX;
@@ -90,6 +92,38 @@ public final class FairTradeConfig {
 		public int bellRadius = 80;
 		/** How long a trader picked on the board glows. */
 		public int glowSeconds = 15;
+	}
+
+	public static final class Laws {
+		/** Villagers follow the laws set at bells and with work schedules, and get tired. */
+		public boolean enabled = true;
+		/** Fatigue per in-game hour of work and of other waking time; recovery per hour of rest and of sleep in a bed. */
+		public double workRate = 2.0;
+		public double awakeRate = 1.0;
+		public double restRate = 2.0;
+		public double sleepRate = 3.0;
+		public double tiredAt = 40.0;
+		public double exhaustedAt = 70.0;
+		/** A collapsed villager rests until its fatigue falls to this value. */
+		public double recoveredAt = 40.0;
+		public double tiredPrice = 1.2;
+		public double exhaustedPrice = 1.4;
+		/** Chance of each offer to be mixed up (shown as sold out) while trading with an exhausted villager. */
+		public double confusedOfferChance = 0.35;
+		/** Price multiplier while a villager works no more than content_work_hours a day and is rested. */
+		public double contentPrice = 0.95;
+		public int contentWorkHours = 6;
+		/** Chance that a villager loses its job site when it collapses. */
+		public double loseJobChance = 0.5;
+		/** Collapsing villagers may die. Off by default. */
+		public boolean deathEnabled = false;
+		public double deathChance = 0.25;
+		/** Only the owner can break an owned bell (operators always can). */
+		public boolean protectOwnedBells = true;
+
+		public FatigueMath fatigue() {
+			return new FatigueMath(this.workRate, this.awakeRate, this.restRate, this.sleepRate, this.tiredAt, this.exhaustedAt, this.recoveredAt);
+		}
 	}
 
 	public static final class Contract {
@@ -184,6 +218,26 @@ public final class FairTradeConfig {
 
 		c.signingBonus.replaceAll(bonus -> Math.clamp(bonus, 0, 64));
 		c.teleportDistance = clamp(c.teleportDistance, 6.0, 64.0);
+
+		if (this.laws == null) {
+			this.laws = new Laws();
+		}
+
+		Laws l = this.laws;
+		l.workRate = clamp(l.workRate, 0.0, 100.0);
+		l.awakeRate = clamp(l.awakeRate, 0.0, 100.0);
+		l.restRate = clamp(l.restRate, 0.0, 100.0);
+		l.sleepRate = clamp(l.sleepRate, 0.0, 100.0);
+		l.exhaustedAt = clamp(l.exhaustedAt, 1.0, FatigueMath.MAX);
+		l.tiredAt = clamp(l.tiredAt, 0.0, l.exhaustedAt);
+		l.recoveredAt = clamp(l.recoveredAt, 0.0, FatigueMath.MAX - 1.0);
+		l.tiredPrice = clamp(l.tiredPrice, 0.01, 64.0);
+		l.exhaustedPrice = clamp(l.exhaustedPrice, 0.01, 64.0);
+		l.contentPrice = clamp(l.contentPrice, 0.01, 64.0);
+		l.contentWorkHours = Math.clamp(l.contentWorkHours, 0, 24);
+		l.confusedOfferChance = clamp(l.confusedOfferChance, 0.0, 1.0);
+		l.loseJobChance = clamp(l.loseJobChance, 0.0, 1.0);
+		l.deathChance = clamp(l.deathChance, 0.0, 1.0);
 
 		Experience e = this.experience;
 		e.tier1 = clamp(e.tier1, 0.0, 16.0);

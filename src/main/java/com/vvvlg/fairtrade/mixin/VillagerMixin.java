@@ -1,9 +1,13 @@
 package com.vvvlg.fairtrade.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.trader.TradeController;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 
@@ -41,6 +45,19 @@ public abstract class VillagerMixin {
 	)
 	private void fairtrade$applyTraderState(Player player, CallbackInfo ci) {
 		TradeController.applySession((Villager) (Object) this);
+	}
+
+	// Every brain the villager gets (also after refreshBrain) asks the laws before its schedule; set before the
+	// first schedule update at the end of this method.
+	@Inject(method = "registerBrainGoals", at = @At("HEAD"))
+	private void fairtrade$hookLaws(Brain<Villager> brain, CallbackInfo ci) {
+		Villager villager = (Villager) (Object) this;
+		((ScheduleOverride) brain).fairtrade$setScheduleOverride(() -> Laws.scheduledOverride(villager));
+	}
+
+	@Inject(method = "customServerAiStep", at = @At("TAIL"))
+	private void fairtrade$tickFatigue(ServerLevel level, CallbackInfo ci) {
+		Laws.tick((Villager) (Object) this, level);
 	}
 
 	// rewardTradeXp: villagerXp += offer.getXp() -- the only getXp() call in the method.

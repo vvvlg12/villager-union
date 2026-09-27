@@ -1,6 +1,8 @@
 package com.vvvlg.fairtrade.client;
 
+import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
+import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -12,5 +14,7 @@ public class FairTradeClient implements ClientModInitializer {
 		TradeStatusBadge.register();
 		ClientPlayNetworking.registerGlobalReceiver(MarketBoardPayload.TYPE,
 			(payload, context) -> context.client().gui.setScreen(new MarketBoardScreen(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(LawsScreenPayload.TYPE,
+			(payload, context) -> context.client().gui.setScreen(new LawsScreen(payload)));
 	}
 }
