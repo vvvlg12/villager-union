@@ -34,10 +34,18 @@ closes, and is never saved into the villager's offers. A colored line over the t
 <!-- screenshot: trading screen with the green "At the shop (tier 3, -10%)" line -->
 
 ### Shops and tiers
-A shop is a workstation with the village bell nearby (tier 1). Theme blocks add points: bookshelves and candles for
-a librarian, an anvil and a grindstone for a smith, hay for a farmer, and so on, plus a roof, light, a sign and a
-chest. Tier 2 and tier 3 shops give a small discount and **level the villager up faster** (×1.25 / ×1.5 experience).
-Rules for every profession live in a datapack and reload with `/reload`.
+Three tiers:
+
+1. **Stall**: a workstation with the village bell nearby.
+2. **Shop**: a stall done up with a roof, light, a sign, a chest and the trade's own things (bookshelves and candles
+   for a librarian, an anvil and a grindstone for a smith, hay for a farmer...).
+3. **Store**: a real building (walls, a floor, windows, a door, a counter, many kinds of blocks) with the
+   profession's signature items, which a store can't do without: a library of 12 bookshelves, ice for a butcher, a
+   forge with lava and an anvil for a smith, a field for a farmer, water for a fisherman, and so on.
+
+Ordinary village houses stay stalls: the building counts for a store only. Shops and stores give a small discount
+and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lists what is there, what is missing and
+what is a must. Rules for every profession live in a datapack and reload with `/reload`.
 
 - **Merchant's Ledger** (book + emerald): right-click a villager or workstation for a report of what the shop has
   and what it is missing, with particles marking the shop area. **Shift+right-click a workstation, then a

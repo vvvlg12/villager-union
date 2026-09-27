@@ -4,14 +4,20 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
-		{ "type": "block_count", "blocks": "#minecraft:anvil", "radius": 4, "label": "fairtrade.label.anvil", "points": 1 },
+		{ "type": "block_count", "blocks": "#minecraft:anvil", "radius": 4, "label": "fairtrade.label.anvil", "points": 1, "required_for": 3 },
 		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:blast_furnace"], "radius": 4, "label": "fairtrade.label.furnace", "points": 1 },
-		{ "type": "block_count", "blocks": "minecraft:lava_cauldron", "radius": 4, "label": "fairtrade.label.lava_cauldron", "points": 1 },
+		{ "type": "block_count", "blocks": "minecraft:lava_cauldron", "radius": 4, "label": "fairtrade.label.lava_cauldron", "points": 1, "required_for": 3 },
 		{ "type": "block_count", "blocks": "minecraft:grindstone", "radius": 4, "label": "fairtrade.label.grindstone", "points": 1 },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
 		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 3, "label": "fairtrade.label.signage", "points": 1 },
-		{ "type": "block_count", "blocks": ["#c:chests", "#c:barrels"], "radius": 4, "label": "fairtrade.label.storage", "points": 1 }
+		{ "type": "block_count", "blocks": ["#c:chests", "#c:barrels"], "radius": 4, "label": "fairtrade.label.storage", "points": 1 },
+		{ "type": "block_count", "blocks": ["#minecraft:slabs", "#minecraft:stairs", "#minecraft:trapdoors"], "radius": 3, "height": 0, "min": 2, "label": "fairtrade.label.counter", "points": 1, "from_tier": 3 },
+		{ "type": "floor", "points": 1, "from_tier": 3 },
+		{ "type": "block_count", "blocks": ["#c:glass_blocks", "#c:glass_panes"], "radius": 5, "min": 2, "label": "fairtrade.label.windows", "points": 1, "from_tier": 3 },
+		{ "type": "block_count", "blocks": ["#minecraft:doors", "#minecraft:fence_gates"], "radius": 5, "label": "fairtrade.label.door", "points": 1, "from_tier": 3 },
+		{ "type": "enclosure", "points": 2, "from_tier": 3 },
+		{ "type": "variety", "points": 2, "from_tier": 3 }
 	],
-	"tier_thresholds": { "2": 4, "3": 6 }
+	"tier_thresholds": { "2": 5, "3": 13 }
 }

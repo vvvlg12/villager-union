@@ -232,11 +232,13 @@ public class TradingScenariosTest implements FabricClientGameTest {
 		level.setBlockAndUpdate(VILLAGER_SPOT.above(2), state);
 	}
 
-	/** Bookshelves, lantern, roof, sign and chest: 7 of the librarian's 8 points, tier 3. */
+	/** A store (tier 3): the building (Stores), 12 bookshelves, lantern, sign and chest. */
 	static void decorateShop(ServerLevel level) {
+		Stores.room(level, LECTERN);
 		for (int z = 2; z <= 4; z++) {
-			for (int y = 0; y <= 1; y++) {
+			for (int y = 0; y <= 2; y++) {
 				level.setBlockAndUpdate(BASE.offset(-2, y, z), Blocks.BOOKSHELF.defaultBlockState());
+				level.setBlockAndUpdate(BASE.offset(2, y, 4), Blocks.BOOKSHELF.defaultBlockState());
 			}
 		}
 

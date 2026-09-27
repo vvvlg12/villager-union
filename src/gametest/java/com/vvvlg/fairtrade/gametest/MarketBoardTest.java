@@ -11,6 +11,7 @@ import com.vvvlg.fairtrade.market.MarketListing;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -233,31 +234,41 @@ public class MarketBoardTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * A tier 3 shop: workstation, roof, lantern, sign and chest (4 points everywhere) plus 2 points of trade decor.
+	 * A store (tier 3): the building (Stores), lantern, sign and chest, the trade decor and the profession's
+	 * signature items (a library, ice, a second cauldron, holy water).
 	 *
 	 * @param anchor  the workstation; the villager stands north of it
 	 */
 	private record Shop(BlockPos anchor, Block workstation, ResourceKey<VillagerProfession> profession, ResourceKey<PoiType> poi,
-		List<BlockPos> decorOffsets, Block decor) {
+		List<BlockPos> decorOffsets, Block decor, Map<BlockPos, Block> signature) {
 		static final List<Shop> ALL = List.of(
 			new Shop(new BlockPos(-20, 200, -20), Blocks.LECTERN, VillagerProfession.LIBRARIAN, PoiTypes.LIBRARIAN,
 				List.of(new BlockPos(-2, 0, 2), new BlockPos(-2, 1, 2), new BlockPos(-2, 0, 3), new BlockPos(-2, 1, 3), new BlockPos(-2, 0, 1), new BlockPos(-2, 1, 1)),
-				Blocks.BOOKSHELF),
+				Blocks.BOOKSHELF,
+				Map.of(new BlockPos(-2, 2, 1), Blocks.BOOKSHELF, new BlockPos(-2, 2, 2), Blocks.BOOKSHELF, new BlockPos(-2, 2, 3), Blocks.BOOKSHELF,
+					new BlockPos(2, 0, 3), Blocks.BOOKSHELF, new BlockPos(2, 1, 3), Blocks.BOOKSHELF, new BlockPos(2, 2, 3), Blocks.BOOKSHELF)),
 			new Shop(new BlockPos(0, 200, -20), Blocks.SMOKER, VillagerProfession.BUTCHER, PoiTypes.BUTCHER,
-				List.of(new BlockPos(-2, 2, 2), new BlockPos(-2, 1, 2)), Blocks.IRON_CHAIN),
+				List.of(new BlockPos(-2, 2, 2), new BlockPos(-2, 1, 2)), Blocks.IRON_CHAIN,
+				Map.of(new BlockPos(-2, 0, 1), Blocks.PACKED_ICE, new BlockPos(-1, 0, 3), Blocks.PACKED_ICE)),
 			new Shop(new BlockPos(20, 200, -20), Blocks.CAULDRON, VillagerProfession.LEATHERWORKER, PoiTypes.LEATHERWORKER,
-				List.of(new BlockPos(-2, 0, 2), new BlockPos(-2, 0, 3)), Blocks.CARPET.pick(DyeColor.WHITE)),
+				List.of(new BlockPos(-2, 0, 2), new BlockPos(-2, 0, 3)), Blocks.CARPET.pick(DyeColor.WHITE),
+				Map.of(new BlockPos(-1, 0, 3), Blocks.CAULDRON)),
 			new Shop(new BlockPos(-20, 200, 20), Blocks.FLETCHING_TABLE, VillagerProfession.FLETCHER, PoiTypes.FLETCHER,
-				List.of(new BlockPos(-2, 0, 2)), Blocks.TARGET),
+				List.of(new BlockPos(-2, 0, 2)), Blocks.TARGET,
+				Map.of()),
 			new Shop(new BlockPos(20, 200, 20), Blocks.BREWING_STAND, VillagerProfession.CLERIC, PoiTypes.CLERIC,
-				List.of(new BlockPos(-2, 0, 2), new BlockPos(-2, 0, 3)), Blocks.CANDLE)
+				List.of(new BlockPos(-2, 0, 2), new BlockPos(-2, 0, 3)), Blocks.CANDLE,
+				Map.of(new BlockPos(-1, 0, 3), Blocks.WATER_CAULDRON))
 		);
 
 		void build(ServerLevel level) {
+			Stores.room(level, this.anchor);
 			level.setBlockAndUpdate(this.anchor, this.workstation.defaultBlockState());
 			for (BlockPos offset : this.decorOffsets) {
 				level.setBlockAndUpdate(this.anchor.offset(offset), this.decor.defaultBlockState());
 			}
+
+			this.signature.forEach((offset, block) -> level.setBlockAndUpdate(this.anchor.offset(offset), block.defaultBlockState()));
 
 			level.setBlockAndUpdate(this.anchor.offset(1, 0, 1), Blocks.LANTERN.defaultBlockState());
 			level.setBlockAndUpdate(this.anchor.offset(2, 0, 0), Blocks.OAK_SIGN.defaultBlockState());

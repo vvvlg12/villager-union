@@ -55,7 +55,7 @@ final class InspectReport {
 		} else if (assessment.atShop()) {
 			price = ServerText.tr(
 				"fairtrade.inspect.price_at_shop",
-				assessment.shopTier(),
+				tierName(assessment.shopTier()),
 				PriceMath.percentText(assessment.multiplier()),
 				PriceMath.percentText(xpMultiplier)
 			);
@@ -153,7 +153,7 @@ final class InspectReport {
 		this.lines.add(ServerText.tr(
 			"fairtrade.inspect.shop",
 			pos.getX() + " " + pos.getY() + " " + pos.getZ(),
-			Component.literal(String.valueOf(score.tier())).withStyle(tierColor(score.tier())),
+			tierName(score.tier()).withStyle(tierColor(score.tier())),
 			score.points(),
 			score.maxPoints(),
 			shop.ruleId().toString()
@@ -174,9 +174,15 @@ final class InspectReport {
 		} else if (score.nextTier() < 0) {
 			this.lines.add(ServerText.tr("fairtrade.inspect.max_tier").withStyle(ChatFormatting.GREEN));
 		} else if (!score.nextTierReachable()) {
-			this.lines.add(ServerText.tr("fairtrade.inspect.next_tier_unreachable", score.nextTier(), score.maxPoints()).withStyle(ChatFormatting.GRAY));
+			this.lines.add(ServerText.tr("fairtrade.inspect.next_tier_unreachable", tierName(score.nextTier()), score.maxPoints()).withStyle(ChatFormatting.GRAY));
 		} else {
-			this.lines.add(ServerText.tr("fairtrade.inspect.next_tier", score.nextTier(), score.pointsToNextTier()).withStyle(ChatFormatting.AQUA));
+			if (score.pointsToNextTier() > 0) {
+				this.lines.add(ServerText.tr("fairtrade.inspect.next_tier", tierName(score.nextTier()), score.pointsToNextTier()).withStyle(ChatFormatting.AQUA));
+			}
+
+			if (score.nextTierLocked()) {
+				this.lines.add(ServerText.tr("fairtrade.inspect.next_tier_locked", tierName(score.nextTier())).withStyle(ChatFormatting.GOLD));
+			}
 		}
 
 		return this;
@@ -195,7 +201,18 @@ final class InspectReport {
 			line.append(report.detail().copy().withStyle(ChatFormatting.GRAY));
 		}
 
+		if (report.requiredFor() > 0) {
+			line.append(ServerText.tr("fairtrade.inspect.must_for", tierName(report.requiredFor())).withStyle(ChatFormatting.GOLD));
+		} else if (report.fromTier() > 2) {
+			line.append(ServerText.tr("fairtrade.inspect.points_for", tierName(report.fromTier())).withStyle(ChatFormatting.DARK_AQUA));
+		}
+
 		this.lines.add(line);
+	}
+
+	/** Stall, shop or store: what the tier is called. */
+	static MutableComponent tierName(int tier) {
+		return ServerText.tr("fairtrade.tier." + Math.clamp(tier, 0, ShopScoring.MAX_TIER));
 	}
 
 	private void fact(Component text, boolean good) {

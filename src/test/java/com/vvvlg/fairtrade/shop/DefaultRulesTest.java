@@ -9,8 +9,11 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.vvvlg.fairtrade.ProjectFiles;
 import com.vvvlg.fairtrade.shop.rule.BlockCountCondition;
+import com.vvvlg.fairtrade.shop.rule.EnclosureCondition;
+import com.vvvlg.fairtrade.shop.rule.FloorCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopRule;
+import com.vvvlg.fairtrade.shop.rule.VarietyCondition;
 import com.vvvlg.fairtrade.shop.rule.WorkstationCondition;
 
 import java.io.IOException;
@@ -82,7 +85,28 @@ class DefaultRulesTest {
 			assertTrue(rule.required().contains(WorkstationCondition.INSTANCE), id + " must require the workstation");
 			assertTrue(rule.thresholds().tier2() <= rule.thresholds().tier3(), id + " thresholds out of order");
 			assertTrue(rule.maxPoints() >= rule.thresholds().tier3(), id + " tier 3 unreachable: " + rule.maxPoints() + " points");
+			assertTrue(rule.maxTier2Points() >= rule.thresholds().tier2(), id + " tier 2 unreachable: " + rule.maxTier2Points() + " points count for it");
 			assertTrue(rule.scanRadius() <= BlockCountCondition.MAX_RADIUS, id + " scans too far");
+		}
+	}
+
+	/**
+	 * Stall, shop, store: every vanilla profession's store needs its signature items (a condition that is a must for
+	 * tier 3) and a proper building (walls, floor...), and a store with all its musts can still miss a few points.
+	 */
+	@Test
+	void everyStoreNeedsItsSignatureAndABuilding() throws IOException {
+		for (Map.Entry<Identifier, ShopRule> entry : loadAll().entrySet()) {
+			ShopRule rule = entry.getValue();
+			String id = entry.getKey().toString();
+			List<String> types = rule.scored().stream().map(scored -> scored.condition().type()).toList();
+			for (String building : List.of(FloorCondition.TYPE, VarietyCondition.TYPE, EnclosureCondition.TYPE)) {
+				assertTrue(types.contains(building), id + " has no " + building + " condition");
+			}
+
+			assertTrue(rule.maxPoints() - rule.thresholds().tier3() >= 2, id + " leaves no slack for a store: " + rule.maxPoints() + " points, needs " + rule.thresholds().tier3());
+			boolean signature = rule.scored().stream().anyMatch(scored -> scored.requiredFor() == 3);
+			assertEquals(!entry.getKey().getPath().equals("_default"), signature, id + ": only modded professions (the _default rule) have no signature items");
 		}
 	}
 

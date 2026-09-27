@@ -77,8 +77,8 @@ public final class TradeStatusBadge {
 		}
 
 		return status.xpPercent() > 0
-			? Component.translatable("fairtrade.badge.at_shop_xp", name, status.tier(), price, signed(status.xpPercent()))
-			: Component.translatable("fairtrade.badge.at_shop", name, status.tier(), price);
+			? Component.translatable("fairtrade.badge.at_shop_xp", name, Component.translatable("fairtrade.tier." + status.tier()), price, signed(status.xpPercent()))
+			: Component.translatable("fairtrade.badge.at_shop", name, Component.translatable("fairtrade.tier." + status.tier()), price);
 	}
 
 	private static int color(TraderState state) {

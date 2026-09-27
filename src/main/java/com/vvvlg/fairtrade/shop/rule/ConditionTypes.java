@@ -30,6 +30,9 @@ public final class ConditionTypes {
 		register(FluidNearbyCondition.TYPE, FluidNearbyCondition.CODEC);
 		register(CoveredCondition.TYPE, CoveredCondition.CODEC);
 		register(LightCondition.TYPE, LightCondition.CODEC);
+		register(FloorCondition.TYPE, FloorCondition.CODEC);
+		register(VarietyCondition.TYPE, VarietyCondition.CODEC);
+		register(EnclosureCondition.TYPE, EnclosureCondition.CODEC);
 	}
 
 	private ConditionTypes() {

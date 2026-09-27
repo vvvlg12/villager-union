@@ -44,6 +44,41 @@ class ShopScoringTest {
 		assertTrue(ShopScoring.score(true, 0, 4, 2, 4).nextTierReachable());
 	}
 
+	/** A failed "must for tier 3" condition keeps a shop with store points at tier 2, and says so. */
+	@Test
+	void missingSignatureLocksTheStore() {
+		ShopScoring.Score locked = ShopScoring.score(true, 14, 7, 16, 8, 5, 13, 3);
+		assertEquals(2, locked.tier());
+		assertEquals(0, locked.pointsToNextTier());
+		assertTrue(locked.nextTierLocked());
+		assertTrue(locked.nextTierReachable());
+
+		ShopScoring.Score stall = ShopScoring.score(true, 2, 2, 16, 8, 5, 13, 3);
+		assertEquals(1, stall.tier());
+		assertFalse(stall.nextTierLocked());
+
+		assertEquals(3, ShopScoring.score(true, 14, 7, 16, 8, 5, 13, 0).tier());
+		assertEquals(0, ShopScoring.score(false, 14, 7, 16, 8, 5, 13, 3).tier());
+	}
+
+	/**
+	 * Walls, floor and windows count for a store only: an ordinary house with a bare workstation (all its points from
+	 * the building) stays a stall, and a store still needs the stall's own points.
+	 */
+	@Test
+	void buildingPointsCountForTheStoreOnly() {
+		ShopScoring.Score house = ShopScoring.score(true, 8, 0, 16, 8, 5, 13, 0);
+		assertEquals(1, house.tier());
+		assertEquals(5, house.pointsToNextTier());
+
+		ShopScoring.Score shop = ShopScoring.score(true, 11, 6, 16, 8, 5, 13, 0);
+		assertEquals(2, shop.tier());
+		assertEquals(2, shop.pointsToNextTier());
+
+		assertEquals(1, ShopScoring.score(true, 13, 4, 16, 8, 5, 13, 0).tier());
+		assertFalse(ShopScoring.score(true, 0, 0, 16, 4, 5, 13, 0).nextTierReachable());
+	}
+
 	@Test
 	void invertedThresholdsAreNormalized() {
 		ShopScoring.Score s = ShopScoring.score(true, 4, 8, 5, 3);

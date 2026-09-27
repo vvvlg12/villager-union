@@ -112,14 +112,32 @@ public final class DemoBuilder {
 		place(level, origin, BOARD, board(Direction.SOUTH));
 		kitChest(level, origin);
 
-		// Tier 3 library: 6 bookshelves, lantern, roof, shop sign (with a lamp), chest.
+		// Store (tier 3) library, open to the plaza in the south: plank floor, a back wall of bookshelves (the
+		// library a store needs), side walls with windows and a gate, a counter, lantern, shop sign, chest.
 		stall(level, origin, LIBRARY, Blocks.LECTERN, true);
-		for (int z = -1; z <= 1; z++) {
-			for (int y = 0; y <= 1; y++) {
-				place(level, origin, LIBRARY.offset(-3, y, z), Blocks.BOOKSHELF.defaultBlockState());
+		for (int x = -3; x <= 3; x++) {
+			for (int z = -3; z <= 3; z++) {
+				place(level, origin, LIBRARY.offset(x, -1, z), Blocks.OAK_PLANKS.defaultBlockState());
 			}
 		}
 
+		for (int y = 0; y <= 2; y++) {
+			for (int x = -2; x <= 2; x++) {
+				place(level, origin, LIBRARY.offset(x, y, -3), Blocks.BOOKSHELF.defaultBlockState());
+			}
+
+			for (int z = -2; z <= 2; z++) {
+				boolean shelves = z >= -1 && z <= 1 && y <= 1;
+				place(level, origin, LIBRARY.offset(-3, y, z), (shelves ? Blocks.BOOKSHELF : Blocks.SPRUCE_PLANKS).defaultBlockState());
+				boolean window = y == 1 && z >= -1 && z <= 1;
+				place(level, origin, LIBRARY.offset(3, y, z), (window ? Blocks.GLASS_PANE : Blocks.SPRUCE_PLANKS).defaultBlockState());
+			}
+		}
+
+		place(level, origin, LIBRARY.offset(3, 0, 1), Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+		place(level, origin, LIBRARY.offset(-1, 0, 2), Blocks.SPRUCE_SLAB.defaultBlockState());
+		place(level, origin, LIBRARY.offset(1, 0, 2), Blocks.SPRUCE_SLAB.defaultBlockState());
+		place(level, origin, LIBRARY.offset(-2, 0, -2), Blocks.POTTED_FERN.defaultBlockState());
 		place(level, origin, LIBRARY.offset(2, 0, 2), Blocks.LANTERN.defaultBlockState());
 		place(level, origin, LIBRARY.offset(-2, 0, 2), Blocks.CHEST.defaultBlockState());
 		Block shopSign = FairTradeContent.shopSign();
@@ -128,10 +146,11 @@ public final class DemoBuilder {
 			place(level, origin, LIBRARY.offset(3, 0, -1), Blocks.REDSTONE_LAMP.defaultBlockState());
 		}
 
-		// Tier 2 toolsmith: only the four common points (roof, lantern, sign, barrel).
+		// Shop (tier 2) toolsmith: roof, lantern, sign, barrel and an anvil.
 		stall(level, origin, TOOLSMITH, Blocks.SMITHING_TABLE, true);
 		place(level, origin, TOOLSMITH.offset(2, 0, 2), Blocks.LANTERN.defaultBlockState());
 		place(level, origin, TOOLSMITH.offset(-2, 0, 2), Blocks.BARREL.defaultBlockState());
+		place(level, origin, TOOLSMITH.offset(-2, 0, 0), Blocks.ANVIL.defaultBlockState());
 		place(level, origin, TOOLSMITH.offset(2, 0, -1), Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 0));
 
 		// Tier 1 butcher: a bare workstation near the bell.

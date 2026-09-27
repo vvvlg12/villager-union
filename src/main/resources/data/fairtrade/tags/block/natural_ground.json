@@ -1,0 +1,26 @@
+{
+	"values": [
+		"#minecraft:dirt",
+		"#minecraft:sand",
+		"#minecraft:snow",
+		"#minecraft:base_stone_overworld",
+		"#minecraft:nylium",
+		"minecraft:grass_block",
+		"minecraft:podzol",
+		"minecraft:mycelium",
+		"minecraft:moss_block",
+		"minecraft:pale_moss_block",
+		"minecraft:mud",
+		"minecraft:muddy_mangrove_roots",
+		"minecraft:dirt_path",
+		"minecraft:farmland",
+		"minecraft:gravel",
+		"minecraft:clay",
+		"minecraft:calcite",
+		"minecraft:netherrack",
+		"minecraft:soul_sand",
+		"minecraft:soul_soil",
+		"minecraft:end_stone",
+		"minecraft:bedrock"
+	]
+}

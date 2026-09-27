@@ -35,7 +35,7 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 			? Component.translatable("fairtrade.jade.refuses")
 			: Component.literal((price > 0 ? "+" : "") + price + "%");
 		Component line = state.equals(TraderState.AT_SHOP.key())
-			? Component.translatable("fairtrade.jade.at_shop", tier, priceText)
+			? Component.translatable("fairtrade.jade.at_shop", Component.translatable("fairtrade.tier." + tier), priceText)
 			: Component.translatable("fairtrade.jade.state", Component.translatable("fairtrade.state." + state), priceText);
 		tooltip.add(line.copy().withStyle(state.equals(TraderState.AT_SHOP.key()) ? ChatFormatting.GREEN : ChatFormatting.GOLD));
 

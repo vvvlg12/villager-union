@@ -30,6 +30,11 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
 - Settings screen: price changes and chances in percent, Gentle / Standard / Strict presets, Reset all; the most used
   sections come first.
 - `/fairtrade inspect` and the ledger show the villager's schedule and fatigue; the market board shows sick leave.
+- Shop tiers have names and a store is a real building: **Stall** (a workstation near the bell), **Shop** (roof,
+  light, sign, chest, the trade's things), **Store** (walls, floor, windows, a door, a counter, many kinds of blocks,
+  and the profession's signature items, which it can't do without). New rule conditions `floor`, `variety`,
+  `enclosure`; `required_for` makes a condition a must for a tier, `from_tier` counts its points for that tier only.
+  Village houses stay stalls. The `/fairtrade demo` library is a store now.
 - Sending villagers with the ledger: Shift+right-click a workstation, then a villager. A jobless villager takes the
   job; one that already traded moves to a new workstation of its profession and keeps its offers. No other villager
   takes a workstation bound this way.

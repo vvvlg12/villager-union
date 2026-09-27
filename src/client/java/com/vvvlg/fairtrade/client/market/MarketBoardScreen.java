@@ -336,7 +336,7 @@ public class MarketBoardScreen extends Screen {
 	private Component details(MarketListing listing) {
 		MutableComponent details = Component.empty();
 		if (listing.tier() > 0) {
-			details.append(Component.translatable("fairtrade.board.tier", listing.tier()).withColor(tierColor(listing.tier())));
+			details.append(Component.translatable("fairtrade.board.tier", Component.translatable("fairtrade.tier." + listing.tier())).withColor(tierColor(listing.tier())));
 		} else {
 			details.append(Component.translatable("fairtrade.board.no_shop"));
 		}

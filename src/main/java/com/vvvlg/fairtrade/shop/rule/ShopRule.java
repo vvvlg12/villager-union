@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.shop.rule;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.vvvlg.fairtrade.core.ShopScoring;
 
 import java.util.List;
 
@@ -39,6 +40,18 @@ public record ShopRule(List<ShopCondition> required, List<ScoredCondition> score
 		return total;
 	}
 
+	/** Points that count towards tier 2 (everything but the store's own conditions). */
+	public int maxTier2Points() {
+		int total = 0;
+		for (ScoredCondition entry : this.scored) {
+			if (entry.countsForTier2()) {
+				total += entry.points();
+			}
+		}
+
+		return total;
+	}
+
 	/** Horizontal radius of the block scan needed to evaluate every condition of this rule. */
 	public int scanRadius() {
 		int radius = 0;
@@ -67,12 +80,29 @@ public record ShopRule(List<ShopCondition> required, List<ScoredCondition> score
 		return height;
 	}
 
-	public record ScoredCondition(ShopCondition condition, int points) {
-		// "points" sits next to the condition's own fields: {"type": "covered", "points": 1}
+	/**
+	 * @param requiredFor the tier this condition is a must for, whatever the points (a store needs its profession's
+	 *                    signature items); 0 if it only gives points
+	 * @param fromTier    the points count from this tier on: 3 for what makes a building a store (walls, floor...),
+	 *                    so an ordinary house doesn't get tier 2 out of them; 0 for every tier
+	 */
+	public record ScoredCondition(ShopCondition condition, int points, int requiredFor, int fromTier) {
+		// "points", "required_for" and "from_tier" sit next to the condition's own fields: {"type": "covered", "points": 1}
 		public static final Codec<ScoredCondition> CODEC = RecordCodecBuilder.create(i -> i.group(
 			ConditionTypes.MAP_CODEC.forGetter(ScoredCondition::condition),
-			Codec.intRange(0, 100).optionalFieldOf("points", 1).forGetter(ScoredCondition::points)
+			Codec.intRange(0, 100).optionalFieldOf("points", 1).forGetter(ScoredCondition::points),
+			Codec.intRange(0, ShopScoring.MAX_TIER).optionalFieldOf("required_for", 0).forGetter(ScoredCondition::requiredFor),
+			Codec.intRange(0, ShopScoring.MAX_TIER).optionalFieldOf("from_tier", 0).forGetter(ScoredCondition::fromTier)
 		).apply(i, ScoredCondition::new));
+
+		public ScoredCondition(ShopCondition condition, int points) {
+			this(condition, points, 0, 0);
+		}
+
+		/** Whether these points help towards tier 2 too. */
+		public boolean countsForTier2() {
+			return this.fromTier <= 2;
+		}
 	}
 
 	/** Points needed for tier 2 and tier 3. */
