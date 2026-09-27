@@ -19,6 +19,9 @@ Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 202
   assistant cannot be the project icon there; draw your own.
 - Projects whose contents are primarily or entirely AI output may not be published publicly. Read the rules
   and decide before uploading; don't hide how the mod was made.
+- Screenshots: take your own in game (ideally after redrawing the textures); the ones in docs/screenshots are
+  from automated tests and show the assistant's placeholder textures.
+- Adjust "How it was made" below to what is true when you upload (e.g. if you redrew the textures).
 -->
 
 # Village Guilds
@@ -72,6 +75,11 @@ laws never get tired. A Work Schedule sets the hours of one villager.
   put under them). Wandering traders are left alone
   by default.
 - Everything is configurable in `config/fairtrade.json` or through Mod Menu.
+
+## How it was made
+
+The code was written with an AI assistant (Claude) following my design: I came up with the features, made the
+decisions and tested everything in game with friends. Textures and icon: see the project gallery.
 
 ## Differences from similar mods
 
