@@ -1,5 +1,6 @@
-// The mod is built once per Minecraft version: see settings.gradle and gradle/fabric.gradle.
-// `./gradlew build` builds and tests every version; `./gradlew :fabric-26.3:build` just one.
+// The mod is built once per Minecraft version and mod loader: see settings.gradle, gradle/fabric.gradle and
+// gradle/neoforge.gradle. `./gradlew build` builds and tests everything; `./gradlew :fabric-26.3:build` just one.
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }

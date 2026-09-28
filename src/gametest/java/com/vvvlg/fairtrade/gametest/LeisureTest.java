@@ -113,23 +113,23 @@ public class LeisureTest implements FabricClientGameTest {
 	/** A day spent indoors adds one; a day it was hardly loaded in doesn't, and neither do days it was unloaded. */
 	private void countsDays(ClientGameTestContext context, TestServerContext server) {
 		server.runCommand(MORNING);
-		server.runOnServer(s -> this.librarian(s).setAttached(Leisure.STATE,
+		server.runOnServer(s -> Leisure.STATE.set(this.librarian(s),
 			new LeisureState(2, this.today(s) - 1, LeisureMath.MIN_AWAKE_TICKS, false)));
 		context.waitTicks(40);
 		server.runOnServer(s -> {
-			require(Leisure.days(this.librarian(s)) == 3, "a day indoors did not count: " + this.librarian(s).getAttached(Leisure.STATE));
+			require(Leisure.days(this.librarian(s)) == 3, "a day indoors did not count: " + Leisure.STATE.get(this.librarian(s)));
 			require(Leisure.mood(this.librarian(s)) == LeisureMath.Mood.GLOOMY, "three days indoors is not gloomy");
 		});
 
 		// Five days unloaded after a day it was hardly around for: nothing.
-		server.runOnServer(s -> this.librarian(s).setAttached(Leisure.STATE, new LeisureState(1, this.today(s) - 5, 100, false)));
+		server.runOnServer(s -> Leisure.STATE.set(this.librarian(s), new LeisureState(1, this.today(s) - 5, 100, false)));
 		context.waitTicks(40);
-		server.runOnServer(s -> require(Leisure.days(this.librarian(s)) == 1, "unloaded days counted: " + this.librarian(s).getAttached(Leisure.STATE)));
+		server.runOnServer(s -> require(Leisure.days(this.librarian(s)) == 1, "unloaded days counted: " + Leisure.STATE.get(this.librarian(s))));
 		// The last day it was seen counts once, however long ago.
-		server.runOnServer(s -> this.librarian(s).setAttached(Leisure.STATE, new LeisureState(1, this.today(s) - 5, 5000, false)));
+		server.runOnServer(s -> Leisure.STATE.set(this.librarian(s), new LeisureState(1, this.today(s) - 5, 5000, false)));
 		context.waitTicks(40);
 		server.runOnServer(s -> {
-			require(Leisure.days(this.librarian(s)) == 2, "the last day seen did not count once: " + this.librarian(s).getAttached(Leisure.STATE));
+			require(Leisure.days(this.librarian(s)) == 2, "the last day seen did not count once: " + Leisure.STATE.get(this.librarian(s)));
 			require(Leisure.mood(this.librarian(s)) == LeisureMath.Mood.BORED, "two days indoors is not bored");
 		});
 		System.out.println("[fairtrade] leisure: days indoors add up, unloaded days don't");
@@ -260,7 +260,7 @@ public class LeisureTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			Villager librarian = this.librarian(s);
 			require(Laws.scheduledActivity(librarian, s.overworld()) == Activity.MEET, "15:30 is not the meeting");
-			require(Leisure.days(librarian) == 0 && Leisure.wentOutToday(librarian), "the meeting at the bell did not count: " + librarian.getAttached(Leisure.STATE));
+			require(Leisure.days(librarian) == 0 && Leisure.wentOutToday(librarian), "the meeting at the bell did not count: " + Leisure.STATE.get(librarian));
 			List<String> report = InspectService.inspectEntity(librarian).lines().stream().map(Component::getString).toList();
 			String wentOut = Component.translatable("fairtrade.inspect.leisure.went_out").getString();
 			require(report.stream().anyMatch(line -> line.contains(wentOut)), "the ledger does not tell it went out: " + report);
@@ -281,7 +281,7 @@ public class LeisureTest implements FabricClientGameTest {
 				require(Leisure.mood(librarian) == LeisureMath.Mood.FINE && Leisure.priceMultiplier(librarian) == 1.0, "leisure off still bores");
 			});
 			context.waitTicks(40);
-			server.runOnServer(s -> require(!this.librarian(s).hasAttached(Leisure.STATE), "leisure off keeps counting"));
+			server.runOnServer(s -> require(!Leisure.STATE.has(this.librarian(s)), "leisure off keeps counting"));
 		} finally {
 			config.enabled = true;
 		}
@@ -296,7 +296,7 @@ public class LeisureTest implements FabricClientGameTest {
 			baby.setAge(-24000);
 			baby.snapTo(20.5, 200, -6.5);
 			level.addFreshEntity(baby);
-			baby.setAttached(Leisure.STATE, new LeisureState(5, this.today(s), 0, false));
+			Leisure.STATE.set(baby, new LeisureState(5, this.today(s), 0, false));
 			return baby.getUUID();
 		});
 		server.runOnServer(s -> {
@@ -307,9 +307,9 @@ public class LeisureTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		server.runOnServer(s -> {
 			Villager baby = Arena.villager(s, babyId);
-			require(Leisure.mood(baby) == LeisureMath.Mood.FINE && !baby.hasAttached(Leisure.STATE), "a baby gets bored");
+			require(Leisure.mood(baby) == LeisureMath.Mood.FINE && !Leisure.STATE.has(baby), "a baby gets bored");
 			Villager librarian = this.librarian(s);
-			require(Leisure.mood(librarian) == LeisureMath.Mood.FINE && !librarian.hasAttached(Leisure.STATE), "a hired villager gets bored");
+			require(Leisure.mood(librarian) == LeisureMath.Mood.FINE && !Leisure.STATE.has(librarian), "a hired villager gets bored");
 		});
 		System.out.println("[fairtrade] leisure: babies and hired villagers are left alone");
 	}

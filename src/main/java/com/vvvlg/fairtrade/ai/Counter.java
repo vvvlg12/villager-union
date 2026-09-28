@@ -3,13 +3,12 @@ package com.vvvlg.fairtrade.ai;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 
 import java.util.Optional;
 import java.util.Set;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,7 +37,7 @@ public final class Counter {
 	private static final long UNREACHABLE_BACKOFF = 200L;
 
 	/** Not saved: found again after loading. */
-	private static final AttachmentType<Cached> CACHE = AttachmentRegistry.create(FairTrade.id("counter_spot"));
+	private static final Attachment<Cached> CACHE = Platform.INSTANCE.attachment(FairTrade.id("counter_spot"), null);
 
 	private record Cached(BlockPos anchor, Optional<BlockPos> spot, long until) {
 	}
@@ -70,13 +69,13 @@ public final class Counter {
 
 		BlockPos anchor = site.get().pos();
 		long now = level.getGameTime();
-		Cached cached = villager.getAttached(CACHE);
+		Cached cached = CACHE.get(villager);
 		if (cached != null && cached.anchor().equals(anchor) && now < cached.until()) {
 			return cached.spot();
 		}
 
 		Optional<BlockPos> spot = find(level, anchor);
-		villager.setAttached(CACHE, new Cached(anchor, spot, now + RECHECK_TICKS));
+		CACHE.set(villager, new Cached(anchor, spot, now + RECHECK_TICKS));
 		return spot;
 	}
 

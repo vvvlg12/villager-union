@@ -219,7 +219,7 @@ public class LawsTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			Villager toolsmith = this.toolsmith(s);
 			toolsmith.setNoAi(false);
-			PersonalSchedule personal = toolsmith.getAttached(Laws.PERSONAL_SCHEDULE);
+			PersonalSchedule personal = Laws.PERSONAL_SCHEDULE.get(toolsmith);
 			require(personal != null && SHORT.equals(personal.schedule()), "the personal schedule was not saved");
 			require(personal.setBy().map(player(s).getUUID()::equals).orElse(false), "the schedule does not remember who set it");
 			require(Laws.governing(toolsmith, s.overworld()).source() == Laws.Source.PERSONAL, "the personal schedule does not govern");
@@ -303,7 +303,7 @@ public class LawsTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			int[] usesAfter = this.librarian(s).getOffers().stream().mapToInt(MerchantOffer::getUses).toArray();
 			require(Arrays.equals(usesBefore, usesAfter), "mixed-up offers were not put back");
-			require(!this.librarian(s).hasAttached(Laws.CONFUSED_OFFERS), "the saved list of mixed-up offers was not cleared");
+			require(!Laws.CONFUSED_OFFERS.has(this.librarian(s)), "the saved list of mixed-up offers was not cleared");
 		});
 
 		// A trade that never ends properly (the server crashed after an autosave): the session is gone, the offers

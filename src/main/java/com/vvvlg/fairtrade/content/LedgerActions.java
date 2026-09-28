@@ -4,9 +4,6 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -28,19 +25,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * Right-clicking a villager or a workstation with the ledger shows the same report as /fairtrade inspect and
  * highlights the shop area. Shift+right-click a workstation, then a villager, to send the villager to work there
- * (LedgerBinding). Handled through Fabric's use callbacks because they run before the villager opens its trading
+ * (LedgerBinding). Handled through the loader's use events because they run before the villager opens its trading
  * screen and before workstations open their own menus.
  */
 public final class LedgerActions {
 	private LedgerActions() {
 	}
 
-	static void register() {
-		UseEntityCallback.EVENT.register(LedgerActions::onUseEntity);
-		UseBlockCallback.EVENT.register(LedgerActions::onUseBlock);
-	}
-
-	private static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
+	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
 		if (!isUsable(player, hand) || !(entity instanceof AbstractVillager)) {
 			return InteractionResult.PASS;
 		}
@@ -56,7 +48,7 @@ public final class LedgerActions {
 		return InteractionResult.SUCCESS;
 	}
 
-	private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+	public static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
 		if (!isUsable(player, hand)) {
 			return InteractionResult.PASS;
 		}

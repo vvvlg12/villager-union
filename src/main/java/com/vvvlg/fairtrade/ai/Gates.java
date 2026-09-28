@@ -3,13 +3,12 @@ package com.vvvlg.fairtrade.ai;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -44,7 +43,7 @@ public final class Gates {
 	public static final int PRIORITY = 0;
 
 	/** Gates the villager opened and has to close. Not saved: an unloaded villager leaves them as they are. */
-	private static final AttachmentType<Set<BlockPos>> OPENED = AttachmentRegistry.create(FairTrade.id("opened_gates"));
+	private static final Attachment<Set<BlockPos>> OPENED = Platform.INSTANCE.attachment(FairTrade.id("opened_gates"), null);
 
 	private Gates() {
 	}
@@ -111,9 +110,9 @@ public final class Gates {
 		}
 
 		setOpen(level, villager, pos, state, true);
-		Set<BlockPos> opened = new HashSet<>(villager.getAttachedOrElse(OPENED, Set.of()));
+		Set<BlockPos> opened = new HashSet<>(OPENED.getOrElse(villager, Set.of()));
 		opened.add(pos.immutable());
-		villager.setAttached(OPENED, Set.copyOf(opened));
+		OPENED.set(villager, Set.copyOf(opened));
 	}
 
 	/**
@@ -121,7 +120,7 @@ public final class Gates {
 	 * someone stands in the gateway.
 	 */
 	private static void closeBehind(ServerLevel level, Villager villager, @Nullable Node from, @Nullable Node to) {
-		Set<BlockPos> opened = villager.getAttached(OPENED);
+		Set<BlockPos> opened = OPENED.get(villager);
 		if (opened == null) {
 			return;
 		}
@@ -150,7 +149,7 @@ public final class Gates {
 			setOpen(level, villager, gate, state, false);
 		}
 
-		villager.setAttached(OPENED, left.isEmpty() ? null : Set.copyOf(left));
+		OPENED.set(villager, left.isEmpty() ? null : Set.copyOf(left));
 	}
 
 	private static void setOpen(ServerLevel level, Villager villager, BlockPos pos, BlockState state, boolean open) {
@@ -162,6 +161,6 @@ public final class Gates {
 
 	/** For tests: gates the villager still has to close. */
 	public static Set<BlockPos> toClose(Villager villager) {
-		return villager.getAttachedOrElse(OPENED, Set.of());
+		return OPENED.getOrElse(villager, Set.of());
 	}
 }

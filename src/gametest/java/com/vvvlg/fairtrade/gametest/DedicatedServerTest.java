@@ -224,8 +224,8 @@ public class DedicatedServerTest implements FabricClientGameTest {
 	private void foreignSchedule(ClientGameTestContext context, TestDedicatedServerContext server) {
 		WorkSchedule theirs = new WorkSchedule(6, 8, 14, 20);
 		server.runCommand("give @a fairtrade:work_schedule");
-		server.runOnServer(s -> Arena.villager(s, this.librarianId)
-			.setAttached(Laws.PERSONAL_SCHEDULE, new PersonalSchedule(theirs, Optional.of(UUID.randomUUID()), "Someone")));
+		server.runOnServer(s -> Laws.PERSONAL_SCHEDULE.set(Arena.villager(s, this.librarianId),
+			new PersonalSchedule(theirs, Optional.of(UUID.randomUUID()), "Someone")));
 		context.waitTicks(5);
 		server.runOnServer(s -> LawActions.openVillager(player(s), Arena.villager(s, this.librarianId)));
 		context.waitTicks(10);
@@ -238,7 +238,7 @@ public class DedicatedServerTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		server.runOnServer(s -> {
-			PersonalSchedule personal = Arena.villager(s, this.librarianId).getAttached(Laws.PERSONAL_SCHEDULE);
+			PersonalSchedule personal = Laws.PERSONAL_SCHEDULE.get(Arena.villager(s, this.librarianId));
 			require(personal != null && personal.schedule().equals(theirs), "a forged save changed another player's schedule: " + personal);
 		});
 	}

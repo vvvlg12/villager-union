@@ -78,7 +78,7 @@ public class PersistenceTest implements FabricClientGameTest {
 				this.playerId = player(s).getUUID();
 				Villager librarian = Arena.spawnVillager(level, -2.5, 200, 0.5, VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, true);
 				librarian.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
-				librarian.setAttached(Laws.PERSONAL_SCHEDULE, new PersonalSchedule(PERSONAL, Optional.of(this.playerId), "Player0"));
+				Laws.PERSONAL_SCHEDULE.set(librarian, new PersonalSchedule(PERSONAL, Optional.of(this.playerId), "Player0"));
 				Laws.setFatigue(librarian, new FatigueState(77.5, true, 12.5));
 				this.librarianId = librarian.getUUID();
 
@@ -104,7 +104,7 @@ public class PersistenceTest implements FabricClientGameTest {
 				require(laws.isCouncil(FRIEND), "council lost: " + laws);
 
 				Villager librarian = Arena.villager(s, this.librarianId);
-				PersonalSchedule personal = librarian.getAttached(Laws.PERSONAL_SCHEDULE);
+				PersonalSchedule personal = Laws.PERSONAL_SCHEDULE.get(librarian);
 				require(personal != null && PERSONAL.equals(personal.schedule()) && personal.setBy().equals(Optional.of(this.playerId)), "personal schedule lost: " + personal);
 				FatigueState fatigue = Laws.fatigue(librarian);
 				require(Math.abs(fatigue.value() - 77.5) < 1.0 && fatigue.collapsed() && Math.abs(fatigue.sickHoursLeft() - 12.5) < 1.0, "fatigue lost: " + fatigue);

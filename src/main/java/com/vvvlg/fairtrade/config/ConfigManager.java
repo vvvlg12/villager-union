@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 
@@ -14,8 +15,6 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
-import net.fabricmc.loader.api.FabricLoader;
 
 /** Loads and saves config/fairtrade.json. */
 public final class ConfigManager {
@@ -35,7 +34,7 @@ public final class ConfigManager {
 	}
 
 	public static Path path() {
-		return FabricLoader.getInstance().getConfigDir().resolve(FairTrade.MOD_ID + ".json");
+		return Platform.INSTANCE.configDir().resolve(FairTrade.MOD_ID + ".json");
 	}
 
 	/**

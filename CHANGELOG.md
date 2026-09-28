@@ -6,7 +6,7 @@ Licensed under MIT.
 
 Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep their data).
 
-Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
+Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per game version and loader.
 
 ### Added
 - Village council: the owner of a bell adds friends who may change the laws and schedules too, and can hand the

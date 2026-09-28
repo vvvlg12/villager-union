@@ -7,6 +7,8 @@ import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TradeSession;
@@ -17,9 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -54,10 +53,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Markets {
 	/** On the bell's block entity. Registered even with the market off, so saved data survives. */
-	public static final AttachmentType<VillageMarket> MARKET = AttachmentRegistry.create(
-		FairTrade.id("village_market"),
-		builder -> builder.persistent(VillageMarket.CODEC)
-	);
+	public static final Attachment<VillageMarket> MARKET = Platform.INSTANCE.attachment(FairTrade.id("village_market"), VillageMarket.CODEC);
 
 	/** Villagers this many blocks from their bell are counted; a village's job sites and beds are much closer. */
 	private static final double CENSUS_RADIUS = 128.0;
@@ -91,7 +87,7 @@ public final class Markets {
 		}
 
 		long today = LeisureMath.day(level.getOverworldClockTime());
-		VillageMarket market = entity.getAttached(MARKET);
+		VillageMarket market = MARKET.get(entity);
 		if (market == null || market.day() != today) {
 			market = newDay(market, today, census(level, bell), seed(bell, today), ConfigManager.get().market);
 			save(entity, market);
@@ -224,9 +220,9 @@ public final class Markets {
 		}
 
 		if (!newlyBlocked.isEmpty()) {
-			List<TradeSession.Confusion> saved = new ArrayList<>(Optional.ofNullable(villager.getAttached(Laws.CONFUSED_OFFERS)).orElse(List.of()));
+			List<TradeSession.Confusion> saved = new ArrayList<>(Optional.ofNullable(Laws.CONFUSED_OFFERS.get(villager)).orElse(List.of()));
 			saved.addAll(newlyBlocked);
-			villager.setAttached(Laws.CONFUSED_OFFERS, List.copyOf(saved));
+			Laws.CONFUSED_OFFERS.set(villager, List.copyOf(saved));
 			if (player != null && config.messages.tradeFeedback) {
 				player.sendOverlayMessage(fullMessage(villager, sold, market).copy().withStyle(ChatFormatting.GOLD));
 			}
@@ -398,7 +394,7 @@ public final class Markets {
 	}
 
 	private static void save(BellBlockEntity entity, VillageMarket market) {
-		entity.setAttached(MARKET, market);
+		MARKET.set(entity, market);
 		entity.setChanged();
 	}
 }

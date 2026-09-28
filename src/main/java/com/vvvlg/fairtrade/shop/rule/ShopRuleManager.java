@@ -10,14 +10,14 @@ import java.io.Reader;
 import java.util.HashMap;
 import java.util.Map;
 
-import net.fabricmc.fabric.api.resource.v1.reloader.SimpleReloadListener;
-
 import net.minecraft.core.Holder;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 
 /**
@@ -25,7 +25,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
  * The file id equals the profession id: data/minecraft/fairtrade/shop_rules/librarian.json is the rule for
  * minecraft:librarian. Professions without a file use fairtrade:_default.
  */
-public final class ShopRuleManager extends SimpleReloadListener<Map<Identifier, ShopRule>> {
+public final class ShopRuleManager extends SimplePreparableReloadListener<Map<Identifier, ShopRule>> {
 	public static final ShopRuleManager INSTANCE = new ShopRuleManager();
 	public static final Identifier DEFAULT_RULE = FairTrade.id("_default");
 	private static final Identifier BUILTIN_FALLBACK = FairTrade.id("builtin_fallback");
@@ -37,9 +37,9 @@ public final class ShopRuleManager extends SimpleReloadListener<Map<Identifier, 
 	}
 
 	@Override
-	protected Map<Identifier, ShopRule> prepare(PreparableReloadListener.SharedState state) {
+	protected Map<Identifier, ShopRule> prepare(ResourceManager manager, ProfilerFiller profiler) {
 		Map<Identifier, ShopRule> loaded = new HashMap<>();
-		for (Map.Entry<Identifier, Resource> entry : LISTER.listMatchingResources(state.resourceManager()).entrySet()) {
+		for (Map.Entry<Identifier, Resource> entry : LISTER.listMatchingResources(manager).entrySet()) {
 			Identifier id = LISTER.fileToId(entry.getKey());
 			try (Reader reader = entry.getValue().openAsReader()) {
 				JsonElement json = JsonParser.parseReader(reader);
@@ -55,7 +55,7 @@ public final class ShopRuleManager extends SimpleReloadListener<Map<Identifier, 
 	}
 
 	@Override
-	protected void apply(Map<Identifier, ShopRule> loaded, PreparableReloadListener.SharedState state) {
+	protected void apply(Map<Identifier, ShopRule> loaded, ResourceManager manager, ProfilerFiller profiler) {
 		this.rules = Map.copyOf(loaded);
 		ShopRegistry.INSTANCE.clear();
 		FairTrade.LOGGER.info("Loaded {} shop rules", loaded.size());

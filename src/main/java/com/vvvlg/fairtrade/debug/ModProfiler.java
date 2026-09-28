@@ -9,8 +9,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -56,10 +54,6 @@ public final class ModProfiler {
 	private static @Nullable CommandSourceStack reportTo;
 
 	private ModProfiler() {
-	}
-
-	public static void register() {
-		ServerTickEvents.END_SERVER_TICK.register(ModProfiler::onTick);
 	}
 
 	/** @return a start time to pass to {@link #stop}, or 0 while not measuring */
@@ -129,7 +123,7 @@ public final class ModProfiler {
 		return lines;
 	}
 
-	private static void onTick(MinecraftServer server) {
+	public static void onTick(MinecraftServer server) {
 		if (!running) {
 			return;
 		}

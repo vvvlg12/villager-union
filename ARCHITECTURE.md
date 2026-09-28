@@ -1079,6 +1079,37 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   полный склад, заполнение и рост цены посреди сделки с проверкой на клиенте, расход за ночь, нужды, доска, без
   колокола).
 
+### Fabric и NeoForge: общий код и платформы
+
+- Проекты: `:fabric-<mc>` (`gradle/fabric.gradle`, Loom) и `:neoforge-<mc>` (`gradle/neoforge.gradle`, ModDevGradle
+  `moddev_version`), папки `versions/<mc>/{fabric,neoforge}`; версии NeoForge и Jade для него — в
+  `versions/<mc>/version.properties`. Jar'ы: `build/libs/village-guilds-{fabric,neoforge}-<мод>+<mc>.jar`.
+- `src/main`, `src/client` — общий код без API загрузчика (проверка: `grep -r net.fabricmc src/main src/client`
+  пусто). `src/fabric/{main,client}` — точки входа Fabric, `fabric.mod.json`, Mod Menu. `src/neoforge/main` —
+  `@Mod`-классы, `neoforge.mods.toml`. У NeoForge нет отдельного клиентского набора: клиентский код в том же jar
+  и грузится только на клиенте.
+- `platform/Platform` (и `client/platform/ClientPlatform`) — то, что нужно от загрузчика: папка конфига, вложения
+  данных, отправка пакетов. Реализации (`FabricPlatform`, `NeoForgePlatform`) находятся через `ServiceLoader`
+  (`META-INF/services`). Вложения — `platform/Attachment` (`get/set/has/remove`, null = нет данных); на NeoForge
+  это `AttachmentType` без значения по умолчанию, сохраняются как `{"value": ...}`, регистрируются в
+  `DeferredRegister` — поэтому каждый класс с вложением грузится из `FairTrade.init()` (позже NeoForge не примет).
+- События — `GameEvents` (клик по блоку/сущности, ломание, смерть/превращение, вход/выход игрока, тик, остановка
+  сервера, команды): порядок обработчиков задан там, платформы только подключают свои события. Пакеты —
+  `network/FairTradeNetwork` (сервер) и `client/FairTradeClient.HANDLERS` (клиент); на NeoForge они `optional()`.
+  Блоки/предметы — `FairTradeContent.registerBlocks/registerItems/creativeTab`. Плашка над торговлей рисуется
+  миксином `MerchantScreenMixin`, а не событием экрана.
+- NeoForge: ломание — `BreakBlockEvent` (решает сервер, клиенту возвращается блок), «после» — тот же event с
+  `LOWEST` без отменённых; смерть — `LivingDeathEvent` `LOWEST`; превращение — `LivingConversionEvent.Post`.
+  Инструменты NeoForm просят Java 21 — им отдаётся Java 25 (в скрипте), вторую JDK ставить не нужно.
+- Проверка NeoForge: игровых тестов клиента, как у Fabric, там нет, поэтому есть dev-мод `fairtrade_smoketest`
+  (`src/neoforge/smoketest`, в jar не попадает). `runServer -Pfairtrade.acceptEula -Pfairtrade.smoke=setup`:
+  аудит всех миксинов, регистрация, команды, правила, житель у кафедры и колокол, торговля фейковым игроком с
+  проверкой цены рынка, Гроссбух (событие сущности) не даёт открыть торговлю, по станку (событие блока),
+  чужой колокол не ломается (событие ломания); `=reload`: после перезапуска на месте расписание жителя, законы и
+  склад колокола, данные мира. `runClient -Pfairtrade.smoke=client` открывает копию того мира: аудит клиентских
+  миксинов, плашка над торговлей, доска со складом, `/fairtrade config` — и скриншоты в
+  `versions/<mc>/neoforge/run/client/screenshots`. Каждая фаза пишет «SMOKE PASSED/FAILED» и закрывает игру.
+
 ### Известные ограничения
 
 - «Держаться лавки» — страховка, а не главный механизм: на открытой площадке ванильный рабочий ИИ сам

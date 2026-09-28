@@ -3,11 +3,13 @@ package com.vvvlg.fairtrade.laws;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
@@ -18,9 +20,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -48,30 +47,18 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Laws {
 	/** On the bell's block entity. Registered even without content so saved data survives. */
-	public static final AttachmentType<VillageLaws> VILLAGE_LAWS = AttachmentRegistry.create(
-		FairTrade.id("village_laws"),
-		builder -> builder.persistent(VillageLaws.CODEC)
-	);
+	public static final Attachment<VillageLaws> VILLAGE_LAWS = Platform.INSTANCE.attachment(FairTrade.id("village_laws"), VillageLaws.CODEC);
 	/** On a villager: its own working day, set with a work schedule. Overrides the village laws. */
-	public static final AttachmentType<PersonalSchedule> PERSONAL_SCHEDULE = AttachmentRegistry.create(
-		FairTrade.id("personal_schedule"),
-		builder -> builder.persistent(PersonalSchedule.CODEC)
-	);
-	public static final AttachmentType<FatigueState> FATIGUE = AttachmentRegistry.create(
-		FairTrade.id("fatigue"),
-		builder -> builder.persistent(FatigueState.CODEC)
-	);
+	public static final Attachment<PersonalSchedule> PERSONAL_SCHEDULE = Platform.INSTANCE.attachment(FairTrade.id("personal_schedule"), PersonalSchedule.CODEC);
+	public static final Attachment<FatigueState> FATIGUE = Platform.INSTANCE.attachment(FairTrade.id("fatigue"), FatigueState.CODEC);
 
 	/**
 	 * Offers an exhausted villager mixed up for the trade that is open, with their real uses. Saved, so they are
 	 * put back even if the trade never ends properly (a crash after an autosave).
 	 */
-	public static final AttachmentType<List<TradeSession.Confusion>> CONFUSED_OFFERS = AttachmentRegistry.create(
-		FairTrade.id("confused_offers"),
-		builder -> builder.persistent(TradeSession.Confusion.CODEC.listOf())
-	);
+	public static final Attachment<List<TradeSession.Confusion>> CONFUSED_OFFERS = Platform.INSTANCE.attachment(FairTrade.id("confused_offers"), TradeSession.Confusion.CODEC.listOf());
 	/** When fatigue was last updated. Not saved: a villager that was unloaded doesn't catch up on the gap. */
-	private static final AttachmentType<LastUpdate> LAST_UPDATE = AttachmentRegistry.create(FairTrade.id("fatigue_clock"));
+	private static final Attachment<LastUpdate> LAST_UPDATE = Platform.INSTANCE.attachment(FairTrade.id("fatigue_clock"), null);
 
 	private static final int UPDATE_INTERVAL = 20;
 	/** More ticks than this between two updates means the villager wasn't ticking. */
@@ -127,12 +114,12 @@ public final class Laws {
 	}
 
 	public static @Nullable VillageLaws villageLaws(ServerLevel level, BlockPos bell) {
-		return level.getBlockEntity(bell) instanceof BellBlockEntity entity ? entity.getAttached(VILLAGE_LAWS) : null;
+		return level.getBlockEntity(bell) instanceof BellBlockEntity entity ? VILLAGE_LAWS.get(entity) : null;
 	}
 
 	public static void setVillageLaws(ServerLevel level, BlockPos bell, @Nullable VillageLaws laws) {
 		if (level.getBlockEntity(bell) instanceof BellBlockEntity entity) {
-			entity.setAttached(VILLAGE_LAWS, laws);
+			VILLAGE_LAWS.set(entity, laws);
 			entity.setChanged();
 		}
 	}
@@ -140,7 +127,7 @@ public final class Laws {
 	public static Governing governing(Villager villager, ServerLevel level) {
 		BlockPos bell = bellOf(villager, level);
 		VillageLaws village = bell != null ? villageLaws(level, bell) : null;
-		PersonalSchedule personal = villager.getAttached(PERSONAL_SCHEDULE);
+		PersonalSchedule personal = PERSONAL_SCHEDULE.get(villager);
 		if (personal != null) {
 			return new Governing(personal.schedule(), Source.PERSONAL, bell, village);
 		} else if (village != null) {
@@ -199,12 +186,12 @@ public final class Laws {
 	}
 
 	public static FatigueState fatigue(Villager villager) {
-		FatigueState state = villager.getAttached(FATIGUE);
+		FatigueState state = FATIGUE.get(villager);
 		return state != null ? state : FatigueState.RESTED;
 	}
 
 	public static void setFatigue(Villager villager, FatigueState state) {
-		villager.setAttached(FATIGUE, state.value() <= 0.0 && !state.collapsed() ? null : state);
+		FATIGUE.set(villager, state.value() <= 0.0 && !state.collapsed() ? null : state);
 	}
 
 	public static FatigueMath.Level level(Villager villager) {
@@ -247,7 +234,7 @@ public final class Laws {
 			return;
 		}
 
-		if (villager.hasAttached(CONFUSED_OFFERS) && ((FairTradeMerchant) villager).fairtrade$getSession() == null) {
+		if (CONFUSED_OFFERS.has(villager) && ((FairTradeMerchant) villager).fairtrade$getSession() == null) {
 			// Left over from a trade that never ended properly, e.g. the server crashed after an autosave.
 			restoreConfused(villager);
 		}
@@ -258,8 +245,8 @@ public final class Laws {
 
 		long now = level.getGameTime();
 		long clock = level.getOverworldClockTime();
-		LastUpdate last = villager.getAttached(LAST_UPDATE);
-		villager.setAttached(LAST_UPDATE, new LastUpdate(now, clock));
+		LastUpdate last = LAST_UPDATE.get(villager);
+		LAST_UPDATE.set(villager, new LastUpdate(now, clock));
 		long real = last != null ? now - last.gameTime() : 0;
 		// Just loaded, or it wasn't ticking (unloaded chunk): no catching up on the gap.
 		if (real <= 0 || real > MAX_TICK_GAP) {
@@ -335,8 +322,8 @@ public final class Laws {
 
 	/** Puts back offers an exhausted villager mixed up for a trade. Skips an offer restocked in the meantime. */
 	public static void restoreConfused(Villager villager) {
-		List<TradeSession.Confusion> confused = villager.getAttached(CONFUSED_OFFERS);
-		villager.removeAttached(CONFUSED_OFFERS);
+		List<TradeSession.Confusion> confused = CONFUSED_OFFERS.get(villager);
+		CONFUSED_OFFERS.remove(villager);
 		if (confused == null) {
 			return;
 		}

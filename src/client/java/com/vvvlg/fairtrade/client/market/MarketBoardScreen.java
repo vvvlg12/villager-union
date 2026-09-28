@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client.market;
 
+import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.core.Compass;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.PriceMath;
@@ -15,8 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -249,8 +248,8 @@ public class MarketBoardScreen extends Screen {
 	}
 
 	private void locate(Row row) {
-		if (ClientPlayNetworking.canSend(LocateTraderPayload.TYPE)) {
-			ClientPlayNetworking.send(new LocateTraderPayload(this.data.board(), row.listing().entityId()));
+		if (ClientPlatform.INSTANCE.canSend(LocateTraderPayload.TYPE)) {
+			ClientPlatform.INSTANCE.send(new LocateTraderPayload(this.data.board(), row.listing().entityId()));
 		}
 
 		this.onClose();

@@ -1,0 +1,16 @@
+# Dev-only: the smoke test of the NeoForge build (see SmokeTest). Never part of the released jar.
+modLoader = "javafml"
+loaderVersion = "[3,)"
+license = "MIT"
+
+[[mods]]
+modId = "fairtrade_smoketest"
+version = "1"
+displayName = "Village Guilds smoke test"
+
+[[dependencies.fairtrade_smoketest]]
+modId = "fairtrade"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

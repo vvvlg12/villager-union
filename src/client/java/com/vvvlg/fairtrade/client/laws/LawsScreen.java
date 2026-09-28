@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client.laws;
 
+import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.Laws;
@@ -10,8 +11,6 @@ import com.vvvlg.fairtrade.network.SaveLawsPayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -185,8 +184,8 @@ public class LawsScreen extends Screen {
 	}
 
 	private void council(CouncilPayload.Action action, String name) {
-		if ((action == CouncilPayload.Action.RELEASE || !name.isEmpty()) && ClientPlayNetworking.canSend(CouncilPayload.TYPE)) {
-			ClientPlayNetworking.send(new CouncilPayload(this.data.bell(), action, name));
+		if ((action == CouncilPayload.Action.RELEASE || !name.isEmpty()) && ClientPlatform.INSTANCE.canSend(CouncilPayload.TYPE)) {
+			ClientPlatform.INSTANCE.send(new CouncilPayload(this.data.bell(), action, name));
 		}
 	}
 
@@ -206,8 +205,8 @@ public class LawsScreen extends Screen {
 	}
 
 	private void send(boolean reset) {
-		if (ClientPlayNetworking.canSend(SaveLawsPayload.TYPE)) {
-			ClientPlayNetworking.send(new SaveLawsPayload(this.data.bell(), this.data.entityId(), this.schedule, reset));
+		if (ClientPlatform.INSTANCE.canSend(SaveLawsPayload.TYPE)) {
+			ClientPlatform.INSTANCE.send(new SaveLawsPayload(this.data.bell(), this.data.entityId(), this.schedule, reset));
 		}
 
 		this.onClose();

@@ -8,9 +8,13 @@ Project settings to fill in on Modrinth:
 - Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
 - Environment: Client and server (required on the server; on the client for the screens, blocks and items)
 - License: MIT
-- Version upload: build/libs/village-guilds-fabric-0.2.0+26.2.jar (game version 26.2) and
-  village-guilds-fabric-0.2.0+26.3.jar (game version 26.3), both in one version, loader Fabric,
-  dependencies: Fabric API (required), Mod Menu (optional), Jade (optional)
+- Version upload, four files from build/libs, one Modrinth version each (Modrinth ties a file to its loaders and
+  game versions):
+  - village-guilds-fabric-0.2.0+26.2.jar: game version 26.2, loader Fabric
+  - village-guilds-fabric-0.2.0+26.3.jar: game version 26.3, loader Fabric
+  - village-guilds-neoforge-0.2.0+26.2.jar: game version 26.2, loader NeoForge
+  - village-guilds-neoforge-0.2.0+26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
+  Dependencies: Fabric API (required, Fabric files only), Mod Menu (optional, Fabric), Jade (optional)
 - Gallery: the pictures in docs/screenshots
 
 Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 2026) apply to this project:
@@ -77,8 +81,8 @@ Each day the village needs a couple of goods, shown on the market board. No more
 
 ## Compatibility
 
-- Fabric, Minecraft 26.2 and 26.3. Requires Fabric API.
-- Optional: **Mod Menu** (settings screen, also opened by `/fairtrade config`), **Jade** (villager state, shop tier, price and fatigue at a glance).
+- Minecraft 26.2 and 26.3, on Fabric (requires Fabric API) or NeoForge.
+- Optional: **Mod Menu** on Fabric (settings screen; on NeoForge it is the Config button in the mod list; `/fairtrade config` opens it anywhere), **Jade** (villager state, shop tier, price and fatigue at a glance).
 - Server side: install on the server. With `register_content: false` in the config, players without the mod can
   join too: prices and messages work, blocks and items are off.
 - Iron farms, breeding, raids, restocking and zombie curing work as in vanilla (laws only change the villagers you

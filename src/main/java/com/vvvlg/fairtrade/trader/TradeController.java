@@ -5,7 +5,6 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
-import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.PriceMath;
@@ -13,17 +12,17 @@ import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.market.MarketTrade;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -114,8 +113,8 @@ public final class TradeController {
 			return;
 		}
 
-		if (player.containerMenu instanceof MerchantMenu menu && ServerPlayNetworking.canSend(player, TraderStatusPayload.TYPE)) {
-			ServerPlayNetworking.send(player, TraderStatusPayload.of(menu.containerId, session));
+		if (player.containerMenu instanceof MerchantMenu menu && Platform.INSTANCE.canSend(player, TraderStatusPayload.TYPE)) {
+			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session));
 		}
 	}
 
@@ -286,7 +285,7 @@ public final class TradeController {
 		}
 
 		if (!hidden.isEmpty()) {
-			villager.setAttached(Laws.CONFUSED_OFFERS, List.copyOf(hidden));
+			Laws.CONFUSED_OFFERS.set(villager, List.copyOf(hidden));
 		}
 
 		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, mood, List.copyOf(confused), market);

@@ -53,11 +53,11 @@ fabricApi {
 	}
 }
 
-// Shared sources first, then this version's own.
+// Shared sources first, then Fabric's own (src/fabric: entry points, Fabric API), then this version's own.
 for (String name : ['main', 'client', 'gametest', 'test']) {
 	sourceSets.named(name) {
-		java.srcDirs = [rootProject.file("src/$name/java"), new File(versionDir, "src/$name/java")]
-		resources.srcDirs = [rootProject.file("src/$name/resources"), new File(versionDir, "src/$name/resources")]
+		java.srcDirs = [rootProject.file("src/$name/java"), rootProject.file("src/fabric/$name/java"), new File(versionDir, "src/$name/java")]
+		resources.srcDirs = [rootProject.file("src/$name/resources"), rootProject.file("src/fabric/$name/resources"), new File(versionDir, "src/$name/resources")]
 	}
 }
 

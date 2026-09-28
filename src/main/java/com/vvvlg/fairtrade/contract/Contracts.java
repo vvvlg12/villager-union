@@ -3,12 +3,11 @@ package com.vvvlg.fairtrade.contract;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.jobsite.JobSites;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.Optional;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.GlobalPos;
@@ -33,10 +32,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Contracts {
 	/** Persistent, not synced: only the server needs it. Registered even without content so saved data survives. */
-	public static final AttachmentType<Employment> EMPLOYMENT = AttachmentRegistry.create(
-		FairTrade.id("employment"),
-		builder -> builder.persistent(Employment.CODEC)
-	);
+	public static final Attachment<Employment> EMPLOYMENT = Platform.INSTANCE.attachment(FairTrade.id("employment"), Employment.CODEC);
 
 	private Contracts() {
 	}
@@ -46,11 +42,11 @@ public final class Contracts {
 	}
 
 	public static @Nullable Employment employment(Villager villager) {
-		return villager.getAttached(EMPLOYMENT);
+		return EMPLOYMENT.get(villager);
 	}
 
 	public static boolean isHired(Villager villager) {
-		return villager.hasAttached(EMPLOYMENT);
+		return EMPLOYMENT.has(villager);
 	}
 
 	/** A player right-clicked the villager with a contract. */
@@ -121,7 +117,7 @@ public final class Contracts {
 		}
 
 		ResourceKey<VillagerProfession> profession = villager.getVillagerData().profession().unwrapKey().orElse(VillagerProfession.NONE);
-		villager.setAttached(EMPLOYMENT, new Employment(employer.getUUID(), formerJobSite, profession));
+		EMPLOYMENT.set(villager, new Employment(employer.getUUID(), formerJobSite, profession));
 		// A workstation the ledger bound it to is free for others now; it gets a new one near its employer.
 		if (villager.level() instanceof ServerLevel level) {
 			JobSites.unbind(level, villager.getUUID());
@@ -130,7 +126,7 @@ public final class Contracts {
 	}
 
 	public static void end(Villager villager) {
-		villager.removeAttached(EMPLOYMENT);
+		EMPLOYMENT.remove(villager);
 	}
 
 	/** Ends the contract because the villager took a new job site, and tells the employer if they're online. */

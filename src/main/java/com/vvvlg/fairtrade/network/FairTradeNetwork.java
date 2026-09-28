@@ -1,0 +1,41 @@
+package com.vvvlg.fairtrade.network;
+
+import com.vvvlg.fairtrade.laws.LawActions;
+import com.vvvlg.fairtrade.market.MarketBoard;
+
+import java.util.List;
+import java.util.function.BiConsumer;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Every payload of the mod, for the mod loaders to register. They are only sent to clients that announced support,
+ * so registering them never locks vanilla clients out. The client handles its own in {@code FairTradeClient}.
+ */
+public final class FairTradeNetwork {
+	public static final List<ToClient<?>> TO_CLIENT = List.of(
+		new ToClient<>(TraderStatusPayload.TYPE, TraderStatusPayload.CODEC),
+		new ToClient<>(MarketBoardPayload.TYPE, MarketBoardPayload.CODEC),
+		new ToClient<>(LawsScreenPayload.TYPE, LawsScreenPayload.CODEC),
+		new ToClient<>(OpenConfigPayload.TYPE, OpenConfigPayload.CODEC)
+	);
+	public static final List<ToServer<?>> TO_SERVER = List.of(
+		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),
+		new ToServer<>(SaveLawsPayload.TYPE, SaveLawsPayload.CODEC, LawActions::save),
+		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council)
+	);
+
+	private FairTradeNetwork() {
+	}
+
+	public record ToClient<T extends CustomPacketPayload>(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
+	}
+
+	/** @param handler  runs on the server thread */
+	public record ToServer<T extends CustomPacketPayload>(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
+		BiConsumer<ServerPlayer, T> handler) {
+	}
+}

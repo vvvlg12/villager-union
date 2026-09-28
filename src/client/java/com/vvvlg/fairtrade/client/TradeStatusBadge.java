@@ -7,9 +7,6 @@ import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,13 +28,8 @@ public final class TradeStatusBadge {
 	private TradeStatusBadge() {
 	}
 
-	public static void register() {
-		ClientPlayNetworking.registerGlobalReceiver(TraderStatusPayload.TYPE, (payload, context) -> current = payload);
-		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			if (screen instanceof MerchantScreen merchantScreen) {
-				ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> draw(merchantScreen, graphics));
-			}
-		});
+	static void receive(TraderStatusPayload payload) {
+		current = payload;
 	}
 
 	/** Last status received from the server, for tests. */
@@ -45,7 +37,8 @@ public final class TradeStatusBadge {
 		return current;
 	}
 
-	private static void draw(MerchantScreen screen, GuiGraphicsExtractor graphics) {
+	/** Called by MerchantScreenMixin after the trading screen draws its contents. */
+	public static void draw(MerchantScreen screen, GuiGraphicsExtractor graphics) {
 		TraderStatusPayload status = current;
 		// The status belongs to one specific trading screen; an older one must not leak into the next trade.
 		if (status == null || !ConfigManager.get().client.showStatusBadge || status.containerId() != screen.getMenu().containerId) {

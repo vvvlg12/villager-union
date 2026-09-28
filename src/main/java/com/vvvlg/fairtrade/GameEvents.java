@@ -1,0 +1,105 @@
+package com.vvvlg.fairtrade;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.vvvlg.fairtrade.command.FairTradeCommand;
+import com.vvvlg.fairtrade.content.LedgerActions;
+import com.vvvlg.fairtrade.content.ShopHighlights;
+import com.vvvlg.fairtrade.contract.ContractActions;
+import com.vvvlg.fairtrade.debug.ModProfiler;
+import com.vvvlg.fairtrade.jobsite.JobSites;
+import com.vvvlg.fairtrade.jobsite.LedgerBinding;
+import com.vvvlg.fairtrade.laws.LawActions;
+import com.vvvlg.fairtrade.laws.Ownership;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
+
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The game events the mod reacts to. Each mod loader's part of the mod calls these from its own events, so the
+ * order and the rules are the same on every loader.
+ */
+public final class GameEvents {
+	private GameEvents() {
+	}
+
+	/**
+	 * A player right-clicks a block, on either side, before the block reacts.
+	 *
+	 * @return PASS to let the game go on, anything else to stop it there
+	 */
+	public static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+		InteractionResult result = LawActions.onUseBlock(player, level, hand, hit);
+		return result != InteractionResult.PASS ? result : LedgerActions.onUseBlock(player, level, hand, hit);
+	}
+
+	/**
+	 * A player right-clicks an entity, on either side, before the entity reacts (a villager opens its trades).
+	 *
+	 * @return PASS to let the game go on, anything else to stop it there
+	 */
+	public static InteractionResult useEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
+		InteractionResult result = LedgerActions.onUseEntity(player, level, hand, entity, hit);
+		if (result == InteractionResult.PASS) {
+			result = ContractActions.onUseEntity(player, level, hand, entity, hit);
+		}
+
+		return result != InteractionResult.PASS ? result : LawActions.onUseEntity(player, level, hand, entity, hit);
+	}
+
+	/** A player is about to break a block; false stops it. */
+	public static boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
+		return LawActions.canBreak(level, player, pos, state, blockEntity);
+	}
+
+	/** A player broke a block. */
+	public static void broken(Level level, BlockPos pos) {
+		if (level instanceof ServerLevel serverLevel) {
+			JobSites.forget(serverLevel, pos);
+		}
+	}
+
+	/** A living entity died, or a mob turned into another (a villager into a witch or a zombie villager). */
+	public static void gone(Entity entity) {
+		JobSites.release(entity);
+	}
+
+	public static void playerJoined(MinecraftServer server, Player player) {
+		Ownership.seen(server, player.getUUID());
+	}
+
+	public static void playerLeft(MinecraftServer server, Player player) {
+		Ownership.seen(server, player.getUUID());
+	}
+
+	/** The end of every server tick. */
+	public static void serverTick(MinecraftServer server) {
+		ShopHighlights.tick(server);
+		ModProfiler.onTick(server);
+	}
+
+	public static void serverStopped(MinecraftServer server) {
+		ShopRegistry.INSTANCE.clear();
+		ShopHighlights.clear();
+		LedgerBinding.clear();
+	}
+
+	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {
+		FairTradeCommand.register(dispatcher, context, selection);
+	}
+}

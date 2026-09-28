@@ -14,8 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -57,8 +55,8 @@ public final class LedgerBinding {
 	private record Selection(ResourceKey<Level> dimension, BlockPos pos, long until) {
 	}
 
-	public static void register() {
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> SELECTIONS.clear());
+	public static void clear() {
+		SELECTIONS.clear();
 	}
 
 	public static boolean enabled() {

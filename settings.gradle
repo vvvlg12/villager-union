@@ -4,6 +4,10 @@ pluginManagement {
 			name = 'Fabric'
 			url = 'https://maven.fabricmc.net/'
 		}
+		maven {
+			name = 'NeoForged'
+			url = 'https://maven.neoforged.net/releases'
+		}
 		mavenCentral()
 		gradlePluginPortal()
 	}
@@ -11,9 +15,12 @@ pluginManagement {
 
 rootProject.name = 'fairtrade'
 
-// One Fabric project per Minecraft version, all built from the same sources in src/ (see gradle/fabric.gradle).
+// One Fabric and one NeoForge project per Minecraft version, all built from the same sources in src/
+// (see gradle/fabric.gradle and gradle/neoforge.gradle).
 for (String minecraft : providers.gradleProperty('minecraft_versions').get().split(',')) {
-	String name = "fabric-${minecraft.trim()}"
-	include name
-	project(":$name").projectDir = file("versions/${minecraft.trim()}/fabric")
+	for (String loader : ['fabric', 'neoforge']) {
+		String name = "${loader}-${minecraft.trim()}"
+		include name
+		project(":$name").projectDir = file("versions/${minecraft.trim()}/${loader}")
+	}
 }

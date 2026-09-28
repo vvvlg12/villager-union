@@ -6,20 +6,28 @@ import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import java.util.List;
+import java.util.function.Consumer;
 
-public class FairTradeClient implements ClientModInitializer {
-	@Override
-	public void onInitializeClient() {
-		TradeStatusBadge.register();
-		ClientPlayNetworking.registerGlobalReceiver(MarketBoardPayload.TYPE,
-			(payload, context) -> context.client().gui.setScreen(new MarketBoardScreen(payload)));
-		ClientPlayNetworking.registerGlobalReceiver(LawsScreenPayload.TYPE,
-			(payload, context) -> context.client().gui.setScreen(new LawsScreen(payload,
-				context.client().gui.screen() instanceof LawsScreen open && open.showsCouncilOf(payload))));
-		ClientPlayNetworking.registerGlobalReceiver(OpenConfigPayload.TYPE,
-			(payload, context) -> context.client().gui.setScreen(new ConfigScreen(null)));
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+/** The client side of the mod: what it does with each payload from the server. The mod loaders register these. */
+public final class FairTradeClient {
+	public static final List<Handler<?>> HANDLERS = List.of(
+		new Handler<>(TraderStatusPayload.TYPE, TradeStatusBadge::receive),
+		new Handler<>(MarketBoardPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new MarketBoardScreen(payload))),
+		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new LawsScreen(payload,
+			Minecraft.getInstance().gui.screen() instanceof LawsScreen open && open.showsCouncilOf(payload)))),
+		new Handler<>(OpenConfigPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new ConfigScreen(null)))
+	);
+
+	private FairTradeClient() {
+	}
+
+	/** @param handle  runs on the client thread */
+	public record Handler<T extends CustomPacketPayload>(CustomPacketPayload.Type<T> type, Consumer<T> handle) {
 	}
 }

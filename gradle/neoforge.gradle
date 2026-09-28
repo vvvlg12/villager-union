@@ -1,0 +1,172 @@
+// The NeoForge build for one Minecraft version, applied by versions/<version>/neoforge/build.gradle.
+// It compiles the same shared sources as Fabric (src/main, src/client) plus NeoForge's own entry points and
+// platform code (src/neoforge) and this version's few classes (versions/<version>/src). NeoForge has no separate
+// client source set: client classes sit in the same jar and are only loaded on the client.
+apply plugin: 'net.neoforged.moddev'
+
+def gameVersion = project.name - 'neoforge-'
+def versionDir = rootProject.file("versions/$gameVersion")
+def mc = new Properties()
+new File(versionDir, 'version.properties').withInputStream { mc.load(it) }
+
+version = "${rootProject.mod_version}+${gameVersion}"
+group = rootProject.group
+
+repositories {
+	// Optional integrations (Jade) come from Modrinth's maven, only for compiling against them.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
+sourceSets.named('main') {
+	java.srcDirs = [
+		rootProject.file("src/main/java"), rootProject.file("src/client/java"), rootProject.file("src/neoforge/main/java"),
+		new File(versionDir, "src/main/java"), new File(versionDir, "src/client/java")
+	]
+	resources.srcDirs = [
+		rootProject.file("src/main/resources"), rootProject.file("src/client/resources"), rootProject.file("src/neoforge/main/resources"),
+		new File(versionDir, "src/main/resources"), new File(versionDir, "src/client/resources")
+	]
+}
+
+// A dev-only mod that checks the NeoForge build on a real server; see SmokeTest.
+sourceSets.register('smoketest') {
+	java.srcDirs = [rootProject.file("src/neoforge/smoketest/java")]
+	resources.srcDirs = [rootProject.file("src/neoforge/smoketest/resources")]
+	compileClasspath += sourceSets.main.output
+	runtimeClasspath += sourceSets.main.output
+}
+
+neoForge {
+	version = mc.neoforge_version
+
+	runs {
+		client {
+			client()
+			gameDirectory = project.file('run/client')
+			// -Pfairtrade.smoke=client, after the server's setup phase: opens a copy of that world and checks the client
+			// side (see SmokeTestClient).
+			if (project.findProperty('fairtrade.smoke') == 'client') {
+				systemProperty 'fairtrade.smoke', 'client'
+				programArguments.addAll('--quickPlaySingleplayer', 'smoke')
+			}
+		}
+		server {
+			server()
+			gameDirectory = project.file('run/server')
+			programArgument '--nogui'
+			// -Pfairtrade.smoke=setup, then =reload: the smoke test runs and stops the server (see SmokeTest).
+			systemProperty 'fairtrade.smoke', (project.findProperty('fairtrade.smoke') ?: '').toString()
+		}
+	}
+
+	mods {
+		"fairtrade" {
+			sourceSet sourceSets.main
+		}
+		"fairtrade_smoketest" {
+			sourceSet sourceSets.smoketest
+		}
+	}
+}
+
+dependencies {
+	// Optional: the mod works without it. Compile-only, so it is never bundled or required.
+	compileOnly "maven.modrinth:jade:${mc.jade_neoforge_version}"
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.smoketest)
+
+// NeoForm's tools (asset download, decompiling) ask for a Java 21 toolchain; they run on the Java 25 the build uses,
+// so no second JDK has to be installed or downloaded.
+// (Matched by name: a script plugin can't see the plugin's classes.)
+tasks.matching { it.class.name.startsWith("net.neoforged.nfrtgradle.") }.configureEach {
+	javaExecutable = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.executablePath.asFile.absolutePath }
+}
+
+// The dedicated server needs eula=true: agreeing to the Minecraft EULA (https://aka.ms/MinecraftEULA) is up to whoever
+// runs the build, by passing -Pfairtrade.acceptEula. The smoke test world is flat, for a quick start.
+def acceptEula = project.hasProperty("fairtrade.acceptEula")
+def serverRunDir = file("run/server")
+tasks.matching { it.name == "runServer" }.configureEach {
+	doFirst {
+		serverRunDir.mkdirs()
+		if (acceptEula) {
+			new File(serverRunDir, "eula.txt").text = "# Accepted with -Pfairtrade.acceptEula, see https://aka.ms/MinecraftEULA\neula=true\n"
+		}
+
+		def properties = new File(serverRunDir, "server.properties")
+		if (!properties.exists()) {
+			properties.text = "level-type=minecraft\\:flat\nspawn-protection=0\nonline-mode=false\n"
+		}
+	}
+}
+
+def smokeClient = project.findProperty('fairtrade.smoke') == 'client'
+def smokeWorld = file("run/server/world")
+def clientSaves = file("run/client/saves/smoke")
+tasks.matching { it.name == "runClient" }.configureEach {
+	doFirst {
+		if (smokeClient) {
+			if (!smokeWorld.exists()) {
+				throw new GradleException("Run the server's smoke setup first: runServer -Pfairtrade.acceptEula -Pfairtrade.smoke=setup")
+			}
+
+			clientSaves.deleteDir()
+			clientSaves.mkdirs()
+			java.nio.file.Files.walk(smokeWorld.toPath()).each { source ->
+				def target = clientSaves.toPath().resolve(smokeWorld.toPath().relativize(source))
+				if (java.nio.file.Files.isDirectory(source)) {
+					java.nio.file.Files.createDirectories(target)
+				} else if (!source.fileName.toString().equals("session.lock")) {
+					java.nio.file.Files.copy(source, target)
+				}
+			}
+		}
+	}
+}
+
+jar {
+	from(rootProject.file("LICENSE")) {
+		rename { "${it}_village-guilds" }
+	}
+}
+
+processResources {
+	def properties = [version: project.version, minecraft: mc.neoforge_minecraft_range, neoforge: mc.neoforge_range]
+	inputs.properties properties
+
+	filesMatching("META-INF/neoforge.mods.toml") {
+		expand properties
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+// Next to the Fabric jars in build/libs at the root: village-guilds-neoforge-<mod>+<minecraft>.jar
+tasks.withType(Jar).configureEach {
+	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
+}
+
+base {
+	archivesName = "village-guilds-neoforge"
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

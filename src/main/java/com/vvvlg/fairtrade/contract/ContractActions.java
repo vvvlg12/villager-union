@@ -3,8 +3,6 @@ package com.vvvlg.fairtrade.contract;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -21,12 +19,8 @@ public final class ContractActions {
 	private ContractActions() {
 	}
 
-	public static void register() {
-		UseEntityCallback.EVENT.register(ContractActions::onUseEntity);
-	}
-
 	// Runs before Villager#mobInteract, so the trading screen doesn't open.
-	private static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
+	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
 		if (player.isSpectator() || !(entity instanceof Villager villager) || !FairTradeContent.isLaborContract(player.getItemInHand(hand))) {
 			return InteractionResult.PASS;
 		}

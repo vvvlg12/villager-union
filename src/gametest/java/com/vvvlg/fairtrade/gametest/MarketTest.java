@@ -124,7 +124,7 @@ public class MarketTest implements FabricClientGameTest {
 			Villager villager = this.villager(s);
 			require(villager.getOffers().get(STICKS).isOutOfStock(), "sticks are bought with the warehouse full");
 			require(!villager.getOffers().get(STRINGS).isOutOfStock(), "string is sold out with only sticks full");
-			require(villager.hasAttached(Laws.CONFUSED_OFFERS), "the hidden offer is not saved for a crash");
+			require(Laws.CONFUSED_OFFERS.has(villager), "the hidden offer is not saved for a crash");
 			require(TradeController.hasMixedUpOffers(villager), "a restock could open the full offer mid-trade");
 			this.close(s);
 			require(!villager.getOffers().get(STICKS).isOutOfStock(), "the offer stayed sold out after the trade");

@@ -8,16 +8,12 @@ import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.network.CouncilPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.SaveLawsPayload;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -54,21 +50,7 @@ public final class LawActions {
 	private LawActions() {
 	}
 
-	/** The bell side needs no content, only a client with the mod. */
-	public static void register() {
-		UseBlockCallback.EVENT.register(LawActions::onUseBlock);
-		PlayerBlockBreakEvents.BEFORE.register(LawActions::canBreak);
-		ServerPlayNetworking.registerGlobalReceiver(SaveLawsPayload.TYPE, (payload, context) -> save(context.player(), payload));
-		ServerPlayNetworking.registerGlobalReceiver(CouncilPayload.TYPE, (payload, context) -> council(context.player(), payload));
-		Ownership.register();
-	}
-
-	/** Work schedules are content. */
-	public static void registerItem() {
-		UseEntityCallback.EVENT.register(LawActions::onUseEntity);
-	}
-
-	private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+	public static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
 		if (hand != InteractionHand.MAIN_HAND || player.isSpectator() || !player.isSecondaryUseActive()
 			|| !player.getMainHandItem().isEmpty() || !level.getBlockState(hit.getBlockPos()).is(Blocks.BELL)) {
 			return InteractionResult.PASS;
@@ -82,7 +64,7 @@ public final class LawActions {
 	}
 
 	// Runs before Villager#mobInteract, so the trading screen doesn't open.
-	private static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
+	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
 		if (player.isSpectator() || !(entity instanceof Villager villager) || !FairTradeContent.isWorkSchedule(player.getItemInHand(hand))) {
 			return InteractionResult.PASS;
 		}
@@ -99,13 +81,13 @@ public final class LawActions {
 	 */
 	public static boolean openBell(ServerPlayer player, BlockPos bell) {
 		FairTradeConfig config = ConfigManager.get();
-		if (!config.laws.enabled || !ServerPlayNetworking.canSend(player, LawsScreenPayload.TYPE)) {
+		if (!config.laws.enabled || !Platform.INSTANCE.canSend(player, LawsScreenPayload.TYPE)) {
 			return false;
 		}
 
 		VillageLaws laws = Ownership.current(player.level(), bell);
 		WorkSchedule schedule = laws != null ? laws.schedule() : WorkSchedule.VANILLA;
-		ServerPlayNetworking.send(player, new LawsScreenPayload(
+		Platform.INSTANCE.send(player, new LawsScreenPayload(
 			bell,
 			-1,
 			Component.translatable("fairtrade.laws.bell_title"),
@@ -131,7 +113,7 @@ public final class LawActions {
 			return;
 		}
 
-		if (!ServerPlayNetworking.canSend(player, LawsScreenPayload.TYPE)) {
+		if (!Platform.INSTANCE.canSend(player, LawsScreenPayload.TYPE)) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.needs_client_mod"));
 			return;
 		}
@@ -140,7 +122,7 @@ public final class LawActions {
 		Laws.Governing governing = Laws.governing(villager, level);
 		VillageLaws village = governing.bell() != null ? Ownership.current(level, governing.bell()) : null;
 		FatigueState fatigue = Laws.fatigue(villager);
-		ServerPlayNetworking.send(player, new LawsScreenPayload(
+		Platform.INSTANCE.send(player, new LawsScreenPayload(
 			governing.bell() != null ? governing.bell() : BlockPos.ZERO,
 			villager.getId(),
 			villager.getDisplayName(),
@@ -172,7 +154,7 @@ public final class LawActions {
 		);
 	}
 
-	private static void save(ServerPlayer player, SaveLawsPayload payload) {
+	public static void save(ServerPlayer player, SaveLawsPayload payload) {
 		if (!ConfigManager.get().laws.enabled) {
 			return;
 		}
@@ -233,18 +215,18 @@ public final class LawActions {
 			return;
 		}
 
-		PersonalSchedule old = villager.getAttached(Laws.PERSONAL_SCHEDULE);
+		PersonalSchedule old = Laws.PERSONAL_SCHEDULE.get(villager);
 		// The first setter stays the setter when someone they let in (council, operator) changes it later.
 		PersonalSchedule personal = payload.reset() ? null : old != null && old.setBy().isPresent()
 			? new PersonalSchedule(payload.schedule(), old.setBy(), old.setByName())
 			: new PersonalSchedule(payload.schedule(), Optional.of(player.getUUID()), player.getScoreboardName());
-		villager.setAttached(Laws.PERSONAL_SCHEDULE, personal);
+		Laws.PERSONAL_SCHEDULE.set(villager, personal);
 		FairTrade.debug("{} set the schedule of {}: {}", player.getScoreboardName(), villager, payload.reset() ? "village laws" : payload.schedule());
 		player.sendOverlayMessage(ServerText.tr(payload.reset() ? "fairtrade.laws.follows_village" : "fairtrade.laws.saved_villager", villager.getDisplayName())
 			.withStyle(ChatFormatting.GREEN));
 	}
 
-	private static void council(ServerPlayer player, CouncilPayload payload) {
+	public static void council(ServerPlayer player, CouncilPayload payload) {
 		ServerLevel level = player.level();
 		BlockPos bell = payload.bell();
 		if (!ConfigManager.get().laws.enabled || !nearBell(player, bell)) {
@@ -313,7 +295,7 @@ public final class LawActions {
 	}
 
 	/** Only the owner, the council and operators may break an owned bell, or the block it hangs on. */
-	private static boolean canBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
+	public static boolean canBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
 		if (!ConfigManager.get().laws.enabled || !ConfigManager.get().laws.protectOwnedBells || !(player instanceof ServerPlayer serverPlayer)) {
 			return true;
 		}

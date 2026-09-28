@@ -43,7 +43,7 @@ public final class BellProtection {
 	}
 
 	private static @Nullable VillageLaws ownedLaws(BlockGetter level, BlockPos bell) {
-		VillageLaws laws = level.getBlockEntity(bell) instanceof BellBlockEntity entity ? entity.getAttached(Laws.VILLAGE_LAWS) : null;
+		VillageLaws laws = level.getBlockEntity(bell) instanceof BellBlockEntity entity ? Laws.VILLAGE_LAWS.get(entity) : null;
 		return laws != null && laws.isOwned() ? laws : null;
 	}
 }

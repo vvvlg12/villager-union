@@ -10,12 +10,11 @@ import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.Optional;
-
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -88,12 +87,12 @@ public final class FairTradeCommand {
 			return 0;
 		}
 
-		if (!ServerPlayNetworking.canSend(player, OpenConfigPayload.TYPE)) {
+		if (!Platform.INSTANCE.canSend(player, OpenConfigPayload.TYPE)) {
 			source.sendFailure(ServerText.tr("fairtrade.command.config.needs_client_mod"));
 			return 0;
 		}
 
-		ServerPlayNetworking.send(player, OpenConfigPayload.INSTANCE);
+		Platform.INSTANCE.send(player, OpenConfigPayload.INSTANCE);
 		return 1;
 	}
 

@@ -1,4 +1,4 @@
-package com.vvvlg.fairtrade.client.compat;
+package com.vvvlg.fairtrade.fabric.client;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;

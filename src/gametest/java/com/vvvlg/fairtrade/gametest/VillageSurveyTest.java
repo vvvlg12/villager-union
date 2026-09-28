@@ -154,7 +154,7 @@ public class VillageSurveyTest implements FabricClientGameTest {
 		// Force-loaded chunks simulate their entities (the forced ticket has the simulation flag): no player needed,
 		// and none walking around makes the world generate more terrain meanwhile.
 		server.runCommand("time set 0");
-		server.runOnServer(s -> s.overworld().getEntitiesOfClass(Villager.class, area, v -> true).forEach(v -> v.removeAttached(Leisure.STATE)));
+		server.runOnServer(s -> s.overworld().getEntitiesOfClass(Villager.class, area, v -> true).forEach(v -> Leisure.STATE.remove(v)));
 		server.runCommand("gamerule advance_time true");
 		server.runCommand("tick sprint " + WAKING_DAY_TICKS);
 		server.waitFor(s -> !s.tickRateManager().isSprinting(), 20 * 60 * 60);

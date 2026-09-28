@@ -10,9 +10,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
@@ -47,9 +44,8 @@ public final class ShopHighlights {
 	private record Highlight(ResourceKey<Level> dimension, BlockPos anchor, List<BlockPos> counted, int decorRadius, double standRadius, int[] ticksLeft) {
 	}
 
-	public static void register() {
-		ServerTickEvents.END_SERVER_TICK.register(ShopHighlights::tick);
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ACTIVE.clear());
+	public static void clear() {
+		ACTIVE.clear();
 	}
 
 	public static void start(ServerPlayer player, ShopEvaluation shop) {
@@ -73,7 +69,7 @@ public final class ShopHighlights {
 		return ACTIVE.containsKey(player.getUUID());
 	}
 
-	private static void tick(MinecraftServer server) {
+	public static void tick(MinecraftServer server) {
 		if (ACTIVE.isEmpty()) {
 			return;
 		}

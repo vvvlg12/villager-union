@@ -6,12 +6,13 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.Compass;
-import com.vvvlg.fairtrade.laws.Laws;
-import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
+import com.vvvlg.fairtrade.debug.ModProfiler;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.network.LocateTraderPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TraderInspector;
@@ -25,8 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -79,10 +78,6 @@ public final class MarketBoard {
 	public record Survey(List<MarketListing> listings, Set<Identifier> topTierProfessions) {
 	}
 
-	public static void register() {
-		ServerPlayNetworking.registerGlobalReceiver(LocateTraderPayload.TYPE, (payload, context) -> locate(context.player(), payload));
-	}
-
 	/** A player used the board at this position. */
 	public static void open(ServerPlayer player, BlockPos board) {
 		FairTradeConfig config = ConfigManager.get();
@@ -101,7 +96,7 @@ public final class MarketBoard {
 			return;
 		}
 
-		if (!ServerPlayNetworking.canSend(player, MarketBoardPayload.TYPE)) {
+		if (!Platform.INSTANCE.canSend(player, MarketBoardPayload.TYPE)) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.board.needs_client_mod"));
 			return;
 		}
@@ -109,7 +104,7 @@ public final class MarketBoard {
 		Survey survey = survey(level, board, config);
 		FairTrade.debug("{} opened the market board at {}: {} traders, tier 3 professions {}",
 			player.getScoreboardName(), board, survey.listings().size(), survey.topTierProfessions());
-		ServerPlayNetworking.send(player, new MarketBoardPayload(board, config.marketBoard.radius, survey.listings(),
+		Platform.INSTANCE.send(player, new MarketBoardPayload(board, config.marketBoard.radius, survey.listings(),
 			Optional.ofNullable(Markets.view(level, board, config))));
 		level.playSound(null, board, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
 		if (survey.topTierProfessions().size() >= UNION_PROFESSIONS) {
@@ -165,7 +160,7 @@ public final class MarketBoard {
 		return new Survey(listings, topTier);
 	}
 
-	private static void locate(ServerPlayer player, LocateTraderPayload payload) {
+	public static void locate(ServerPlayer player, LocateTraderPayload payload) {
 		FairTradeConfig config = ConfigManager.get();
 		if (!config.enabled || !config.features.marketBoard || onCooldown(lastLocate, player, LOCATE_COOLDOWN_TICKS)) {
 			return;

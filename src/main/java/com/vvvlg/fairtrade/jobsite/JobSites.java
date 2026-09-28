@@ -1,6 +1,8 @@
 package com.vvvlg.fairtrade.jobsite;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,11 +10,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.UnaryOperator;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,27 +29,18 @@ import org.jspecify.annotations.Nullable;
  * standing there, so a workstation that was broken and replaced by something else loses its record.
  */
 public final class JobSites {
-	private static final AttachmentType<List<JobSite>> SITES = AttachmentRegistry.create(
-		FairTrade.id("job_sites"),
-		builder -> builder.persistent(JobSite.CODEC.listOf())
-	);
+	private static final Attachment<List<JobSite>> SITES = Platform.INSTANCE.attachment(FairTrade.id("job_sites"), JobSite.CODEC.listOf());
 
 	private JobSites() {
 	}
 
-	public static void register() {
-		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-			if (level instanceof ServerLevel serverLevel) {
-				forget(serverLevel, pos);
-			}
-		});
-		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> release(entity));
-		ServerLivingEntityEvents.MOB_CONVERSION.register((previous, converted, params) -> release(previous));
+	/** Loads the class, which registers the attachment type. */
+	public static void init() {
 	}
 
 	/** The record of the workstation here, or null without one (or if the block changed since). */
 	public static @Nullable JobSite get(ServerLevel level, BlockPos pos) {
-		for (JobSite site : level.getAttachedOrElse(SITES, List.of())) {
+		for (JobSite site : SITES.getOrElse(level, List.of())) {
 			if (site.pos().equals(pos)) {
 				return matches(level, site) ? site : null;
 			}
@@ -83,7 +71,7 @@ public final class JobSites {
 
 	/** The workstation was broken. */
 	public static void forget(ServerLevel level, BlockPos pos) {
-		if (level.getAttachedOrElse(SITES, List.of()).stream().anyMatch(site -> site.pos().equals(pos))) {
+		if (SITES.getOrElse(level, List.of()).stream().anyMatch(site -> site.pos().equals(pos))) {
 			update(level, sites -> {
 				sites.removeIf(site -> site.pos().equals(pos));
 				return sites;
@@ -120,7 +108,7 @@ public final class JobSites {
 
 	/** The villager is gone (died, turned into a zombie villager): its workstation is free for others again. */
 	public static void unbind(ServerLevel level, UUID villager) {
-		if (level.getAttachedOrElse(SITES, List.of()).stream().anyMatch(site -> site.isBoundTo(villager))) {
+		if (SITES.getOrElse(level, List.of()).stream().anyMatch(site -> site.isBoundTo(villager))) {
 			update(level, sites -> {
 				sites.replaceAll(site -> site.isBoundTo(villager) ? site.withBound(Optional.empty()) : site);
 				return sites;
@@ -145,7 +133,7 @@ public final class JobSites {
 		return PoiTypes.forState(state).map(type -> type.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).orElse(false);
 	}
 
-	private static void release(Entity entity) {
+	public static void release(Entity entity) {
 		if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level) {
 			unbind(level, villager.getUUID());
 		}
@@ -168,9 +156,9 @@ public final class JobSites {
 
 	/** Changes the list; drops void records and those with nothing left in them on the way. */
 	private static void update(ServerLevel level, UnaryOperator<List<JobSite>> change) {
-		List<JobSite> sites = change.apply(new ArrayList<>(level.getAttachedOrElse(SITES, List.of())));
+		List<JobSite> sites = change.apply(new ArrayList<>(SITES.getOrElse(level, List.of())));
 		sites.removeIf(site -> site.isEmpty() || !matches(level, site));
-		level.setAttached(SITES, sites.isEmpty() ? null : List.copyOf(sites));
+		SITES.set(level, sites.isEmpty() ? null : List.copyOf(sites));
 	}
 
 	/**

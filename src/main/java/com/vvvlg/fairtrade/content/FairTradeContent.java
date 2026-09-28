@@ -1,20 +1,18 @@
 package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.FairTrade;
-import com.vvvlg.fairtrade.contract.ContractActions;
-import com.vvvlg.fairtrade.laws.LawActions;
-import com.vvvlg.fairtrade.market.MarketBoard;
 
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import java.util.List;
+import java.util.function.BiConsumer;
 
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -23,7 +21,7 @@ import net.minecraft.world.level.material.MapColor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The mod's blocks and items. Only registered when register_content is on: registered content makes Fabric
+ * The mod's blocks and items. Only registered when register_content is on: registered content makes the mod loader
  * refuse clients without the mod, so servers that want vanilla clients turn it off and keep the pricing core.
  */
 public final class FairTradeContent {
@@ -37,6 +35,8 @@ public final class FairTradeContent {
 
 	private static @Nullable Block shopSign;
 	private static @Nullable Block marketBoard;
+	private static @Nullable Item signItem;
+	private static @Nullable Item boardItem;
 	private static @Nullable Item ledger;
 	private static @Nullable Item laborContract;
 	private static @Nullable Item workSchedule;
@@ -44,52 +44,60 @@ public final class FairTradeContent {
 	private FairTradeContent() {
 	}
 
-	public static void register() {
-		Block sign = Registry.register(BuiltInRegistries.BLOCK, SHOP_SIGN_BLOCK, new ShopSignBlock(BlockBehaviour.Properties.of()
+	/** Registers the blocks, before the items: on Fabric right away, on NeoForge when the block registry opens. */
+	public static void registerBlocks(BiConsumer<ResourceKey<Block>, Block> registry) {
+		Block sign = new ShopSignBlock(BlockBehaviour.Properties.of()
 			.setId(SHOP_SIGN_BLOCK)
 			.mapColor(MapColor.WOOD)
 			.strength(1.0F)
 			.sound(SoundType.WOOD)
 			.noOcclusion()
-			.ignitedByLava()));
-		Item signItem = Registry.register(BuiltInRegistries.ITEM, SHOP_SIGN_ITEM,
-			new BlockItem(sign, new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix()));
-		Item ledgerItem = Registry.register(BuiltInRegistries.ITEM, LEDGER_ITEM,
-			new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1)));
-		Block board = Registry.register(BuiltInRegistries.BLOCK, MARKET_BOARD_BLOCK, new MarketBoardBlock(BlockBehaviour.Properties.of()
+			.ignitedByLava());
+		Block board = new MarketBoardBlock(BlockBehaviour.Properties.of()
 			.setId(MARKET_BOARD_BLOCK)
 			.mapColor(MapColor.WOOD)
 			.strength(2.0F)
 			.sound(SoundType.WOOD)
 			.noOcclusion()
-			.ignitedByLava()));
-		Item boardItem = Registry.register(BuiltInRegistries.ITEM, MARKET_BOARD_ITEM,
-			new BlockItem(board, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix()));
-		Item contractItem = Registry.register(BuiltInRegistries.ITEM, LABOR_CONTRACT_ITEM,
-			new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16)));
-		Item scheduleItem = Registry.register(BuiltInRegistries.ITEM, WORK_SCHEDULE_ITEM,
-			new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1)));
+			.ignitedByLava());
+		registry.accept(SHOP_SIGN_BLOCK, sign);
+		registry.accept(MARKET_BOARD_BLOCK, board);
 		shopSign = sign;
 		marketBoard = board;
-		ledger = ledgerItem;
-		laborContract = contractItem;
-		workSchedule = scheduleItem;
+	}
 
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> {
-			output.accept(ledgerItem);
-			output.accept(contractItem);
-			output.accept(scheduleItem);
-		});
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
-			output.accept(signItem);
-			output.accept(boardItem);
-		});
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> output.accept(signItem));
+	public static void registerItems(BiConsumer<ResourceKey<Item>, Item> registry) {
+		if (shopSign == null || marketBoard == null) {
+			throw new IllegalStateException("items before blocks");
+		}
 
-		LedgerActions.register();
-		ContractActions.register();
-		LawActions.registerItem();
-		MarketBoard.register();
+		signItem = new BlockItem(shopSign, new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix());
+		boardItem = new BlockItem(marketBoard, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix());
+		ledger = new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1));
+		laborContract = new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16));
+		workSchedule = new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1));
+		registry.accept(SHOP_SIGN_ITEM, signItem);
+		registry.accept(LEDGER_ITEM, ledger);
+		registry.accept(MARKET_BOARD_ITEM, boardItem);
+		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
+		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
+	}
+
+	/** What the mod adds to a vanilla creative tab. */
+	public static List<ItemLike> creativeTab(ResourceKey<CreativeModeTab> tab) {
+		if (signItem == null || boardItem == null || ledger == null || laborContract == null || workSchedule == null) {
+			return List.of();
+		}
+
+		if (tab.equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+			return List.of(ledger, laborContract, workSchedule);
+		}
+
+		if (tab.equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
+			return List.of(signItem, boardItem);
+		}
+
+		return tab.equals(CreativeModeTabs.REDSTONE_BLOCKS) ? List.of(signItem) : List.of();
 	}
 
 	public static boolean isRegistered() {

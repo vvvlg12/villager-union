@@ -7,12 +7,11 @@ import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 
 import java.util.List;
 import java.util.Optional;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -31,12 +30,9 @@ import net.minecraft.world.phys.Vec3;
  * it right. Works with and without laws; a shop with the bed inside and no way out is what it is about.
  */
 public final class Leisure {
-	public static final AttachmentType<LeisureState> STATE = AttachmentRegistry.create(
-		FairTrade.id("leisure"),
-		builder -> builder.persistent(LeisureState.CODEC)
-	);
+	public static final Attachment<LeisureState> STATE = Platform.INSTANCE.attachment(FairTrade.id("leisure"), LeisureState.CODEC);
 	/** Game time of the last update. Not saved: a villager that was unloaded doesn't count the gap as awake. */
-	private static final AttachmentType<Long> LAST_UPDATE = AttachmentRegistry.create(FairTrade.id("leisure_clock"));
+	private static final Attachment<Long> LAST_UPDATE = Platform.INSTANCE.attachment(FairTrade.id("leisure_clock"), null);
 
 	private static final int UPDATE_INTERVAL = 20;
 	/** More ticks than this between two updates means the villager wasn't ticking. */
@@ -61,13 +57,13 @@ public final class Leisure {
 
 	/** Whole days without going out; 0 for a villager leisure doesn't apply to. */
 	public static int days(Villager villager) {
-		LeisureState state = villager.getAttached(STATE);
+		LeisureState state = STATE.get(villager);
 		return state != null && appliesTo(villager) ? state.days() : 0;
 	}
 
 	/** Whether the villager went out today. */
 	public static boolean wentOutToday(Villager villager) {
-		LeisureState state = villager.getAttached(STATE);
+		LeisureState state = STATE.get(villager);
 		return state != null && state.wentOut();
 	}
 
@@ -101,7 +97,7 @@ public final class Leisure {
 	}
 
 	public static void setDays(Villager villager, ServerLevel level, int days) {
-		villager.setAttached(STATE, new LeisureState(days, LeisureMath.day(level.getOverworldClockTime()), 0, false));
+		STATE.set(villager, new LeisureState(days, LeisureMath.day(level.getOverworldClockTime()), 0, false));
 	}
 
 	/** Called every server tick of every villager; does its work once a second. */
@@ -121,17 +117,17 @@ public final class Leisure {
 	private static void update(Villager villager, ServerLevel level) {
 		if (!appliesTo(villager)) {
 			// Hired, or leisure turned off: it starts afresh when it applies again.
-			villager.removeAttached(STATE);
-			villager.removeAttached(LAST_UPDATE);
+			STATE.remove(villager);
+			LAST_UPDATE.remove(villager);
 			return;
 		}
 
 		long now = level.getGameTime();
-		Long last = villager.getAttached(LAST_UPDATE);
-		villager.setAttached(LAST_UPDATE, now);
+		Long last = LAST_UPDATE.get(villager);
+		LAST_UPDATE.set(villager, now);
 		long real = last != null ? now - last : 0;
 		long today = LeisureMath.day(level.getOverworldClockTime());
-		LeisureState state = villager.getAttached(STATE);
+		LeisureState state = STATE.get(villager);
 		if (state == null) {
 			state = LeisureState.fresh(today);
 		}
@@ -167,8 +163,8 @@ public final class Leisure {
 		}
 
 		LeisureState next = new LeisureState(days, today, awake, wentOut);
-		if (!next.equals(state) || !villager.hasAttached(STATE)) {
-			villager.setAttached(STATE, next);
+		if (!next.equals(state) || !STATE.has(villager)) {
+			STATE.set(villager, next);
 		}
 
 		play(villager, level);

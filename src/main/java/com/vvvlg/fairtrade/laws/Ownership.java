@@ -4,15 +4,13 @@ import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.platform.Attachment;
+import com.vvvlg.fairtrade.platform.Platform;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -33,17 +31,13 @@ public final class Ownership {
 	private static final long MILLIS_PER_DAY = 24L * 60 * 60 * 1000;
 
 	/** When each player was last online, in epoch milliseconds; kept on the overworld. */
-	private static final AttachmentType<Map<UUID, Long>> LAST_SEEN = AttachmentRegistry.create(
-		FairTrade.id("last_seen"),
-		builder -> builder.persistent(Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.LONG))
-	);
+	private static final Attachment<Map<UUID, Long>> LAST_SEEN = Platform.INSTANCE.attachment(FairTrade.id("last_seen"), Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.LONG));
 
 	private Ownership() {
 	}
 
-	public static void register() {
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> seen(server, handler.getPlayer().getUUID()));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> seen(server, handler.getPlayer().getUUID()));
+	/** Loads the class, which registers the attachment type. */
+	public static void init() {
 	}
 
 	public static void seen(MinecraftServer server, UUID player) {
@@ -52,9 +46,9 @@ public final class Ownership {
 
 	/** Records when a player was last online; public for tests that need someone who left long ago. */
 	public static void seenAt(MinecraftServer server, UUID player, long epochMillis) {
-		Map<UUID, Long> lastSeen = new HashMap<>(server.overworld().getAttachedOrElse(LAST_SEEN, Map.of()));
+		Map<UUID, Long> lastSeen = new HashMap<>(LAST_SEEN.getOrElse(server.overworld(), Map.of()));
 		lastSeen.put(player, epochMillis);
-		server.overworld().setAttached(LAST_SEEN, lastSeen);
+		LAST_SEEN.set(server.overworld(), lastSeen);
 	}
 
 	/** When the player was last online; now if they are online. */
@@ -63,7 +57,7 @@ public final class Ownership {
 			return Optional.of(System.currentTimeMillis());
 		}
 
-		return Optional.ofNullable(server.overworld().getAttachedOrElse(LAST_SEEN, Map.of()).get(player));
+		return Optional.ofNullable(LAST_SEEN.getOrElse(server.overworld(), Map.of()).get(player));
 	}
 
 	/** A world of one player nobody else can join: ownership means nothing there, so the screen doesn't show it. */
@@ -141,7 +135,7 @@ public final class Ownership {
 		}
 
 		FairTradeConfig.Laws config = ConfigManager.get().laws;
-		PersonalSchedule personal = villager.getAttached(Laws.PERSONAL_SCHEDULE);
+		PersonalSchedule personal = Laws.PERSONAL_SCHEDULE.get(villager);
 		return switch (config.scheduleWithoutOwner) {
 			case ANYONE -> true;
 			case FIRST_SETTER -> personal == null || personal.setBy().isEmpty() || personal.setBy().get().equals(player.getUUID());
@@ -155,7 +149,7 @@ public final class Ownership {
 			return laws.ownerName();
 		}
 
-		PersonalSchedule personal = villager.getAttached(Laws.PERSONAL_SCHEDULE);
+		PersonalSchedule personal = Laws.PERSONAL_SCHEDULE.get(villager);
 		return personal != null && !personal.setByName().isEmpty() ? personal.setByName() : "?";
 	}
 }
