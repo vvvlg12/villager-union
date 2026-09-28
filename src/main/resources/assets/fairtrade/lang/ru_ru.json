@@ -550,7 +550,7 @@
 	"fairtrade.config.messages.trade_feedback": "Пояснения при торговле",
 	"fairtrade.config.messages.trade_feedback.tooltip": "Строка над панелью предметов, если житель торгует дороже: отошёл, заперт, устал, скучает. Если житель отказывается торговать, причина пишется всегда.",
 	"fairtrade.config.messages.tips": "Подсказки в чате",
-	"fairtrade.config.messages.tips.tooltip": "Например, как работает договор, после его подписания.",
+	"fairtrade.config.messages.tips.tooltip": "Например, объяснение, как работает договор, сразу после его подписания.",
 	"fairtrade.config.messages.collapse_news": "Сообщать в чат о больничных",
 	"fairtrade.config.messages.collapse_news.tooltip": "Игроки рядом и владелец колокола узнают, что житель слёг от переутомления.",
 	"fairtrade.config.client.show_status_badge": "Плашка над окном торговли",
