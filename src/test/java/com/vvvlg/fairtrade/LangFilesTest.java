@@ -75,6 +75,17 @@ class LangFilesTest {
 		}
 	}
 
+	/** Players find long dashes jarring: texts use a colon, a comma, other words, or a plain hyphen. */
+	@Test
+	void noLongDashes() throws IOException {
+		for (String language : new String[] {"en_us", "ru_ru"}) {
+			for (Map.Entry<String, String> entry : lang(language).entrySet()) {
+				assertFalse(entry.getValue().contains("—") || entry.getValue().contains("–"),
+					language + " " + entry.getKey() + " has a long dash: " + entry.getValue());
+			}
+		}
+	}
+
 	@Test
 	void everyRuleLabelIsTranslated() throws IOException {
 		Map<String, String> en = lang("en_us");

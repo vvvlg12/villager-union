@@ -22,4 +22,4 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
 - **Release type:** Beta for the first upload, then Release once friends have played it.
 - **Game version:** 26.2 or 26.3, matching the file. **Mod loader:** Fabric. **Environment:** client and server.
 - **Changelog:** the 0.2.0 section of `CHANGELOG.md`.
-- **Relations:** Fabric API — required dependency; Mod Menu — optional dependency; Jade — optional dependency.
+- **Relations:** Fabric API (required dependency), Mod Menu (optional dependency), Jade (optional dependency).

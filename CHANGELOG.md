@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — first public version
+## 0.2.0: first public version
 
 Licensed under MIT.
 
@@ -78,7 +78,7 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
 - Saved data now carries a format version.
 - The settings screen changed the settings from the render thread while the server thread was using them.
 
-## 0.1.0 — private
+## 0.1.0: private
 
 Fair prices by villager state, shop tiers from datapack rules, trading badge, Merchant's Ledger, Shop Sign, stay at
 the shop, market board, labor contract, advancements, village laws with fatigue, `/fairtrade demo`.
