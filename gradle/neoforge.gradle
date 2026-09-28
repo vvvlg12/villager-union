@@ -47,7 +47,9 @@ sourceSets.register('smoketest') {
 }
 
 neoForge {
-	version = mc.neoforge_version
+	// -Pfairtrade.neoforge=<version> builds and runs against another NeoForge, e.g. the oldest one neoforge_range
+	// promises to work with, to check that promise with the smoke test.
+	version = (project.findProperty('fairtrade.neoforge') ?: mc.neoforge_version).toString()
 
 	runs {
 		client {

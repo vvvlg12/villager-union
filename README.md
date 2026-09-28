@@ -154,8 +154,8 @@ without their own rule (modded ones included).
 
 ## Compatibility
 - **Fabric:** Fabric Loader 0.19.5+ and Fabric API 0.161.0+. Optional: Mod Menu (settings screen).
-- **NeoForge:** 26.2.0.88+ for 26.2, 26.3.0.30-beta+ for 26.3. The settings screen opens from the mod list's
-  Config button.
+- **NeoForge:** 26.2.0.57+ for 26.2, 26.3.0.26-beta+ for 26.3 (still a beta NeoForge). The settings screen opens
+  from the mod list's Config button.
 - **Optional on both:** Jade (villager state, shop tier, price and fatigue when you look at a
   villager). WTHIT isn't available for 26.3 yet.
 - **Server:** the mod must be on the server. Players without it can join when `register_content` is off (no
