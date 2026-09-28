@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -49,6 +50,7 @@ public final class FairTradeFabric implements ModInitializer {
 		// The use callbacks run before the block or the villager reacts, e.g. before the trading screen opens.
 		UseBlockCallback.EVENT.register(GameEvents::useBlock);
 		UseEntityCallback.EVENT.register(GameEvents::useEntity);
+		UseItemCallback.EVENT.register(GameEvents::useItem);
 		PlayerBlockBreakEvents.BEFORE.register(GameEvents::mayBreak);
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> GameEvents.broken(level, pos));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> GameEvents.gone(entity));

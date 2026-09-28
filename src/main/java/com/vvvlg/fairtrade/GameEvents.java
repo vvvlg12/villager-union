@@ -10,6 +10,7 @@ import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Ownership;
+import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 
 import net.minecraft.commands.CommandBuildContext;
@@ -62,6 +63,15 @@ public final class GameEvents {
 		return result != InteractionResult.PASS ? result : LawActions.onUseEntity(player, level, hand, entity, hit);
 	}
 
+	/**
+	 * A player right-clicks with an item in the air, on either side.
+	 *
+	 * @return PASS to let the game go on, anything else to stop it there
+	 */
+	public static InteractionResult useItem(Player player, Level level, InteractionHand hand) {
+		return LedgerActions.onUseItem(player, level, hand);
+	}
+
 	/** A player is about to break a block; false stops it. */
 	public static boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
 		return LawActions.canBreak(level, player, pos, state, blockEntity);
@@ -95,6 +105,7 @@ public final class GameEvents {
 
 	public static void serverStopped(MinecraftServer server) {
 		ShopRegistry.INSTANCE.clear();
+		LedgerCatalog.invalidate();
 		ShopHighlights.clear();
 		LedgerBinding.clear();
 	}

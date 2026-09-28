@@ -3,6 +3,9 @@ package com.vvvlg.fairtrade.content;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
+import com.vvvlg.fairtrade.ledger.LedgerCatalog;
+import com.vvvlg.fairtrade.network.LedgerBookPayload;
+import com.vvvlg.fairtrade.platform.Platform;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,6 +70,24 @@ public final class LedgerActions {
 			} else {
 				show(serverPlayer, InspectService.inspectBlock(serverLevel, hit.getBlockPos()));
 			}
+		}
+
+		return InteractionResult.SUCCESS;
+	}
+
+	/** Right-click in the air: the ledger opens as a book, for players with the mod. */
+	public static InteractionResult onUseItem(Player player, Level level, InteractionHand hand) {
+		if (!isUsable(player, hand)) {
+			return InteractionResult.PASS;
+		}
+
+		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+			if (!Platform.INSTANCE.canSend(serverPlayer, LedgerBookPayload.TYPE)) {
+				return InteractionResult.PASS;
+			}
+
+			Platform.INSTANCE.send(serverPlayer, LedgerCatalog.book(serverLevel, ""));
+			level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
 
 		return InteractionResult.SUCCESS;

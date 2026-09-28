@@ -5,8 +5,11 @@ import com.mojang.serialization.MapCodec;
 import java.util.List;
 import java.util.function.Function;
 
+import net.minecraft.core.HolderSet;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.trading.TradeSet;
+import net.minecraft.world.item.trading.VillagerTrade;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
@@ -29,5 +32,10 @@ public final class VersionBridge {
 	/** 26.3 has no block codecs: nothing calls a block's codec(). */
 	public static <B extends Block> MapCodec<B> blockCodec(Function<BlockBehaviour.Properties, B> factory) {
 		throw new UnsupportedOperationException("Minecraft 26.3 has no block codecs");
+	}
+
+	/** The trades a villager of a level picks its offers from. */
+	public static HolderSet<VillagerTrade> trades(TradeSet set) {
+		return set.trades();
 	}
 }

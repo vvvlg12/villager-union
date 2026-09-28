@@ -56,6 +56,9 @@ still keep them in (`shops.villagers_open_gates`: always, own shop, never; `shop
   and what it is missing, with particles marking the shop area. **Shift+right-click a workstation, then a
   villager**, to send the villager to work there: a jobless one takes the job, one that already traded moves to a
   new workstation of its own profession with all its offers. Nobody else takes a workstation bound this way.
+  **Right-click in the air** and the ledger opens as an album: a guide to the mod, and every profession with a photo
+  of the villager, what its shop needs, what a better shop gives and everything it can trade at each level (read
+  from the game's trade data, so data packs show up too). A village tab comes next.
 - **Decoration stays decoration**: a workstation that a working villager's shop counts as decoration (a barrel as
   the librarian's storage, a lectern as the cartographer's map stand) isn't taken by jobless villagers.
 - **Shop owners**: whoever places a workstation owns that shop and may send villagers to it without asking anyone.

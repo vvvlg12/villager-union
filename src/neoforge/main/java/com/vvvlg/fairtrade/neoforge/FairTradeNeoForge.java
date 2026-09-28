@@ -78,6 +78,13 @@ public final class FairTradeNeoForge {
 				event.setCancellationResult(result);
 			}
 		});
+		game.addListener(PlayerInteractEvent.RightClickItem.class, event -> {
+			InteractionResult result = GameEvents.useItem(event.getEntity(), event.getLevel(), event.getHand());
+			if (result != InteractionResult.PASS) {
+				event.setCanceled(true);
+				event.setCancellationResult(result);
+			}
+		});
 		game.addListener(BreakBlockEvent.class, event -> {
 			// Decided on the server, like Fabric's break events; the client gets the block back.
 			if (event.getLevel() instanceof Level level && !level.isClientSide()

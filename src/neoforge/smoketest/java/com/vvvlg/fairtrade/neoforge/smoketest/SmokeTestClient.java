@@ -3,9 +3,12 @@ package com.vvvlg.fairtrade.neoforge.smoketest;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
+import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
+import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.market.MarketBoard;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.platform.Platform;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +20,7 @@ import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -98,7 +102,19 @@ public final class SmokeTestClient {
 					this.check(minecraft.gui.screen() instanceof ConfigScreen, "/fairtrade config opened the settings: " + minecraft.gui.screen());
 					this.screenshot(minecraft, "smoke_config");
 				}
-				case 190 -> this.finish(minecraft);
+				case 180 -> {
+					minecraft.gui.setScreen(null);
+					server.execute(() -> Platform.INSTANCE.send(server.getPlayerList().getPlayers().getFirst(), LedgerCatalog.book(server.overworld(), "")));
+				}
+				case 210 -> {
+					this.check(minecraft.gui.screen() instanceof LedgerBookScreen, "the ledger book opened: " + minecraft.gui.screen());
+					this.screenshot(minecraft, "smoke_ledger");
+					if (minecraft.gui.screen() instanceof LedgerBookScreen book) {
+						book.openProfession(Identifier.withDefaultNamespace("librarian"));
+					}
+				}
+				case 225 -> this.screenshot(minecraft, "smoke_ledger_librarian");
+				case 240 -> this.finish(minecraft);
 				default -> {
 				}
 			}

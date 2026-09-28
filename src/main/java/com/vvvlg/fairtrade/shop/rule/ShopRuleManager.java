@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 
 import java.io.Reader;
@@ -58,6 +59,7 @@ public final class ShopRuleManager extends SimplePreparableReloadListener<Map<Id
 	protected void apply(Map<Identifier, ShopRule> loaded, ResourceManager manager, ProfilerFiller profiler) {
 		this.rules = Map.copyOf(loaded);
 		ShopRegistry.INSTANCE.clear();
+		LedgerCatalog.invalidate();
 		FairTrade.LOGGER.info("Loaded {} shop rules", loaded.size());
 		if (!loaded.containsKey(DEFAULT_RULE)) {
 			FairTrade.LOGGER.warn("No {} shop rule found, professions without a rule will use the built-in fallback", DEFAULT_RULE);

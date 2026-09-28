@@ -80,6 +80,23 @@ loom.runs.matching { it.name == "clientGameTest" }.configureEach {
 	}
 }
 
+// -Pfairtrade.tests=LedgerBookTest,MarketTest runs only these client game tests: the others are left out of the
+// test mod's entry points.
+def onlyTests = (project.findProperty("fairtrade.tests") ?: "").toString().split(',')*.trim().findAll { it }
+if (!onlyTests.isEmpty()) {
+	tasks.named("processGametestResources") {
+		inputs.property("onlyTests", onlyTests.join(','))
+		def modJson = new File(destinationDir, "fabric.mod.json")
+		doLast {
+			def json = new groovy.json.JsonSlurper().parse(modJson)
+			json.entrypoints["fabric-client-gametest"] = json.entrypoints["fabric-client-gametest"].findAll { name ->
+				onlyTests.any { name.endsWith(".$it") }
+			}
+			modJson.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+		}
+	}
+}
+
 def acceptEula = project.hasProperty("fairtrade.acceptEula")
 def gameTestRunDir = file("build/run/clientGameTest")
 def minecraftVersions = providers.gradleProperty('minecraft_versions').get().split(',')*.trim()

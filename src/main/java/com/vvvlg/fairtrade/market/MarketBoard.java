@@ -151,7 +151,7 @@ public final class MarketBoard {
 				tier,
 				assessment.primary().ordinal(),
 				villager.blockPosition(),
-				new ItemStack(icon(profession)),
+				new ItemStack(workstationIcon(profession)),
 				basePriceOffers(villager),
 				Laws.level(villager).ordinal()
 			));
@@ -218,7 +218,7 @@ public final class MarketBoard {
 	}
 
 	/** The block of the profession's workstation, e.g. a lectern for librarians. */
-	private static Item icon(Holder<VillagerProfession> profession) {
+	public static Item workstationIcon(Holder<VillagerProfession> profession) {
 		ResourceKey<VillagerProfession> key = profession.unwrapKey().orElse(VillagerProfession.NONE);
 		return icons.computeIfAbsent(key, k -> BuiltInRegistries.POINT_OF_INTEREST_TYPE.listElements()
 			.filter(type -> profession.value().heldJobSite().test(type))
