@@ -2,8 +2,10 @@ package com.vvvlg.fairtrade.network;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.market.MarketListing;
+import com.vvvlg.fairtrade.market.MarketView;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -16,14 +18,16 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *
  * @param board   the board that was used; sent back with {@link LocateTraderPayload}
  * @param radius  search radius, for the title
+ * @param market  the warehouse of the nearest village, if it has one and the market is on
  */
-public record MarketBoardPayload(BlockPos board, int radius, List<MarketListing> listings) implements CustomPacketPayload {
+public record MarketBoardPayload(BlockPos board, int radius, List<MarketListing> listings, Optional<MarketView> market) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<MarketBoardPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("market_board"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, MarketBoardPayload> CODEC = StreamCodec.composite(
 		BlockPos.STREAM_CODEC, MarketBoardPayload::board,
 		ByteBufCodecs.VAR_INT, MarketBoardPayload::radius,
 		MarketListing.STREAM_CODEC.apply(ByteBufCodecs.list()), MarketBoardPayload::listings,
+		ByteBufCodecs.optional(MarketView.STREAM_CODEC), MarketBoardPayload::market,
 		MarketBoardPayload::new
 	);
 

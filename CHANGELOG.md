@@ -56,6 +56,13 @@ Built for Minecraft **26.2** and **26.3** (Fabric), one jar each.
   two indoors and a villager is bored (+10%), from the third day gloomy (+25%, restocks once a day, rests worse under
   a law). Shown on the trading badge, in the ledger and in Jade; angry particles over gloomy villagers. With and
   without laws; `leisure.*`, off with `leisure.enabled`.
+- Village market: what players sell to villagers (sticks, wheat, paper...) goes to a warehouse at their village's
+  bell, and the village uses a trade's worth of each good a day per three villagers. Stock for less than a day: the
+  villagers ask a fifth fewer items; for three to five days: more, up to twice as many; for five: they buy none
+  ("the warehouse is full: enough for 5 days"), until the village has used some. Prices follow each sale, in the
+  middle of a trade too. Each day the village needs the one or two goods that run out first and pays 10% better for
+  them; the market board shows the needs and the whole warehouse. No bell, no market. `market.*`, off with
+  `market.enabled`.
 - Mod icon.
 - New ledger texture: a blue merchant's book with gold corners and an emerald, drawn to sit with the vanilla books.
 

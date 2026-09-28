@@ -33,7 +33,7 @@ public abstract class AbstractVillagerMixin implements FairTradeMerchant {
 	// Called on the server for each completed trade, while the trading player is still set.
 	@Inject(method = "notifyTrade", at = @At("TAIL"))
 	private void fairtrade$tradeCompleted(MerchantOffer offer, CallbackInfo ci) {
-		TradeController.onTradeCompleted((AbstractVillager) (Object) this);
+		TradeController.onTradeCompleted((AbstractVillager) (Object) this, offer);
 	}
 
 	// Every way a trade ends (menu closed, too far, teleport, death) clears the trading player.

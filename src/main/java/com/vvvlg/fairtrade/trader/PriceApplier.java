@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.trader;
 
 import com.vvvlg.fairtrade.core.PriceMath;
 
+import java.util.function.IntToDoubleFunction;
+
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
@@ -13,9 +15,11 @@ public final class PriceApplier {
 	private PriceApplier() {
 	}
 
-	public static void apply(MerchantOffers offers, double multiplier) {
-		for (MerchantOffer offer : offers) {
-			int delta = PriceMath.delta(offer.getBaseCostA().getCount(), multiplier);
+	/** @param multiplier  price multiplier of the offer at each index */
+	public static void apply(MerchantOffers offers, IntToDoubleFunction multiplier) {
+		for (int i = 0; i < offers.size(); i++) {
+			MerchantOffer offer = offers.get(i);
+			int delta = PriceMath.delta(offer.getBaseCostA().getCount(), multiplier.applyAsDouble(i));
 			if (delta != 0) {
 				offer.addToSpecialPriceDiff(delta);
 			}

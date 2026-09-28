@@ -5,8 +5,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderAssessment;
+import com.vvvlg.fairtrade.market.MarketTrade;
 
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the mod applied to the trade that is currently open with a merchant.
@@ -17,11 +20,12 @@ import java.util.List;
  * @param fatigue              how tired the villager was when the trade opened
  * @param mood                 how bored it was
  * @param confused             offers an exhausted villager mixed up for this trade (also saved on the villager)
+ * @param market               prices by the village warehouse, or null outside a village market
  */
 public record TradeSession(TraderAssessment assessment, double xpMultiplier, double wellbeingMultiplier, FatigueMath.Level fatigue, LeisureMath.Mood mood,
-	List<Confusion> confused) {
+	List<Confusion> confused, @Nullable MarketTrade market) {
 	public static TradeSession of(TraderAssessment assessment, double xpMultiplier) {
-		return new TradeSession(assessment, xpMultiplier, 1.0, FatigueMath.Level.RESTED, LeisureMath.Mood.FINE, List.of());
+		return new TradeSession(assessment, xpMultiplier, 1.0, FatigueMath.Level.RESTED, LeisureMath.Mood.FINE, List.of(), null);
 	}
 
 	public double multiplier() {

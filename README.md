@@ -73,6 +73,14 @@ librarian: it glows for 15 seconds.
 ![Market board](docs/screenshots/board.png)
 <!-- screenshot: market board with a search -->
 
+### Village market
+What you sell to villagers goes to a warehouse at their village's bell, and the village uses it up day by day: a
+trade's worth of each good per three villagers. Sell sticks while the village is short of them and the fletcher asks
+a fifth fewer per emerald; keep selling and it asks for more, up to twice as many, until the warehouse is full and it
+says the village has enough for five days. Each day the village needs one or two goods, the ones running out first,
+and pays better for them. The market board shows today's needs and how long every good lasts. A village without a
+bell has no market.
+
 ### Labor contract
 Hire a villager (paper + ink sac + feather, plus a signing bonus in emeralds): it follows you like a pet,
 teleports after you, never gets into a boat, and the contract ends when it takes a new workstation. The humane way
@@ -134,6 +142,8 @@ and Strict price presets and a Reset all button. Highlights:
 - `laws.auto_release_days`: an owner away this long loses the bell to their council (0 = never).
 - `leisure.*`: villagers getting bored without going out, how far counts as going out, the prices, restocks and rest
   of a gloomy villager. `leisure.enabled: false` turns it off.
+- `market.*`: the village warehouse: how many days of stock are short, plenty and full, the prices for each, the
+  daily needs and how fast villagers use goods. `market.enabled: false` turns it off.
 - `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, which fence gates villagers
   open, and whether the bell's owner manages other players' shops.
 - `register_content: false`: no blocks or items, so players **without** the mod can join; prices, messages and

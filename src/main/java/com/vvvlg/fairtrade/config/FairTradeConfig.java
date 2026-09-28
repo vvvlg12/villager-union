@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.ai.GatePolicy;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
@@ -38,6 +39,7 @@ public final class FairTradeConfig {
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
 	public Leisure leisure = new Leisure();
+	public Market market = new Market();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
 	public Client client = new Client();
@@ -178,6 +180,30 @@ public final class FairTradeConfig {
 
 		public LeisureMath math() {
 			return new LeisureMath(this.gloomyAfterDays);
+		}
+	}
+
+	/** The village market: a warehouse at each bell for the goods players sell to the villagers that meet there. */
+	public static final class Market {
+		/** What players sell to villagers goes to their village's warehouse; how long it lasts sets the price. */
+		public boolean enabled = true;
+		/** Stock for fewer days than this is a deficit: the villagers ask for fewer items. */
+		public double deficitDays = 1.0;
+		/** Stock for this many days or more is a surplus: the villagers ask for more items, up to surplus_price. */
+		public double surplusFromDays = 3.0;
+		/** Stock for this many days fills the warehouse: the villagers buy no more of it. */
+		public double fullDays = 5.0;
+		public double deficitPrice = 0.8;
+		public double surplusPrice = 2.0;
+		/** On top, for the goods the village needs today (shown on the market board). */
+		public double needPrice = 0.9;
+		public int needsPerDay = 2;
+		/** The village uses one trade's worth of each good a day per this many villagers. */
+		public int villagersPerTrade = 3;
+
+		public MarketMath math() {
+			return new MarketMath(this.deficitDays, this.surplusFromDays, this.fullDays, this.deficitPrice, this.surplusPrice, this.needPrice,
+				this.villagersPerTrade);
 		}
 	}
 
@@ -367,6 +393,20 @@ public final class FairTradeConfig {
 		r.gloomyPrice = clamp(r.gloomyPrice, 0.01, 64.0);
 		r.gloomyRestocksPerDay = Math.clamp(r.gloomyRestocksPerDay, 1, 2);
 		r.gloomyRecovery = clamp(r.gloomyRecovery, 0.1, 1.0);
+
+		if (this.market == null) {
+			this.market = new Market();
+		}
+
+		Market k = this.market;
+		k.deficitDays = clamp(k.deficitDays, 0.0, 30.0);
+		k.surplusFromDays = clamp(k.surplusFromDays, k.deficitDays, 60.0);
+		k.fullDays = clamp(k.fullDays, k.surplusFromDays, 90.0);
+		k.deficitPrice = clamp(k.deficitPrice, 0.01, 64.0);
+		k.surplusPrice = clamp(k.surplusPrice, 0.01, 64.0);
+		k.needPrice = clamp(k.needPrice, 0.01, 64.0);
+		k.needsPerDay = Math.clamp(k.needsPerDay, 0, 8);
+		k.villagersPerTrade = Math.clamp(k.villagersPerTrade, 1, 64);
 
 		if (this.effects == null) {
 			this.effects = new Effects();

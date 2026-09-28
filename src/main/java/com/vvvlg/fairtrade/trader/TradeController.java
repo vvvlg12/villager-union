@@ -15,6 +15,8 @@ import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.market.MarketTrade;
+import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.text.ServerText;
 
@@ -85,12 +87,23 @@ public final class TradeController {
 		return false;
 	}
 
-	/** Called after each completed trade (AbstractVillager#notifyTrade), while the trading player is still set. */
-	public static void onTradeCompleted(AbstractVillager trader) {
+	/**
+	 * Called after each completed trade (AbstractVillager#notifyTrade) with the offer that was used, while the trading
+	 * player is still set.
+	 */
+	public static void onTradeCompleted(AbstractVillager trader, MerchantOffer offer) {
 		TradeSession session = ((FairTradeMerchant) trader).fairtrade$getSession();
-		if (session != null && trader.getTradingPlayer() instanceof ServerPlayer player
-			&& session.assessment().atShop() && session.assessment().shopTier() >= 3) {
+		if (session == null) {
+			return;
+		}
+
+		ServerPlayer player = trader.getTradingPlayer() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
+		if (player != null && session.assessment().atShop() && session.assessment().shopTier() >= 3) {
 			FairTradeAdvancements.award(player, FairTradeAdvancements.HONEST_BUSINESS);
+		}
+
+		if (session.market() != null && trader instanceof Villager villager && villager.level() instanceof ServerLevel level) {
+			Markets.sold(villager, level, player, session, session.market(), offer);
 		}
 	}
 
@@ -113,14 +126,30 @@ public final class TradeController {
 	public static void applySession(Villager villager) {
 		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
 		if (session != null) {
-			PriceApplier.apply(villager.getOffers(), session.multiplier());
+			FairTradeConfig.Pricing pricing = ConfigManager.get().pricing;
+			PriceApplier.apply(villager.getOffers(), index -> offerMultiplier(session, index, pricing));
 		}
 	}
 
-	/** An exhausted villager is in a trade with offers it mixed up (they stay sold out until the trade ends). */
+	/**
+	 * The price multiplier of one offer: the session's, times the village market's for goods the villager buys, kept
+	 * within min_multiplier and max_multiplier.
+	 */
+	public static double offerMultiplier(TradeSession session, int index, FairTradeConfig.Pricing pricing) {
+		if (session.market() == null) {
+			return session.multiplier();
+		}
+
+		return totalMultiplier(session.multiplier(), session.market().price(index), pricing);
+	}
+
+	/**
+	 * A villager is in a trade with offers shown as sold out for now (mixed up by an exhausted villager, or ones the
+	 * village warehouse is full of): a restock now would open them up.
+	 */
 	public static boolean hasMixedUpOffers(Villager villager) {
 		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
-		return session != null && !session.confused().isEmpty();
+		return session != null && (!session.confused().isEmpty() || session.market() != null && !session.market().blocked().isEmpty());
 	}
 
 	/** Called from Villager#rewardTradeXp with the experience vanilla is about to add. */
@@ -160,8 +189,8 @@ public final class TradeController {
 
 		// Wandering traders don't gain experience, so there is nothing to boost.
 		double total = totalMultiplier(assessment.multiplier(), 1.0, config.pricing);
-		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0, total / assessment.multiplier(), FatigueMath.Level.RESTED, LeisureMath.Mood.FINE, List.of()));
-		PriceApplier.apply(trader.getOffers(), total);
+		merchant.fairtrade$setSession(new TradeSession(assessment, 1.0, total / assessment.multiplier(), FatigueMath.Level.RESTED, LeisureMath.Mood.FINE, List.of(), null));
+		PriceApplier.apply(trader.getOffers(), index -> total);
 		return false;
 	}
 
@@ -230,11 +259,17 @@ public final class TradeController {
 			}
 		}
 
+		// The village warehouse prices what the villager buys, and what it is full of shows as sold out.
+		MarketTrade market = Markets.open(villager, level);
+
 		if (config.messages.tradeFeedback) {
-			// One line over the hotbar: fatigue if any, it matters more; the ledger tells the rest.
+			// One line over the hotbar: fatigue if any, it matters more, then a full warehouse; the ledger tells the rest.
 			Component message = null;
+			Component full = market != null ? Markets.fullMessage(villager, level, market) : null;
 			if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
 				message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
+			} else if (full != null) {
+				message = full;
 			} else if (mood != LeisureMath.Mood.FINE) {
 				message = ServerText.tr("fairtrade.leisure.trade_" + mood.key(), villager.getDisplayName(), Leisure.days(villager), PriceMath.percentText(multiplier));
 			}
@@ -244,11 +279,17 @@ public final class TradeController {
 			}
 		}
 
-		if (!confused.isEmpty()) {
-			villager.setAttached(Laws.CONFUSED_OFFERS, List.copyOf(confused));
+		// Saved, so they are put back even if the trade never ends properly.
+		List<TradeSession.Confusion> hidden = new ArrayList<>(confused);
+		if (market != null) {
+			hidden.addAll(market.blocked());
 		}
 
-		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, mood, List.copyOf(confused));
+		if (!hidden.isEmpty()) {
+			villager.setAttached(Laws.CONFUSED_OFFERS, List.copyOf(hidden));
+		}
+
+		return new TradeSession(assessment, xpMultiplier, multiplier, fatigue, mood, List.copyOf(confused), market);
 	}
 
 	/** The shop's experience bonus only applies while the villager actually works at it. */

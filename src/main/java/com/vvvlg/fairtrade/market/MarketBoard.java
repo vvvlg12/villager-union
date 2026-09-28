@@ -109,7 +109,8 @@ public final class MarketBoard {
 		Survey survey = survey(level, board, config);
 		FairTrade.debug("{} opened the market board at {}: {} traders, tier 3 professions {}",
 			player.getScoreboardName(), board, survey.listings().size(), survey.topTierProfessions());
-		ServerPlayNetworking.send(player, new MarketBoardPayload(board, config.marketBoard.radius, survey.listings()));
+		ServerPlayNetworking.send(player, new MarketBoardPayload(board, config.marketBoard.radius, survey.listings(),
+			Optional.ofNullable(Markets.view(level, board, config))));
 		level.playSound(null, board, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
 		if (survey.topTierProfessions().size() >= UNION_PROFESSIONS) {
 			FairTradeAdvancements.award(player, FairTradeAdvancements.UNION_APPROVES);
@@ -199,7 +200,7 @@ public final class MarketBoard {
 	}
 
 	/** Villagers that actually trade: grown-ups with a real profession. */
-	private static boolean isTrader(Villager villager) {
+	static boolean isTrader(Villager villager) {
 		Holder<VillagerProfession> profession = villager.getVillagerData().profession();
 		return villager.isAlive() && !villager.isBaby() && !profession.is(VillagerProfession.NONE) && !profession.is(VillagerProfession.NITWIT);
 	}

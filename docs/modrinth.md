@@ -69,6 +69,10 @@ laws never get tired. A Work Schedule sets the hours of one villager.
 they get bored (a bit dearer), and after a few days gloomy (dearer, restock once a day). One walk puts them right, so
 a bed in the shop and a villager that never leaves it stops paying off.
 
+**Village market.** What you sell to villagers goes to a warehouse at the village bell, and the village uses it up
+day by day. Short of a good, villagers pay better; flooded, worse, and once full they don't buy it for a few days.
+Each day the village needs a couple of goods, shown on the market board. No more selling one item forever.
+
 **Showcase.** `/fairtrade demo` builds a small market around you with every feature labeled on signs.
 
 ## Compatibility

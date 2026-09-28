@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.inspect;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.ShopScoring;
 import com.vvvlg.fairtrade.core.TraderAssessment;
@@ -12,21 +13,27 @@ import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.market.Markets;
+import com.vvvlg.fairtrade.market.VillageMarket;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.trading.MerchantOffer;
 
 /** Builds the chat lines printed by /fairtrade inspect. */
 final class InspectReport {
@@ -138,6 +145,51 @@ final class InspectReport {
 		this.lines.add(ServerText.tr("fairtrade.inspect.leisure." + mood.key(), Leisure.days(villager), PriceMath.percentText(Leisure.priceMultiplier(villager)))
 			.withStyle(mood == LeisureMath.Mood.GLOOMY ? ChatFormatting.RED : ChatFormatting.GOLD));
 		this.lines.add(ServerText.tr("fairtrade.inspect.leisure.hint", config.leisure.bellRadius, config.leisure.outingDistance).withStyle(ChatFormatting.GRAY));
+		return this;
+	}
+
+	/** How long the village warehouse lasts in each good the villager buys, and what it does to the price. */
+	InspectReport market(Villager villager, ServerLevel level, FairTradeConfig config) {
+		if (!Markets.enabled()) {
+			return this;
+		}
+
+		BlockPos bell = Laws.bellOf(villager, level);
+		VillageMarket market = bell != null ? Markets.at(level, bell) : null;
+		if (market == null) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.market.no_bell").withStyle(ChatFormatting.GRAY));
+			return this;
+		}
+
+		MarketMath math = config.market.math();
+		MutableComponent goods = Component.empty();
+		Set<Identifier> listed = new HashSet<>();
+		for (MerchantOffer offer : villager.getOffers()) {
+			Identifier id = Markets.good(offer);
+			if (!Markets.isPurchase(offer) || !listed.add(id)) {
+				continue;
+			}
+
+			VillageMarket.Good good = market.goods().get(id);
+			double days = Markets.days(good, market.villagers(), math);
+			int wholeDays = good != null ? MarketMath.wholeDays(good.stock(), math.dailyUse(good.unit(), market.villagers())) : 0;
+			MarketMath.Level stock = math.level(days);
+			Component name = offer.getBaseCostA().getHoverName();
+			Component text = stock == MarketMath.Level.FULL
+				? ServerText.tr("fairtrade.inspect.market.full", name).withStyle(ChatFormatting.RED)
+				: ServerText.tr(market.needs(id) ? "fairtrade.inspect.market.needed" : "fairtrade.inspect.market.good", name, wholeDays,
+					PriceMath.percentText(math.price(days, market.needs(id))))
+					.withStyle(stock == MarketMath.Level.DEFICIT ? ChatFormatting.GREEN : stock == MarketMath.Level.SURPLUS ? ChatFormatting.GOLD : ChatFormatting.GRAY);
+			if (!goods.getSiblings().isEmpty()) {
+				goods.append(Component.literal("; ").withStyle(ChatFormatting.GRAY));
+			}
+
+			goods.append(text);
+		}
+
+		this.lines.add(goods.getSiblings().isEmpty()
+			? ServerText.tr("fairtrade.inspect.market.buys_nothing").withStyle(ChatFormatting.GRAY)
+			: ServerText.tr("fairtrade.inspect.market", goods).withStyle(ChatFormatting.GRAY));
 		return this;
 	}
 

@@ -13,6 +13,7 @@ import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.CouncilPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LocateTraderPayload;
@@ -61,6 +62,7 @@ public class FairTrade implements ModInitializer {
 		// Laws live in saved data too, and bells work without content.
 		Laws.init();
 		Leisure.init();
+		Markets.init();
 		Counter.init();
 		Gates.init();
 		LawActions.register();

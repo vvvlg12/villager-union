@@ -2,8 +2,10 @@ package com.vvvlg.fairtrade.client.market;
 
 import com.vvvlg.fairtrade.core.Compass;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.SearchQuery;
 import com.vvvlg.fairtrade.market.MarketListing;
+import com.vvvlg.fairtrade.market.MarketView;
 import com.vvvlg.fairtrade.network.LocateTraderPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 
@@ -12,6 +14,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
@@ -50,6 +53,9 @@ public class MarketBoardScreen extends Screen {
 	private static final Component HINT = Component.translatable("fairtrade.board.hint");
 	private static final Component OPEN = Component.translatable("fairtrade.board.open");
 	private static final Component CLOSED = Component.translatable("fairtrade.board.closed");
+	private static final Component NEEDS = Component.translatable("fairtrade.board.market.needs");
+	private static final Component NO_NEEDS = Component.translatable("fairtrade.board.market.no_needs");
+	private static final Component EMPTY_WAREHOUSE = Component.translatable("fairtrade.board.market.empty");
 
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GRAY = 0xFFAAAAAA;
@@ -62,6 +68,8 @@ public class MarketBoardScreen extends Screen {
 
 	private static final int MAX_ROW_WIDTH = 380;
 	private static final int LIST_TOP = 44;
+	/** The village warehouse strip between the search box and the list. */
+	private static final int MARKET_HEIGHT = 22;
 	private static final int LIST_BOTTOM_MARGIN = 40;
 	private static final int ROW_HEIGHT = 44;
 	private static final int ROW_HEIGHT_WITH_BOOKS = 54;
@@ -91,7 +99,7 @@ public class MarketBoardScreen extends Screen {
 		this.search.setMaxLength(64);
 		this.search.setValue(this.queryText);
 		this.search.setResponder(this::onSearch);
-		this.list = this.addRenderableWidget(new TraderList(this.minecraft, this.width, this.height - LIST_TOP - LIST_BOTTOM_MARGIN, LIST_TOP));
+		this.list = this.addRenderableWidget(new TraderList(this.minecraft, this.width, this.height - this.listTop() - LIST_BOTTOM_MARGIN, this.listTop()));
 		this.list.show(this.visibleRows());
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
 			.bounds(this.width / 2 - 60, this.height - 26, 120, 20)
@@ -114,8 +122,10 @@ public class MarketBoardScreen extends Screen {
 		graphics.centeredText(this.font, title, this.width / 2, 8, WHITE);
 		if (this.list != null && this.list.children().isEmpty()) {
 			Component empty = Component.translatable(this.query.isEmpty() ? "fairtrade.board.empty" : "fairtrade.board.no_match");
-			graphics.centeredText(this.font, empty, this.width / 2, LIST_TOP + 16, GRAY);
+			graphics.centeredText(this.font, empty, this.width / 2, this.listTop() + 16, GRAY);
 		}
+
+		this.data.market().ifPresent(market -> this.market(graphics, market, mouseX, mouseY));
 
 		graphics.centeredText(this.font, HINT, this.width / 2, this.height - LIST_BOTTOM_MARGIN + 2, GRAY);
 	}
@@ -130,6 +140,11 @@ public class MarketBoardScreen extends Screen {
 		return this.list == null ? List.of() : this.list.children().stream().map(entry -> entry.row.listing()).toList();
 	}
 
+	/** The village warehouse shown, for tests. */
+	public Optional<MarketView> market() {
+		return this.data.market();
+	}
+
 	/** Middle of the n-th listed trader in GUI coordinates, for tests that click it. */
 	public int[] rowCenter(int index) {
 		TraderEntry entry = Objects.requireNonNull(this.list).children().get(index);
@@ -138,6 +153,87 @@ public class MarketBoardScreen extends Screen {
 
 	private int rowWidth() {
 		return Math.min(this.width - 24, MAX_ROW_WIDTH);
+	}
+
+	private int listTop() {
+		return LIST_TOP + (this.data.market().isPresent() ? MARKET_HEIGHT : 0);
+	}
+
+	/** Today's needs, then the rest of the warehouse, each good outlined by how much of it there is. */
+	private void market(GuiGraphicsExtractor graphics, MarketView market, int mouseX, int mouseY) {
+		int left = (this.width - this.rowWidth()) / 2;
+		int right = left + this.rowWidth();
+		int y = LIST_TOP + 2;
+		int x = this.label(graphics, NEEDS, left, y, WHITE);
+		List<MarketView.Good> needs = market.needs();
+		if (needs.isEmpty()) {
+			x = this.label(graphics, NO_NEEDS, x, y, GRAY);
+		}
+
+		for (MarketView.Good good : needs) {
+			x = this.good(graphics, good, x, y, right, mouseX, mouseY);
+		}
+
+		x = this.label(graphics, Component.translatable("fairtrade.board.market.stock", market.villagers()), x + 8, y, WHITE);
+		if (market.goods().isEmpty()) {
+			this.label(graphics, EMPTY_WAREHOUSE, x, y, GRAY);
+		}
+
+		for (MarketView.Good good : market.goods()) {
+			if (!good.needed()) {
+				x = this.good(graphics, good, x, y, right, mouseX, mouseY);
+			}
+		}
+	}
+
+	private int label(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
+		graphics.text(this.font, text, x, y + 4, color);
+		return x + this.font.width(text) + 4;
+	}
+
+	private int good(GuiGraphicsExtractor graphics, MarketView.Good good, int x, int y, int right, int mouseX, int mouseY) {
+		if (x + 16 > right) {
+			return x;
+		}
+
+		int color = switch (good.marketLevel()) {
+			case DEFICIT -> GREEN;
+			case SURPLUS -> GOLD;
+			case FULL -> RED;
+			case NORMAL -> 0;
+		};
+		if (color != 0) {
+			graphics.outline(x - 1, y - 1, 18, 18, color);
+		}
+
+		graphics.item(good.item(), x, y);
+		if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+			graphics.setComponentTooltipForNextFrame(this.font, goodTooltip(good), mouseX, mouseY);
+		}
+
+		return x + SLOT;
+	}
+
+	private static List<Component> goodTooltip(MarketView.Good good) {
+		List<Component> lines = new ArrayList<>();
+		lines.add(good.item().getHoverName());
+		if (good.needed()) {
+			lines.add(Component.translatable("fairtrade.board.market.needed").withStyle(ChatFormatting.YELLOW));
+		}
+
+		ChatFormatting color = switch (good.marketLevel()) {
+			case DEFICIT -> ChatFormatting.GREEN;
+			case SURPLUS -> ChatFormatting.GOLD;
+			case FULL -> ChatFormatting.RED;
+			case NORMAL -> ChatFormatting.GRAY;
+		};
+		lines.add(Component.translatable("fairtrade.board.market.level." + good.marketLevel().key()).withStyle(color));
+		lines.add(Component.translatable("fairtrade.board.market.days", good.days()).withStyle(ChatFormatting.GRAY));
+		if (good.percent() != 0) {
+			lines.add(Component.translatable("fairtrade.board.market.price", PriceMath.percentText(1.0 + good.percent() / 100.0)).withStyle(ChatFormatting.GRAY));
+		}
+
+		return lines;
 	}
 
 	private List<Row> visibleRows() {
