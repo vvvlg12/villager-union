@@ -2,8 +2,10 @@ package com.vvvlg.fairtrade.neoforge.client;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
+import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -13,6 +15,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
@@ -25,6 +28,11 @@ public final class FairTradeNeoForgeClient {
 		modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> FairTradeClient.HANDLERS.forEach(handler -> register(event, handler)));
 		// The Config button in the mod list opens the settings screen.
 		container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigScreen(parent));
+		modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
+			KeyMapping.Category category = new KeyMapping.Category(GhostKeys.CATEGORY);
+			event.registerCategory(category);
+			GhostKeys.create(category).forEach(event::register);
+		});
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> FairTradeClient.tick(Minecraft.getInstance()));
 		NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> FairTradeClient.submitLevel(event.getSubmitNodeCollector(),
 			event.getPoseStack(), event.getLevelRenderState().cameraRenderState.pos));

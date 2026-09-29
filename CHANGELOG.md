@@ -72,8 +72,11 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   building with `/fairtrade blueprint save <name> <from> <to>`. The first one is the demo's library.
   `blueprints.enabled`, `blueprints.max_size`.
 - Blueprint ghosts: the book shows a blueprint in the world as a see-through ghost that follows the crosshair
-  (right-click puts it down, left-click turns it), then counts what is built into it, frames wrong blocks in red and
-  can show it layer by layer as the plan does. Client side only.
+  (right-click puts it down, left-click turns it), then counts what is built into it and frames wrong blocks in red.
+  Layers as in Litematica: all, only one or up to one (Home), Page Up and Page Down move the layer, a finished layer
+  gives way to the next. Client side only.
+- Build it now: in creative mode the book builds a blueprint where its ghost stands, in one go
+  (`blueprints.build_now`: anyone in creative, operators, nobody).
 - New models for the market board (a notice board on a post with notes pinned to it) and the shop sign (a chalk
   board on a chain). The shop sign now hangs under a block, like a lantern, and falls when that block goes; it
   shows OPEN or CLOSED on both sides and has no collision.

@@ -4,10 +4,13 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.blueprint.Blueprint;
+import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
+import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.blueprint.LitematicMath;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
+import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
@@ -211,11 +214,47 @@ public class BlueprintsTest implements FabricClientGameTest {
 		context.runOnClient(mc -> book(mc).onClose());
 		context.waitTicks(3);
 
-		// Only the layers up to the plan's, then all again.
-		context.runOnClient(mc -> BlueprintGhost.current().showUpTo(1));
+		// Layers as in Litematica: Home shows one layer, the lowest one not finished (the floor is); Page Up and Down move it.
+		context.getInput().pressKey(options -> GhostKeys.keys().get(2));
 		context.waitTicks(2);
-		context.takeScreenshot("fairtrade_ghost_two_layers");
-		context.runOnClient(mc -> BlueprintGhost.current().showAll());
+		require(context.computeOnClient(mc -> BlueprintGhost.current().layers()) == BlueprintGhost.Layers.ONLY,
+			"Home did not switch to one layer: " + context.computeOnClient(mc -> BlueprintGhost.current().layers()));
+		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 1, "one layer starts at "
+			+ context.computeOnClient(mc -> BlueprintGhost.current().layer()) + ", not at the first one not finished");
+		context.getInput().pressKey(options -> GhostKeys.keys().get(0));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 2, "Page Up did not go a layer up");
+		context.getInput().pressKey(options -> GhostKeys.keys().get(1));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 1, "Page Down did not go a layer down");
+		context.takeScreenshot("fairtrade_ghost_one_layer");
+
+		// The layer built (the stone in the way replaced too): the ghost turns to the next one by itself.
+		server.runOnServer(s -> {
+			BlueprintShape shape = BlueprintManager.INSTANCE.find(DEMO_LIBRARY).orElseThrow().shape();
+			for (int z = 0; z < shape.depth(); z++) {
+				for (int x = 0; x < shape.width(); x++) {
+					BlockState state = shape.get(x, 1, z);
+					s.overworld().setBlockAndUpdate(origin.offset(x, 1, z), state != null ? state : Blocks.AIR.defaultBlockState());
+				}
+			}
+		});
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 2, "a finished layer did not give way to the next: layer "
+			+ (context.computeOnClient(mc -> BlueprintGhost.current().layer()) + 1));
+		context.takeScreenshot("fairtrade_ghost_next_layer");
+		context.runOnClient(mc -> BlueprintGhost.current().setLayers(BlueprintGhost.Layers.UP_TO));
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_ghost_up_to_layer");
+		context.runOnClient(mc -> BlueprintGhost.current().setLayers(BlueprintGhost.Layers.ALL));
+
+		// Built at once in creative mode, but not by a player who may not.
+		require(server.computeOnServer(s -> !BlueprintBuilder.allowed(Arena.player(s), InstantBuild.NEVER)), "building at once is allowed with NEVER");
+		context.runOnClient(mc -> BlueprintGhost.current().buildNow());
+		context.waitTicks(10);
+		int built = context.computeOnClient(mc -> BlueprintGhost.current().done());
+		require(built == total, "built at once, the ghost counts " + built + " of " + total);
+		context.takeScreenshot("fairtrade_ghost_built_now");
 
 		// Turned, cells land where a structure turned the same way puts them.
 		for (Rotation rotation : Rotation.values()) {

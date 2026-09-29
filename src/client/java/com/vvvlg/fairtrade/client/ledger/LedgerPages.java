@@ -17,6 +17,7 @@ import com.vvvlg.fairtrade.market.MarketView;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -269,9 +270,8 @@ final class LedgerPages {
 			flow.add(new Link(Component.translatable("fairtrade.ledger.blueprint.for", profession, tier(blueprint.tier())), blueprint.icon(),
 				() -> screen.openProfession(id)));
 		}, () -> flow.text(Component.translatable("fairtrade.ledger.blueprint.no_profession"), LedgerBookScreen.BAD));
-		flow.text(Component.translatable("fairtrade.ledger.blueprint.size", blueprint.size().getX(), blueprint.size().getY(), blueprint.size().getZ()),
-			LedgerBookScreen.INK);
-		flow.text(Component.translatable("fairtrade.ledger.blueprint.blocks", blueprint.blocks(), blueprint.materials().size()), LedgerBookScreen.INK);
+		flow.text(Component.translatable("fairtrade.ledger.blueprint.size", blueprint.size().getX(), blueprint.size().getY(), blueprint.size().getZ(),
+			blueprint.blocks()), LedgerBookScreen.INK);
 		if (blueprint.own()) {
 			flow.text(Component.translatable("fairtrade.ledger.blueprint.own"), LedgerBookScreen.INK_MUTED);
 		}
@@ -752,7 +752,7 @@ final class LedgerPages {
 
 		@Override
 		public int height() {
-			return ROW * 4;
+			return ROW * 5;
 		}
 
 		@Override
@@ -784,9 +784,16 @@ final class LedgerPages {
 
 			this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.move"), x, y + ROW, true, mouseX, mouseY);
 			this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.hide"), x, y + ROW * 2, true, mouseX, mouseY);
-			Component layers = ghost.followsPlan() ? Component.translatable("fairtrade.ledger.blueprint.layers_plan", ghost.topLayer() + 1)
-				: Component.translatable("fairtrade.ledger.blueprint.layers_all");
-			this.link(screen, graphics, layers, x, y + ROW * 3, true, mouseX, mouseY);
+			this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.layers", ghost.layersText()), x, y + ROW * 3, true, mouseX, mouseY);
+			if (creative()) {
+				this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.build_now"), x, y + ROW * 4,
+					!ghost.following() && ghost.done() < ghost.total(), mouseX, mouseY);
+			}
+		}
+
+		private static boolean creative() {
+			Minecraft minecraft = Minecraft.getInstance();
+			return minecraft.player != null && minecraft.player.isCreative();
 		}
 
 		private void link(LedgerBookScreen screen, GuiGraphicsExtractor graphics, Component text, int x, int y, boolean enabled, int mouseX, int mouseY) {
@@ -810,7 +817,14 @@ final class LedgerPages {
 			switch (row) {
 				case 1 -> screen.moveGhost();
 				case 2 -> BlueprintGhost.hide();
-				case 3 -> screen.toggleGhostLayers();
+				case 3 -> screen.nextGhostLayers();
+				case 4 -> {
+					if (!creative() || ghost.following()) {
+						return false;
+					}
+
+					ghost.buildNow();
+				}
 				default -> {
 					return false;
 				}

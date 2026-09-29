@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.config;
 
 import com.vvvlg.fairtrade.ai.GatePolicy;
+import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -213,6 +214,8 @@ public final class FairTradeConfig {
 		public boolean enabled = true;
 		/** Larger files are not loaded (blocks each way); the book sends a blueprint's blocks when a player opens it. */
 		public int maxSize = 48;
+		/** Who may build a blueprint at once from its ghost, in creative mode. */
+		public InstantBuild buildNow = InstantBuild.CREATIVE;
 	}
 
 	/** Messages the mod sends to players. */
@@ -421,6 +424,9 @@ public final class FairTradeConfig {
 		}
 
 		this.blueprints.maxSize = Math.clamp(this.blueprints.maxSize, 8, 64);
+		if (this.blueprints.buildNow == null) {
+			this.blueprints.buildNow = InstantBuild.CREATIVE;
+		}
 
 		if (this.effects == null) {
 			this.effects = new Effects();

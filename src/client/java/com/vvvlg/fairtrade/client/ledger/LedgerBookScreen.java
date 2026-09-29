@@ -324,7 +324,7 @@ public class LedgerBookScreen extends Screen {
 			this.profession = null;
 			this.villager = null;
 			this.blueprint = found;
-			this.layer = 0;
+			this.layer = BlueprintGhost.of(id).map(BlueprintGhost::layer).orElse(0);
 			this.spread = 0;
 			this.rebuild();
 		}
@@ -374,7 +374,7 @@ public class LedgerBookScreen extends Screen {
 		int next = Math.clamp(this.layer + direction, 0, shape.height() - 1);
 		if (next != this.layer) {
 			this.layer = next;
-			BlueprintGhost.of(this.blueprint.id()).filter(BlueprintGhost::followsPlan).ifPresent(ghost -> ghost.showUpTo(next));
+			BlueprintGhost.of(this.blueprint.id()).ifPresent(ghost -> ghost.setLayer(next));
 			this.minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
 				1.6F, 0.25F));
 		}
@@ -402,14 +402,12 @@ public class LedgerBookScreen extends Screen {
 		this.onClose();
 	}
 
-	/** The ghost shows every layer, or only those up to the plan's. */
-	void toggleGhostLayers() {
+	/** The ghost shows every layer, only the plan's, or those up to it. */
+	void nextGhostLayers() {
 		BlueprintGhost ghost = BlueprintGhost.current();
-		if (ghost.followsPlan()) {
-			ghost.showAll();
-		} else {
-			ghost.showUpTo(this.layer);
-		}
+		ghost.setLayer(this.layer);
+		ghost.nextLayers();
+		this.layer = ghost.layer();
 	}
 
 	/** How many of the item the player carries. */

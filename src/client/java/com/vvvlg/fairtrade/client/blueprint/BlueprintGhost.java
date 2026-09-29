@@ -2,11 +2,15 @@ package com.vvvlg.fairtrade.client.blueprint;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.vvvlg.fairtrade.blueprint.BlueprintPlacement;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
+import com.vvvlg.fairtrade.client.platform.ClientPlatform;
+import com.vvvlg.fairtrade.network.BuildBlueprintPayload;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -24,7 +28,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -52,7 +55,9 @@ import org.jspecify.annotations.Nullable;
  * A blueprint shown in the world as a see-through ghost of its blocks, for building it by hand. First it follows
  * the crosshair (right-click puts it down, left-click turns it, sneak + right-click puts it away); then it stays,
  * and every few ticks it is checked against the world: blocks in place disappear from the ghost, missing ones stay
- * see-through, and a wrong block in the way gets a red frame. Only on this client; nothing is sent to the server.
+ * see-through, and a wrong block in the way gets a red frame. Like Litematica it can show one layer at a time, or
+ * every layer up to one (Page Up, Page Down, Home); a finished layer turns to the next by itself. Only on this
+ * client: nothing is sent to the server, except when a player in creative mode has it built at once.
  */
 public final class BlueprintGhost {
 	/** How far the ghost can be put while it follows the crosshair. */
@@ -78,12 +83,14 @@ public final class BlueprintGhost {
 	private BlockPos origin = BlockPos.ZERO;
 	private Rotation rotation = Rotation.NONE;
 	private boolean following = true;
-	/** Layers above this one aren't shown. */
-	private int topLayer = Integer.MAX_VALUE;
-	private boolean followsPlan;
+	private Layers layers = Layers.ALL;
+	/** The layer shown, 0 at the ground (all of them with {@link Layers#ALL}). */
+	private int layer;
 	private List<Cell> missing = List.of();
 	private List<Cell> wrong = List.of();
 	private final LongOpenHashSet missingSolid = new LongOpenHashSet();
+	/** Blocks still to do on each layer, missing or wrong, as of the last check. */
+	private int[] left = new int[0];
 	private int done;
 	private int total;
 	private boolean finishedSaid;
@@ -94,6 +101,23 @@ public final class BlueprintGhost {
 		this.name = name;
 		this.shape = shape;
 		this.dimension = dimension;
+	}
+
+	/** Which layers the ghost shows. */
+	public enum Layers {
+		ALL,
+		/** Only the current layer. */
+		ONLY,
+		/** Every layer up to the current one. */
+		UP_TO;
+
+		public String key() {
+			return this.name().toLowerCase(Locale.ROOT);
+		}
+
+		Layers next() {
+			return values()[(this.ordinal() + 1) % values().length];
+		}
 	}
 
 	/** A block the ghost still wants somewhere. */
@@ -123,6 +147,11 @@ public final class BlueprintGhost {
 	}
 
 	public static void hide() {
+		current = null;
+	}
+
+	/** Forgets the ghost: the player left the world. */
+	public static void clear() {
 		current = null;
 	}
 
@@ -156,6 +185,15 @@ public final class BlueprintGhost {
 		return this.rotation;
 	}
 
+	public BlueprintPlacement placement() {
+		return BlueprintPlacement.of(this.origin, this.rotation, this.shape);
+	}
+
+	/** Where a cell of the blueprint lands in the world, turned. */
+	public BlockPos world(int x, int y, int z) {
+		return this.placement().world(x, y, z);
+	}
+
 	/** Blocks in place, and how many the building has. */
 	public int done() {
 		return this.done;
@@ -170,41 +208,68 @@ public final class BlueprintGhost {
 		return this.wrong.size();
 	}
 
-	/** Shows the layers up to this one only (0 at the ground), the way the plan in the book shows them. */
-	public void showUpTo(int layer) {
-		this.topLayer = layer;
-		this.followsPlan = true;
+	public Layers layers() {
+		return this.layers;
 	}
 
-	public void showAll() {
-		this.topLayer = Integer.MAX_VALUE;
-		this.followsPlan = false;
+	/** The layer shown, 0 at the ground; with every layer shown, the one the plan in the book shows. */
+	public int layer() {
+		return this.layer;
 	}
 
-	/** It shows only up to the layer the book's plan shows. */
-	public boolean followsPlan() {
-		return this.followsPlan;
+	public int height() {
+		return this.shape.height();
 	}
 
-	public int topLayer() {
-		return this.topLayer;
+	/** Blocks still to do on a layer. */
+	public int left(int layer) {
+		return layer >= 0 && layer < this.left.length ? this.left[layer] : 0;
 	}
 
-	/** Where a cell of the blueprint lands in the world, turned. */
-	public BlockPos world(int x, int y, int z) {
-		int width = this.shape.width();
-		int depth = this.shape.depth();
-		return switch (this.rotation) {
-			case NONE -> this.origin.offset(x, y, z);
-			case CLOCKWISE_90 -> this.origin.offset(depth - 1 - z, y, x);
-			case CLOCKWISE_180 -> this.origin.offset(width - 1 - x, y, depth - 1 - z);
-			case COUNTERCLOCKWISE_90 -> this.origin.offset(z, y, width - 1 - x);
+	public void setLayer(int layer) {
+		this.layer = Math.clamp(layer, 0, this.shape.height() - 1);
+	}
+
+	/**
+	 * Shows these layers. Showing one layer or those up to one starts at the lowest layer that isn't finished, so the
+	 * building goes on where it stopped.
+	 */
+	public void setLayers(Layers layers) {
+		if (this.layers == Layers.ALL && layers != Layers.ALL) {
+			for (int y = 0; y < this.left.length; y++) {
+				if (this.left[y] > 0) {
+					this.layer = y;
+					break;
+				}
+			}
+		}
+
+		this.layers = layers;
+	}
+
+	/** All, only this layer, up to this layer, all again. */
+	public void nextLayers() {
+		this.setLayers(this.layers.next());
+	}
+
+	private boolean shows(int layer) {
+		return switch (this.layers) {
+			case ALL -> true;
+			case ONLY -> layer == this.layer;
+			case UP_TO -> layer <= this.layer;
 		};
 	}
 
-	private Vec3i turnedSize() {
-		boolean sideways = this.rotation == Rotation.CLOCKWISE_90 || this.rotation == Rotation.COUNTERCLOCKWISE_90;
-		return new Vec3i(sideways ? this.shape.depth() : this.shape.width(), this.shape.height(), sideways ? this.shape.width() : this.shape.depth());
+	/** "all layers", "only layer 3 of 6", "layers 1 to 3 of 6". */
+	public Component layersText() {
+		return Component.translatable("fairtrade.ghost.layers." + this.layers.key(), this.layer + 1, this.shape.height());
+	}
+
+	/** Has the server build the blueprint where the ghost stands; it checks that the player may. */
+	public void buildNow() {
+		if (!this.following && ClientPlatform.INSTANCE.canSend(BuildBlueprintPayload.TYPE)) {
+			ClientPlatform.INSTANCE.send(new BuildBlueprintPayload(this.id, this.origin, this.rotation));
+		}
 	}
 
 	/** Turned so that its north side, usually the front in a blueprint, faces the player. */
@@ -225,6 +290,7 @@ public final class BlueprintGhost {
 
 	/** Runs at the start of each client tick, before the game handles the mouse and keys. */
 	public static void tick(Minecraft minecraft) {
+		int[] presses = GhostKeys.presses();
 		BlueprintGhost ghost = current;
 		if (ghost == null) {
 			return;
@@ -235,6 +301,7 @@ public final class BlueprintGhost {
 			return;
 		}
 
+		ghost.keys(minecraft, presses);
 		if (ghost.following) {
 			ghost.follow(minecraft);
 			if (current == null) {
@@ -252,14 +319,36 @@ public final class BlueprintGhost {
 		}
 	}
 
+	/** Page Up, Page Down and Home: the layers shown. */
+	private void keys(Minecraft minecraft, int[] presses) {
+		if (presses[0] + presses[1] + presses[2] == 0) {
+			return;
+		}
+
+		for (int i = 0; i < presses[2]; i++) {
+			this.nextLayers();
+		}
+
+		if (presses[0] != presses[1]) {
+			if (this.layers == Layers.ALL) {
+				// A layer key while everything shows: one layer at a time from now on.
+				this.setLayers(Layers.ONLY);
+			}
+
+			this.setLayer(this.layer + presses[0] - presses[1]);
+		}
+
+		minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layers", this.layersText()), false);
+	}
+
 	/** Moves with the crosshair; the use and attack buttons put it down and turn it instead of what they usually do. */
 	private void follow(Minecraft minecraft) {
 		HitResult hit = minecraft.player.pick(REACH, 1.0F, false);
 		BlockPos target = hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
 			? block.getBlockPos().relative(block.getDirection())
 			: BlockPos.containing(hit.getLocation());
-		Vec3i size = this.turnedSize();
-		this.origin = target.offset(-size.getX() / 2, 0, -size.getZ() / 2);
+		BlueprintPlacement placement = this.placement();
+		this.origin = target.offset(-placement.turnedWidth() / 2, 0, -placement.turnedDepth() / 2);
 
 		if (minecraft.gui.screen() != null) {
 			return;
@@ -289,7 +378,10 @@ public final class BlueprintGhost {
 		}
 	}
 
-	/** Compares the blueprint with the world: what is in place, what is missing, what is in the way. */
+	/**
+	 * Compares the blueprint with the world: what is in place, what is missing, what is in the way. A layer shown on
+	 * its own that has just been finished gives way to the next one to do.
+	 */
 	private void check() {
 		Minecraft minecraft = Minecraft.getInstance();
 		Level level = minecraft.level;
@@ -297,8 +389,10 @@ public final class BlueprintGhost {
 			return;
 		}
 
+		BlueprintPlacement placement = this.placement();
 		List<Cell> missingNow = new ArrayList<>();
 		List<Cell> wrongNow = new ArrayList<>();
+		int[] leftNow = new int[this.shape.height()];
 		this.missingSolid.clear();
 		int doneNow = 0;
 		int totalNow = 0;
@@ -312,11 +406,15 @@ public final class BlueprintGhost {
 
 					totalNow++;
 					BlockState wanted = state.rotate(this.rotation);
-					BlockPos pos = this.world(x, y, z);
+					BlockPos pos = placement.world(x, y, z);
 					BlockState there = level.getBlockState(pos);
 					if (same(wanted, there)) {
 						doneNow++;
-					} else if (there.isAir() || there.canBeReplaced()) {
+						continue;
+					}
+
+					leftNow[y]++;
+					if (there.isAir() || there.canBeReplaced()) {
 						missingNow.add(new Cell(pos, wanted, y));
 						if (wanted.isSolidRender()) {
 							this.missingSolid.add(pos.asLong());
@@ -328,10 +426,22 @@ public final class BlueprintGhost {
 			}
 		}
 
+		boolean layerFinished = !this.following && this.layers != Layers.ALL && this.left(this.layer) > 0 && leftNow[this.layer] == 0;
 		this.missing = missingNow;
 		this.wrong = wrongNow;
+		this.left = leftNow;
 		this.done = doneNow;
 		this.total = totalNow;
+		if (layerFinished) {
+			for (int y = this.layer + 1; y < leftNow.length; y++) {
+				if (leftNow[y] > 0) {
+					int finished = this.layer;
+					this.layer = y;
+					minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layer_done", finished + 1, y + 1, leftNow.length), false);
+					break;
+				}
+			}
+		}
 	}
 
 	private static boolean same(BlockState wanted, BlockState there) {
@@ -348,14 +458,12 @@ public final class BlueprintGhost {
 		return true;
 	}
 
-	/** Forgets the ghost: the player left the world. */
-	public static void clear() {
-		current = null;
-	}
-
 	// ---- Drawing -------------------------------------------------------------------------------------------------
 
-	/** Draws the ghost: a frame round the whole building, the missing blocks see-through, red frames where something is in the way. */
+	/**
+	 * Draws the ghost: a frame round the layers shown, the missing blocks see-through, red frames where something is
+	 * in the way.
+	 */
 	public static void submit(SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera) {
 		BlueprintGhost ghost = current;
 		if (ghost == null) {
@@ -367,14 +475,15 @@ public final class BlueprintGhost {
 			return;
 		}
 
-		Vec3i size = ghost.turnedSize();
-		int shownHeight = Math.min(size.getY(), ghost.topLayer + 1);
+		BlueprintPlacement placement = ghost.placement();
+		int bottom = ghost.layers == Layers.ONLY ? ghost.layer : 0;
+		int top = ghost.layers == Layers.ALL ? ghost.shape.height() : ghost.layer + 1;
 		poseStack.pushPose();
 		poseStack.translate(ghost.origin.getX() - camera.x, ghost.origin.getY() - camera.y, ghost.origin.getZ() - camera.z);
-		VoxelShape frame = Shapes.create(0, 0, 0, size.getX(), Math.max(1, shownHeight), size.getZ());
+		VoxelShape frame = Shapes.create(0, bottom, 0, placement.turnedWidth(), top, placement.turnedDepth());
 		collector.submitShapeOutline(poseStack, frame, RenderTypes.lines(), ghost.following ? FOLLOW_FRAME : PLACED_FRAME, 2.5F, false);
 
-		List<Cell> shown = ghost.missing.stream().filter(cell -> cell.layer() <= ghost.topLayer).toList();
+		List<Cell> shown = ghost.missing.stream().filter(cell -> ghost.shows(cell.layer())).toList();
 		if (!shown.isEmpty()) {
 			BlockPos origin = ghost.origin;
 			collector.submitCustomGeometry(poseStack, Sheets.translucentBlockItemSheet(), (pose, buffer) -> {
@@ -386,7 +495,7 @@ public final class BlueprintGhost {
 		}
 
 		for (Cell cell : ghost.wrong) {
-			if (cell.layer() <= ghost.topLayer) {
+			if (ghost.shows(cell.layer())) {
 				poseStack.pushPose();
 				poseStack.translate(cell.pos().getX() - ghost.origin.getX(), cell.pos().getY() - ghost.origin.getY(), cell.pos().getZ() - ghost.origin.getZ());
 				collector.submitShapeOutline(poseStack, Shapes.block(), RenderTypes.lines(), WRONG_FRAME, 3.0F, false);
@@ -409,7 +518,7 @@ public final class BlueprintGhost {
 		for (BlockStateModelPart part : parts) {
 			for (Direction side : Direction.values()) {
 				BlockPos next = cell.pos().relative(side);
-				if (this.missingSolid.contains(next.asLong()) || level.getBlockState(next).isSolidRender()) {
+				if (this.missingSolid.contains(next.asLong()) && this.shows(cell.layer() + side.getStepY()) || level.getBlockState(next).isSolidRender()) {
 					continue;
 				}
 
