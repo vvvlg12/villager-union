@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.fabric.client;
 
+import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 
@@ -8,6 +9,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 import net.minecraft.client.KeyMapping;
@@ -22,6 +24,7 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 		LevelRenderEvents.COLLECT_SUBMITS.register(context -> FairTradeClient.submitLevel(context.submitNodeCollector(), context.poseStack(),
 			context.levelState().cameraRenderState.pos));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FairTradeClient.disconnected());
+		HudElementRegistry.addLast(FairTrade.id("blueprint_materials"), FairTradeClient::drawHud);
 		GhostKeys.create(KeyMapping.Category.register(GhostKeys.CATEGORY)).forEach(KeyMappingHelper::registerKeyMapping);
 	}
 

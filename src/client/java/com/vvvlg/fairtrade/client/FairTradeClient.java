@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
+import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
@@ -16,7 +17,9 @@ import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import java.util.List;
 import java.util.function.Consumer;
 
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.phys.Vec3;
@@ -51,6 +54,11 @@ public final class FairTradeClient {
 	/** Adds what the mod shows in the level to the frame being drawn; the pose stack is relative to the camera. */
 	public static void submitLevel(SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera) {
 		BlueprintGhost.submit(collector, poseStack, camera);
+	}
+
+	/** Draws the mod's part of the HUD: the panel of materials a blueprint's ghost still needs. */
+	public static void drawHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+		MaterialsPanel.draw(graphics, delta);
 	}
 
 	/** The player left the world or the server. */

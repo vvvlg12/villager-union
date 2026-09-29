@@ -11,6 +11,7 @@ import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.blueprint.LitematicMath;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
+import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
@@ -215,16 +216,16 @@ public class BlueprintsTest implements FabricClientGameTest {
 		context.waitTicks(3);
 
 		// Layers as in Litematica: Home shows one layer, the lowest one not finished (the floor is); Page Up and Down move it.
-		context.getInput().pressKey(options -> GhostKeys.keys().get(2));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.LAYERS));
 		context.waitTicks(2);
 		require(context.computeOnClient(mc -> BlueprintGhost.current().layers()) == BlueprintGhost.Layers.ONLY,
 			"Home did not switch to one layer: " + context.computeOnClient(mc -> BlueprintGhost.current().layers()));
 		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 1, "one layer starts at "
 			+ context.computeOnClient(mc -> BlueprintGhost.current().layer()) + ", not at the first one not finished");
-		context.getInput().pressKey(options -> GhostKeys.keys().get(0));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.LAYER_UP));
 		context.waitTicks(2);
 		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 2, "Page Up did not go a layer up");
-		context.getInput().pressKey(options -> GhostKeys.keys().get(1));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.LAYER_DOWN));
 		context.waitTicks(2);
 		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 1, "Page Down did not go a layer down");
 		context.takeScreenshot("fairtrade_ghost_one_layer");
@@ -243,6 +244,45 @@ public class BlueprintsTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 2, "a finished layer did not give way to the next: layer "
 			+ (context.computeOnClient(mc -> BlueprintGhost.current().layer()) + 1));
 		context.takeScreenshot("fairtrade_ghost_next_layer");
+
+		// K: straight to the next layer to build.
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.NEXT_LAYER));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> BlueprintGhost.current().layer()) == 3, "K did not go to the next layer to build: layer "
+			+ (context.computeOnClient(mc -> BlueprintGhost.current().layer()) + 1));
+
+		// The materials panel counts its rows in one by one; M hides it and shows it again.
+		context.waitTicks(50);
+		require(context.computeOnClient(mc -> MaterialsPanel.shown() && MaterialsPanel.revealed() > 0), "the materials panel shows no rows");
+		context.takeScreenshot("fairtrade_ghost_materials_panel");
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MATERIALS));
+		context.waitTicks(2);
+		require(!context.computeOnClient(mc -> MaterialsPanel.shown()), "M did not hide the materials panel");
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MATERIALS));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> MaterialsPanel.shown()), "M did not show the materials panel again");
+
+		// N picks the axis, the arrows move the ghost along it.
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_PLUS));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> BlueprintGhost.current().origin()).equals(origin.east()), "the right arrow did not move the ghost east");
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_MINUS));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> BlueprintGhost.current().origin()).equals(origin.east().below()), "the left arrow did not move the ghost down");
+		// Up again along Y, then north along Z; with no axis the arrows do nothing.
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_PLUS));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_MINUS));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_MINUS));
+		context.waitTicks(2);
+		BlockPos moved = origin.east().north();
+		require(context.computeOnClient(mc -> BlueprintGhost.current().origin()).equals(moved) && context.computeOnClient(mc -> BlueprintGhost.current().moveAxis()) == null,
+			"the ghost is at " + context.computeOnClient(mc -> BlueprintGhost.current().origin()) + ", not at " + moved);
+		context.runOnClient(mc -> BlueprintGhost.current().placeAt(origin, Rotation.NONE));
+
 		context.runOnClient(mc -> BlueprintGhost.current().setLayers(BlueprintGhost.Layers.UP_TO));
 		context.waitTicks(2);
 		context.takeScreenshot("fairtrade_ghost_up_to_layer");

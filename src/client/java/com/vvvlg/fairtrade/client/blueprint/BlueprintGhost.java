@@ -2,12 +2,14 @@ package com.vvvlg.fairtrade.client.blueprint;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.vvvlg.fairtrade.blueprint.BlueprintMaterials;
 import com.vvvlg.fairtrade.blueprint.BlueprintPlacement;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.network.BuildBlueprintPayload;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -26,14 +28,18 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -84,6 +90,7 @@ public final class BlueprintGhost {
 	private Rotation rotation = Rotation.NONE;
 	private boolean following = true;
 	private Layers layers = Layers.ALL;
+	private Direction.@Nullable Axis moveAxis;
 	/** The layer shown, 0 at the ground (all of them with {@link Layers#ALL}). */
 	private int layer;
 	private List<Cell> missing = List.of();
@@ -290,7 +297,8 @@ public final class BlueprintGhost {
 
 	/** Runs at the start of each client tick, before the game handles the mouse and keys. */
 	public static void tick(Minecraft minecraft) {
-		int[] presses = GhostKeys.presses();
+		Map<GhostKeys.Key, Integer> presses = GhostKeys.presses();
+		MaterialsPanel.tick(minecraft);
 		BlueprintGhost ghost = current;
 		if (ghost == null) {
 			return;
@@ -316,29 +324,116 @@ public final class BlueprintGhost {
 		if (!ghost.following && !ghost.finishedSaid && ghost.total > 0 && ghost.done == ghost.total) {
 			ghost.finishedSaid = true;
 			minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.done", ghost.name), false);
+			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F, 0.6F));
 		}
 	}
 
-	/** Page Up, Page Down and Home: the layers shown. */
-	private void keys(Minecraft minecraft, int[] presses) {
-		if (presses[0] + presses[1] + presses[2] == 0) {
-			return;
+	/** The ghost's keys: layers, the next layer to build, moving it along an axis, the materials panel. */
+	private void keys(Minecraft minecraft, Map<GhostKeys.Key, Integer> presses) {
+		if (presses.getOrDefault(GhostKeys.Key.MATERIALS, 0) % 2 == 1) {
+			MaterialsPanel.toggle();
 		}
 
-		for (int i = 0; i < presses[2]; i++) {
+		int modes = presses.getOrDefault(GhostKeys.Key.LAYERS, 0);
+		int steps = presses.getOrDefault(GhostKeys.Key.LAYER_UP, 0) - presses.getOrDefault(GhostKeys.Key.LAYER_DOWN, 0);
+		boolean next = presses.getOrDefault(GhostKeys.Key.NEXT_LAYER, 0) > 0;
+		for (int i = 0; i < modes; i++) {
 			this.nextLayers();
 		}
 
-		if (presses[0] != presses[1]) {
+		if (steps != 0) {
 			if (this.layers == Layers.ALL) {
 				// A layer key while everything shows: one layer at a time from now on.
 				this.setLayers(Layers.ONLY);
 			}
 
-			this.setLayer(this.layer + presses[0] - presses[1]);
+			this.setLayer(this.layer + steps);
 		}
 
-		minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layers", this.layersText()), false);
+		if (next) {
+			this.nextLayerToBuild(minecraft);
+		} else if (modes > 0 || steps != 0) {
+			minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layers", this.layersText()), false);
+		}
+
+		this.moveKeys(minecraft, presses);
+	}
+
+	/** Straight to the next layer still to build above this one (or the lowest, from the top), one layer shown. */
+	public void nextLayerToBuild(Minecraft minecraft) {
+		if (this.layers == Layers.ALL) {
+			this.layers = Layers.ONLY;
+		}
+
+		int height = this.shape.height();
+		for (int step = 1; step <= height; step++) {
+			int candidate = (this.layer + step) % height;
+			if (this.left(candidate) > 0) {
+				this.layer = candidate;
+				MaterialsPanel.restart();
+				minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layers", this.layersText()), false);
+				return;
+			}
+		}
+
+		minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.all_layers_done"), false);
+	}
+
+	/** N picks the axis (X, Y, Z, none), the arrows move the ghost along it a block at a time. */
+	private void moveKeys(Minecraft minecraft, Map<GhostKeys.Key, Integer> presses) {
+		int axes = presses.getOrDefault(GhostKeys.Key.MOVE_AXIS, 0);
+		for (int i = 0; i < axes; i++) {
+			this.moveAxis = this.moveAxis == null ? Direction.Axis.X : switch (this.moveAxis) {
+				case X -> Direction.Axis.Y;
+				case Y -> Direction.Axis.Z;
+				case Z -> null;
+			};
+		}
+
+		int moves = presses.getOrDefault(GhostKeys.Key.MOVE_PLUS, 0) - presses.getOrDefault(GhostKeys.Key.MOVE_MINUS, 0);
+		if (moves != 0 && this.moveAxis != null && !this.following) {
+			this.origin = this.origin.relative(this.moveAxis, moves);
+			this.check();
+		}
+
+		if (axes > 0 || moves != 0) {
+			minecraft.gui.hud.setOverlayMessage(this.moveAxis == null ? Component.translatable("fairtrade.ghost.move_off")
+				: Component.translatable("fairtrade.ghost.move", this.moveAxis.getName().toUpperCase(Locale.ROOT)), false);
+		}
+	}
+
+	/** Items still needed for the layers shown: what is missing there and what is in the way, the most first. */
+	public List<BlueprintMaterials.Material> stillNeeded() {
+		Map<Item, Integer> needed = new HashMap<>();
+		for (List<Cell> cells : List.of(this.missing, this.wrong)) {
+			for (Cell cell : cells) {
+				if (this.shows(cell.layer())) {
+					for (ItemStack stack : BlueprintMaterials.items(cell.state())) {
+						needed.merge(stack.getItem(), stack.getCount(), Integer::sum);
+					}
+				}
+			}
+		}
+
+		List<BlueprintMaterials.Material> list = new ArrayList<>();
+		needed.forEach((item, count) -> list.add(new BlueprintMaterials.Material(item, count)));
+		list.sort(Comparator.comparingInt(BlueprintMaterials.Material::count).reversed()
+			.thenComparing(material -> material.item().getDescriptionId()));
+		return list;
+	}
+
+	/** Changes when the panel should count its rows again: another blueprint, other layers. */
+	String panelKey() {
+		return this.id + "/" + this.layers + "/" + (this.layers == Layers.ALL ? -1 : this.layer);
+	}
+
+	public Component name() {
+		return this.name;
+	}
+
+	/** The axis the arrow keys move the ghost along, null for none. */
+	public Direction.@Nullable Axis moveAxis() {
+		return this.moveAxis;
 	}
 
 	/** Moves with the crosshair; the use and attack buttons put it down and turn it instead of what they usually do. */
@@ -438,6 +533,7 @@ public final class BlueprintGhost {
 					int finished = this.layer;
 					this.layer = y;
 					minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layer_done", finished + 1, y + 1, leftNow.length), false);
+					minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0F, 0.5F));
 					break;
 				}
 			}

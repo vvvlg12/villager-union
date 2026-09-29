@@ -74,7 +74,8 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
 - Blueprint ghosts: the book shows a blueprint in the world as a see-through ghost that follows the crosshair
   (right-click puts it down, left-click turns it), then counts what is built into it and frames wrong blocks in red.
   Layers as in Litematica: all, only one or up to one (Home), Page Up and Page Down move the layer, a finished layer
-  gives way to the next. Client side only.
+  gives way to the next, K jumps to the next layer to build. N and the arrow keys move the ghost along an axis. A
+  materials panel at the right edge lists what the layers shown still need (M hides it). Client side only.
 - Build it now: in creative mode the book builds a blueprint where its ghost stands, in one go
   (`blueprints.build_now`: anyone in creative, operators, nobody).
 - New models for the market board (a notice board on a post with notes pinned to it) and the shop sign (a chalk

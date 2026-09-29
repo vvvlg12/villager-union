@@ -15,6 +15,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
@@ -28,6 +29,7 @@ public final class FairTradeNeoForgeClient {
 		modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> FairTradeClient.HANDLERS.forEach(handler -> register(event, handler)));
 		// The Config button in the mod list opens the settings screen.
 		container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigScreen(parent));
+		modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(FairTrade.id("blueprint_materials"), FairTradeClient::drawHud));
 		modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
 			KeyMapping.Category category = new KeyMapping.Category(GhostKeys.CATEGORY);
 			event.registerCategory(category);
