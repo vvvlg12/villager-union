@@ -100,11 +100,13 @@ it down, left-click turns it, sneak and right-click puts it away. Then build int
 disappear from it, a wrong block in the way gets a red frame, and the book shows how many blocks are built. Build
 layer by layer as in Litematica: **Home** switches between all layers, only one layer and every layer up to one
 (starting at the lowest one not finished), **Page Up** and **Page Down** move the layer, **K** jumps to the next
-layer still to build, and a finished layer gives way to the next by itself, with a level-up sound. **N** picks an axis
-(X, Y, Z, none) and the **left and right arrows** move the ghost along it a block at a time. A panel at the right edge
-lists what the layers shown still need, with how many you carry: it slides in with the sound of an enchanting table
-and counts its rows in one by one (**M** hides it). The keys can be changed in Controls, and the plan in the book
-follows the same layer. The ghost is only on your screen; nothing of it goes to the server.
+layer still to build, and a finished layer gives way to the next by itself. **N** picks an axis (X, Y, Z, none) and
+the **arrow keys** move the ghost along it a block at a time (up and right +1, down and left -1). In the top right
+corner a plain list shows what the layers shown still need, with how many you carry; the rows come in one by one,
+with an enchanting table and a rising experience chime the first time a ghost is put down (**M** slides the list
+away and back). Chests, beds and signs show as their shape. Once every block is in place the ghost goes away
+(`client.hide_finished_ghost`). The keys can be changed in Controls, and the plan in the book follows the same
+layer. The ghost is only on your screen; nothing of it goes to the server.
 
 In creative mode, **Build it now** in the book puts the whole blueprint where its ghost stands, in one go. Blocks
 holding something (chests, bells) are left alone. `blueprints.build_now` says who may: anyone in creative (default),

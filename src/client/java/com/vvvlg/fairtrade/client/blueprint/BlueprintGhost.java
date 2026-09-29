@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.blueprint.BlueprintMaterials;
 import com.vvvlg.fairtrade.blueprint.BlueprintPlacement;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
+import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.network.BuildBlueprintPayload;
 
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -40,12 +42,14 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -325,6 +329,10 @@ public final class BlueprintGhost {
 			ghost.finishedSaid = true;
 			minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.done", ghost.name), false);
 			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F, 0.6F));
+			if (ConfigManager.get().client.hideFinishedGhost) {
+				// Its work is done: the building stands.
+				current = null;
+			}
 		}
 	}
 
@@ -390,7 +398,8 @@ public final class BlueprintGhost {
 			};
 		}
 
-		int moves = presses.getOrDefault(GhostKeys.Key.MOVE_PLUS, 0) - presses.getOrDefault(GhostKeys.Key.MOVE_MINUS, 0);
+		int moves = presses.getOrDefault(GhostKeys.Key.MOVE_PLUS, 0) + presses.getOrDefault(GhostKeys.Key.MOVE_PLUS_2, 0)
+			- presses.getOrDefault(GhostKeys.Key.MOVE_MINUS, 0) - presses.getOrDefault(GhostKeys.Key.MOVE_MINUS_2, 0);
 		if (moves != 0 && this.moveAxis != null && !this.following) {
 			this.origin = this.origin.relative(this.moveAxis, moves);
 			this.check();
@@ -533,7 +542,6 @@ public final class BlueprintGhost {
 					int finished = this.layer;
 					this.layer = y;
 					minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.layer_done", finished + 1, y + 1, leftNow.length), false);
-					minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0F, 0.5F));
 					break;
 				}
 			}
@@ -611,6 +619,12 @@ public final class BlueprintGhost {
 			return collected;
 		});
 		int tint = 0xFF000000 | mapColor(cell.state(), level, cell.pos());
+		if (parts.stream().allMatch(BlueprintGhost::empty)) {
+			// Chests, beds, signs, banners: drawn by their own renderers, their models are empty. Their shape, in their particle texture.
+			this.drawShape(pose, buffer, cell.state(), x, y, z);
+			return;
+		}
+
 		for (BlockStateModelPart part : parts) {
 			for (Direction side : Direction.values()) {
 				BlockPos next = cell.pos().relative(side);
@@ -627,6 +641,66 @@ public final class BlueprintGhost {
 				quad(pose, buffer, quad, x, y, z, tint);
 			}
 		}
+	}
+
+	/** The block has no model of its own to draw (a chest): the ghost draws its shape instead. For tests too. */
+	public static boolean drawnAsShape(BlockState state) {
+		List<BlockStateModelPart> parts = new ArrayList<>();
+		Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state).collectParts(RandomSource.create(42L), parts);
+		return parts.stream().allMatch(BlueprintGhost::empty);
+	}
+
+	private static boolean empty(BlockStateModelPart part) {
+		if (!part.getQuads(null).isEmpty()) {
+			return false;
+		}
+
+		for (Direction side : Direction.values()) {
+			if (!part.getQuads(side).isEmpty()) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/** The block's shape, box by box, each face in the block's particle texture. */
+	private void drawShape(PoseStack.Pose pose, VertexConsumer buffer, BlockState state, float x, float y, float z) {
+		TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite();
+		VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+		List<AABB> boxes = shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : shape.toAabbs();
+		Matrix4f matrix = pose.pose();
+		Vector3f position = new Vector3f();
+		for (AABB box : boxes) {
+			for (Direction side : Direction.values()) {
+				Vector3f normal = pose.transformNormal(side.getUnitVec3f(), new Vector3f());
+				float[][] corners = corners(box, side);
+				float[][] uvs = {{sprite.getU0(), sprite.getV1()}, {sprite.getU0(), sprite.getV0()}, {sprite.getU1(), sprite.getV0()}, {sprite.getU1(), sprite.getV1()}};
+				for (int vertex = 0; vertex < 4; vertex++) {
+					matrix.transformPosition(corners[vertex][0] + x, corners[vertex][1] + y, corners[vertex][2] + z, position);
+					buffer.addVertex(position.x(), position.y(), position.z(), GHOST_COLOR, uvs[vertex][0], uvs[vertex][1], OverlayTexture.NO_OVERLAY,
+						LightCoordsUtil.FULL_BRIGHT, normal.x(), normal.y(), normal.z());
+				}
+			}
+		}
+	}
+
+	/** The four corners of a box's face, counter-clockwise seen from outside. */
+	private static float[][] corners(AABB box, Direction side) {
+		float x0 = (float) box.minX;
+		float y0 = (float) box.minY;
+		float z0 = (float) box.minZ;
+		float x1 = (float) box.maxX;
+		float y1 = (float) box.maxY;
+		float z1 = (float) box.maxZ;
+		return switch (side) {
+			case DOWN -> new float[][] {{x0, y0, z1}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}};
+			case UP -> new float[][] {{x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}};
+			case NORTH -> new float[][] {{x1, y0, z0}, {x1, y1, z0}, {x0, y1, z0}, {x0, y0, z0}};
+			case SOUTH -> new float[][] {{x0, y0, z1}, {x0, y1, z1}, {x1, y1, z1}, {x1, y0, z1}};
+			case WEST -> new float[][] {{x0, y0, z0}, {x0, y1, z0}, {x0, y1, z1}, {x0, y0, z1}};
+			case EAST -> new float[][] {{x1, y0, z1}, {x1, y1, z1}, {x1, y1, z0}, {x1, y0, z0}};
+		};
 	}
 
 	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, BakedQuad quad, float x, float y, float z, int tint) {

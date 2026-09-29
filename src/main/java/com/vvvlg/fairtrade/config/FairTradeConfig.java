@@ -232,6 +232,8 @@ public final class FairTradeConfig {
 	public static final class Client {
 		/** The colored status line over the trading screen. */
 		public boolean showStatusBadge = true;
+		/** A blueprint's ghost goes away once every block of it is in place. */
+		public boolean hideFinishedGhost = true;
 	}
 
 	/** Sounds and particles. */

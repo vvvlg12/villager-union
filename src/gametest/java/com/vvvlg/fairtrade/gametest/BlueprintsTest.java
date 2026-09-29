@@ -256,11 +256,11 @@ public class BlueprintsTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> MaterialsPanel.shown() && MaterialsPanel.revealed() > 0), "the materials panel shows no rows");
 		context.takeScreenshot("fairtrade_ghost_materials_panel");
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MATERIALS));
-		context.waitTicks(2);
-		require(!context.computeOnClient(mc -> MaterialsPanel.shown()), "M did not hide the materials panel");
+		context.waitTicks(8);
+		require(!context.computeOnClient(mc -> MaterialsPanel.shown()), "M did not slide the materials panel away");
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MATERIALS));
-		context.waitTicks(2);
-		require(context.computeOnClient(mc -> MaterialsPanel.shown()), "M did not show the materials panel again");
+		context.waitTicks(8);
+		require(context.computeOnClient(mc -> MaterialsPanel.shown()), "M did not slide the materials panel back");
 
 		// N picks the axis, the arrows move the ghost along it.
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
@@ -271,8 +271,8 @@ public class BlueprintsTest implements FabricClientGameTest {
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_MINUS));
 		context.waitTicks(2);
 		require(context.computeOnClient(mc -> BlueprintGhost.current().origin()).equals(origin.east().below()), "the left arrow did not move the ghost down");
-		// Up again along Y, then north along Z; with no axis the arrows do nothing.
-		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_PLUS));
+		// Up again along Y with the up arrow, then north along Z; with no axis the arrows do nothing.
+		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_PLUS_2));
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_MINUS));
 		context.getInput().pressKey(options -> GhostKeys.mapping(GhostKeys.Key.MOVE_AXIS));
@@ -288,13 +288,9 @@ public class BlueprintsTest implements FabricClientGameTest {
 		context.takeScreenshot("fairtrade_ghost_up_to_layer");
 		context.runOnClient(mc -> BlueprintGhost.current().setLayers(BlueprintGhost.Layers.ALL));
 
-		// Built at once in creative mode, but not by a player who may not.
-		require(server.computeOnServer(s -> !BlueprintBuilder.allowed(Arena.player(s), InstantBuild.NEVER)), "building at once is allowed with NEVER");
-		context.runOnClient(mc -> BlueprintGhost.current().buildNow());
-		context.waitTicks(10);
-		int built = context.computeOnClient(mc -> BlueprintGhost.current().done());
-		require(built == total, "built at once, the ghost counts " + built + " of " + total);
-		context.takeScreenshot("fairtrade_ghost_built_now");
+		// A chest has no model of its own (its renderer draws it): the ghost shows its shape; a plank has a model.
+		require(context.computeOnClient(mc -> BlueprintGhost.drawnAsShape(Blocks.CHEST.defaultBlockState())
+			&& !BlueprintGhost.drawnAsShape(Blocks.OAK_PLANKS.defaultBlockState())), "the ghost draws chests from their empty models");
 
 		// Turned, cells land where a structure turned the same way puts them.
 		for (Rotation rotation : Rotation.values()) {
@@ -306,8 +302,29 @@ public class BlueprintsTest implements FabricClientGameTest {
 				+ expected);
 		}
 
-		context.runOnClient(mc -> BlueprintGhost.hide());
-		context.waitTicks(2);
+		context.runOnClient(mc -> BlueprintGhost.current().placeAt(origin, Rotation.NONE));
+
+		// Built at once in creative mode, but not by a player who may not; finished, the ghost goes away.
+		require(server.computeOnServer(s -> !BlueprintBuilder.allowed(Arena.player(s), InstantBuild.NEVER)), "building at once is allowed with NEVER");
+		context.runOnClient(mc -> BlueprintGhost.current().buildNow());
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> BlueprintGhost.current()) == null, "the ghost of the finished building is still there");
+		int built = server.computeOnServer(s -> {
+			BlueprintShape shape = BlueprintManager.INSTANCE.find(DEMO_LIBRARY).orElseThrow().shape();
+			int count = 0;
+			for (int y = 0; y < shape.height(); y++) {
+				for (int z = 0; z < shape.depth(); z++) {
+					for (int x = 0; x < shape.width(); x++) {
+						BlockState state = shape.get(x, y, z);
+						count += state != null && !state.isAir() && s.overworld().getBlockState(origin.offset(x, y, z)).is(state.getBlock()) ? 1 : 0;
+					}
+				}
+			}
+
+			return count;
+		});
+		require(built == total, "built at once, " + built + " of " + total + " blocks are in place");
+		context.takeScreenshot("fairtrade_ghost_built_now");
 	}
 
 	private static LedgerBookScreen book(Minecraft mc) {

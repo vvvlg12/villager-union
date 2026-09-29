@@ -34,6 +34,9 @@ public final class GhostKeys {
 		MOVE_AXIS(InputConstants.KEY_N),
 		MOVE_PLUS(InputConstants.KEY_RIGHT),
 		MOVE_MINUS(InputConstants.KEY_LEFT),
+		/** The up and down arrows move it too, whichever the player reaches for. */
+		MOVE_PLUS_2(InputConstants.KEY_UP),
+		MOVE_MINUS_2(InputConstants.KEY_DOWN),
 		/** The panel of materials still needed. */
 		MATERIALS(InputConstants.KEY_M);
 
