@@ -89,6 +89,13 @@ says the village has enough for five days. Each day the village needs one or two
 and pays better for them. The market board shows today's needs and how long every good lasts. A village without a
 bell has no market.
 
+### Crafting
+Villagers make what they sell. Buy out a weaponsmith's swords and it says to come back in a few minutes: it will
+forge more. It works at its shop in its work hours, 3 minutes in a store, 4 in a shop, 5 at a stall, and then sells
+swords again. Each offer is made again twice a day at most, and vanilla's restocks still come on top; a villager
+without a shop just waits for those. Every profession has its own words for it: a librarian writes more books, a
+fisherman catches more fish. `crafting.*` sets the times and the limit.
+
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
 a plan seen from above that you go through layer by layer (the workstation framed in gold, hover a cell for the

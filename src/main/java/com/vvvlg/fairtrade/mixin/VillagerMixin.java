@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.leisure.Leisure;
@@ -57,6 +58,7 @@ public abstract class VillagerMixin {
 	private void fairtrade$tickFatigue(ServerLevel level, CallbackInfo ci) {
 		Laws.tick((Villager) (Object) this, level);
 		Leisure.tick((Villager) (Object) this, level);
+		Crafting.tick((Villager) (Object) this, level);
 	}
 
 	// rewardTradeXp: villagerXp += offer.getXp() -- the only getXp() call in the method.

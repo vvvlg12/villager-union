@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
@@ -91,12 +92,16 @@ public final class TradeController {
 	 * player is still set.
 	 */
 	public static void onTradeCompleted(AbstractVillager trader, MerchantOffer offer) {
+		ServerPlayer player = trader.getTradingPlayer() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
+		if (trader instanceof Villager villager && villager.level() instanceof ServerLevel level) {
+			Crafting.onTrade(villager, level, player, offer);
+		}
+
 		TradeSession session = ((FairTradeMerchant) trader).fairtrade$getSession();
 		if (session == null) {
 			return;
 		}
 
-		ServerPlayer player = trader.getTradingPlayer() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
 		if (player != null && session.assessment().atShop() && session.assessment().shopTier() >= 3) {
 			FairTradeAdvancements.award(player, FairTradeAdvancements.HONEST_BUSINESS);
 		}
@@ -108,6 +113,10 @@ public final class TradeController {
 
 	/** Called at the end of Villager#startTrading, once the trading screen is open. */
 	public static void afterTradeOpened(AbstractVillager trader, ServerPlayer player) {
+		if (trader instanceof Villager villager) {
+			Crafting.onTradeOpened(villager, player);
+		}
+
 		TradeSession session = ((FairTradeMerchant) trader).fairtrade$getSession();
 		if (session == null || !ConfigManager.get().features.statusBadge) {
 			return;

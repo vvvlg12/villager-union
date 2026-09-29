@@ -41,6 +41,7 @@ public final class FairTradeConfig {
 	public Laws laws = new Laws();
 	public Leisure leisure = new Leisure();
 	public Market market = new Market();
+	public Crafting crafting = new Crafting();
 	public Blueprints blueprints = new Blueprints();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
@@ -206,6 +207,21 @@ public final class FairTradeConfig {
 		public MarketMath math() {
 			return new MarketMath(this.deficitDays, this.surplusFromDays, this.fullDays, this.deficitPrice, this.surplusPrice, this.needPrice,
 				this.villagersPerTrade);
+		}
+	}
+
+	/** Villagers make what they sell: a sold-out offer is made again at the shop in a few minutes. */
+	public static final class Crafting {
+		public boolean enabled = true;
+		/** How many times a day each offer is made again; vanilla's restocks come on top. */
+		public int timesPerDay = 2;
+		/** Minutes of work to make an offer again in a store, a shop and a stall. */
+		public double storeMinutes = 3.0;
+		public double shopMinutes = 4.0;
+		public double stallMinutes = 5.0;
+
+		public double minutes(int tier) {
+			return tier >= 3 ? this.storeMinutes : tier == 2 ? this.shopMinutes : this.stallMinutes;
 		}
 	}
 
@@ -420,6 +436,16 @@ public final class FairTradeConfig {
 		k.needPrice = clamp(k.needPrice, 0.01, 64.0);
 		k.needsPerDay = Math.clamp(k.needsPerDay, 0, 8);
 		k.villagersPerTrade = Math.clamp(k.villagersPerTrade, 1, 64);
+
+		if (this.crafting == null) {
+			this.crafting = new Crafting();
+		}
+
+		Crafting making = this.crafting;
+		making.timesPerDay = Math.clamp(making.timesPerDay, 0, 16);
+		making.storeMinutes = clamp(making.storeMinutes, 0.05, 60.0);
+		making.shopMinutes = clamp(making.shopMinutes, 0.05, 60.0);
+		making.stallMinutes = clamp(making.stallMinutes, 0.05, 60.0);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();

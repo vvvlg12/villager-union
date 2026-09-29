@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.Ownership;
@@ -38,6 +39,7 @@ public final class FairTrade {
 		Laws.init();
 		Ownership.init();
 		Leisure.init();
+		Crafting.init();
 		Markets.init();
 		Counter.init();
 		Gates.init();
