@@ -2,15 +2,22 @@ package com.vvvlg.fairtrade.client.ledger;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.blueprint.BlueprintShape;
+import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
+import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.core.Compass;
 import com.vvvlg.fairtrade.ledger.ProfessionInfo;
 import com.vvvlg.fairtrade.ledger.VillageInfo;
+import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
+import com.vvvlg.fairtrade.network.BlueprintRequestPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -29,6 +36,8 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -93,12 +102,20 @@ public class LedgerBookScreen extends Screen {
 	private static @Nullable Identifier lastProfession;
 	private static int lastSpread;
 	private static int lastVillager = -1;
+	private static @Nullable Identifier lastBlueprint;
+	private static int lastLayer;
 
 	private final LedgerBookPayload data;
 	private final Map<Identifier, Villager> photos = new HashMap<>();
+	/** Blocks of the blueprints opened, as the server sent them. */
+	private final Map<Identifier, BlueprintShape> plans = new HashMap<>();
+	private final Set<Identifier> requested = new HashSet<>();
 	private Tab tab = lastTab;
 	private @Nullable ProfessionInfo profession;
 	private VillageInfo.@Nullable Villager villager;
+	private @Nullable BlueprintSummary blueprint;
+	/** The blueprint's layer shown on its plan, 0 at the ground. */
+	private int layer;
 	private int spread;
 	private List<Page> pages = List.of();
 	private float scale = 1.0F;
@@ -114,6 +131,8 @@ public class LedgerBookScreen extends Screen {
 		}
 
 		this.villager = this.findVillager(lastVillager);
+		this.blueprint = this.findBlueprint(lastBlueprint);
+		this.layer = lastLayer;
 		if (data.open().startsWith("villager:")) {
 			this.tab = Tab.VILLAGE;
 			this.profession = null;
@@ -135,6 +154,10 @@ public class LedgerBookScreen extends Screen {
 		return this.data.village().villagers().stream().filter(v -> v.listing().entityId() == entityId).findFirst().orElse(null);
 	}
 
+	private @Nullable BlueprintSummary findBlueprint(@Nullable Identifier id) {
+		return id == null ? null : this.data.blueprints().stream().filter(b -> b.id().equals(id)).findFirst().orElse(null);
+	}
+
 	/** The book's sections. */
 	enum Tab {
 		GUIDE("guide", Items.BOOK),
@@ -148,10 +171,6 @@ public class LedgerBookScreen extends Screen {
 		Tab(String key, net.minecraft.world.item.Item icon) {
 			this.key = key;
 			this.icon = new ItemStack(icon);
-		}
-
-		boolean available() {
-			return this != BLUEPRINTS;
 		}
 	}
 
@@ -177,6 +196,8 @@ public class LedgerBookScreen extends Screen {
 		lastProfession = this.profession != null ? this.profession.id() : null;
 		lastSpread = this.spread;
 		lastVillager = this.villager != null ? this.villager.listing().entityId() : -1;
+		lastBlueprint = this.blueprint != null ? this.blueprint.id() : null;
+		lastLayer = this.layer;
 		super.onClose();
 	}
 
@@ -193,10 +214,11 @@ public class LedgerBookScreen extends Screen {
 	/** Opens a tab, for tests and the tab buttons. */
 	public void openTab(String key) {
 		for (Tab candidate : Tab.values()) {
-			if (candidate.key.equals(key) && candidate.available()) {
+			if (candidate.key.equals(key)) {
 				this.tab = candidate;
 				this.profession = null;
 				this.villager = null;
+				this.blueprint = null;
 				this.spread = 0;
 				this.rebuild();
 			}
@@ -250,6 +272,12 @@ public class LedgerBookScreen extends Screen {
 				}
 			}
 			case BLUEPRINTS -> {
+				if (this.blueprint != null) {
+					this.requestPlan(this.blueprint.id());
+					LedgerPages.blueprint(this, flow, this.blueprint);
+				} else {
+					LedgerPages.blueprints(this, flow, this.data.blueprints());
+				}
 			}
 		}
 
@@ -285,6 +313,87 @@ public class LedgerBookScreen extends Screen {
 	/** The villager whose page is open, -1 if none, for tests. */
 	public int villagerShown() {
 		return this.villager != null ? this.villager.listing().entityId() : -1;
+	}
+
+	/** Opens a blueprint's pages, for tests and the blueprint list; its blocks come from the server. */
+	public void openBlueprint(Identifier id) {
+		BlueprintSummary found = this.findBlueprint(id);
+		if (found != null) {
+			this.tab = Tab.BLUEPRINTS;
+			this.profession = null;
+			this.villager = null;
+			this.blueprint = found;
+			this.layer = 0;
+			this.spread = 0;
+			this.rebuild();
+		}
+	}
+
+	void backToBlueprints() {
+		this.blueprint = null;
+		this.spread = 0;
+		this.rebuild();
+		this.playPageSound();
+	}
+
+	/** The blueprint whose pages are open, null if none, for tests. */
+	public @Nullable Identifier blueprintShown() {
+		return this.blueprint != null ? this.blueprint.id() : null;
+	}
+
+	private void requestPlan(Identifier id) {
+		if (!this.plans.containsKey(id) && this.requested.add(id) && ClientPlatform.INSTANCE.canSend(BlueprintRequestPayload.TYPE)) {
+			ClientPlatform.INSTANCE.send(new BlueprintRequestPayload(id));
+		}
+	}
+
+	/** The server sent a blueprint's blocks. */
+	public void acceptPlan(BlueprintPlanPayload payload) {
+		this.plans.put(payload.id(), payload.shape());
+		this.layer = Math.clamp(this.layer, 0, payload.shape().height() - 1);
+	}
+
+	/** The blocks of a blueprint, null until the server has sent them. */
+	public @Nullable BlueprintShape plan(Identifier id) {
+		return this.plans.get(id);
+	}
+
+	/** The layer the plan shows, 0 at the ground. */
+	public int layer() {
+		return this.layer;
+	}
+
+	/** Shows the layer above (1) or below (-1), for tests, the plan's arrows, the wheel and the up and down keys. */
+	public void changeLayer(int direction) {
+		BlueprintShape shape = this.blueprint != null ? this.plans.get(this.blueprint.id()) : null;
+		if (shape == null) {
+			return;
+		}
+
+		int next = Math.clamp(this.layer + direction, 0, shape.height() - 1);
+		if (next != this.layer) {
+			this.layer = next;
+			this.minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
+				1.6F, 0.25F));
+		}
+	}
+
+	/** How many of the item the player carries. */
+	int carried(Item item) {
+		if (this.minecraft.player == null) {
+			return 0;
+		}
+
+		Inventory inventory = this.minecraft.player.getInventory();
+		int count = 0;
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			ItemStack stack = inventory.getItem(slot);
+			if (stack.is(item)) {
+				count += stack.getCount();
+			}
+		}
+
+		return count;
 	}
 
 	void backToProfessions() {
@@ -359,16 +468,9 @@ public class LedgerBookScreen extends Screen {
 			int y = -TAB_RISE - (selected ? 3 : 0);
 			graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, TAB_U, selected ? 24 : 0, TAB_W, height, TEXTURE_W, TEXTURE_H);
 			graphics.item(candidate.icon, x + 5, y + (selected ? 3 : 2));
-			if (!candidate.available()) {
-				graphics.fill(x + 2, y + 2, x + TAB_W - 2, y + height - 1, 0x90303848);
-			}
 
 			if (this.overTab(candidate, bookX, bookY)) {
 				Component name = Component.translatable("fairtrade.ledger.tab." + candidate.key);
-				if (!candidate.available()) {
-					name = name.copy().append(" ").append(Component.translatable("fairtrade.ledger.soon"));
-				}
-
 				graphics.setComponentTooltipForNextFrame(this.font, List.of(name), this.screenX(bookX), this.screenY(bookY));
 			}
 		}
@@ -436,7 +538,7 @@ public class LedgerBookScreen extends Screen {
 		int bookY = this.bookY(event.y());
 		for (Tab candidate : Tab.values()) {
 			if (this.overTab(candidate, bookX, bookY)) {
-				if (candidate.available() && candidate != this.tab) {
+				if (candidate != this.tab) {
 					this.openTab(candidate.key);
 					this.playPageSound();
 				}
@@ -473,6 +575,11 @@ public class LedgerBookScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (scrollY != 0.0 && this.elementAt(this.bookX(x), this.bookY(y)) instanceof LedgerPages.PlanView) {
+			this.changeLayer(scrollY > 0.0 ? 1 : -1);
+			return true;
+		}
+
 		if (scrollY != 0.0) {
 			this.turn(scrollY < 0.0 ? 1 : -1);
 			return true;
@@ -494,7 +601,29 @@ public class LedgerBookScreen extends Screen {
 			return true;
 		}
 
+		if (this.blueprint != null && (key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN)) {
+			this.changeLayer(key == InputConstants.KEY_UP ? 1 : -1);
+			return true;
+		}
+
 		return super.keyPressed(event);
+	}
+
+	/** The element under a point of the open spread, if any. */
+	private @Nullable Element elementAt(int bookX, int bookY) {
+		for (int side = 0; side < 2; side++) {
+			int index = this.spread * 2 + side;
+			if (index < this.pages.size()) {
+				int x = side == 0 ? LEFT_TEXT_X : RIGHT_TEXT_X;
+				for (Placed placed : this.pages.get(index).elements()) {
+					if (this.over(bookX, bookY, x, TEXT_TOP + placed.y(), TEXT_W, placed.element().height())) {
+						return placed.element();
+					}
+				}
+			}
+		}
+
+		return null;
 	}
 
 	private boolean overTab(Tab candidate, int bookX, int bookY) {

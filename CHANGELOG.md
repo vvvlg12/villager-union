@@ -65,6 +65,12 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   `market.enabled`.
 - Mod icon.
 - New ledger texture: a blue merchant's book with gold corners and an emerald, drawn to sit with the vanilla books.
+- Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they
+  take (with how many of each you carry). They come from the mod, data packs (`data/<namespace>/fairtrade/blueprints`)
+  and the server's folder `config/fairtrade/blueprints`: a structure block's `.nbt` or a Litematica `.litematic`,
+  older versions updated on loading, an optional `.json` for the name, author, profession and tier. Operators save a
+  building with `/fairtrade blueprint save <name> <from> <to>`. The first one is the demo's library.
+  `blueprints.enabled`, `blueprints.max_size`.
 - New models for the market board (a notice board on a post with notes pinned to it) and the shop sign (a chalk
   board on a chain). The shop sign now hangs under a block, like a lantern, and falls when that block goes; it
   shows OPEN or CLOSED on both sides and has no collision.

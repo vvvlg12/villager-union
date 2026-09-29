@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.neoforge;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.network.FairTradeNetwork;
@@ -48,7 +49,10 @@ public final class FairTradeNeoForge {
 		}
 
 		IEventBus game = NeoForge.EVENT_BUS;
-		game.addListener(AddServerReloadListenersEvent.class, event -> event.addListener(FairTrade.id("shop_rules"), ShopRuleManager.INSTANCE));
+		game.addListener(AddServerReloadListenersEvent.class, event -> {
+			event.addListener(FairTrade.id("shop_rules"), ShopRuleManager.INSTANCE);
+			event.addListener(FairTrade.id("blueprints"), BlueprintManager.INSTANCE);
+		});
 		game.addListener(RegisterCommandsEvent.class,
 			event -> GameEvents.registerCommands(event.getDispatcher(), event.getBuildContext(), event.getCommandSelection()));
 		game.addListener(ServerStoppedEvent.class, event -> GameEvents.serverStopped(event.getServer()));

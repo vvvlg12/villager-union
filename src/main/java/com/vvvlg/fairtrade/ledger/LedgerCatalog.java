@@ -1,6 +1,8 @@
 package com.vvvlg.fairtrade.ledger;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.blueprint.BlueprintManager;
+import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.PriceMath;
@@ -70,7 +72,8 @@ public final class LedgerCatalog {
 			PriceMath.percent(config.pricing.tierBonus.tier3));
 		List<Integer> xp = List.of(PriceMath.percent(config.experience.tier1), PriceMath.percent(config.experience.tier2),
 			PriceMath.percent(config.experience.tier3));
-		return new LedgerBookPayload(professions(player.level()), prices, xp, village(player, config), open);
+		List<BlueprintSummary> blueprints = config.blueprints.enabled ? BlueprintManager.INSTANCE.summaries() : List.of();
+		return new LedgerBookPayload(professions(player.level()), prices, xp, village(player, config), blueprints, open);
 	}
 
 	/** The bell near the player, its laws and warehouse, and the traders around, nearest first. */

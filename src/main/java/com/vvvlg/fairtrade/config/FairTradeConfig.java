@@ -40,6 +40,7 @@ public final class FairTradeConfig {
 	public Laws laws = new Laws();
 	public Leisure leisure = new Leisure();
 	public Market market = new Market();
+	public Blueprints blueprints = new Blueprints();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
 	public Client client = new Client();
@@ -205,6 +206,13 @@ public final class FairTradeConfig {
 			return new MarketMath(this.deficitDays, this.surplusFromDays, this.fullDays, this.deficitPrice, this.surplusPrice, this.needPrice,
 				this.villagersPerTrade);
 		}
+	}
+
+	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
+	public static final class Blueprints {
+		public boolean enabled = true;
+		/** Larger files are not loaded (blocks each way); the book sends a blueprint's blocks when a player opens it. */
+		public int maxSize = 48;
 	}
 
 	/** Messages the mod sends to players. */
@@ -407,6 +415,12 @@ public final class FairTradeConfig {
 		k.needPrice = clamp(k.needPrice, 0.01, 64.0);
 		k.needsPerDay = Math.clamp(k.needsPerDay, 0, 8);
 		k.villagersPerTrade = Math.clamp(k.villagersPerTrade, 1, 64);
+
+		if (this.blueprints == null) {
+			this.blueprints = new Blueprints();
+		}
+
+		this.blueprints.maxSize = Math.clamp(this.blueprints.maxSize, 8, 64);
 
 		if (this.effects == null) {
 			this.effects = new Effects();

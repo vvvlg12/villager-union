@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
+import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
@@ -24,7 +25,12 @@ public final class FairTradeClient {
 		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new LawsScreen(payload,
 			Minecraft.getInstance().gui.screen() instanceof LawsScreen open && open.showsCouncilOf(payload)))),
 		new Handler<>(OpenConfigPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new ConfigScreen(null))),
-		new Handler<>(LedgerBookPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new LedgerBookScreen(payload)))
+		new Handler<>(LedgerBookPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new LedgerBookScreen(payload))),
+		new Handler<>(BlueprintPlanPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().gui.screen() instanceof LedgerBookScreen book) {
+				book.acceptPlan(payload);
+			}
+		})
 	);
 
 	private FairTradeClient() {

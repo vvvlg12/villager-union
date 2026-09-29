@@ -1,0 +1,294 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.blueprint.Blueprint;
+import com.vvvlg.fairtrade.blueprint.BlueprintManager;
+import com.vvvlg.fairtrade.blueprint.BlueprintShape;
+import com.vvvlg.fairtrade.blueprint.LitematicMath;
+import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
+import com.vvvlg.fairtrade.command.DemoBuilder;
+import com.vvvlg.fairtrade.shop.ShopEvaluation;
+import com.vvvlg.fairtrade.shop.ShopEvaluator;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Blueprints: a building saved with /fairtrade blueprint save reads back block for block, a hand-made .litematic
+ * with two regions (one dragged towards lower coordinates) reads right, every blueprint of the mod is a shop of
+ * the tier it is made for when built on its own, and the book shows the list, the plan by layers and the materials.
+ */
+public class BlueprintsTest implements FabricClientGameTest {
+	private static final BlockPos ORIGIN = new BlockPos(0, 200, 0);
+	private static final Identifier DEMO_LIBRARY = FairTrade.id("demo_library");
+	private static final Identifier SAVED = FairTrade.id("own/test_library");
+	private static final Identifier SCHEMATIC = FairTrade.id("own/test_rooms");
+	private static final Identifier LIBRARIAN = Identifier.withDefaultNamespace("librarian");
+	/** Where the blueprints are built for the tier check, one after another eastwards, far from the demo's bell. */
+	private static final BlockPos TRIALS = new BlockPos(200, 200, 0);
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			TestServerContext server = singleplayer.getServer();
+			TradingScenariosTest.prepareWorld(server);
+			server.runCommand("gamemode creative @a");
+			server.runCommand("setblock 0 199 3 minecraft:stone");
+			server.runCommand("tp @a 0.5 200 3.5 180 10");
+			context.waitTicks(20);
+			server.runCommand("execute as @p at @p run fairtrade demo force");
+			context.waitTicks(40);
+
+			// The demo's library, floor to roof, saved by the player.
+			BlockPos from = ORIGIN.offset(DemoBuilder.LIBRARY).offset(-3, -1, -3);
+			BlockPos to = ORIGIN.offset(DemoBuilder.LIBRARY).offset(3, 4, 3);
+			server.runCommand("execute as @p run fairtrade blueprint save test_library " + xyz(from) + " " + xyz(to));
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				Blueprint saved = BlueprintManager.INSTANCE.find(SAVED).orElseThrow(() -> new AssertionError("the saved blueprint is not loaded"));
+				require(saved.profession().equals(Optional.of(LIBRARIAN)), "the saved library is for " + saved.profession());
+				require(saved.workstation().equals(Optional.of(new BlockPos(3, 1, 3))), "the lectern is at " + saved.workstation());
+				require(!saved.author().isEmpty() && !saved.author().equals("Server"), "the blueprint is signed by '" + saved.author() + "'");
+				sameAsWorld(s.overworld(), saved.shape(), from);
+			});
+
+			server.runOnServer(s -> schematic());
+
+			// Every blueprint of the mod, and the saved one, built on its own next to a bell: a shop of its tier.
+			server.runOnServer(s -> {
+				List<Blueprint> checked = BlueprintManager.INSTANCE.all().stream().filter(b -> !b.own() || b.id().equals(SAVED)).toList();
+				for (int i = 0; i < checked.size(); i++) {
+					checkTier(s.overworld(), checked.get(i), TRIALS.offset(i * 80, 0, 0));
+				}
+
+				require(BlueprintManager.INSTANCE.find(DEMO_LIBRARY).isPresent(), "the mod's demo library blueprint is missing");
+			});
+
+			// The book: the list, the plan of the demo library by layers, its materials.
+			server.runCommand("tp @a 0.5 200 3.5 180 -90");
+			server.runCommand("clear @a");
+			server.runCommand("give @a fairtrade:ledger");
+			server.runCommand("give @a minecraft:bookshelf 20");
+			context.waitTicks(10);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.runOnClient(mc -> book(mc).openTab("blueprints"));
+			context.waitTicks(2);
+			context.takeScreenshot("fairtrade_blueprints");
+			context.runOnClient(mc -> book(mc).openBlueprint(DEMO_LIBRARY));
+			boolean arrived = false;
+			for (int waited = 0; waited < 40 && !arrived; waited += 2) {
+				context.waitTicks(2);
+				arrived = context.computeOnClient(mc -> book(mc).plan(DEMO_LIBRARY) != null);
+			}
+
+			require(arrived, "the blueprint's blocks never came");
+			context.takeScreenshot("fairtrade_blueprint_plan_floor");
+			context.runOnClient(mc -> book(mc).changeLayer(1));
+			context.waitTicks(2);
+			require(context.computeOnClient(mc -> book(mc).layer()) == 1, "the plan did not go up a layer");
+			context.takeScreenshot("fairtrade_blueprint_plan_counter");
+			context.runOnClient(mc -> book(mc).turn(1));
+			context.waitTicks(2);
+			context.takeScreenshot("fairtrade_blueprint_materials");
+			context.runOnClient(mc -> book(mc).onClose());
+			context.waitTicks(5);
+		}
+	}
+
+	private static LedgerBookScreen book(Minecraft mc) {
+		if (mc.gui.screen() instanceof LedgerBookScreen book) {
+			return book;
+		}
+
+		throw new AssertionError("the ledger book is not open: " + mc.gui.screen());
+	}
+
+	private static String xyz(BlockPos pos) {
+		return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+	}
+
+	private static void sameAsWorld(ServerLevel level, BlueprintShape shape, BlockPos from) {
+		for (int y = 0; y < shape.height(); y++) {
+			for (int z = 0; z < shape.depth(); z++) {
+				for (int x = 0; x < shape.width(); x++) {
+					// Structures of 26.x leave air out: an empty cell of the blueprint is void.
+					BlockState world = level.getBlockState(from.offset(x, y, z));
+					BlockState saved = shape.get(x, y, z);
+					require(world.isAir() ? saved == null || saved.isAir() : world == saved,
+						"at " + x + "," + y + "," + z + " the blueprint has " + saved + ", the world " + world);
+				}
+			}
+		}
+	}
+
+	/**
+	 * A .litematic made here the plain way: two regions, one 3x2x4 from the origin with five kinds of blocks (3 bits
+	 * each, some running over into the next long), one 2x2x4 given from its far corner with negative sizes.
+	 */
+	private static void schematic() {
+		List<BlockState> paletteA = List.of(Blocks.AIR.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState(),
+			Blocks.GLASS.defaultBlockState(), Blocks.LECTERN.defaultBlockState());
+		List<BlockState> paletteB = List.of(Blocks.AIR.defaultBlockState(), Blocks.BRICKS.defaultBlockState());
+		int[] valuesA = new int[3 * 2 * 4];
+		for (int i = 0; i < valuesA.length; i++) {
+			valuesA[i] = i == 5 ? 4 : (i * 7 + 3) % 4;
+		}
+
+		int[] valuesB = new int[2 * 2 * 4];
+		for (int i = 0; i < valuesB.length; i++) {
+			valuesB[i] = i % 3 == 0 ? 0 : 1;
+		}
+
+		CompoundTag regions = new CompoundTag();
+		regions.put("shop", region(0, 0, 0, 3, 2, 4, paletteA, valuesA));
+		regions.put("shed", region(5, 1, 3, -2, -2, -4, paletteB, valuesB));
+		CompoundTag metadata = new CompoundTag();
+		metadata.putString("Name", "Two rooms");
+		metadata.putString("Author", "Tester");
+		CompoundTag root = new CompoundTag();
+		root.putInt("MinecraftDataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+		root.putInt("Version", 7);
+		root.put("Metadata", metadata);
+		root.put("Regions", regions);
+
+		Path file = BlueprintManager.ownFolder().resolve("test_rooms.litematic");
+		try {
+			NbtIo.writeCompressed(root, file);
+			BlueprintManager.INSTANCE.reloadOwn();
+			Blueprint read = BlueprintManager.INSTANCE.find(SCHEMATIC).orElseThrow(() -> new AssertionError("the .litematic did not load"));
+			BlueprintShape shape = read.shape();
+			require(read.name().equals("Two rooms") && read.author().equals("Tester"), "name and author: " + read.name() + ", " + read.author());
+			require(shape.width() == 6 && shape.height() == 2 && shape.depth() == 4, "size " + shape.size());
+			require(read.profession().equals(Optional.of(LIBRARIAN)), "the schematic with a lectern is for " + read.profession());
+			for (int y = 0; y < 2; y++) {
+				for (int z = 0; z < 4; z++) {
+					for (int x = 0; x < 3; x++) {
+						BlockState expected = paletteA.get(valuesA[(int) LitematicMath.index(x, y, z, 3, 4)]);
+						require(shape.get(x, y, z) == expected, "shop " + x + "," + y + "," + z + ": " + shape.get(x, y, z) + ", expected " + expected);
+					}
+
+					require(shape.get(3, y, z) == null, "the gap between the regions is not void at " + y + "," + z);
+					for (int x = 0; x < 2; x++) {
+						// The shed was given from (5, 1, 3) with size (-2, -2, -4): it covers x 4-5, y 0-1, z 0-3.
+						BlockState expected = paletteB.get(valuesB[(int) LitematicMath.index(x, y, z, 2, 4)]);
+						require(shape.get(4 + x, y, z) == expected, "shed " + x + "," + y + "," + z + ": " + shape.get(4 + x, y, z) + ", expected " + expected);
+					}
+				}
+			}
+
+			Files.delete(file);
+			BlueprintManager.INSTANCE.reloadOwn();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	private static CompoundTag region(int x, int y, int z, int sizeX, int sizeY, int sizeZ, List<BlockState> palette, int[] values) {
+		CompoundTag region = new CompoundTag();
+		region.put("Position", vector(x, y, z));
+		region.put("Size", vector(sizeX, sizeY, sizeZ));
+		ListTag paletteTag = new ListTag();
+		palette.forEach(state -> paletteTag.add(NbtUtils.writeBlockState(state)));
+		region.put("BlockStatePalette", paletteTag);
+		region.putLongArray("BlockStates", pack(values, LitematicMath.bits(palette.size())));
+		return region;
+	}
+
+	private static CompoundTag vector(int x, int y, int z) {
+		CompoundTag tag = new CompoundTag();
+		tag.putInt("x", x);
+		tag.putInt("y", y);
+		tag.putInt("z", z);
+		return tag;
+	}
+
+	/** Bit n of the stream is bit n % 64 of long n / 64, one value after another. */
+	private static long[] pack(int[] values, int bits) {
+		long[] data = new long[LitematicMath.longs(values.length, bits)];
+		for (int i = 0; i < values.length; i++) {
+			for (int bit = 0; bit < bits; bit++) {
+				if ((values[i] >> bit & 1) != 0) {
+					long n = (long) i * bits + bit;
+					data[(int) (n / 64)] |= 1L << (n % 64);
+				}
+			}
+		}
+
+		return data;
+	}
+
+	/** Builds the blueprint at a spot of its own with a bell nearby and checks the shop around its workstation. */
+	private static void checkTier(ServerLevel level, Blueprint blueprint, BlockPos at) {
+		require(blueprint.profession().isPresent() && blueprint.workstation().isPresent(), blueprint.id() + " has no workstation");
+		BlueprintShape shape = blueprint.shape();
+		for (int y = 0; y < shape.height(); y++) {
+			for (int z = 0; z < shape.depth(); z++) {
+				for (int x = 0; x < shape.width(); x++) {
+					BlockState state = shape.get(x, y, z);
+					if (state != null) {
+						level.setBlock(at.offset(x, y, z), state, Block.UPDATE_CLIENTS);
+					}
+				}
+			}
+		}
+
+		level.setBlockAndUpdate(at.offset(-8, 0, 0), Blocks.BELL.defaultBlockState());
+		Holder.Reference<VillagerProfession> profession = BuiltInRegistries.VILLAGER_PROFESSION.get(blueprint.profession().get())
+			.orElseThrow(() -> new AssertionError(blueprint.id() + " is for an unknown profession"));
+
+		// A villager of the profession has taken the workstation, standing in a free cell beside it.
+		BlockPos workstation = at.offset(blueprint.workstation().get());
+		ResourceKey<PoiType> poi = PoiTypes.forState(level.getBlockState(workstation)).flatMap(Holder::unwrapKey)
+			.orElseThrow(() -> new AssertionError(blueprint.id() + ": no workstation at " + workstation));
+		BlockPos stand = Direction.Plane.HORIZONTAL.stream().map(workstation::relative)
+			.filter(pos -> level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()).findFirst().orElse(workstation.above());
+		Arena.spawnVillager(level, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, profession.key(), workstation, poi, true);
+
+		ShopRegistry.INSTANCE.clear();
+		ShopEvaluation evaluation = ShopEvaluator.evaluate(level, workstation, profession);
+		if (evaluation.tier() < blueprint.tier()) {
+			String missing = Stream.concat(evaluation.required().stream(), evaluation.scored().stream()).filter(report -> !report.passed())
+				.map(report -> report.condition().describe().getString() + (report.detail() != null ? " (" + report.detail().getString() + ")" : ""))
+				.collect(Collectors.joining("; "));
+			throw new AssertionError(blueprint.id() + " built on its own is tier " + evaluation.tier() + ", made for " + blueprint.tier()
+				+ ". Missing: " + missing);
+		}
+
+		FairTrade.LOGGER.info("Blueprint {} is tier {}", blueprint.id(), evaluation.tier());
+	}
+}

@@ -1,5 +1,8 @@
 package com.vvvlg.fairtrade.client.ledger;
 
+import com.vvvlg.fairtrade.blueprint.BlueprintMaterials;
+import com.vvvlg.fairtrade.blueprint.BlueprintShape;
+import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Element;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Flow;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -16,6 +19,7 @@ import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -25,6 +29,9 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
 
 import org.jspecify.annotations.Nullable;
 
@@ -220,6 +227,71 @@ final class LedgerPages {
 		for (int i = 0; i < offers.size(); i += 2) {
 			flow.add(new OfferRow(LedgerBookScreen.offers(offers, i, 2)));
 		}
+	}
+
+	/** Every blueprint, with its profession's workstation; a click opens its pages. */
+	static void blueprints(LedgerBookScreen screen, Flow flow, List<BlueprintSummary> blueprints) {
+		flow.add(new Heading(Component.translatable("fairtrade.ledger.tab.blueprints")));
+		flow.text(Component.translatable("fairtrade.ledger.blueprints.hint"), LedgerBookScreen.INK_MUTED);
+		flow.gap(4);
+		if (blueprints.isEmpty()) {
+			flow.text(Component.translatable("fairtrade.ledger.blueprints.none"), LedgerBookScreen.INK_MUTED);
+		}
+
+		for (BlueprintSummary blueprint : blueprints) {
+			MutableComponent text = Component.empty().append(blueprintName(blueprint));
+			Component author = Component.literal(" · " + blueprint.author()).withColor(LedgerBookScreen.INK_MUTED);
+			// The author only where the line has room for it; the blueprint's page names them anyway.
+			if (!blueprint.author().isEmpty() && flow.font().width(text) + flow.font().width(author) <= LedgerBookScreen.TEXT_W - 22) {
+				text.append(author);
+			}
+
+			flow.add(new Link(text, blueprint.icon(), () -> screen.openBlueprint(blueprint.id())));
+		}
+
+		flow.gap(6);
+		flow.text(Component.translatable("fairtrade.ledger.blueprints.own"), LedgerBookScreen.INK_MUTED);
+	}
+
+	/**
+	 * One blueprint: who drew it and what for on the left, its plan layer by layer on the right, the materials from
+	 * the next spread on.
+	 */
+	static void blueprint(LedgerBookScreen screen, Flow flow, BlueprintSummary blueprint) {
+		flow.add(new Link(Component.translatable("fairtrade.ledger.blueprints.back"), null, screen::backToBlueprints));
+		flow.add(new Heading(blueprintName(blueprint)));
+		flow.text(blueprint.author().isEmpty() ? Component.translatable("fairtrade.ledger.blueprint.no_author")
+			: Component.translatable("fairtrade.ledger.blueprint.author", blueprint.author()), LedgerBookScreen.INK);
+		blueprint.profession().ifPresentOrElse(id -> {
+			Component profession = screen.data().professions().stream().filter(p -> p.id().equals(id)).findFirst()
+				.map(ProfessionInfo::name).orElse(Component.literal(id.getPath()));
+			flow.add(new Link(Component.translatable("fairtrade.ledger.blueprint.for", profession, tier(blueprint.tier())), blueprint.icon(),
+				() -> screen.openProfession(id)));
+		}, () -> flow.text(Component.translatable("fairtrade.ledger.blueprint.no_profession"), LedgerBookScreen.BAD));
+		flow.text(Component.translatable("fairtrade.ledger.blueprint.size", blueprint.size().getX(), blueprint.size().getY(), blueprint.size().getZ()),
+			LedgerBookScreen.INK);
+		flow.text(Component.translatable("fairtrade.ledger.blueprint.blocks", blueprint.blocks(), blueprint.materials().size()), LedgerBookScreen.INK);
+		if (blueprint.own()) {
+			flow.text(Component.translatable("fairtrade.ledger.blueprint.own"), LedgerBookScreen.INK_MUTED);
+		}
+
+		flow.gap(4);
+		paragraphs(flow, "fairtrade.ledger.blueprint.how");
+		flow.breakPage();
+		flow.add(new PlanView(blueprint));
+		flow.breakSpread();
+		flow.add(new Heading(Component.translatable("fairtrade.ledger.blueprint.materials")));
+		flow.text(Component.translatable("fairtrade.ledger.blueprint.materials.hint"), LedgerBookScreen.INK_MUTED);
+		flow.gap(2);
+		List<BlueprintMaterials.Material> materials = blueprint.materials();
+		for (int i = 0; i < materials.size(); i += 2) {
+			flow.add(new MaterialRow(materials.subList(i, Math.min(materials.size(), i + 2))));
+		}
+	}
+
+	/** A blueprint's name: the mod's own are language keys. */
+	static Component blueprintName(BlueprintSummary blueprint) {
+		return Component.translatableWithFallback(blueprint.name(), blueprint.name());
 	}
 
 	/** "Librarian" or "Librarian \"Bob\"". */
@@ -526,6 +598,174 @@ final class LedgerPages {
 			graphics.itemDecorations(screen.font(), stack, x, y);
 			if (screen.over(mouseX, mouseY, x, y, 16, 16)) {
 				graphics.setComponentTooltipForNextFrame(screen.font(), screen.itemTooltip(stack), screen.screenX(mouseX), screen.screenY(mouseY));
+			}
+		}
+	}
+
+	/**
+	 * A blueprint seen from above, one layer at a time, north up: blocks as their items where the cells are big
+	 * enough, as map colors where they aren't. The layer below shows faintly through empty cells, and the
+	 * workstation has a gold frame. Arrows, the mouse wheel and the up and down keys change the layer.
+	 */
+	record PlanView(BlueprintSummary blueprint) implements Element {
+		private static final int HEADER = 16;
+		private static final int FOOTER = 11;
+		/** Cells at least this big show items. */
+		private static final int ITEM_CELL = 10;
+
+		@Override
+		public int height() {
+			return LedgerBookScreen.TEXT_BOTTOM - LedgerBookScreen.TEXT_TOP;
+		}
+
+		@Override
+		public void draw(LedgerBookScreen screen, GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
+			Font font = screen.font();
+			BlueprintShape shape = screen.plan(this.blueprint.id());
+			if (shape == null) {
+				Component loading = Component.translatable("fairtrade.ledger.blueprint.loading");
+				graphics.text(font, loading, x + (LedgerBookScreen.TEXT_W - font.width(loading)) / 2, y + 70, LedgerBookScreen.INK_MUTED, false);
+				return;
+			}
+
+			int layer = Math.clamp(screen.layer(), 0, shape.height() - 1);
+			this.header(screen, graphics, shape, layer, x, y, mouseX, mouseY);
+
+			int areaW = LedgerBookScreen.TEXT_W;
+			int areaH = this.height() - HEADER - FOOTER;
+			int cell = Math.max(1, Math.min(16, Math.min(areaW / shape.width(), areaH / shape.depth())));
+			int gridX = x + (areaW - cell * shape.width()) / 2;
+			int gridY = y + HEADER + (areaH - cell * shape.depth()) / 2;
+			graphics.fill(gridX - 1, gridY - 1, gridX + cell * shape.width() + 1, gridY + cell * shape.depth() + 1, 0x603B3326);
+			graphics.fill(gridX, gridY, gridX + cell * shape.width(), gridY + cell * shape.depth(), 0xFFEFE6CF);
+			for (int z = 0; z < shape.depth(); z++) {
+				for (int cx = 0; cx < shape.width(); cx++) {
+					this.cell(graphics, shape, cx, layer, z, gridX + cx * cell, gridY + z * cell, cell);
+				}
+			}
+
+			this.blueprint.workstation().filter(pos -> pos.getY() == layer)
+				.ifPresent(pos -> frame(graphics, gridX + pos.getX() * cell, gridY + pos.getZ() * cell, cell, 0xFFD4A020));
+
+			if (screen.over(mouseX, mouseY, gridX, gridY, cell * shape.width(), cell * shape.depth())) {
+				int hoverX = (mouseX - gridX) / cell;
+				int hoverZ = (mouseY - gridY) / cell;
+				frame(graphics, gridX + hoverX * cell, gridY + hoverZ * cell, cell, 0xC0202020);
+				BlockState state = shape.get(hoverX, layer, hoverZ);
+				if (state != null && !state.isAir()) {
+					graphics.setComponentTooltipForNextFrame(font, List.of(state.getBlock().getName()), screen.screenX(mouseX), screen.screenY(mouseY));
+				}
+			}
+
+			Component hint = Component.translatable("fairtrade.ledger.blueprint.plan_hint");
+			graphics.text(font, hint, x + (LedgerBookScreen.TEXT_W - font.width(hint)) / 2, y + this.height() - 9, LedgerBookScreen.INK_MUTED, false);
+		}
+
+		/** "Layer 2 of 6" between the arrows down and up. */
+		private void header(LedgerBookScreen screen, GuiGraphicsExtractor graphics, BlueprintShape shape, int layer, int x, int y, int mouseX,
+			int mouseY) {
+			Font font = screen.font();
+			Component label = Component.translatable("fairtrade.ledger.blueprint.layer", layer + 1, shape.height());
+			graphics.text(font, label, x + (LedgerBookScreen.TEXT_W - font.width(label)) / 2, y + 2, LedgerBookScreen.HEADING, false);
+			if (layer > 0) {
+				this.arrow(screen, graphics, x, y, false, mouseX, mouseY);
+			}
+
+			if (layer < shape.height() - 1) {
+				this.arrow(screen, graphics, x + LedgerBookScreen.TEXT_W - LedgerBookScreen.ARROW_W, y, true, mouseX, mouseY);
+			}
+		}
+
+		private void arrow(LedgerBookScreen screen, GuiGraphicsExtractor graphics, int x, int y, boolean up, int mouseX, int mouseY) {
+			boolean hovered = screen.over(mouseX, mouseY, x, y, LedgerBookScreen.ARROW_W, LedgerBookScreen.ARROW_H);
+			graphics.blit(RenderPipelines.GUI_TEXTURED, LedgerBookScreen.TEXTURE, x, y, LedgerBookScreen.ARROW_U + (up ? 22 : 0),
+				LedgerBookScreen.ARROW_V + (hovered ? 14 : 0), LedgerBookScreen.ARROW_W, LedgerBookScreen.ARROW_H, LedgerBookScreen.TEXTURE_W,
+				LedgerBookScreen.TEXTURE_H);
+			if (hovered) {
+				graphics.setComponentTooltipForNextFrame(screen.font(), List.of(Component.translatable(up ? "fairtrade.ledger.blueprint.up"
+					: "fairtrade.ledger.blueprint.down")), screen.screenX(mouseX), screen.screenY(mouseY));
+			}
+		}
+
+		private void cell(GuiGraphicsExtractor graphics, BlueprintShape shape, int x, int layer, int z, int px, int py, int size) {
+			BlockState state = shape.get(x, layer, z);
+			if (state == null || state.isAir()) {
+				BlockState below = shape.get(x, layer - 1, z);
+				if (below != null && !below.isAir()) {
+					graphics.fill(px, py, px + size, py + size, 0x30000000 | (mapColor(below) & 0xFFFFFF));
+				}
+
+				return;
+			}
+
+			// What the block is placed from (a flower pot for a potted fern), else its own item (a door for its upper half).
+			ItemStack icon = BlueprintMaterials.items(state).stream().findFirst().orElseGet(() -> new ItemStack(state.getBlock().asItem()));
+			if (size >= ITEM_CELL && !icon.isEmpty()) {
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(px, py);
+				graphics.pose().scale(size / 16.0F, size / 16.0F);
+				graphics.item(icon, 0, 0);
+				graphics.pose().popMatrix();
+			} else {
+				graphics.fill(px, py, px + size, py + size, mapColor(state));
+			}
+		}
+
+		private static int mapColor(BlockState state) {
+			MapColor color = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+			// Glass and the like have no map color: a pale blue-grey.
+			return 0xFF000000 | (color == MapColor.NONE ? 0xB4C4CC : color.col);
+		}
+
+		private static void frame(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
+			graphics.fill(x - 1, y - 1, x + size + 1, y, color);
+			graphics.fill(x - 1, y + size, x + size + 1, y + size + 1, color);
+			graphics.fill(x - 1, y, x, y + size, color);
+			graphics.fill(x + size, y, x + size + 1, y + size, color);
+		}
+
+		@Override
+		public boolean click(LedgerBookScreen screen, int x, int y, int mouseX, int mouseY) {
+			if (screen.over(mouseX, mouseY, x, y, LedgerBookScreen.ARROW_W, LedgerBookScreen.ARROW_H)) {
+				screen.changeLayer(-1);
+				return true;
+			}
+
+			if (screen.over(mouseX, mouseY, x + LedgerBookScreen.TEXT_W - LedgerBookScreen.ARROW_W, y, LedgerBookScreen.ARROW_W, LedgerBookScreen.ARROW_H)) {
+				screen.changeLayer(1);
+				return true;
+			}
+
+			return false;
+		}
+	}
+
+	/** Up to two materials side by side: the item, then how many the player carries of how many it takes. */
+	record MaterialRow(List<BlueprintMaterials.Material> materials) implements Element {
+		private static final int COLUMN_W = LedgerBookScreen.TEXT_W / 2;
+
+		@Override
+		public int height() {
+			return 20;
+		}
+
+		@Override
+		public void draw(LedgerBookScreen screen, GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
+			for (int i = 0; i < this.materials.size(); i++) {
+				BlueprintMaterials.Material material = this.materials.get(i);
+				int columnX = x + i * COLUMN_W;
+				ItemStack stack = new ItemStack(material.item());
+				graphics.blit(RenderPipelines.GUI_TEXTURED, LedgerBookScreen.TEXTURE, columnX, y + 1, LedgerBookScreen.SLOT_U, LedgerBookScreen.SLOT_V, 18, 18,
+					LedgerBookScreen.TEXTURE_W, LedgerBookScreen.TEXTURE_H);
+				graphics.item(stack, columnX + 1, y + 2);
+				int carried = screen.carried(material.item());
+				String count = carried + "/" + material.count();
+				graphics.text(screen.font(), count, columnX + 22, y + 6, carried >= material.count() ? LedgerBookScreen.GOOD : LedgerBookScreen.BAD, false);
+				if (screen.over(mouseX, mouseY, columnX, y + 1, 18, 18)) {
+					List<Component> tooltip = new ArrayList<>(screen.itemTooltip(stack));
+					tooltip.add(Component.translatable("fairtrade.ledger.blueprint.material", material.count(), carried));
+					graphics.setComponentTooltipForNextFrame(screen.font(), tooltip, screen.screenX(mouseX), screen.screenY(mouseY));
+				}
 			}
 		}
 	}

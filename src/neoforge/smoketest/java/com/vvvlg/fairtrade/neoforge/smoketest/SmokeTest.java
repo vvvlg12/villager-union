@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.neoforge.smoketest;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
@@ -121,6 +122,8 @@ public final class SmokeTest {
 				this.check(BuiltInRegistries.BLOCK.containsKey(FairTrade.id("market_board")), "the market board is registered");
 				this.check(server.getCommands().getDispatcher().getRoot().getChild(FairTrade.MOD_ID) != null, "/fairtrade is registered");
 				this.check(ShopRuleManager.INSTANCE.size() > 0, "shop rules are loaded");
+				this.check(BlueprintManager.INSTANCE.find(FairTrade.id("demo_library")).map(b -> b.workstation().isPresent()).orElse(false),
+					"the demo library blueprint is loaded, with its lectern");
 				level.setChunkForced(0, 0, true);
 				for (int x = -8; x <= 8; x++) {
 					for (int z = -8; z <= 8; z++) {

@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.network;
 
+import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.market.MarketBoard;
 
@@ -21,12 +22,14 @@ public final class FairTradeNetwork {
 		new ToClient<>(MarketBoardPayload.TYPE, MarketBoardPayload.CODEC),
 		new ToClient<>(LawsScreenPayload.TYPE, LawsScreenPayload.CODEC),
 		new ToClient<>(OpenConfigPayload.TYPE, OpenConfigPayload.CODEC),
-		new ToClient<>(LedgerBookPayload.TYPE, LedgerBookPayload.CODEC)
+		new ToClient<>(LedgerBookPayload.TYPE, LedgerBookPayload.CODEC),
+		new ToClient<>(BlueprintPlanPayload.TYPE, BlueprintPlanPayload.CODEC)
 	);
 	public static final List<ToServer<?>> TO_SERVER = List.of(
 		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),
 		new ToServer<>(SaveLawsPayload.TYPE, SaveLawsPayload.CODEC, LawActions::save),
-		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council)
+		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council),
+		new ToServer<>(BlueprintRequestPayload.TYPE, BlueprintRequestPayload.CODEC, BlueprintManager::sendPlan)
 	);
 
 	private FairTradeNetwork() {

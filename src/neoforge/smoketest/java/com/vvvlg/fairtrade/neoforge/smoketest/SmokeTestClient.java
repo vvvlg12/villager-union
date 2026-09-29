@@ -116,8 +116,19 @@ public final class SmokeTestClient {
 						book.openProfession(Identifier.withDefaultNamespace("librarian"));
 					}
 				}
-				case 225 -> this.screenshot(minecraft, "smoke_ledger_librarian");
-				case 240 -> this.finish(minecraft);
+				case 225 -> {
+					this.screenshot(minecraft, "smoke_ledger_librarian");
+					// The blueprint's blocks come back from the server: both ways of the network work.
+					if (minecraft.gui.screen() instanceof LedgerBookScreen book) {
+						book.openBlueprint(FairTrade.id("demo_library"));
+					}
+				}
+				case 255 -> {
+					this.check(minecraft.gui.screen() instanceof LedgerBookScreen book && book.plan(FairTrade.id("demo_library")) != null,
+						"the demo library blueprint's blocks came to the book");
+					this.screenshot(minecraft, "smoke_ledger_blueprint");
+				}
+				case 270 -> this.finish(minecraft);
 				default -> {
 				}
 			}

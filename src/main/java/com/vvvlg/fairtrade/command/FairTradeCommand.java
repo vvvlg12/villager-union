@@ -2,7 +2,10 @@ package com.vvvlg.fairtrade.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.blueprint.Blueprint;
+import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.debug.ModProfiler;
@@ -29,7 +32,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
- * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;, debug village [radius], debug perf [seconds].
+ * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;, blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
+ * debug village [radius], debug perf [seconds].
  */
 public final class FairTradeCommand {
 	private FairTradeCommand() {
@@ -60,6 +64,14 @@ public final class FairTradeCommand {
 				.then(Commands.literal("clear")
 					.then(Commands.argument("bell", BlockPosArgument.blockPos())
 						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), true)))))
+			.then(Commands.literal("blueprint")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("save")
+					.then(Commands.argument("name", StringArgumentType.word())
+						.then(Commands.argument("from", BlockPosArgument.blockPos())
+							.then(Commands.argument("to", BlockPosArgument.blockPos())
+								.executes(ctx -> saveBlueprint(ctx.getSource(), StringArgumentType.getString(ctx, "name"),
+									BlockPosArgument.getLoadedBlockPos(ctx, "from"), BlockPosArgument.getLoadedBlockPos(ctx, "to"))))))))
 			.then(Commands.literal("debug")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("village")
@@ -100,6 +112,7 @@ public final class FairTradeCommand {
 		boolean ok = ConfigManager.load();
 		ServerText.load(ConfigManager.get().serverLanguage);
 		ShopRegistry.INSTANCE.clear();
+		BlueprintManager.INSTANCE.reloadOwn();
 		// inspect_for_everyone may have changed: resend the command tree so clients see the right commands.
 		MinecraftServer server = source.getServer();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -136,6 +149,27 @@ public final class FairTradeCommand {
 		DemoBuilder.build(source.getLevel(), origin);
 		source.sendSuccess(() -> ServerText.tr("fairtrade.demo.built"), true);
 		return 1;
+	}
+
+	/** Saves a building as a blueprint of the server's own, for the ledger book; signed by whoever saved it. */
+	private static int saveBlueprint(CommandSourceStack source, String name, BlockPos from, BlockPos to) {
+		try {
+			Blueprint blueprint = BlueprintManager.INSTANCE.save(source.getLevel(), from, to, name, source.getTextName());
+			String file = BlueprintManager.ownFolder().resolve(name + ".nbt").toString();
+			source.sendSuccess(() -> ServerText.tr("fairtrade.command.blueprint.saved", name, blueprint.shape().blockCount(), file), true);
+			if (blueprint.profession().isEmpty()) {
+				source.sendSuccess(() -> ServerText.tr("fairtrade.command.blueprint.no_workstation"), false);
+			}
+
+			return 1;
+		} catch (IllegalArgumentException e) {
+			source.sendFailure(ServerText.tr("fairtrade.command.blueprint.too_big", e.getMessage(), ConfigManager.get().blueprints.maxSize));
+		} catch (Exception e) {
+			FairTrade.LOGGER.error("Failed to save blueprint {}", name, e);
+			source.sendFailure(ServerText.tr("fairtrade.command.blueprint.failed", e.toString()));
+		}
+
+		return 0;
 	}
 
 	/** Measures the mod's share of the server tick for a while and reports it to whoever asked. */

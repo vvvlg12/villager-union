@@ -61,7 +61,7 @@ still keep them in (`shops.villagers_open_gates`: always, own shop, never; `shop
   from the game's trade data, so data packs show up too). The village tab shows the village around you: the bell,
   its owner and working day, the warehouse with today's needs, and every trader nearby, open or closed; click one
   (or right-click the villager with the ledger) for its page: photo, level, shop tier, fatigue, mood, the full shop
-  report and its current offers.
+  report and its current offers. The blueprints tab has buildings for shops to copy (see Blueprints below).
 - **Decoration stays decoration**: a workstation that a working villager's shop counts as decoration (a barrel as
   the librarian's storage, a lectern as the cartographer's map stand) isn't taken by jobless villagers.
 - **Shop owners**: whoever places a workstation owns that shop and may send villagers to it without asking anyone.
@@ -88,6 +88,28 @@ a fifth fewer per emerald; keep selling and it asks for more, up to twice as man
 says the village has enough for five days. Each day the village needs one or two goods, the ones running out first,
 and pays better for them. The market board shows today's needs and how long every good lasts. A village without a
 bell has no market.
+
+### Blueprints
+The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
+a plan seen from above that you go through layer by layer (the workstation framed in gold, hover a cell for the
+block), and the materials it takes next to how many of each you carry. Every blueprint of the mod is checked to be a
+shop of the tier it is made for when built on its own.
+
+Blueprints come from three places:
+
+- the mod itself;
+- data packs: `data/<namespace>/fairtrade/blueprints/<name>.nbt` or `.litematic`;
+- the server's own folder `config/fairtrade/blueprints/`. Operators save a building there with
+  `/fairtrade blueprint save <name> <from> <to>`, or drop in files: a structure block's `.nbt` (from
+  `saves/<world>/generated/minecraft/structure/`) or a Litematica schematic `.litematic` (from `schematics/`).
+  `/fairtrade reload` picks up new files.
+
+A `.json` of the same name beside the file can add what the blocks don't say (all optional):
+`{"name": "Corner library", "author": "Steve", "profession": "minecraft:librarian", "tier": 3}`. Without it, the name
+and author come from the .litematic or the file name, and the profession from the workstation in the building.
+Blueprints of older game versions are updated as the game loads them, but an older game can't read a newer file:
+save blueprints in the oldest version they are for (26.2). Blocks of mods that aren't installed are left out, with a
+warning in the log.
 
 ### Labor contract
 Hire a villager (paper + ink sac + feather, plus a signing bonus in emeralds): it follows you like a pet,
@@ -130,6 +152,7 @@ mod. It refuses to build over existing blocks unless you add `force`.
 | `/fairtrade reload` | operators | reload `config/fairtrade.json` |
 | `/fairtrade demo [force]` | operators | build the showcase market |
 | `/fairtrade laws release\|clear <pos>` | operators | free a bell whose owner is gone / remove its laws |
+| `/fairtrade blueprint save <name> <from> <to>` | operators | save a building as a blueprint for the ledger book |
 | `/fairtrade debug perf [seconds]` | operators | how much of the server tick the mod takes |
 | `/fairtrade debug village [radius]` | operators | shop tiers of the villagers around you |
 
@@ -152,6 +175,8 @@ and Strict price presets and a Reset all button. Highlights:
   of a gloomy villager. `leisure.enabled: false` turns it off.
 - `market.*`: the village warehouse: how many days of stock are short, plenty and full, the prices for each, the
   daily needs and how fast villagers use goods. `market.enabled: false` turns it off.
+- `blueprints.enabled`, `blueprints.max_size`: the Blueprints tab of the ledger book, and the largest blueprint loaded
+  (48 blocks each way by default).
 - `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, which fence gates villagers
   open, and whether the bell's owner manages other players' shops.
 - `register_content: false`: no blocks or items, so players **without** the mod can join; prices, messages and
