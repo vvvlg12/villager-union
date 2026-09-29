@@ -69,6 +69,10 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   will forge more (write, catch, brew... each profession its own way). It makes them at its shop in its work hours,
   in 3 minutes in a store, 4 in a shop, 5 at a stall, each offer twice a day at most; vanilla's restocks still come.
   A villager without a shop waits for those. What villagers buy goes through the village market. `crafting.*`.
+- Villagers at work: while making something, a villager goes round the stations of its trade with the work in hand
+  and the sounds and particles of it (a weaponsmith: an ingot at the lava, steam in the water, hammer blows on the
+  anvil with its arms going, the sword at the grindstone). Every profession has its round; missing stations are
+  skipped. Only while a player is near (`crafting.animations`).
 - Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they
   take (with how many of each you carry). They come from the mod, data packs (`data/<namespace>/fairtrade/blueprints`)
   and the server's folder `config/fairtrade/blueprints`: a structure block's `.nbt` or a Litematica `.litematic`,

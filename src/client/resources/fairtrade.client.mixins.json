@@ -4,7 +4,11 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AbstractContainerScreenAccessor",
-		"MerchantScreenMixin"
+		"MerchantScreenMixin",
+		"VillagerBlowMixin",
+		"VillagerModelMixin",
+		"VillagerRenderStateMixin",
+		"VillagerRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

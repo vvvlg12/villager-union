@@ -29,11 +29,13 @@ import net.minecraft.world.level.block.Blocks;
  * what the villager buys isn't made.
  */
 public class CraftingTest implements FabricClientGameTest {
-	private static final BlockPos BASE = new BlockPos(0, 200, 0);
+	/** In the middle of a chunk: a villager walking into a chunk the test world doesn't load is unloaded with it. */
+	private static final BlockPos BASE = new BlockPos(8, 200, 8);
 	private static final BlockPos TABLE = BASE.offset(0, 0, 2);
 	private static final BlockPos BELL = BASE.offset(2, 0, -2);
 
 	private int villagerId;
+	private Villager ref;
 	private int sword;
 	private int purchase;
 
@@ -51,12 +53,13 @@ public class CraftingTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			server.runOnServer(s -> {
-				Villager villager = Arena.spawnVillager(s.overworld(), 0.5, 200, 1.5, VillagerProfession.WEAPONSMITH, TABLE, PoiTypes.WEAPONSMITH, false);
+				Villager villager = Arena.spawnVillager(s.overworld(), BASE.getX() + 0.5, 200, BASE.getZ() + 1.5, VillagerProfession.WEAPONSMITH, TABLE, PoiTypes.WEAPONSMITH, false);
 				villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(s.overworld().dimension(), BELL));
 				// One sword to sell and one lot of coal to buy, each good for a single trade.
 				villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 3), new ItemStack(Items.IRON_SWORD), 1, 1, 0.05F));
 				villager.getOffers().add(new MerchantOffer(new ItemCost(Items.COAL, 15), new ItemStack(Items.EMERALD), 1, 1, 0.05F));
 				this.villagerId = villager.getId();
+				this.ref = villager;
 				this.sword = villager.getOffers().size() - 2;
 				this.purchase = villager.getOffers().size() - 1;
 			});
@@ -85,10 +88,55 @@ public class CraftingTest implements FabricClientGameTest {
 				// What the villager buys is the market's business, not made.
 				this.buyOut(server, this.purchase);
 				require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).isEmpty()), "the villager makes coal it buys");
+
+				this.forge(context, server, crafting);
 			} finally {
 				crafting.stallMinutes = stall;
 			}
 		}
+	}
+
+	/**
+	 * A forge in the pen (lava and water in cauldrons, an anvil): while the villager makes a diamond sword, a player
+	 * watching, it goes round them, an iron ingot in hand at the lava and the sword once it is hammered out.
+	 */
+	private void forge(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
+		server.runOnServer(s -> {
+			s.overworld().setBlockAndUpdate(BASE.offset(-2, 0, 0), Blocks.LAVA_CAULDRON.defaultBlockState());
+			s.overworld().setBlockAndUpdate(BASE.offset(-2, 0, 2), Blocks.WATER_CAULDRON.defaultBlockState()
+				.setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+			s.overworld().setBlockAndUpdate(BASE.offset(2, 0, 1), Blocks.ANVIL.defaultBlockState());
+			Villager villager = this.villager(s);
+			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 20), new ItemStack(Items.DIAMOND_SWORD), 1, 1, 0.05F));
+		});
+		// Watching from inside the pen, at its north edge.
+		server.runCommand("gamemode creative @a");
+		server.runCommand("tp @a " + (BASE.getX() + 0.5) + " 200 " + (BASE.getZ() - 2.2) + " 0 25");
+		crafting.stallMinutes = 2.0;
+		int diamond = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
+		this.buyOut(server, diamond);
+
+		boolean ingot = false;
+		boolean sword = false;
+		for (int waited = 0; waited < 1200 && !(ingot && sword); waited += 5) {
+			context.waitTicks(5);
+			ItemStack held = server.computeOnServer(s -> this.villager(s).getMainHandItem().copy());
+			if (!ingot && held.is(Items.IRON_INGOT)) {
+				ingot = true;
+				context.takeScreenshot("fairtrade_forge_ingot");
+			} else if (!sword && held.is(Items.DIAMOND_SWORD)) {
+				sword = true;
+				context.takeScreenshot("fairtrade_forge_sword");
+			} else if (ingot && !sword && waited % 15 == 0) {
+				// Now and then on the way: at the water, at the anvil with the arms going.
+				context.takeScreenshot("fairtrade_forge_" + waited);
+			}
+		}
+
+		require(ingot, "the villager never took an ingot at the lava");
+		require(sword, "the villager never had the sword in hand");
+		context.waitTicks(40);
+		context.takeScreenshot("fairtrade_forge_grinding");
 	}
 
 	/** The offer traded until it is sold out, as a trade does it. */
@@ -107,6 +155,7 @@ public class CraftingTest implements FabricClientGameTest {
 			return villager;
 		}
 
-		throw new AssertionError("the test villager is gone");
+		throw new AssertionError("the test villager is gone: removed " + this.ref.getRemovalReason() + ", alive " + this.ref.isAlive() + ", health "
+			+ this.ref.getHealth() + ", at " + this.ref.position() + ", last damage " + this.ref.getLastDamageSource());
 	}
 }

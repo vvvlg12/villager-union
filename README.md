@@ -96,6 +96,13 @@ swords again. Each offer is made again twice a day at most, and vanilla's restoc
 without a shop just waits for those. Every profession has its own words for it: a librarian writes more books, a
 fisherman catches more fish. `crafting.*` sets the times and the limit.
 
+While it works, the villager goes round the stations of its trade with the work in hand. A weaponsmith takes an iron
+ingot at the lava (a lava cauldron or a pool), quenches it in water with a hiss of steam, hammers it on the anvil
+until it holds the sword and sharpens it at its grindstone. A librarian takes a book from the shelves to its lectern,
+a fisherman catches a fish in the water and smokes it, a mason chips stone and saws it, and so on: every profession
+has its round. A station the shop doesn't have is skipped. It is only for the eye, and only while a player is near
+(`crafting.animations`).
+
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
 a plan seen from above that you go through layer by layer (the workstation framed in gold, hover a cell for the

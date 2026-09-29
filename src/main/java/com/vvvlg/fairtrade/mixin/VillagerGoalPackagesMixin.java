@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.ai.StayAtShop;
 import com.vvvlg.fairtrade.contract.FollowEmployer;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.NoJobWhileCollapsed;
 
@@ -88,7 +89,8 @@ public abstract class VillagerGoalPackagesMixin {
 		return Counter.unlessBehind(original.call(memory, speedModifier, closeEnough, maxDistance));
 	}
 
-	// Same priority as vanilla's own "walk back to the job site" (SetWalkTargetFromBlockMemory, priority 2).
+	// StayAtShop: same priority as vanilla's own "walk back to the job site" (SetWalkTargetFromBlockMemory, priority 2).
+	// WorkRoutine before it: a villager making something goes round its stations instead.
 	@ModifyReturnValue(method = "getWorkPackage", at = @At("RETURN"))
 	private static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> fairtrade$addStayAtShop(
 		ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> original
@@ -96,6 +98,7 @@ public abstract class VillagerGoalPackagesMixin {
 		return ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super Villager>>>builder()
 			.addAll(original)
 			.add(Pair.of(2, StayAtShop.create(0.5F)))
+			.add(Pair.of(1, new WorkRoutine()))
 			.build();
 	}
 }

@@ -684,6 +684,8 @@
 	"fairtrade.config.crafting.shop_minutes.tooltip": "How long it takes in a shop (tier 2).",
 	"fairtrade.config.crafting.stall_minutes": "Minutes of work at a stall",
 	"fairtrade.config.crafting.stall_minutes.tooltip": "How long it takes at a stall (tier 1).",
+	"fairtrade.config.crafting.animations": "Villagers go round their stations",
+	"fairtrade.config.crafting.animations.tooltip": "While a villager makes something, it goes round the stations of its trade with what it works on in hand: a weaponsmith heats an ingot at the lava, quenches it, hammers it into a sword on the anvil and sharpens it. Only when a player is near to see it; the making goes on either way.",
 	"fairtrade.config.effects.fatigue_sounds": "Tired villagers sigh",
 	"fairtrade.config.effects.fatigue_sounds.tooltip": "Tired villagers sigh, exhausted ones sigh more often, and ones on sick leave snore.",
 	"fairtrade.config.effects.fatigue_particles": "Sweat drops over exhausted villagers",

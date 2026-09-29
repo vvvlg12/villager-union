@@ -219,6 +219,8 @@ public final class FairTradeConfig {
 		public double storeMinutes = 3.0;
 		public double shopMinutes = 4.0;
 		public double stallMinutes = 5.0;
+		/** Villagers go round the stations of their trade while they make something, if a player is near to see it. */
+		public boolean animations = true;
 
 		public double minutes(int tier) {
 			return tier >= 3 ? this.storeMinutes : tier == 2 ? this.shopMinutes : this.stallMinutes;

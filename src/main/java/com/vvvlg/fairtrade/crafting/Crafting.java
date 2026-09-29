@@ -4,7 +4,7 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
-import com.vvvlg.fairtrade.core.StateResolver;
+import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
@@ -20,7 +20,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
@@ -36,6 +38,8 @@ public final class Crafting {
 	public static final Attachment<CraftingState> STATE = Platform.INSTANCE.attachment(FairTrade.id("crafting"), CraftingState.CODEC);
 	private static final int UPDATE_INTERVAL = 20;
 	private static final int TICKS_PER_MINUTE = 20 * 60;
+	/** How far from its workstation a villager still works: its stations are up to 6 blocks away. */
+	static final double WORKPLACE = 8.0;
 
 	private Crafting() {
 	}
@@ -112,6 +116,11 @@ public final class Crafting {
 
 		CraftingState state = STATE.get(villager);
 		if (state == null || state.jobs().isEmpty() || !enabled()) {
+			// Nothing to make: nothing in its hands either (left there if the game stopped while it worked).
+			if (villager.getTradingPlayer() == null && !villager.getMainHandItem().isEmpty()) {
+				villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			}
+
 			return;
 		}
 
@@ -137,10 +146,14 @@ public final class Crafting {
 		STATE.set(villager, state.withJobs(jobs));
 	}
 
-	/** At its shop in its work hours: the only time it makes things. */
-	private static boolean working(Villager villager, ServerLevel level) {
-		FairTradeConfig config = ConfigManager.get();
-		return StateResolver.resolve(TraderInspector.inspect(villager, level, config, false).facts(), config.pricingSettings()).atShop();
+	/**
+	 * In its work hours, with a shop, and at it: near enough to its workstation to be at one of its stations (a forge's
+	 * lava may be farther than the counter). Not in a boat, not locked in.
+	 */
+	static boolean working(Villager villager, ServerLevel level) {
+		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, ConfigManager.get(), false);
+		TraderFacts facts = inspection.facts();
+		return facts.workHours() && facts.hasShop() && !facts.inVehicle() && !facts.confined() && inspection.distance() <= WORKPLACE;
 	}
 
 	private static void finished(Villager villager, ServerLevel level) {

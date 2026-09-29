@@ -684,6 +684,8 @@
 	"fairtrade.config.crafting.shop_minutes.tooltip": "Сколько времени это занимает в лавке (уровень 2).",
 	"fairtrade.config.crafting.stall_minutes": "Минут работы в ларьке",
 	"fairtrade.config.crafting.stall_minutes.tooltip": "Сколько времени это занимает в ларьке (уровень 1).",
+	"fairtrade.config.crafting.animations": "Жители работают на станциях",
+	"fairtrade.config.crafting.animations.tooltip": "Пока житель что-то делает, он ходит по станциям своего ремесла с работой в руках: оружейник греет слиток у лавы, остужает в воде, куёт меч на наковальне и точит его. Только когда рядом есть игрок, который это увидит; сама работа идёт в любом случае.",
 	"fairtrade.config.effects.fatigue_sounds": "Уставшие жители вздыхают",
 	"fairtrade.config.effects.fatigue_sounds.tooltip": "Уставшие вздыхают, измотанные вздыхают чаще, на больничном храпят.",
 	"fairtrade.config.effects.fatigue_particles": "Капли пота над измотанными",
