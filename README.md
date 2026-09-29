@@ -95,6 +95,12 @@ a plan seen from above that you go through layer by layer (the workstation frame
 block), and the materials it takes next to how many of each you carry. Every blueprint of the mod is checked to be a
 shop of the tier it is made for when built on its own.
 
+**Show it in the world** and the book closes: a see-through ghost of the building follows your eyes. Right-click puts
+it down, left-click turns it, sneak and right-click puts it away. Then build into the ghost: blocks in place
+disappear from it, a wrong block in the way gets a red frame, and the book shows how many blocks are built. It can
+show every layer, or only those up to the one on the plan, to build floor by floor. The ghost is only on your screen;
+nothing of it goes to the server.
+
 Blueprints come from three places:
 
 - the mod itself;

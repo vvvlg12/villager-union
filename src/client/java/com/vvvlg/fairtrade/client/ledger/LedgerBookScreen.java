@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
+import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.core.Compass;
 import com.vvvlg.fairtrade.ledger.ProfessionInfo;
@@ -373,8 +374,41 @@ public class LedgerBookScreen extends Screen {
 		int next = Math.clamp(this.layer + direction, 0, shape.height() - 1);
 		if (next != this.layer) {
 			this.layer = next;
+			BlueprintGhost.of(this.blueprint.id()).filter(BlueprintGhost::followsPlan).ifPresent(ghost -> ghost.showUpTo(next));
 			this.minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
 				1.6F, 0.25F));
+		}
+	}
+
+	/**
+	 * Shows the open blueprint in the world and closes the book, so the ghost can follow the crosshair.
+	 *
+	 * @return false while its blocks haven't come yet
+	 */
+	public boolean showInWorld() {
+		BlueprintShape shape = this.blueprint != null ? this.plans.get(this.blueprint.id()) : null;
+		if (shape == null) {
+			return false;
+		}
+
+		BlueprintGhost.show(this.blueprint.id(), LedgerPages.blueprintName(this.blueprint), shape);
+		this.onClose();
+		return true;
+	}
+
+	/** The ghost follows the crosshair again; the book closes so the player can look around. */
+	void moveGhost() {
+		BlueprintGhost.current().move();
+		this.onClose();
+	}
+
+	/** The ghost shows every layer, or only those up to the plan's. */
+	void toggleGhostLayers() {
+		BlueprintGhost ghost = BlueprintGhost.current();
+		if (ghost.followsPlan()) {
+			ghost.showAll();
+		} else {
+			ghost.showUpTo(this.layer);
 		}
 	}
 

@@ -1,5 +1,7 @@
 package com.vvvlg.fairtrade.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
@@ -15,9 +17,14 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.phys.Vec3;
 
-/** The client side of the mod: what it does with each payload from the server. The mod loaders register these. */
+/**
+ * The client side of the mod: what it does with each payload from the server, each tick and each frame. The mod
+ * loaders call these.
+ */
 public final class FairTradeClient {
 	public static final List<Handler<?>> HANDLERS = List.of(
 		new Handler<>(TraderStatusPayload.TYPE, TradeStatusBadge::receive),
@@ -34,6 +41,21 @@ public final class FairTradeClient {
 	);
 
 	private FairTradeClient() {
+	}
+
+	/** Runs at the start of every client tick, before the game handles the mouse and keys. */
+	public static void tick(Minecraft minecraft) {
+		BlueprintGhost.tick(minecraft);
+	}
+
+	/** Adds what the mod shows in the level to the frame being drawn; the pose stack is relative to the camera. */
+	public static void submitLevel(SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera) {
+		BlueprintGhost.submit(collector, poseStack, camera);
+	}
+
+	/** The player left the world or the server. */
+	public static void disconnected() {
+		BlueprintGhost.clear();
 	}
 
 	/** @param handle  runs on the client thread */

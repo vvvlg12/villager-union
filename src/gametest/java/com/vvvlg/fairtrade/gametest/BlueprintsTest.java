@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.blueprint.Blueprint;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.blueprint.LitematicMath;
+import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
@@ -45,7 +46,10 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * Blueprints: a building saved with /fairtrade blueprint save reads back block for block, a hand-made .litematic
@@ -125,9 +129,106 @@ public class BlueprintsTest implements FabricClientGameTest {
 			context.runOnClient(mc -> book(mc).turn(1));
 			context.waitTicks(2);
 			context.takeScreenshot("fairtrade_blueprint_materials");
-			context.runOnClient(mc -> book(mc).onClose());
-			context.waitTicks(5);
+			context.runOnClient(mc -> book(mc).turn(-1));
+			context.waitTicks(2);
+
+			this.ghost(context, server);
 		}
+	}
+
+	/**
+	 * The ghost in the world: it follows the crosshair, a left-click turns it and a right-click puts it down; then it
+	 * counts the blocks built into it and those in the way, and it turns the way structures do.
+	 */
+	private void ghost(ClientGameTestContext context, TestServerContext server) {
+		BlockPos ground = new BlockPos(3, 200, 46);
+		server.runOnServer(s -> Arena.build(s.overworld(), ground, 14, false));
+		server.runCommand("tp @a 3.5 200 58.5 180 20");
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(10);
+		context.runOnClient(mc -> book(mc).openBlueprint(DEMO_LIBRARY));
+		context.waitTicks(5);
+		require(context.computeOnClient(mc -> book(mc).showInWorld()), "the book could not show the blueprint in the world");
+		context.waitTicks(5);
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the book stayed open for placing the ghost");
+		BlueprintGhost following = context.computeOnClient(mc -> BlueprintGhost.current());
+		require(following != null && following.following(), "the ghost does not follow the crosshair");
+		context.takeScreenshot("fairtrade_ghost_following");
+
+		// A left-click turns it, a right-click puts it down; neither breaks nor uses anything.
+		Rotation before = context.computeOnClient(mc -> BlueprintGhost.current().rotation());
+		context.getInput().pressKey(options -> options.keyAttack);
+		context.waitTicks(3);
+		Rotation after = context.computeOnClient(mc -> BlueprintGhost.current().rotation());
+		require(after == before.getRotated(Rotation.CLOCKWISE_90), "a left-click turned the ghost from " + before + " to " + after);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(3);
+		require(!context.computeOnClient(mc -> BlueprintGhost.current().following()), "a right-click did not put the ghost down");
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the right-click opened the book instead of putting the ghost down");
+
+		// Put down at a known spot, not turned: nothing built yet.
+		BlockPos origin = ground.offset(-3, 0, -3);
+		context.runOnClient(mc -> BlueprintGhost.current().placeAt(origin, Rotation.NONE));
+		context.waitTicks(6);
+		int total = context.computeOnClient(mc -> BlueprintGhost.current().total());
+		int blocks = server.computeOnServer(s -> BlueprintManager.INSTANCE.find(DEMO_LIBRARY).orElseThrow().shape().blockCount());
+		require(total == blocks && context.computeOnClient(mc -> BlueprintGhost.current().done()) == 0,
+			"the empty ghost counts " + context.computeOnClient(mc -> BlueprintGhost.current().done()) + " of " + total + ", the blueprint has " + blocks);
+		context.takeScreenshot("fairtrade_ghost_placed");
+
+		// The floor built into it, and a stone where a plank should be.
+		int floor = server.computeOnServer(s -> {
+			BlueprintShape shape = BlueprintManager.INSTANCE.find(DEMO_LIBRARY).orElseThrow().shape();
+			int count = 0;
+			for (int z = 0; z < shape.depth(); z++) {
+				for (int x = 0; x < shape.width(); x++) {
+					BlockState state = shape.get(x, 0, z);
+					if (state != null && !state.isAir()) {
+						s.overworld().setBlockAndUpdate(origin.offset(x, 0, z), state);
+						count++;
+					}
+				}
+			}
+
+			s.overworld().setBlockAndUpdate(origin.offset(1, 1, 1), Blocks.STONE.defaultBlockState());
+			return count;
+		});
+		context.waitTicks(10);
+		int done = context.computeOnClient(mc -> BlueprintGhost.current().done());
+		int wrong = context.computeOnClient(mc -> BlueprintGhost.current().wrong());
+		require(done == floor, "the ghost counts " + done + " blocks built, the floor has " + floor);
+		BlockState atStone = server.computeOnServer(s -> BlueprintManager.INSTANCE.find(DEMO_LIBRARY).orElseThrow().shape().get(1, 1, 1));
+		require(wrong == (atStone != null && !atStone.isAir() ? 1 : 0), "the ghost counts " + wrong + " blocks in the way");
+		context.takeScreenshot("fairtrade_ghost_floor_built");
+
+		// The book tells how far along the building is.
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(10);
+		context.runOnClient(mc -> book(mc).openBlueprint(DEMO_LIBRARY));
+		context.waitTicks(5);
+		context.takeScreenshot("fairtrade_blueprint_progress");
+		context.runOnClient(mc -> book(mc).onClose());
+		context.waitTicks(3);
+
+		// Only the layers up to the plan's, then all again.
+		context.runOnClient(mc -> BlueprintGhost.current().showUpTo(1));
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_ghost_two_layers");
+		context.runOnClient(mc -> BlueprintGhost.current().showAll());
+
+		// Turned, cells land where a structure turned the same way puts them.
+		for (Rotation rotation : Rotation.values()) {
+			context.runOnClient(mc -> BlueprintGhost.current().placeAt(origin, rotation));
+			BlockPos[] cells = context.computeOnClient(mc -> new BlockPos[] {BlueprintGhost.current().world(0, 0, 0), BlueprintGhost.current().world(4, 2, 1)});
+			BlockPos expected = StructureTemplate.transform(new BlockPos(4, 2, 1), Mirror.NONE, rotation, BlockPos.ZERO)
+				.subtract(StructureTemplate.transform(BlockPos.ZERO, Mirror.NONE, rotation, BlockPos.ZERO));
+			require(cells[1].subtract(cells[0]).equals(expected), rotation + ": the cell lands at " + cells[1].subtract(cells[0]) + ", a structure puts it at "
+				+ expected);
+		}
+
+		context.runOnClient(mc -> BlueprintGhost.hide());
+		context.waitTicks(2);
 	}
 
 	private static LedgerBookScreen book(Minecraft mc) {

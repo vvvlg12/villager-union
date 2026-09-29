@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.neoforge.smoketest;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
+import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
@@ -25,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 
 import net.neoforged.api.distmarker.Dist;
@@ -127,8 +129,21 @@ public final class SmokeTestClient {
 					this.check(minecraft.gui.screen() instanceof LedgerBookScreen book && book.plan(FairTrade.id("demo_library")) != null,
 						"the demo library blueprint's blocks came to the book");
 					this.screenshot(minecraft, "smoke_ledger_blueprint");
+					// The ghost in the world, drawn through NeoForge's custom geometry event.
+					if (minecraft.gui.screen() instanceof LedgerBookScreen book && book.showInWorld() && minecraft.player != null) {
+						// In front of the player, beyond the villager.
+						BlockPos ahead = minecraft.player.blockPosition().relative(minecraft.player.getDirection(), 9);
+						BlueprintGhost.current().placeAt(ahead.offset(-3, 0, -3), Rotation.NONE);
+					}
 				}
-				case 270 -> this.finish(minecraft);
+				case 270 -> {
+					BlueprintGhost ghost = BlueprintGhost.current();
+					this.check(ghost != null && ghost.total() > 100 && !ghost.following(), "the blueprint's ghost stands in the world: "
+						+ (ghost != null ? ghost.done() + " of " + ghost.total() : "none"));
+					this.screenshot(minecraft, "smoke_ghost");
+					BlueprintGhost.hide();
+				}
+				case 285 -> this.finish(minecraft);
 				default -> {
 				}
 			}

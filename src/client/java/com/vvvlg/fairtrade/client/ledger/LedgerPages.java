@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.client.ledger;
 import com.vvvlg.fairtrade.blueprint.BlueprintMaterials;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
+import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Element;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Flow;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -275,8 +276,10 @@ final class LedgerPages {
 			flow.text(Component.translatable("fairtrade.ledger.blueprint.own"), LedgerBookScreen.INK_MUTED);
 		}
 
-		flow.gap(4);
-		paragraphs(flow, "fairtrade.ledger.blueprint.how");
+		flow.gap(3);
+		flow.text(Component.translatable("fairtrade.ledger.blueprint.how"), LedgerBookScreen.INK_MUTED);
+		flow.gap(3);
+		flow.add(new GhostControls(blueprint));
 		flow.breakPage();
 		flow.add(new PlanView(blueprint));
 		flow.breakSpread();
@@ -737,6 +740,83 @@ final class LedgerPages {
 			}
 
 			return false;
+		}
+	}
+
+	/**
+	 * The blueprint's ghost in the world: a link to show it, or how far the building is along, with links to move it,
+	 * take it away and show it layer by layer as the plan does.
+	 */
+	record GhostControls(BlueprintSummary blueprint) implements Element {
+		private static final int ROW = 11;
+
+		@Override
+		public int height() {
+			return ROW * 4;
+		}
+
+		@Override
+		public void draw(LedgerBookScreen screen, GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
+			Font font = screen.font();
+			BlueprintGhost ghost = BlueprintGhost.of(this.blueprint.id()).orElse(null);
+			if (ghost == null) {
+				boolean ready = screen.plan(this.blueprint.id()) != null;
+				this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.show"), x, y, ready, mouseX, mouseY);
+				List<FormattedCharSequence> hint = font.split(Component.translatable("fairtrade.ledger.blueprint.show_hint"), LedgerBookScreen.TEXT_W);
+				for (int i = 0; i < Math.min(3, hint.size()); i++) {
+					graphics.text(font, hint.get(i), x, y + ROW + 1 + i * 9, LedgerBookScreen.INK_MUTED, false);
+				}
+
+				return;
+			}
+
+			if (ghost.following()) {
+				graphics.text(font, Component.translatable("fairtrade.ledger.blueprint.following"), x, y + 2, LedgerBookScreen.MUST, false);
+			} else {
+				MutableComponent progress = Component.translatable("fairtrade.ledger.blueprint.progress", ghost.done(), ghost.total())
+					.withColor(ghost.done() == ghost.total() ? LedgerBookScreen.GOOD : LedgerBookScreen.INK);
+				if (ghost.wrong() > 0) {
+					progress.append(Component.translatable("fairtrade.ledger.blueprint.in_the_way", ghost.wrong()).withColor(LedgerBookScreen.BAD));
+				}
+
+				graphics.text(font, progress, x, y + 2, LedgerBookScreen.INK, false);
+			}
+
+			this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.move"), x, y + ROW, true, mouseX, mouseY);
+			this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.hide"), x, y + ROW * 2, true, mouseX, mouseY);
+			Component layers = ghost.followsPlan() ? Component.translatable("fairtrade.ledger.blueprint.layers_plan", ghost.topLayer() + 1)
+				: Component.translatable("fairtrade.ledger.blueprint.layers_all");
+			this.link(screen, graphics, layers, x, y + ROW * 3, true, mouseX, mouseY);
+		}
+
+		private void link(LedgerBookScreen screen, GuiGraphicsExtractor graphics, Component text, int x, int y, boolean enabled, int mouseX, int mouseY) {
+			boolean hovered = enabled && screen.over(mouseX, mouseY, x, y, LedgerBookScreen.TEXT_W, ROW);
+			if (hovered) {
+				graphics.fill(x - 2, y, x + LedgerBookScreen.TEXT_W, y + ROW, LedgerBookScreen.HOVER);
+			}
+
+			Component shown = hovered ? text.copy().withStyle(style -> style.withUnderlined(true)) : text;
+			graphics.text(screen.font(), shown, x, y + 2, enabled ? LedgerBookScreen.LINK : LedgerBookScreen.INK_MUTED, false);
+		}
+
+		@Override
+		public boolean click(LedgerBookScreen screen, int x, int y, int mouseX, int mouseY) {
+			int row = (mouseY - y) / ROW;
+			BlueprintGhost ghost = BlueprintGhost.of(this.blueprint.id()).orElse(null);
+			if (ghost == null) {
+				return row == 0 && screen.showInWorld();
+			}
+
+			switch (row) {
+				case 1 -> screen.moveGhost();
+				case 2 -> BlueprintGhost.hide();
+				case 3 -> screen.toggleGhostLayers();
+				default -> {
+					return false;
+				}
+			}
+
+			return true;
 		}
 	}
 

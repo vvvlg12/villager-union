@@ -4,14 +4,19 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 /** The client side of the mod on NeoForge. */
 @Mod(value = FairTrade.MOD_ID, dist = Dist.CLIENT)
@@ -20,6 +25,10 @@ public final class FairTradeNeoForgeClient {
 		modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> FairTradeClient.HANDLERS.forEach(handler -> register(event, handler)));
 		// The Config button in the mod list opens the settings screen.
 		container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigScreen(parent));
+		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> FairTradeClient.tick(Minecraft.getInstance()));
+		NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> FairTradeClient.submitLevel(event.getSubmitNodeCollector(),
+			event.getPoseStack(), event.getLevelRenderState().cameraRenderState.pos));
+		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> FairTradeClient.disconnected());
 	}
 
 	private static <T extends CustomPacketPayload> void register(RegisterClientPayloadHandlersEvent event, FairTradeClient.Handler<T> handler) {
