@@ -58,7 +58,10 @@ still keep them in (`shops.villagers_open_gates`: always, own shop, never; `shop
   new workstation of its own profession with all its offers. Nobody else takes a workstation bound this way.
   **Right-click in the air** and the ledger opens as an album: a guide to the mod, and every profession with a photo
   of the villager, what its shop needs, what a better shop gives and everything it can trade at each level (read
-  from the game's trade data, so data packs show up too). A village tab comes next.
+  from the game's trade data, so data packs show up too). The village tab shows the village around you: the bell,
+  its owner and working day, the warehouse with today's needs, and every trader nearby, open or closed; click one
+  (or right-click the villager with the ledger) for its page: photo, level, shop tier, fatigue, mood, the full shop
+  report and its current offers.
 - **Decoration stays decoration**: a workstation that a working villager's shop counts as decoration (a barrel as
   the librarian's storage, a lectern as the cartographer's map stand) isn't taken by jobless villagers.
 - **Shop owners**: whoever places a workstation owns that shop and may send villagers to it without asking anyone.

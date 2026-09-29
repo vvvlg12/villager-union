@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.ShopHighlights;
 import com.vvvlg.fairtrade.content.ShopSignBlock;
@@ -91,6 +92,10 @@ public class ShopFeaturesTest implements FabricClientGameTest {
 			require(!(player(s).containerMenu instanceof MerchantMenu), "ledger on the villager opened the trading screen");
 			require(ShopHighlights.isActive(player(s)), "ledger on the villager did not start a highlight");
 		});
+		// With the mod on the client the report is the villager's page in the book.
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof LedgerBookScreen), "ledger on the villager did not open the book");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.waitTicks(2);
 	}
 
 	/** OPEN with a redstone signal while the librarian is at the shop, CLOSED once it walks away. */

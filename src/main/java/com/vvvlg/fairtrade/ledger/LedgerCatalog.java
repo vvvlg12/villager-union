@@ -4,7 +4,13 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.PriceMath;
+import com.vvvlg.fairtrade.inspect.InspectService;
+import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.market.MarketBoard;
+import com.vvvlg.fairtrade.market.MarketListing;
+import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.shop.rule.ShopCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopRule;
@@ -16,9 +22,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -42,6 +50,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class LedgerCatalog {
 	private static final int MAX_LEVEL = 5;
+	/** Traders listed in the village tab at most, the nearest ones: each brings its offers and a full report. */
+	private static final int MAX_VILLAGERS = 32;
 
 	private static @Nullable List<ProfessionInfo> professions;
 
@@ -54,13 +64,41 @@ public final class LedgerCatalog {
 	}
 
 	/** The book as it opens for a player, at the given page ("" for the one read last). */
-	public static LedgerBookPayload book(ServerLevel level, String open) {
+	public static LedgerBookPayload book(ServerPlayer player, String open) {
 		FairTradeConfig config = ConfigManager.get();
 		List<Integer> prices = List.of(PriceMath.percent(config.pricing.tierBonus.tier1), PriceMath.percent(config.pricing.tierBonus.tier2),
 			PriceMath.percent(config.pricing.tierBonus.tier3));
 		List<Integer> xp = List.of(PriceMath.percent(config.experience.tier1), PriceMath.percent(config.experience.tier2),
 			PriceMath.percent(config.experience.tier3));
-		return new LedgerBookPayload(professions(level), prices, xp, open);
+		return new LedgerBookPayload(professions(player.level()), prices, xp, village(player, config), open);
+	}
+
+	/** The bell near the player, its laws and warehouse, and the traders around, nearest first. */
+	static VillageInfo village(ServerPlayer player, FairTradeConfig config) {
+		ServerLevel level = player.level();
+		BlockPos pos = player.blockPosition();
+		BlockPos bell = Markets.nearestBell(level, pos, config.marketBoard.bellRadius);
+		VillageLaws laws = bell != null ? Laws.villageLaws(level, bell) : null;
+		List<VillageInfo.Villager> villagers = new ArrayList<>();
+		for (MarketListing listing : MarketBoard.survey(level, pos, config).listings()) {
+			if (villagers.size() >= MAX_VILLAGERS) {
+				break;
+			}
+
+			if (level.getEntity(listing.entityId()) instanceof Villager villager) {
+				villagers.add(new VillageInfo.Villager(listing, Leisure.mood(villager).ordinal(), Leisure.days(villager),
+					InspectService.inspectEntity(villager).lines()));
+			}
+		}
+
+		return new VillageInfo(
+			Optional.ofNullable(bell),
+			laws != null && laws.isOwned() ? laws.ownerName() : "",
+			laws != null ? laws.council().stream().map(VillageLaws.Member::name).toList() : List.of(),
+			laws != null ? Optional.of(laws.schedule()) : Optional.empty(),
+			Optional.ofNullable(Markets.view(level, pos, config)),
+			villagers
+		);
 	}
 
 	public static List<ProfessionInfo> professions(ServerLevel level) {

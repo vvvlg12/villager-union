@@ -13,7 +13,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * The ledger opens as a book on a right-click in the air, with a guide, the professions (photo, shop rule, trades
@@ -21,14 +28,30 @@ import net.minecraft.resources.Identifier;
  */
 public class LedgerBookTest implements FabricClientGameTest {
 	private static final Identifier LIBRARIAN = Identifier.withDefaultNamespace("librarian");
+	private static final BlockPos BASE = new BlockPos(0, 200, 0);
+	private static final BlockPos LECTERN = BASE.offset(0, 0, 3);
+	private static final BlockPos BELL = BASE.offset(5, 0, 0);
+
+	private int villagerId;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			TestServerContext server = singleplayer.getServer();
 			TradingScenariosTest.prepareWorld(server);
-			server.runCommand("setblock 0 199 0 minecraft:stone");
-			server.runCommand("tp @a 0.5 200 0.5 0 -90");
+			// A small village: a bell, a lectern and its librarian, the player just south of them.
+			server.runOnServer(s -> {
+				Arena.build(s.overworld(), BASE, 10, false);
+				s.overworld().setBlockAndUpdate(LECTERN, Blocks.LECTERN.defaultBlockState());
+				s.overworld().setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState());
+			});
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				Villager villager = Arena.spawnVillager(s.overworld(), 0.5, 200, 2.5, VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, true);
+				villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(s.overworld().dimension(), BELL));
+				this.villagerId = villager.getId();
+			});
+			server.runCommand("tp @a 0.5 200 -2.5 0 -90");
 			server.runCommand("clear @a");
 			server.runCommand("give @a fairtrade:ledger");
 			context.waitTicks(20);
@@ -71,6 +94,13 @@ public class LedgerBookTest implements FabricClientGameTest {
 			context.runOnClient(mc -> book(mc).openTab("village"));
 			context.waitTicks(2);
 			context.takeScreenshot("fairtrade_ledger_village");
+			context.runOnClient(mc -> book(mc).openVillager(this.villagerId));
+			context.waitTicks(5);
+			require(context.computeOnClient(mc -> book(mc).villagerShown()) == this.villagerId, "the villager's page did not open");
+			context.takeScreenshot("fairtrade_ledger_villager_page");
+			context.runOnClient(mc -> book(mc).turn(1));
+			context.waitTicks(2);
+			context.takeScreenshot("fairtrade_ledger_villager_trades");
 
 			// Closed and opened again: it opens where it was left.
 			context.runOnClient(mc -> book(mc).onClose());
@@ -80,6 +110,18 @@ public class LedgerBookTest implements FabricClientGameTest {
 			String reopened = context.computeOnClient(mc -> mc.gui.screen() instanceof LedgerBookScreen book ? book.tabKey() : null);
 			require("village".equals(reopened), "the book reopened at " + reopened + ", not where it was left");
 			context.runOnClient(mc -> book(mc).onClose());
+			context.waitTicks(5);
+
+			// The ledger on the villager opens its page.
+			context.getInput().lookAt(new BlockPos(0, 201, 2));
+			context.waitTicks(2);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			int shown = context.computeOnClient(mc -> mc.gui.screen() instanceof LedgerBookScreen book ? book.villagerShown() : -2);
+			require(shown == this.villagerId, "the ledger on the villager opened " + shown + ", not its page");
+			context.runOnClient(mc -> book(mc).onClose());
+			context.waitTicks(5);
+			server.runCommand("tp @a 0.5 200 -2.5 0 -90");
 			context.waitTicks(5);
 
 			// Russian lines are longer: a look at the same pages in Russian.

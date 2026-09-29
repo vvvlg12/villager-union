@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.network;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.ledger.ProfessionInfo;
+import com.vvvlg.fairtrade.ledger.VillageInfo;
 
 import java.util.List;
 
@@ -16,9 +17,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param professions  every profession with its trades and shop rule
  * @param tierPrices   price change at a stall, a shop and a store, in percent
  * @param tierXp       experience change at a stall, a shop and a store, in percent
- * @param open         the page to open: "" for the one read last, or a profession id
+ * @param village      the village around the player
+ * @param open         the page to open: "" for the one read last, a profession id, or "villager:<entity id>"
  */
-public record LedgerBookPayload(List<ProfessionInfo> professions, List<Integer> tierPrices, List<Integer> tierXp, String open)
+public record LedgerBookPayload(List<ProfessionInfo> professions, List<Integer> tierPrices, List<Integer> tierXp, VillageInfo village, String open)
 	implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<LedgerBookPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("ledger_book"));
 
@@ -26,9 +28,15 @@ public record LedgerBookPayload(List<ProfessionInfo> professions, List<Integer> 
 		ProfessionInfo.STREAM_CODEC.apply(ByteBufCodecs.list()), LedgerBookPayload::professions,
 		ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), LedgerBookPayload::tierPrices,
 		ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), LedgerBookPayload::tierXp,
+		VillageInfo.STREAM_CODEC, LedgerBookPayload::village,
 		ByteBufCodecs.STRING_UTF8, LedgerBookPayload::open,
 		LedgerBookPayload::new
 	);
+
+	/** The "open" value for a villager's page in the village tab. */
+	public static String villagerPage(int entityId) {
+		return "villager:" + entityId;
+	}
 
 	@Override
 	public CustomPacketPayload.Type<LedgerBookPayload> type() {

@@ -104,7 +104,10 @@ public final class SmokeTestClient {
 				}
 				case 180 -> {
 					minecraft.gui.setScreen(null);
-					server.execute(() -> Platform.INSTANCE.send(server.getPlayerList().getPlayers().getFirst(), LedgerCatalog.book(server.overworld(), "")));
+					server.execute(() -> {
+						ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+						Platform.INSTANCE.send(player, LedgerCatalog.book(player, ""));
+					});
 				}
 				case 210 -> {
 					this.check(minecraft.gui.screen() instanceof LedgerBookScreen, "the ledger book opened: " + minecraft.gui.screen());

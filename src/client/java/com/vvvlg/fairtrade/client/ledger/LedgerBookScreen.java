@@ -2,7 +2,9 @@ package com.vvvlg.fairtrade.client.ledger;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.core.Compass;
 import com.vvvlg.fairtrade.ledger.ProfessionInfo;
+import com.vvvlg.fairtrade.ledger.VillageInfo;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -52,7 +55,7 @@ public class LedgerBookScreen extends Screen {
 	static final int TAB_STEP = 30;
 	static final int TAB_LEFT = 14;
 	/** How far the tabs stick out over the cover. */
-	static final int TAB_RISE = 17;
+	static final int TAB_RISE = 19;
 	static final int ARROW_U = 404;
 	static final int ARROW_V = 52;
 	static final int ARROW_W = 18;
@@ -81,6 +84,7 @@ public class LedgerBookScreen extends Screen {
 	static final int GOOD = 0xFF2E7D32;
 	/** Points of what a tier can't do without. */
 	static final int MUST = 0xFFB8862B;
+	static final int BAD = 0xFFA83232;
 	static final int LINE_H = 9;
 	static final int HOVER = 0x30465E9C;
 
@@ -88,11 +92,13 @@ public class LedgerBookScreen extends Screen {
 	private static Tab lastTab = Tab.GUIDE;
 	private static @Nullable Identifier lastProfession;
 	private static int lastSpread;
+	private static int lastVillager = -1;
 
 	private final LedgerBookPayload data;
 	private final Map<Identifier, Villager> photos = new HashMap<>();
 	private Tab tab = lastTab;
 	private @Nullable ProfessionInfo profession;
+	private VillageInfo.@Nullable Villager villager;
 	private int spread;
 	private List<Page> pages = List.of();
 	private float scale = 1.0F;
@@ -107,7 +113,26 @@ public class LedgerBookScreen extends Screen {
 			this.tab = Tab.PROFESSIONS;
 		}
 
+		this.villager = this.findVillager(lastVillager);
+		if (data.open().startsWith("villager:")) {
+			this.tab = Tab.VILLAGE;
+			this.profession = null;
+			this.villager = this.findVillager(parseId(data.open().substring("villager:".length())));
+		}
+
 		this.spread = data.open().isEmpty() ? lastSpread : 0;
+	}
+
+	private static int parseId(String text) {
+		try {
+			return Integer.parseInt(text);
+		} catch (NumberFormatException e) {
+			return -1;
+		}
+	}
+
+	private VillageInfo.@Nullable Villager findVillager(int entityId) {
+		return this.data.village().villagers().stream().filter(v -> v.listing().entityId() == entityId).findFirst().orElse(null);
 	}
 
 	/** The book's sections. */
@@ -151,6 +176,7 @@ public class LedgerBookScreen extends Screen {
 		lastTab = this.tab;
 		lastProfession = this.profession != null ? this.profession.id() : null;
 		lastSpread = this.spread;
+		lastVillager = this.villager != null ? this.villager.listing().entityId() : -1;
 		super.onClose();
 	}
 
@@ -170,6 +196,7 @@ public class LedgerBookScreen extends Screen {
 			if (candidate.key.equals(key) && candidate.available()) {
 				this.tab = candidate;
 				this.profession = null;
+				this.villager = null;
 				this.spread = 0;
 				this.rebuild();
 			}
@@ -215,7 +242,13 @@ public class LedgerBookScreen extends Screen {
 					LedgerPages.professions(this, flow, this.data.professions());
 				}
 			}
-			case VILLAGE -> LedgerPages.village(flow);
+			case VILLAGE -> {
+				if (this.villager != null) {
+					LedgerPages.villager(this, flow, this.villager);
+				} else {
+					LedgerPages.village(this, flow, this.data.village());
+				}
+			}
 			case BLUEPRINTS -> {
 			}
 		}
@@ -228,6 +261,30 @@ public class LedgerBookScreen extends Screen {
 	void jumpToPage(int page) {
 		this.spread = Math.clamp(page / 2, 0, this.spreadCount() - 1);
 		this.playPageSound();
+	}
+
+	/** Opens a villager's page in the village tab, for tests and the villager list. */
+	public void openVillager(int entityId) {
+		VillageInfo.Villager found = this.findVillager(entityId);
+		if (found != null) {
+			this.tab = Tab.VILLAGE;
+			this.profession = null;
+			this.villager = found;
+			this.spread = 0;
+			this.rebuild();
+		}
+	}
+
+	void backToVillage() {
+		this.villager = null;
+		this.spread = 0;
+		this.rebuild();
+		this.playPageSound();
+	}
+
+	/** The villager whose page is open, -1 if none, for tests. */
+	public int villagerShown() {
+		return this.villager != null ? this.villager.listing().entityId() : -1;
 	}
 
 	void backToProfessions() {
@@ -269,7 +326,7 @@ public class LedgerBookScreen extends Screen {
 				for (Placed placed : page.elements()) {
 					placed.element().draw(this, graphics, x, TEXT_TOP + placed.y(), bookX, bookY);
 					if (placed.element() instanceof LedgerPages.PhotoBlock photo) {
-						photosToDraw.add(new Photo(photo.profession(), x, TEXT_TOP + placed.y()));
+						photosToDraw.add(new Photo(photo.profession(), photo.entityId(), x, TEXT_TOP + placed.y()));
 					}
 				}
 
@@ -301,7 +358,7 @@ public class LedgerBookScreen extends Screen {
 			int height = selected ? TAB_SELECTED_H : TAB_H;
 			int y = -TAB_RISE - (selected ? 3 : 0);
 			graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, TAB_U, selected ? 24 : 0, TAB_W, height, TEXTURE_W, TEXTURE_H);
-			graphics.item(candidate.icon, x + 5, y + 3);
+			graphics.item(candidate.icon, x + 5, y + (selected ? 3 : 2));
 			if (!candidate.available()) {
 				graphics.fill(x + 2, y + 2, x + TAB_W - 2, y + height - 1, 0x90303848);
 			}
@@ -333,7 +390,10 @@ public class LedgerBookScreen extends Screen {
 	}
 
 	private void drawVillager(GuiGraphicsExtractor graphics, Photo photo, int mouseX, int mouseY) {
-		Villager villager = this.photos.computeIfAbsent(photo.profession().id(), this::villager);
+		// The villager itself if the client has it, else one of its profession made for the photo.
+		Villager villager = photo.entityId() >= 0 && this.minecraft.level != null && this.minecraft.level.getEntity(photo.entityId()) instanceof Villager real
+			? real
+			: photo.profession() != null ? this.photos.computeIfAbsent(photo.profession(), this::villager) : null;
 		if (villager == null) {
 			return;
 		}
@@ -463,6 +523,18 @@ public class LedgerBookScreen extends Screen {
 		return Math.round(this.top + bookY * this.scale);
 	}
 
+	/** "12 blocks N" from the player, as the market board says it. */
+	Component distance(BlockPos pos) {
+		if (this.minecraft.player == null) {
+			return Component.empty();
+		}
+
+		double dx = pos.getX() + 0.5 - this.minecraft.player.getX();
+		double dz = pos.getZ() + 0.5 - this.minecraft.player.getZ();
+		return Component.translatable("fairtrade.board.distance", Math.round(Math.sqrt(dx * dx + dz * dz)),
+			Component.translatable("fairtrade.compass.short." + Compass.of(dx, dz).key()));
+	}
+
 	Font font() {
 		return this.font;
 	}
@@ -492,7 +564,7 @@ public class LedgerBookScreen extends Screen {
 	record Page(List<Placed> elements) {
 	}
 
-	private record Photo(ProfessionInfo profession, int x, int y) {
+	private record Photo(@Nullable Identifier profession, int entityId, int x, int y) {
 	}
 
 	/** Lays elements out top to bottom, starting a new page when one doesn't fit. */

@@ -269,8 +269,8 @@ public final class LedgerBookTexture {
 				int ax = forward ? x : ARROW_W - 1 - x;
 				int mid = ARROW_H / 2;
 				int dy = Math.abs(y - mid);
-				boolean head = ax >= 9 && ax <= 16 && ax - 9 <= 7 - dy - 1 + 1 && dy <= 16 - ax;
-				boolean shaft = ax >= 2 && ax < 10 && dy <= 1;
+				boolean head = ax >= 11 && ax <= 15 && dy <= 15 - ax;
+				boolean shaft = ax >= 2 && ax < 12 && dy <= 1;
 				int color = 0;
 				if (head || shaft) {
 					color = hovered ? EMERALD_LIGHT : EMERALD;
@@ -301,8 +301,8 @@ public final class LedgerBookTexture {
 			}
 
 			int dy = Math.abs(ny - ARROW_H / 2);
-			boolean head = nx >= 9 && nx <= 16 && dy <= 16 - nx;
-			boolean shaft = nx >= 2 && nx < 10 && dy <= 1;
+			boolean head = nx >= 11 && nx <= 15 && dy <= 15 - nx;
+			boolean shaft = nx >= 2 && nx < 12 && dy <= 1;
 			if (head || shaft) {
 				return true;
 			}

@@ -68,7 +68,10 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
 - The ledger opens as an album on a right-click in the air: a guide with contents, and a page per profession with a
   photo of the villager, its workstation, what its shop needs (points, what only a store counts, what a tier can't
   do without), what a better shop gives and every trade by villager level. Turn pages with the arrows, the mouse
-  wheel or the arrow keys; it opens where it was left and shrinks to fit small screens.
+  wheel or the arrow keys; it opens where it was left and shrinks to fit small screens. The village tab: the bell
+  (owner, council, working day), the warehouse and today's needs, and the traders nearby with a page each (photo,
+  level, shop, state, fatigue, mood, the shop report, current offers). Right-clicking a villager with the ledger
+  opens its page (players without the mod still get the report in chat).
 
 ### Fixed
 - Villagers got tired without any laws when players slept through the night or the clock was stopped; fatigue now

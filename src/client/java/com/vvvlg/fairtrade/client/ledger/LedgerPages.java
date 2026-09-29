@@ -2,7 +2,13 @@ package com.vvvlg.fairtrade.client.ledger;
 
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Element;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Flow;
+import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.ledger.ProfessionInfo;
+import com.vvvlg.fairtrade.ledger.VillageInfo;
+import com.vvvlg.fairtrade.market.MarketListing;
+import com.vvvlg.fairtrade.market.MarketView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +17,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -63,7 +73,7 @@ final class LedgerPages {
 	 */
 	static void profession(LedgerBookScreen screen, Flow flow, ProfessionInfo profession) {
 		flow.add(new Link(Component.translatable("fairtrade.ledger.back"), null, screen::backToProfessions));
-		flow.add(new PhotoBlock(profession));
+		flow.add(new PhotoBlock(profession.id(), profession.name(), profession.workstation(), -1));
 		ProfessionInfo.ShopRequirements shop = profession.shop();
 		flow.add(new Heading(Component.translatable("fairtrade.ledger.shop")));
 		flow.add(new SubHeading(Component.translatable("fairtrade.ledger.shop.always")));
@@ -110,10 +120,143 @@ final class LedgerPages {
 		}
 	}
 
-	/** The village tab: live data about the village around the player comes next. */
-	static void village(Flow flow) {
+	/**
+	 * The village around the player, as it was when the book opened: the bell and its laws and warehouse on the left,
+	 * the traders on the right; a click on one opens its page.
+	 */
+	static void village(LedgerBookScreen screen, Flow flow, VillageInfo village) {
 		flow.add(new Heading(Component.translatable("fairtrade.ledger.tab.village")));
-		flow.text(Component.translatable("fairtrade.ledger.village.soon"), LedgerBookScreen.INK_MUTED);
+		if (village.bell().isEmpty()) {
+			flow.text(Component.translatable("fairtrade.ledger.village.no_bell"), LedgerBookScreen.INK_MUTED);
+		} else {
+			flow.text(Component.translatable("fairtrade.ledger.village.bell", screen.distance(village.bell().get())), LedgerBookScreen.INK);
+			flow.text(village.owner().isEmpty() ? Component.translatable("fairtrade.ledger.village.unowned")
+				: Component.translatable("fairtrade.ledger.village.owner", village.owner()), LedgerBookScreen.INK);
+			if (!village.council().isEmpty()) {
+				flow.text(Component.translatable("fairtrade.ledger.village.council", String.join(", ", village.council())), LedgerBookScreen.INK);
+			}
+
+			village.laws().ifPresentOrElse(
+				laws -> flow.text(Component.translatable("fairtrade.ledger.village.laws", laws.workStart(), laws.workEnd(), laws.bedtime()), LedgerBookScreen.INK),
+				() -> flow.text(Component.translatable("fairtrade.ledger.village.no_laws"), LedgerBookScreen.INK_MUTED));
+		}
+
+		village.market().ifPresent(market -> {
+			flow.gap(3);
+			flow.add(new SubHeading(Component.translatable("fairtrade.ledger.village.warehouse", market.villagers())));
+			if (market.goods().isEmpty()) {
+				flow.text(Component.translatable("fairtrade.board.market.empty"), LedgerBookScreen.INK_MUTED);
+			}
+
+			for (MarketView.Good good : market.goods()) {
+				flow.add(new GoodLine(good));
+			}
+		});
+
+		flow.breakPage();
+		flow.add(new Heading(Component.translatable("fairtrade.ledger.village.traders", village.villagers().size())));
+		if (village.villagers().isEmpty()) {
+			flow.text(Component.translatable("fairtrade.ledger.village.no_traders"), LedgerBookScreen.INK_MUTED);
+		}
+
+		for (VillageInfo.Villager villager : village.villagers()) {
+			MarketListing listing = villager.listing();
+			MutableComponent text = Component.empty().append(name(listing));
+			text.append(Component.literal(" · ").withColor(LedgerBookScreen.INK_MUTED));
+			text.append(listing.open() ? Component.translatable("fairtrade.board.open").withColor(LedgerBookScreen.GOOD)
+				: Component.translatable("fairtrade.state." + listing.traderState().key()).withColor(LedgerBookScreen.BAD));
+			flow.add(new Link(text, listing.icon(), () -> screen.openVillager(listing.entityId())));
+		}
+	}
+
+	/** One trader: its photo, how it is doing, the report on its shop, then its offers. */
+	static void villager(LedgerBookScreen screen, Flow flow, VillageInfo.Villager villager) {
+		MarketListing listing = villager.listing();
+		flow.add(new Link(Component.translatable("fairtrade.ledger.village.back"), null, screen::backToVillage));
+		flow.add(new PhotoBlock(null, name(listing), listing.icon(), listing.entityId()));
+		flow.text(Component.translatable("fairtrade.ledger.villager.level", Component.translatable("merchant.level." + Mth.clamp(listing.villagerLevel(), 1, 5)),
+			listing.tier() > 0 ? tier(listing.tier()) : Component.translatable("fairtrade.board.no_shop")), LedgerBookScreen.INK);
+		flow.text(Component.translatable("fairtrade.ledger.villager.now", listing.open() ? Component.translatable("fairtrade.board.open")
+			: Component.translatable("fairtrade.state." + listing.traderState().key()), screen.distance(listing.pos())),
+			listing.open() ? LedgerBookScreen.GOOD : LedgerBookScreen.BAD);
+		if (listing.fatigueLevel() != FatigueMath.Level.RESTED) {
+			flow.text(Component.translatable("fairtrade.ledger.villager.fatigue", Component.translatable("fairtrade.fatigue." + listing.fatigueLevel().key())),
+				LedgerBookScreen.BAD);
+		}
+
+		LeisureMath.Mood mood = mood(villager.mood());
+		if (mood != LeisureMath.Mood.FINE) {
+			flow.text(Component.translatable("fairtrade.ledger.villager.mood", Component.translatable("fairtrade.mood." + mood.key()), villager.bored()),
+				LedgerBookScreen.MUST);
+		}
+
+		flow.gap(3);
+		flow.add(new Heading(Component.translatable("fairtrade.ledger.villager.report")));
+		for (Component line : villager.report()) {
+			// The report is written for the chat: its first line is the title, and its colors are for a dark background.
+			String plain = line.getString();
+			if (plain.startsWith("==")) {
+				continue;
+			}
+
+			// "  [+] ..." and "  [-] ..." become list lines with the mark in a column of its own.
+			if (plain.startsWith("  [+] ") || plain.startsWith("  [-] ")) {
+				MutableComponent rest = Component.empty();
+				line.getSiblings().forEach(rest::append);
+				boolean passed = plain.startsWith("  [+] ");
+				flow.bullet(Component.literal(passed ? "+" : "-"), passed ? LedgerBookScreen.GOOD : LedgerBookScreen.BAD, ink(rest), LedgerBookScreen.INK);
+			} else {
+				flow.text(ink(line), LedgerBookScreen.INK);
+			}
+		}
+
+		flow.breakSpread();
+		flow.add(new Heading(Component.translatable("fairtrade.ledger.trades")));
+		List<MerchantOffer> offers = listing.offers();
+		if (offers.isEmpty()) {
+			flow.text(Component.translatable("fairtrade.ledger.trades.none"), LedgerBookScreen.INK_MUTED);
+		}
+
+		for (int i = 0; i < offers.size(); i += 2) {
+			flow.add(new OfferRow(LedgerBookScreen.offers(offers, i, 2)));
+		}
+	}
+
+	/** "Librarian" or "Librarian \"Bob\"". */
+	private static Component name(MarketListing listing) {
+		MutableComponent name = listing.profession().copy();
+		listing.customName().ifPresent(custom -> name.append(" \"").append(custom).append("\""));
+		return name;
+	}
+
+	private static LeisureMath.Mood mood(int ordinal) {
+		LeisureMath.Mood[] moods = LeisureMath.Mood.values();
+		return ordinal >= 0 && ordinal < moods.length ? moods[ordinal] : LeisureMath.Mood.FINE;
+	}
+
+	/** Chat colors are meant for a dark background: on the paper they become ink of the same meaning. */
+	static Component ink(Component text) {
+		MutableComponent out = Component.empty();
+		text.visit((style, part) -> {
+			out.append(Component.literal(part).setStyle(style.withColor(inkColor(style.getColor()))));
+			return java.util.Optional.empty();
+		}, Style.EMPTY);
+		return out;
+	}
+
+	private static int inkColor(@Nullable TextColor color) {
+		if (color == null) {
+			return LedgerBookScreen.INK & 0xFFFFFF;
+		}
+
+		return switch (color.getValue()) {
+			case 0x55FF55, 0x00AA00 -> LedgerBookScreen.GOOD & 0xFFFFFF;
+			case 0xFF5555, 0xAA0000 -> LedgerBookScreen.BAD & 0xFFFFFF;
+			case 0xFFAA00, 0xFFFF55 -> LedgerBookScreen.MUST & 0xFFFFFF;
+			case 0x55FFFF, 0x00AAAA, 0x5555FF -> LedgerBookScreen.LINK & 0xFFFFFF;
+			case 0xAAAAAA, 0x555555 -> LedgerBookScreen.INK_MUTED & 0xFFFFFF;
+			default -> LedgerBookScreen.INK & 0xFFFFFF;
+		};
 	}
 
 	/** A text from the language file, one paragraph per line of it, with a little space between paragraphs. */
@@ -203,6 +346,46 @@ final class LedgerPages {
 		}
 	}
 
+	/** A good of the village warehouse: the item, how long it lasts, what the stock does to its price. */
+	record GoodLine(MarketView.Good good) implements Element {
+		@Override
+		public int height() {
+			return 19;
+		}
+
+		@Override
+		public void draw(LedgerBookScreen screen, GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
+			graphics.blit(RenderPipelines.GUI_TEXTURED, LedgerBookScreen.TEXTURE, x, y, LedgerBookScreen.SLOT_U, LedgerBookScreen.SLOT_V, 18, 18,
+				LedgerBookScreen.TEXTURE_W, LedgerBookScreen.TEXTURE_H);
+			graphics.item(this.good.item(), x + 1, y + 1);
+			MarketMath.Level level = this.good.marketLevel();
+			int color = switch (level) {
+				case DEFICIT -> LedgerBookScreen.GOOD;
+				case SURPLUS -> LedgerBookScreen.MUST;
+				case FULL -> LedgerBookScreen.BAD;
+				case NORMAL -> LedgerBookScreen.INK;
+			};
+			MutableComponent text = Component.translatable("fairtrade.ledger.village.good", this.good.item().getHoverName(), this.good.days(),
+				Component.translatable("fairtrade.ledger.market." + level.key())).withColor(color);
+			if (this.good.percent() != 0) {
+				text.append(" " + signed(this.good.percent()));
+			}
+
+			if (this.good.needed()) {
+				text.append(Component.literal(" ").append(Component.translatable("fairtrade.ledger.market.needed")).withColor(LedgerBookScreen.LINK));
+			}
+
+			List<FormattedCharSequence> lines = screen.font().split(text, LedgerBookScreen.TEXT_W - 22);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) {
+				graphics.text(screen.font(), lines.get(i), x + 22, y + (lines.size() > 1 ? i * 9 : 5), color, false);
+			}
+
+			if (screen.over(mouseX, mouseY, x, y, 18, 18)) {
+				graphics.setComponentTooltipForNextFrame(screen.font(), screen.itemTooltip(this.good.item()), screen.screenX(mouseX), screen.screenY(mouseY));
+			}
+		}
+	}
+
 	/** A section title with a thin rule under it. */
 	record Heading(Component text) implements Element {
 		@Override
@@ -261,7 +444,11 @@ final class LedgerPages {
 	}
 
 	/** The profession's photo (the villager is drawn by the screen) with its name and workstation beside it. */
-	record PhotoBlock(ProfessionInfo profession) implements Element {
+	/**
+	 * @param profession  for a photo of a villager of the profession, if the villager itself isn't around
+	 * @param entityId    the villager itself, -1 for none
+	 */
+	record PhotoBlock(@Nullable Identifier profession, Component title, ItemStack workstation, int entityId) implements Element {
 		@Override
 		public int height() {
 			return LedgerBookScreen.PHOTO_H + 2;
@@ -275,7 +462,7 @@ final class LedgerPages {
 			int textX = x + LedgerBookScreen.PHOTO_W + 6;
 			int width = LedgerBookScreen.TEXT_W - LedgerBookScreen.PHOTO_W - 6;
 			int lineY = y + 4;
-			for (FormattedCharSequence line : font.split(this.profession.name(), width)) {
+			for (FormattedCharSequence line : font.split(this.title, width)) {
 				graphics.text(font, line, textX, lineY, LedgerBookScreen.HEADING, false);
 				lineY += 10;
 			}
@@ -285,7 +472,7 @@ final class LedgerPages {
 			lineY += 11;
 			graphics.blit(RenderPipelines.GUI_TEXTURED, LedgerBookScreen.TEXTURE, textX, lineY, LedgerBookScreen.SLOT_U, LedgerBookScreen.SLOT_V,
 				18, 18, LedgerBookScreen.TEXTURE_W, LedgerBookScreen.TEXTURE_H);
-			ItemStack workstation = this.profession.workstation();
+			ItemStack workstation = this.workstation;
 			graphics.item(workstation, textX + 1, lineY + 1);
 			List<FormattedCharSequence> name = font.split(workstation.getHoverName(), width - 22);
 			for (int i = 0; i < Math.min(2, name.size()); i++) {

@@ -43,6 +43,15 @@ public final class LedgerActions {
 		if (player instanceof ServerPlayer serverPlayer) {
 			if (player.isShiftKeyDown() && entity instanceof Villager villager && LedgerBinding.enabled()) {
 				LedgerBinding.bind(serverPlayer, villager);
+			} else if (entity instanceof Villager villager && Platform.INSTANCE.canSend(serverPlayer, LedgerBookPayload.TYPE)) {
+				// With the mod on the client the book opens at the villager's page; the shop area lights up all the same.
+				InspectService.Result result = InspectService.inspectEntity(villager);
+				Platform.INSTANCE.send(serverPlayer, LedgerCatalog.book(serverPlayer, LedgerBookPayload.villagerPage(villager.getId())));
+				if (result.shop() != null) {
+					ShopHighlights.start(serverPlayer, result.shop());
+				}
+
+				level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
 			} else {
 				show(serverPlayer, InspectService.inspectEntity(entity));
 			}
@@ -86,7 +95,7 @@ public final class LedgerActions {
 				return InteractionResult.PASS;
 			}
 
-			Platform.INSTANCE.send(serverPlayer, LedgerCatalog.book(serverLevel, ""));
+			Platform.INSTANCE.send(serverPlayer, LedgerCatalog.book(serverPlayer, ""));
 			level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
 
