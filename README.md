@@ -66,7 +66,9 @@ still keep them in (`shops.villagers_open_gates`: always, own shop, never; `shop
   the librarian's storage, a lectern as the cartographer's map stand) isn't taken by jobless villagers.
 - **Shop owners**: whoever places a workstation owns that shop and may send villagers to it without asking anyone.
   In a village with an owned bell, the bell's owner and council manage every shop (`shops.village_owner_overrides_shops`).
-- **Shop Sign**: shows OPEN or CLOSED, gives a redstone signal while open, and a comparator reads the shop tier.
+- **Shop Sign**: hangs under a block (a ceiling, a chain or a fence, like a lantern), shows OPEN or CLOSED on both
+  sides, gives a redstone signal while open, and a comparator reads the shop tier. Hang it under a redstone lamp and
+  the lamp lights up while the shop is open.
 
 ![Ledger](docs/screenshots/ledger.png)
 <!-- screenshot: ledger report in chat with the particle outline -->
@@ -117,7 +119,7 @@ Exploiter, Honest Business, Union Approves, Where's My Librarian?
 
 ## Try it
 `/fairtrade demo` (operators) builds a small showcase market around you: three shops of different tiers, a villager
-locked in a cell, one in a boat, the market board, a shop sign with a lamp, beds, and a chest with every item of the
+locked in a cell, one in a boat, the market board, a shop sign hanging under a lamp, beds, and a chest with every item of the
 mod. It refuses to build over existing blocks unless you add `force`.
 
 ## Commands

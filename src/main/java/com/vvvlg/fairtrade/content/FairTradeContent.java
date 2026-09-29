@@ -52,6 +52,7 @@ public final class FairTradeContent {
 			.strength(1.0F)
 			.sound(SoundType.WOOD)
 			.noOcclusion()
+			.noCollision()
 			.ignitedByLava());
 		Block board = new MarketBoardBlock(BlockBehaviour.Properties.of()
 			.setId(MARKET_BOARD_BLOCK)

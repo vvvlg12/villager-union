@@ -13,7 +13,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Shop sign: shows OPEN while the owner of the workstation next to it is at the shop, CLOSED otherwise.
+ * Hangs under a block and falls when that block goes.
  * Emits a redstone signal while open; a comparator reads the shop tier (0-3).
  * Only existing signs update, via their own scheduled tick, never a global one.
  */
@@ -37,8 +41,8 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 	/** Ticks between updates: 1.5 seconds. */
 	public static final int UPDATE_INTERVAL = 30;
 
-	private static final VoxelShape SHAPE_NORTH_SOUTH = Block.box(1, 0, 6, 15, 15, 10);
-	private static final VoxelShape SHAPE_EAST_WEST = Block.box(6, 0, 1, 10, 15, 15);
+	private static final VoxelShape SHAPE_NORTH_SOUTH = Block.box(0, 2, 7, 16, 16, 9);
+	private static final VoxelShape SHAPE_EAST_WEST = Block.box(7, 2, 0, 9, 16, 16);
 
 	public ShopSignBlock(BlockBehaviour.Properties properties) {
 		super(properties);
@@ -60,8 +64,25 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 
 	@Override
 	public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-		// The painted side faces the player who placed it.
-		return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+		// Both sides are painted; the board spans across the player's view.
+		BlockState state = this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+		return state.canSurvive(context.getLevel(), context.getClickedPos()) ? state : null;
+	}
+
+	/** Hangs like a lantern: under anything with a solid middle, a chain or a fence too. */
+	@Override
+	protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+		return Block.canSupportCenter(level, pos.above(), Direction.DOWN);
+	}
+
+	@Override
+	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction,
+		BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+		if (direction == Direction.UP && !state.canSurvive(level, pos)) {
+			return Blocks.AIR.defaultBlockState();
+		}
+
+		return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
 	}
 
 	@Override

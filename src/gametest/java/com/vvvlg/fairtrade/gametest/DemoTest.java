@@ -77,16 +77,24 @@ public class DemoTest implements FabricClientGameTest {
 
 			server.runCommand("tp @a -3.5 200 -7.5 115 8");
 			// The sign looks every 1.5 s, and the librarian may be a step away just then: give it a few looks.
-			BlockPos sign = ORIGIN.offset(DemoBuilder.LIBRARY.offset(2, 0, -1));
+			BlockPos sign = ORIGIN.offset(DemoBuilder.LIBRARY_SIGN);
 			boolean open = false;
 			for (int waited = 0; waited < 200 && !open; waited += 20) {
 				context.waitTicks(20);
 				open = server.computeOnServer(s -> s.overworld().getBlockState(sign).getValue(ShopSignBlock.OPEN)
-					&& s.overworld().getBlockState(sign.east()).getValue(RedstoneLampBlock.LIT));
+					&& s.overworld().getBlockState(sign.above()).getValue(RedstoneLampBlock.LIT));
 			}
 
 			require(open, "the library's shop sign is not OPEN with its lamp lit by day");
 			context.takeScreenshot("fairtrade_demo_library");
+
+			// Close-ups of the models: the sign from inside the library, the board from the plaza.
+			server.runCommand("tp @a -9.5 200 -10.5 153 -20");
+			context.waitTicks(10);
+			context.takeScreenshot("fairtrade_demo_shop_sign");
+			server.runCommand("tp @a 1.8 200 -1.4 148 20");
+			context.waitTicks(10);
+			context.takeScreenshot("fairtrade_demo_board");
 
 			server.runCommand("tp @a 0.5 222 36.5 180 38");
 			context.waitTicks(20);

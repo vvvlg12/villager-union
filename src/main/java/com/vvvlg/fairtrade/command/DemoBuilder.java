@@ -53,7 +53,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * /fairtrade demo: builds a small showcase market around the player, to show the mod to friends. Every station has
  * a sign explaining it: shops of tier 3, 2 and 1, a villager locked in a 1x1 cell, one sitting in a boat, the market
- * board, a shop sign wired to a lamp, beds for the night and a chest with every item of the mod.
+ * board, a shop sign hanging under a lamp, beds for the night and a chest with every item of the mod.
  */
 public final class DemoBuilder {
 	/** Half size of the cleared square; the demo needs about 53x53 blocks and 10 of height. */
@@ -63,6 +63,8 @@ public final class DemoBuilder {
 	public static final String ENTITY_TAG = "fairtrade_demo";
 
 	public static final BlockPos LIBRARY = new BlockPos(-12, 0, -12);
+	/** The library's shop sign, hanging under a redstone lamp. */
+	public static final BlockPos LIBRARY_SIGN = LIBRARY.offset(1, 2, -1);
 	public static final BlockPos TOOLSMITH = new BlockPos(12, 0, -12);
 	public static final BlockPos BUTCHER = new BlockPos(12, 0, 12);
 	public static final BlockPos CELL = new BlockPos(-12, 0, 12);
@@ -147,8 +149,9 @@ public final class DemoBuilder {
 		place(level, origin, LIBRARY.offset(-2, 0, 2), Blocks.CHEST.defaultBlockState());
 		Block shopSign = FairTradeContent.shopSign();
 		if (shopSign != null) {
-			place(level, origin, LIBRARY.offset(2, 0, -1), shopSign.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
-			place(level, origin, LIBRARY.offset(3, 0, -1), Blocks.REDSTONE_LAMP.defaultBlockState());
+			// The sign hangs under a lamp over the counter and lights it while the shop is open.
+			place(level, origin, LIBRARY_SIGN.above(), Blocks.REDSTONE_LAMP.defaultBlockState());
+			place(level, origin, LIBRARY_SIGN, shopSign.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
 		}
 
 		// Shop (tier 2) toolsmith: roof, lantern, sign, barrel and an anvil.

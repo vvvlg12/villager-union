@@ -36,7 +36,8 @@ public class ShopFeaturesTest implements FabricClientGameTest {
 	private static final BlockPos BASE = TradingScenariosTest.BASE;
 	private static final BlockPos LECTERN = TradingScenariosTest.LECTERN;
 	private static final BlockPos SIGN = BASE.offset(-1, 0, 1);
-	private static final BlockPos LAMP = BASE.offset(-1, 0, 2);
+	/** The sign hangs under the lamp. */
+	private static final BlockPos LAMP = SIGN.above();
 
 	private static final BlockPos WORKSHOP = new BlockPos(60, 200, 0);
 	private static final BlockPos SMITHING_TABLE = WORKSHOP.offset(0, 0, 1);
@@ -100,8 +101,8 @@ public class ShopFeaturesTest implements FabricClientGameTest {
 
 	/** OPEN with a redstone signal while the librarian is at the shop, CLOSED once it walks away. */
 	private void shopSign(ClientGameTestContext context, TestServerContext server) {
-		server.runCommand("setblock -1 200 1 fairtrade:shop_sign[facing=north]");
 		server.runOnServer(s -> s.overworld().setBlockAndUpdate(LAMP, Blocks.REDSTONE_LAMP.defaultBlockState()));
+		server.runCommand("setblock -1 200 1 fairtrade:shop_sign[facing=north]");
 		server.runCommand("tp @a -0.5 200 -2.5 0 10");
 		context.waitTicks(ShopSignBlock.UPDATE_INTERVAL + 20);
 		context.takeScreenshot("fairtrade_shop_sign_open");
@@ -126,6 +127,10 @@ public class ShopFeaturesTest implements FabricClientGameTest {
 			require(sign.getValue(ShopSignBlock.TIER) == 3, "the shop itself is still tier 3");
 			require(!level.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT), "redstone lamp is still lit next to a CLOSED sign");
 			Arena.villager(s, this.librarianId).snapTo(0.5, 200, 0.5);
+
+			// Nothing to hang from: the sign falls.
+			level.setBlockAndUpdate(LAMP, Blocks.AIR.defaultBlockState());
+			require(level.getBlockState(SIGN).isAir(), "the shop sign stays hanging in the air: " + level.getBlockState(SIGN));
 		});
 	}
 

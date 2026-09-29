@@ -65,6 +65,9 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   `market.enabled`.
 - Mod icon.
 - New ledger texture: a blue merchant's book with gold corners and an emerald, drawn to sit with the vanilla books.
+- New models for the market board (a notice board on a post with notes pinned to it) and the shop sign (a chalk
+  board on a chain). The shop sign now hangs under a block, like a lantern, and falls when that block goes; it
+  shows OPEN or CLOSED on both sides and has no collision.
 - The ledger opens as an album on a right-click in the air: a guide with contents, and a page per profession with a
   photo of the villager, its workstation, what its shop needs (points, what only a store counts, what a tier can't
   do without), what a better shop gives and every trade by villager level. Turn pages with the arrows, the mouse
