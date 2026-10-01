@@ -1,13 +1,14 @@
 package com.vvvlg.fairtrade.crafting;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -197,47 +198,219 @@ public final class WorkSteps {
 	/** Any other work: the arms go. */
 	static final Effect WORK = new Effect(20, 3, null, 0.0F, 1.0F, null, 0, true, null);
 
-	// ---- Rounds --------------------------------------------------------------------------------------------------
-	// Shares are about a hundred, roughly in percent of the making time.
+	/** Cutting a diamond on the grindstone: sparks, no fire. */
+	static final Effect FACET = new Effect(25, 0, SoundEvents.GRINDSTONE_USE, 0.4F, 1.5F, ParticleTypes.ELECTRIC_SPARK, 4, true, null);
+	/** Setting a cut stone on the anvil: light taps. */
+	static final Effect FIT = new Effect(15, 3, SoundEvents.ANVIL_USE, 0.15F, 1.8F, ParticleTypes.CRIT, 2, true, null);
+	/** Small work by hand: a lantern, a clock, a compass, shears. */
+	static final Effect TINKER = new Effect(20, 3, SoundEvents.CHAIN_HIT, 0.3F, 1.6F, null, 0, true, null);
+	static final Effect SIFT = new Effect(20, 0, SoundEvents.GRAVEL_HIT, 0.6F, 1.0F, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.GRAVEL.defaultBlockState()),
+		6, true, null);
 
-	private static final Map<String, List<Step>> ROUTINES = Map.ofEntries(
-		// Heat, forge, heat again, forge out the blade, a short quench, then the edge on the grindstone.
-		Map.entry("weaponsmith", List.of(Step.at(LAVA, Items.IRON_INGOT, HEAT, 20), Step.at(ANVIL, HAMMER, 22), Step.at(LAVA, HEAT, 12),
-			Step.at(ANVIL, HAMMER, 20).making(), Step.at(WATER, QUENCH, 5), Step.at(null, GRIND, 21))),
-		// The same forging, then the piece is tempered in the blast furnace.
-		Map.entry("armorer", List.of(Step.at(LAVA, Items.IRON_INGOT, HEAT, 20), Step.at(ANVIL, HAMMER, 22), Step.at(LAVA, HEAT, 12),
-			Step.at(ANVIL, HAMMER, 20).making(), Step.at(WATER, QUENCH, 5), Step.at(null, TEMPER, 21))),
-		// A head forged in one heat, quenched, ground, and fitted to its handle at the smithing table.
-		Map.entry("toolsmith", List.of(Step.at(LAVA, Items.IRON_INGOT, HEAT, 22), Step.at(ANVIL, HAMMER, 28).making(), Step.at(WATER, QUENCH, 5),
-			Step.at(GRINDSTONE, GRIND, 20), Step.at(null, SMITH, 25))),
-		// A blank book from the shelves, written at the lectern, a look into another book, and the rest of the writing.
-		Map.entry("librarian", List.of(Step.at(BOOKSHELF, Items.BOOK, BROWSE, 10), Step.at(null, WRITE, 45), Step.at(BOOKSHELF, BROWSE, 10),
-			Step.at(null, WRITE, 35).making())),
-		// Paper from the chest, the atlas on its stand, the map drawn at the table.
-		Map.entry("cartographer", List.of(Step.at(STORAGE, Items.PAPER, PACK, 10), Step.at(MAP_STAND, BROWSE, 20), Step.at(null, DRAW, 70).making())),
-		// Bottles filled with water, brewed at the stand, blessed by the candles.
-		Map.entry("cleric", List.of(Step.at(WATER, Items.GLASS_BOTTLE, FILL, 12), Step.at(null, BREW, 60).making(), Step.at(CANDLES, BLESS, 28))),
-		// Fishing a long while, cleaning the catch at the barrel, smoking it, packing it.
-		Map.entry("fisherman", List.of(Step.at(WATER, Items.FISHING_ROD, FISH, 40), Step.at(null, Items.COD, CLEAN, 15),
-			Step.at(SMOKEHOUSE, SMOKE, 30).making(), Step.at(null, PACK, 15))),
-		// Meat from the cold store, cut on the hooks, smoked.
-		Map.entry("butcher", List.of(Step.at(ICE, Items.PORKCHOP, COLD, 12), Step.at(CHAINS, CUT, 20), Step.at(null, SMOKE, 68).making())),
-		// Wheat from the field, bound by the hay, the rest to the composter, baked in the oven.
-		Map.entry("farmer", List.of(Step.at(FIELD, Items.WHEAT, HARVEST, 25), Step.at(HAY, BIND, 10), Step.at(null, COMPOST, 15),
-			Step.at(OVEN, BAKE, 50).making())),
-		// Sticks cut from a log, fletched at the table, tried on the target.
-		Map.entry("fletcher", List.of(Step.at(LOG, Items.STICK, CHOP, 25), Step.at(null, FLETCH, 50).making(), Step.at(TARGET, TRY, 25))),
-		// A hide from the chest, soaked in the cauldron, cut and sewn on the carpet.
-		Map.entry("leatherworker", List.of(Step.at(STORAGE, Items.LEATHER, PACK, 10), Step.at(null, SOAK, 40), Step.at(CARPET, SEW, 50).making())),
-		// A block chipped off the stone, cut at the stonecutter.
-		Map.entry("mason", List.of(Step.at(RAW_STONE, Items.STONE, CHIP, 40), Step.at(null, SAW, 60).making())),
-		// Wool shorn, woven at the loom.
-		Map.entry("shepherd", List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 35), Step.at(null, WEAVE, 65).making()))
-	);
+	// ---- Rounds --------------------------------------------------------------------------------------------------
+	// What a villager does depends on what it makes: a diamond is cut and set, not heated in the lava; a bell is cast
+	// of gold, which isn't quenched; cooked chicken starts as a chicken. Shares are about a hundred, roughly in
+	// percent of the making time.
+
 	private static final List<Step> DEFAULT = List.of(Step.at(null, WORK, 100).making());
 
-	/** The steps of a profession (by its id's path); professions of other mods work at their workstation. */
-	public static List<Step> of(String profession) {
-		return ROUTINES.getOrDefault(profession, DEFAULT);
+	/**
+	 * The steps of a profession (by its id's path) making the item; professions of other mods work at their
+	 * workstation.
+	 */
+	public static List<Step> of(String profession, Item made) {
+		String item = BuiltInRegistries.ITEM.getKey(made).getPath();
+		return switch (profession) {
+			case "weaponsmith", "armorer", "toolsmith" -> smith(profession, item);
+			case "librarian" -> librarian(item);
+			case "cartographer" -> cartographer(item);
+			case "cleric" -> cleric(item);
+			case "fisherman" -> fisherman(item);
+			case "butcher" -> butcher(item);
+			case "farmer" -> farmer(item);
+			case "fletcher" -> fletcher(item);
+			// A hide from the chest, soaked in the cauldron, cut and sewn on the carpet.
+			case "leatherworker" -> List.of(Step.at(STORAGE, Items.LEATHER, PACK, 10), Step.at(null, SOAK, 40), Step.at(CARPET, SEW, 50).making());
+			case "mason" -> mason(item);
+			case "shepherd" -> shepherd(item);
+			default -> DEFAULT;
+		};
+	}
+
+	/**
+	 * Iron is heated, forged, heated and forged again, quenched a moment and finished (the weaponsmith sharpens it,
+	 * the armorer tempers it in its blast furnace, the toolsmith grinds the head and fits the handle). Gold the same
+	 * but not quenched; chainmail is rings of iron nuggets; a shield is planks bound with iron; a diamond is cut on the
+	 * grindstone and set on the anvil; a stone tool is chipped and fitted.
+	 */
+	private static List<Step> smith(String profession, String item) {
+		Step finish = switch (profession) {
+			case "weaponsmith" -> Step.at(null, GRIND, 21);
+			case "armorer" -> Step.at(null, TEMPER, 21);
+			default -> Step.at(null, SMITH, 25);
+		};
+		if (item.startsWith("diamond") || item.startsWith("netherite")) {
+			return profession.equals("armorer") ? List.of(Step.at(GRINDSTONE, Items.DIAMOND, FACET, 40), Step.at(ANVIL, FIT, 60).making())
+				: List.of(Step.at(GRINDSTONE, Items.DIAMOND, FACET, 35), Step.at(ANVIL, FIT, 35).making(), finish);
+		}
+
+		if (item.startsWith("stone_")) {
+			return List.of(Step.at(GRINDSTONE, Items.COBBLESTONE, CHIP, 40), Step.at(null, SMITH, 60).making());
+		}
+
+		if (item.startsWith("chainmail_")) {
+			return List.of(Step.at(LAVA, Items.IRON_NUGGET, HEAT, 25), Step.at(ANVIL, HAMMER, 45).making(), finish);
+		}
+
+		if (item.equals("shield")) {
+			return List.of(Step.at(null, Items.OAK_PLANKS, WORK, 25), Step.at(LAVA, Items.IRON_INGOT, HEAT, 20), Step.at(ANVIL, HAMMER, 35).making(), finish);
+		}
+
+		boolean gold = item.startsWith("golden_") || item.equals("bell");
+		Item ingot = gold ? Items.GOLD_INGOT : Items.IRON_INGOT;
+		List<Step> steps = new ArrayList<>();
+		if (profession.equals("toolsmith")) {
+			// A head forged in one heat, quenched, ground, and fitted to its handle at the smithing table.
+			steps.addAll(List.of(Step.at(LAVA, ingot, HEAT, 22), Step.at(ANVIL, HAMMER, 28).making()));
+			if (!gold) {
+				steps.add(Step.at(WATER, QUENCH, 5));
+			}
+
+			steps.add(Step.at(GRINDSTONE, GRIND, 20));
+		} else {
+			steps.addAll(List.of(Step.at(LAVA, ingot, HEAT, 20), Step.at(ANVIL, HAMMER, 22), Step.at(LAVA, HEAT, 12), Step.at(ANVIL, HAMMER, 20).making()));
+			if (!gold) {
+				steps.add(Step.at(WATER, QUENCH, 5));
+			}
+		}
+
+		steps.add(finish);
+		return List.copyOf(steps);
+	}
+
+	/** Books are written; a lantern, glass, a clock, a compass or candles are put together from what is in the chest. */
+	private static List<Step> librarian(String item) {
+		Item raw = switch (item) {
+			case "lantern" -> Items.IRON_NUGGET;
+			case "glass" -> Items.SAND;
+			case "clock" -> Items.GOLD_INGOT;
+			case "compass" -> Items.IRON_INGOT;
+			default -> item.endsWith("candle") ? Items.HONEYCOMB : null;
+		};
+		if (raw != null) {
+			return List.of(Step.at(STORAGE, raw, PACK, 15), Step.at(null, TINKER, 85).making());
+		}
+
+		// A blank book from the shelves, written at the lectern, a look into another book, and the rest of the writing.
+		return List.of(Step.at(BOOKSHELF, Items.BOOK, BROWSE, 10), Step.at(null, WRITE, 45), Step.at(BOOKSHELF, BROWSE, 10), Step.at(null, WRITE, 35).making());
+	}
+
+	/** Maps are drawn from the atlas; banners painted on wool; an item frame put together from leather and sticks. */
+	private static List<Step> cartographer(String item) {
+		if (item.endsWith("_banner")) {
+			return List.of(Step.at(STORAGE, Items.WOOL.white(), PACK, 15), Step.at(MAP_STAND, BROWSE, 15), Step.at(null, DRAW, 70).making());
+		}
+
+		if (item.equals("item_frame")) {
+			return List.of(Step.at(STORAGE, Items.LEATHER, PACK, 15), Step.at(null, TINKER, 85).making());
+		}
+
+		// Paper from the chest, the atlas on its stand, the map drawn at the table.
+		return List.of(Step.at(STORAGE, Items.PAPER, PACK, 10), Step.at(MAP_STAND, BROWSE, 20), Step.at(null, DRAW, 70).making());
+	}
+
+	/** Bottles are filled with water, brewed and blessed; redstone, lapis, glowstone and pearls are brewed and blessed. */
+	private static List<Step> cleric(String item) {
+		if (item.equals("experience_bottle") || item.contains("potion")) {
+			return List.of(Step.at(WATER, Items.GLASS_BOTTLE, FILL, 12), Step.at(null, BREW, 60).making(), Step.at(CANDLES, BLESS, 28));
+		}
+
+		return List.of(Step.at(null, BREW, 60).making(), Step.at(CANDLES, BLESS, 40));
+	}
+
+	/**
+	 * Fish are caught, cleaned at the barrel, smoked and packed; a bucket of cod is caught in the bucket; a fishing
+	 * rod is made and tried in the water; a campfire is made of sticks.
+	 */
+	private static List<Step> fisherman(String item) {
+		return switch (item) {
+			case "cod_bucket", "salmon_bucket", "tropical_fish_bucket", "pufferfish_bucket" ->
+				List.of(Step.at(WATER, Items.BUCKET, FISH, 70).making(), Step.at(null, PACK, 30));
+			case "fishing_rod" -> List.of(Step.at(null, Items.STICK, WORK, 60).making(), Step.at(WATER, FISH, 40));
+			case "campfire" -> List.of(Step.at(null, Items.STICK, WORK, 100).making());
+			default -> List.of(Step.at(WATER, Items.FISHING_ROD, FISH, 40), Step.at(null, item.contains("salmon") ? Items.SALMON : Items.COD, CLEAN, 15),
+				Step.at(SMOKEHOUSE, SMOKE, 30).making(), Step.at(null, PACK, 15));
+		};
+	}
+
+	/** Meat from the cold store (a chicken for cooked chicken, a rabbit for the stew), cut on the hooks, smoked. */
+	private static List<Step> butcher(String item) {
+		Item meat = switch (item) {
+			case "cooked_chicken" -> Items.CHICKEN;
+			case "cooked_beef" -> Items.BEEF;
+			case "cooked_mutton" -> Items.MUTTON;
+			case "rabbit_stew", "cooked_rabbit" -> Items.RABBIT;
+			default -> Items.PORKCHOP;
+		};
+		return List.of(Step.at(ICE, meat, COLD, 12), Step.at(CHAINS, CUT, 20), Step.at(null, SMOKE, 68).making());
+	}
+
+	/**
+	 * Wheat (a pumpkin for a pie) from the field, bound by the hay, the rest to the composter, baked in the oven.
+	 * Apples, golden carrots and glistering melon aren't baked: picked, and done at the workstation.
+	 */
+	private static List<Step> farmer(String item) {
+		Item crop = switch (item) {
+			case "pumpkin_pie" -> Items.PUMPKIN;
+			case "apple" -> Items.APPLE;
+			case "golden_carrot" -> Items.CARROT;
+			case "glistering_melon_slice" -> Items.MELON_SLICE;
+			case "suspicious_stew" -> Items.BROWN_MUSHROOM;
+			default -> Items.WHEAT;
+		};
+		if (crop == Items.APPLE || crop == Items.CARROT || crop == Items.MELON_SLICE) {
+			return List.of(Step.at(FIELD, crop, HARVEST, 50), Step.at(null, COMPOST, 50).making());
+		}
+
+		return List.of(Step.at(FIELD, crop, HARVEST, 25), Step.at(HAY, BIND, 10), Step.at(null, COMPOST, 15), Step.at(OVEN, BAKE, 50).making());
+	}
+
+	/** Sticks cut from a log, fletched at the table, tried on the target; flint is sifted out of gravel. */
+	private static List<Step> fletcher(String item) {
+		if (item.equals("flint")) {
+			return List.of(Step.at(null, Items.GRAVEL, SIFT, 100).making());
+		}
+
+		if (item.equals("tipped_arrow")) {
+			return List.of(Step.at(null, Items.ARROW, FLETCH, 70).making(), Step.at(TARGET, TRY, 30));
+		}
+
+		return List.of(Step.at(LOG, Items.STICK, CHOP, 25), Step.at(null, FLETCH, 50).making(), Step.at(TARGET, TRY, 25));
+	}
+
+	/** A block chipped off the stock (clay for bricks, quartz for quartz, andesite for polished andesite), cut at the stonecutter. */
+	private static List<Step> mason(String item) {
+		Item raw = switch (item) {
+			case "brick" -> Items.CLAY_BALL;
+			case "polished_andesite" -> Items.ANDESITE;
+			case "polished_diorite" -> Items.DIORITE;
+			case "polished_granite" -> Items.GRANITE;
+			case "dripstone_block" -> Items.POINTED_DRIPSTONE;
+			default -> item.startsWith("quartz") ? Items.QUARTZ : item.contains("terracotta") ? Items.CLAY_BALL : Items.STONE;
+		};
+		return List.of(Step.at(RAW_STONE, raw, CHIP, 40), Step.at(null, SAW, 60).making());
+	}
+
+	/** Wool shorn and woven at the loom; shears are made of iron; a painting is painted on wool. */
+	private static List<Step> shepherd(String item) {
+		if (item.equals("shears")) {
+			return List.of(Step.at(null, Items.IRON_INGOT, TINKER, 100).making());
+		}
+
+		if (item.equals("painting")) {
+			return List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 30), Step.at(null, DRAW, 70).making());
+		}
+
+		return List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 35), Step.at(null, WEAVE, 65).making());
 	}
 }

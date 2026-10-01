@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.trader;
 
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.crafting.Crafting;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
@@ -56,7 +58,8 @@ public final class TraderInspector {
 		boolean hasShop = shop != null && shop.tier() >= 1;
 		Activity scheduled = Laws.scheduledActivity(villager, level);
 		boolean workHours = scheduled == Activity.WORK;
-		boolean atShop = distance <= config.detection.atShopRadius;
+		// A villager going round the stations of its trade is at its shop, the far ones too (a library's back wall).
+		boolean atShop = distance <= config.detection.atShopRadius || WorkRoutine.atWork(villager) && distance <= Crafting.WORKPLACE;
 
 		TraderFacts facts = new TraderFacts(inVehicle, confined, hasShop, hasShop ? shop.tier() : 0, workHours, atShop);
 		return new Inspection(facts, anchor, shop, distance, scheduled);

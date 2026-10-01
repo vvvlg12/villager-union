@@ -106,6 +106,7 @@ public class CraftingTest implements FabricClientGameTest {
 				require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).isEmpty()), "the villager makes coal it buys");
 
 				this.forge(context, server, crafting);
+				this.diamond(context, server, crafting);
 			} finally {
 				crafting.stallMinutes = stall;
 			}
@@ -115,11 +116,11 @@ public class CraftingTest implements FabricClientGameTest {
 	/**
 	 * A forge in the pen, a row of stations across it with a way round at its east end: lava and water in cauldrons,
 	 * an anvil and a barrel. A villager's path from one side of the row to the other goes round it, not over the
-	 * cauldrons. While the weaponsmith makes a diamond sword, a player watching with emeralds in hand (vanilla would
+	 * cauldrons. While the weaponsmith makes an iron axe, a player watching with emeralds in hand (vanilla would
 	 * show the trades and empty its hands), it goes round the stations once in the making time: heat, hammer, heat,
-	 * hammer, a short quench, the grindstone. The ingot stays in its hand until the anvil makes it a sword, it never
+	 * hammer, a short quench, the grindstone. The ingot stays in its hand until the anvil makes it an axe, it never
 	 * stands on a station or in the lava, the cauldron it works at can't be used by a player meanwhile,
-	 * and the finished sword is held up and then put away.
+	 * and the finished axe is held up and then put away.
 	 */
 	private void forge(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
 		server.runOnServer(s -> {
@@ -129,7 +130,7 @@ public class CraftingTest implements FabricClientGameTest {
 			s.overworld().setBlockAndUpdate(BASE.offset(0, 0, 0), Blocks.ANVIL.defaultBlockState());
 			s.overworld().setBlockAndUpdate(BASE.offset(1, 0, 0), Blocks.BARREL.defaultBlockState());
 			Villager villager = this.villager(s);
-			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 20), new ItemStack(Items.DIAMOND_SWORD), 1, 1, 0.05F));
+			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 20), new ItemStack(Items.IRON_AXE), 1, 1, 0.05F));
 		});
 		this.pathGoesRound(server);
 
@@ -139,18 +140,18 @@ public class CraftingTest implements FabricClientGameTest {
 		server.runCommand("item replace entity @a weapon.mainhand with minecraft:emerald 64");
 		// 900 ticks: the lava 180, the anvil 198, the lava 108, the anvil 180, the water 45, the grindstone 189.
 		crafting.stallMinutes = 0.75;
-		int diamond = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
-		this.buyOut(server, diamond);
+		int axe = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
+		this.buyOut(server, axe);
 
 		int ingotAt = -1;
-		int swordAt = -1;
+		int axeAt = -1;
 		int doneAt = -1;
 		int atLava = 0;
 		int atWater = 0;
 		boolean lockChecked = false;
 		String startedAt = null;
 		String ingotWhen = null;
-		String swordWhen = null;
+		String axeWhen = null;
 		for (int waited = 0; waited < 1500 && doneAt < 0; waited++) {
 			context.waitTicks(1);
 			Sample sample = server.computeOnServer(s -> Sample.of(this.villager(s), s));
@@ -167,23 +168,23 @@ public class CraftingTest implements FabricClientGameTest {
 				ingotWhen = sample.progress();
 				require(sample.atWork() && WorkRoutine.isWorkItem(sample.held()), "the ingot is not the villager's work: " + sample.held());
 				context.takeScreenshot("fairtrade_forge_ingot");
-			} else if (ingotAt >= 0 && swordAt < 0) {
-				if (sample.held().is(Items.DIAMOND_SWORD)) {
-					swordAt = waited;
-					swordWhen = sample.progress();
-					context.takeScreenshot("fairtrade_forge_sword");
+			} else if (ingotAt >= 0 && axeAt < 0) {
+				if (sample.held().is(Items.IRON_AXE)) {
+					axeAt = waited;
+					axeWhen = sample.progress();
+					context.takeScreenshot("fairtrade_forge_axe");
 				} else {
-					require(sample.held().is(Items.IRON_INGOT), "tick " + waited + ": the ingot left the villager's hand before the sword was made: " + sample.held());
+					require(sample.held().is(Items.IRON_INGOT), "tick " + waited + ": the ingot left the villager's hand before the axe was made: " + sample.held());
 				}
 
 				if (waited == ingotAt + 200) {
 					context.takeScreenshot("fairtrade_forge_" + waited);
 				}
-			} else if (swordAt >= 0 && waited == swordAt + 60) {
+			} else if (axeAt >= 0 && waited == axeAt + 60) {
 				context.takeScreenshot("fairtrade_forge_grinding");
 			}
 
-			if (swordAt >= 0 && !sample.outOfStock()) {
+			if (axeAt >= 0 && !sample.outOfStock()) {
 				doneAt = waited;
 			}
 
@@ -205,24 +206,68 @@ public class CraftingTest implements FabricClientGameTest {
 		}
 
 		require(ingotAt >= 0, "the villager never took an ingot at the lava");
-		require(swordAt >= 0, "the villager never had the sword in hand");
-		require(doneAt >= 0, "the diamond sword was not made");
+		require(axeAt >= 0, "the villager never had the axe in hand");
+		require(doneAt >= 0, "the iron axe was not made");
 		// Made, not brought back by a restock at the grindstone, which the villager passes by on its round.
-		require(server.computeOnServer(s -> Crafting.STATE.get(this.villager(s)).madeToday(diamond) == 1), "the diamond sword came back with a restock");
+		require(server.computeOnServer(s -> Crafting.STATE.get(this.villager(s)).madeToday(axe) == 1), "the iron axe came back with a restock");
 		require(lockChecked, "the villager never worked at the lava");
 		// Heating and hammering, twice, take most of the making; the quench is a moment.
-		require(swordAt - ingotAt >= 400, "the sword came " + (swordAt - ingotAt) + " ticks after the ingot; at work from " + startedAt + ", ingot at "
-			+ ingotWhen + ", sword at " + swordWhen);
+		require(axeAt - ingotAt >= 400, "the axe came " + (axeAt - ingotAt) + " ticks after the ingot; at work from " + startedAt + ", ingot at "
+			+ ingotWhen + ", axe at " + axeWhen);
 		require(atLava >= 150, "the ingot was in the fire only " + atLava + " ticks");
 		require(atWater > 0 && atWater <= 90, "the quench took " + atWater + " ticks");
 
 		// Held up, then put away.
-		require(server.computeOnServer(s -> this.villager(s).getMainHandItem().is(Items.DIAMOND_SWORD)), "the villager doesn't hold up the sword it made");
+		require(server.computeOnServer(s -> this.villager(s).getMainHandItem().is(Items.IRON_AXE)), "the villager doesn't hold up the axe it made");
 		context.waitTicks(80);
-		// Vanilla may show the player its trades now (it holds emeralds): a sword in hand, but not the one it made.
+		// Vanilla may show the player its trades now (it holds emeralds): an axe in hand, but not the one it made.
 		require(server.computeOnServer(s -> !WorkRoutine.atWork(this.villager(s)) && !WorkRoutine.isWorkItem(this.villager(s).getMainHandItem())),
 			"the villager is still at work or holds what it made");
 		server.runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+	}
+
+	/** A diamond sword after that: the diamond is cut at the grindstone and set on the anvil, never heated or quenched. */
+	private void diamond(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
+		server.runOnServer(s -> this.villager(s).getOffers()
+			.add(new MerchantOffer(new ItemCost(Items.EMERALD, 20), new ItemStack(Items.DIAMOND_SWORD), 1, 1, 0.05F)));
+		// The forge made the pen a shop by now: short making at every tier.
+		double shop = crafting.shopMinutes;
+		double store = crafting.storeMinutes;
+		crafting.stallMinutes = 0.3;
+		crafting.shopMinutes = 0.3;
+		crafting.storeMinutes = 0.3;
+		try {
+			this.diamondSword(context, server);
+		} finally {
+			crafting.shopMinutes = shop;
+			crafting.storeMinutes = store;
+		}
+	}
+
+	private void diamondSword(ClientGameTestContext context, TestServerContext server) {
+		int sword = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
+		this.buyOut(server, sword);
+		boolean diamond = false;
+		boolean made = false;
+		Sample last = null;
+		boolean done = false;
+		for (int waited = 0; waited < 900 && !done; waited++) {
+			context.waitTicks(1);
+			Sample sample = server.computeOnServer(s -> Sample.of(this.villager(s), s));
+			require(!LAVA.equals(sample.station()) && !WATER.equals(sample.station()), "tick " + waited + ": the diamond went to the " + sample.station());
+			if (!diamond && sample.held().is(Items.DIAMOND)) {
+				diamond = true;
+				context.takeScreenshot("fairtrade_forge_diamond");
+			}
+
+			last = sample;
+			made |= sample.held().is(Items.DIAMOND_SWORD);
+			done = made && !sample.outOfStock();
+		}
+
+		require(diamond, "the villager never had the diamond in hand");
+		require(made, "the villager never had the diamond sword in hand; last: " + last.held() + " at " + last.station() + ", " + last.progress() + ", at work " + last.atWork() + ", " + last.where());
+		require(done, "the diamond sword was not made");
 	}
 
 	/** From one side of the row of stations to the other a villager walks round its east end, not over the cauldrons. */

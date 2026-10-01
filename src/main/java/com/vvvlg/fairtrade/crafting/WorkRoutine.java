@@ -33,6 +33,7 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
@@ -205,7 +206,9 @@ public final class WorkRoutine extends Behavior<Villager> {
 		}
 
 		BlockPos workstation = site.get().pos();
-		this.steps = WorkSteps.of(professionOf(villager));
+		// The round for what it makes first: a diamond sword takes another than an iron one.
+		List<CraftingState.Job> jobs = Crafting.jobs(villager);
+		this.steps = WorkSteps.of(professionOf(villager), jobs.isEmpty() ? Items.AIR : this.result(villager, jobs.getFirst().offer()).getItem());
 		List<List<BlockPos>> stations = stations(level, workstation, this.steps);
 		for (int index = 0; index < this.steps.size(); index++) {
 			WorkSteps.Step step = this.steps.get(index);
@@ -371,6 +374,11 @@ public final class WorkRoutine extends Behavior<Villager> {
 		if (job.offer() != this.job) {
 			this.job = job.offer();
 			this.current = -1;
+			// The next thing may take another round (a diamond sword after an iron one): its stations are found anew.
+			if (!WorkSteps.of(professionOf(villager), this.result(villager, this.job).getItem()).equals(this.steps) && !this.planFor(level, villager, timestamp)) {
+				this.lost = true;
+				return;
+			}
 		}
 
 		int step = this.stepAt(job.progress() / (double) job.duration());

@@ -40,7 +40,7 @@ public final class Crafting {
 	private static final int UPDATE_INTERVAL = 20;
 	private static final int TICKS_PER_MINUTE = 20 * 60;
 	/** How far from its workstation a villager still works: its stations are up to 10 blocks away (WorkRoutine.REACH). */
-	static final double WORKPLACE = 12.0;
+	public static final double WORKPLACE = 12.0;
 
 	private Crafting() {
 	}

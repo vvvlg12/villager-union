@@ -78,11 +78,13 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
 - Villagers at work: while making something, a villager goes round the stations of its trade with the work in hand
   and the sounds and particles of it (a weaponsmith: an ingot heated at the lava, hammer blows on the anvil with its
   arms going, again, a moment of steam in the water, the sword at the grindstone). One round takes the whole making
-  time, each step about as long as the real work, and the villager holds up what it made at the end. Every
+  time, each step about as long as the real work, and the villager holds up what it made at the end. The round
+  follows what it makes: a diamond is cut and set, not heated, gold isn't quenched, chainmail starts as nuggets, a
+  stone axe as cobblestone, cooked chicken as a chicken, a lantern is put together from the chest. Every
   profession has its round, with stations up to 10 blocks from the workstation; missing stations, or ones it can't
   get to, are skipped. The station it works at is its own meanwhile: players can't use it
-  (`crafting.lock_stations`); a furnace, smoker, campfire or candles burn while it works there. Only while a player
-  is near (`crafting.animations`).
+  (`crafting.lock_stations`); a furnace, smoker, campfire or candles burn while it works there. Going round its
+  stations, a villager is at its shop. Only while a player is near (`crafting.animations`).
 - Villagers don't climb onto workstations, anvils, cauldrons, chests, bells and the like any more: their paths go
   round them.
 - Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they

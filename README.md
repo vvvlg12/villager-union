@@ -105,11 +105,16 @@ sword, quenches the blade in water for a moment with a hiss of steam and sharpen
 takes a book from the shelves and writes at its lectern, a fisherman fishes, cleans the catch and smokes it, a butcher
 takes meat from the ice, cuts it on the chains and smokes it, a mason chips cobblestone and cuts it, and so on: every
 profession has its round. One round takes as long as the making, each step about as long as it would really take: the
-forging most of it, the quench a few seconds. A player who comes by halfway finds the villager at the anvil. Stations
+forging most of it, the quench a few seconds. What it does follows what it makes: a diamond sword is cut at the
+grindstone and set on the anvil, never heated in the lava; a bell is gold, which isn't quenched; chainmail is forged
+from nuggets, a shield from planks and iron, a stone axe chipped from cobblestone; cooked chicken starts as a chicken,
+a pumpkin pie as a pumpkin; a librarian puts a lantern or a clock together from what is in its chest instead of writing
+it. A player who comes by halfway finds the villager at the anvil. Stations
 up to 10 blocks from the workstation are used; one the shop doesn't have, or the villager can't get to, is skipped.
 Villagers walk round their stations, not over them. While a villager works at a station, players can't use it
 (`crafting.lock_stations`), and a furnace, smoker, campfire or candles it works at burn meanwhile. It is only for the
-eye, and only while a player is near (`crafting.animations`).
+eye, and only while a player is near (`crafting.animations`). Going round its stations, even the far ones, a villager
+is at its shop: its prices and its sign stay as they are.
 
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
