@@ -14,6 +14,7 @@ import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.command.DemoBuilder;
+import com.vvvlg.fairtrade.command.Workshops;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopEvaluator;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
@@ -81,15 +82,15 @@ public class BlueprintsTest implements FabricClientGameTest {
 			server.runCommand("execute as @p at @p run fairtrade demo force");
 			context.waitTicks(40);
 
-			// The demo's library, floor to roof, saved by the player.
-			BlockPos from = ORIGIN.offset(DemoBuilder.LIBRARY).offset(-3, -1, -3);
-			BlockPos to = ORIGIN.offset(DemoBuilder.LIBRARY).offset(3, 4, 3);
+			// The demo's library workshop, floor to roof, saved by the player.
+			BlockPos from = ORIGIN.offset(DemoBuilder.LIBRARY).offset(Workshops.MIN);
+			BlockPos to = ORIGIN.offset(DemoBuilder.LIBRARY).offset(Workshops.MAX);
 			server.runCommand("execute as @p run fairtrade blueprint save test_library " + xyz(from) + " " + xyz(to));
 			context.waitTicks(5);
 			server.runOnServer(s -> {
 				Blueprint saved = BlueprintManager.INSTANCE.find(SAVED).orElseThrow(() -> new AssertionError("the saved blueprint is not loaded"));
 				require(saved.profession().equals(Optional.of(LIBRARIAN)), "the saved library is for " + saved.profession());
-				require(saved.workstation().equals(Optional.of(new BlockPos(3, 1, 3))), "the lectern is at " + saved.workstation());
+				require(saved.workstation().equals(Optional.of(BlockPos.ZERO.subtract(Workshops.MIN))), "the lectern is at " + saved.workstation());
 				require(!saved.author().isEmpty() && !saved.author().equals("Server"), "the blueprint is signed by '" + saved.author() + "'");
 				sameAsWorld(s.overworld(), saved.shape(), from);
 			});

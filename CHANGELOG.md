@@ -32,9 +32,14 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
 - `/fairtrade inspect` and the ledger show the villager's schedule and fatigue; the market board shows sick leave.
 - Shop tiers have names and a store is a real building: **Stall** (a workstation near the bell), **Shop** (roof,
   light, sign, chest, the trade's things), **Store** (walls, floor, windows, a door, a counter, many kinds of blocks,
-  and the profession's signature items, which it can't do without). New rule conditions `floor`, `variety`,
-  `enclosure`; `required_for` makes a condition a must for a tier, `from_tier` counts its points for that tier only.
-  Village houses stay stalls. The `/fairtrade demo` library is a store now.
+  and the profession's signature items and every station of its work round, which it can't do without: water to
+  quench in for the smiths, a campfire or smoker for a fisherman, an oven for a farmer, logs for a fletcher,
+  cobblestone for a mason, a chest for a cartographer or a leatherworker...). They count within 6 blocks of the
+  workstation. New rule conditions `floor`, `variety`, `enclosure`; `required_for` makes a condition a must for a
+  tier, `from_tier` counts its points for that tier only. Village houses stay stalls.
+- `/fairtrade demo` builds a street of workshops: a store for each of the 13 professions with every station of its
+  trade, its villager always at work, the bell, the market board, a chest with the mod's items, a villager in a cell
+  and one in a boat.
 - Villagers stand behind the counter: with a wall behind the workstation, a working villager walks round to the
   free cell beside it with the wall at its back and stays there, instead of roaming around the workstation and
   climbing onto it (`stay_at_shop.behind_counter`).
@@ -71,11 +76,13 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   don't bring back what it is making; they still refill its other offers. After the second time in a day, and for a
   villager without a shop, it is vanilla's restocks again. What villagers buy goes through the village market. `crafting.*`.
 - Villagers at work: while making something, a villager goes round the stations of its trade with the work in hand
-  and the sounds and particles of it (a weaponsmith: an ingot at the lava, steam in the water, hammer blows on the
-  anvil with its arms going, the sword at the grindstone). One round takes the whole making time, and the villager
-  holds up what it made at the end. Every profession has its round; missing stations, or ones it can't get to, are
-  skipped. Only while a player is near (`crafting.animations`). Players standing where it works, or in its way, are
-  pushed aside (`crafting.keep_players_out`).
+  and the sounds and particles of it (a weaponsmith: an ingot heated at the lava, hammer blows on the anvil with its
+  arms going, again, a moment of steam in the water, the sword at the grindstone). One round takes the whole making
+  time, each step about as long as the real work, and the villager holds up what it made at the end. Every
+  profession has its round, with stations up to 10 blocks from the workstation; missing stations, or ones it can't
+  get to, are skipped. The station it works at is its own meanwhile: players can't use it
+  (`crafting.lock_stations`); a furnace, smoker, campfire or candles burn while it works there. Only while a player
+  is near (`crafting.animations`).
 - Villagers don't climb onto workstations, anvils, cauldrons, chests, bells and the like any more: their paths go
   round them.
 - Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they

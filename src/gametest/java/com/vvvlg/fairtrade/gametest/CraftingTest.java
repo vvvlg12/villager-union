@@ -14,9 +14,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -29,6 +32,10 @@ import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Villagers make what sells out: an offer bought out is made again at the shop and sells again, twice a day at most;
@@ -39,6 +46,9 @@ public class CraftingTest implements FabricClientGameTest {
 	private static final BlockPos BASE = new BlockPos(8, 200, 8);
 	private static final BlockPos TABLE = BASE.offset(0, 0, 2);
 	private static final BlockPos BELL = BASE.offset(2, 0, -2);
+	/** The forge: lava and water in cauldrons. */
+	private static final BlockPos LAVA = BASE.offset(-2, 0, 0);
+	private static final BlockPos WATER = BASE.offset(-1, 0, 0);
 
 	private int villagerId;
 	private Villager ref;
@@ -106,14 +116,15 @@ public class CraftingTest implements FabricClientGameTest {
 	 * A forge in the pen, a row of stations across it with a way round at its east end: lava and water in cauldrons,
 	 * an anvil and a barrel. A villager's path from one side of the row to the other goes round it, not over the
 	 * cauldrons. While the weaponsmith makes a diamond sword, a player watching with emeralds in hand (vanilla would
-	 * show the trades and empty its hands), it goes round the stations once in the making time: the ingot from the
-	 * lava stays in its hand until the anvil makes it a sword, it never stands on a station or in the lava, a player
-	 * put on one of its places is pushed off, and the finished sword is held up and then put away.
+	 * show the trades and empty its hands), it goes round the stations once in the making time: heat, hammer, heat,
+	 * hammer, a short quench, the grindstone. The ingot stays in its hand until the anvil makes it a sword, it never
+	 * stands on a station or in the lava, the cauldron it works at can't be used by a player meanwhile,
+	 * and the finished sword is held up and then put away.
 	 */
 	private void forge(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
 		server.runOnServer(s -> {
-			s.overworld().setBlockAndUpdate(BASE.offset(-2, 0, 0), Blocks.LAVA_CAULDRON.defaultBlockState());
-			s.overworld().setBlockAndUpdate(BASE.offset(-1, 0, 0), Blocks.WATER_CAULDRON.defaultBlockState()
+			s.overworld().setBlockAndUpdate(LAVA, Blocks.LAVA_CAULDRON.defaultBlockState());
+			s.overworld().setBlockAndUpdate(WATER, Blocks.WATER_CAULDRON.defaultBlockState()
 				.setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
 			s.overworld().setBlockAndUpdate(BASE.offset(0, 0, 0), Blocks.ANVIL.defaultBlockState());
 			s.overworld().setBlockAndUpdate(BASE.offset(1, 0, 0), Blocks.BARREL.defaultBlockState());
@@ -126,7 +137,7 @@ public class CraftingTest implements FabricClientGameTest {
 		server.runCommand("gamemode creative @a");
 		server.runCommand("tp @a " + (BASE.getX() + 0.5) + " 200 " + (BASE.getZ() - 1.2) + " 0 12");
 		server.runCommand("item replace entity @a weapon.mainhand with minecraft:emerald 64");
-		// 900 ticks: the lava 225, the water 150, the anvil 300, the grindstone 225.
+		// 900 ticks: the lava 180, the anvil 198, the lava 108, the anvil 180, the water 45, the grindstone 189.
 		crafting.stallMinutes = 0.75;
 		int diamond = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
 		this.buyOut(server, diamond);
@@ -134,8 +145,9 @@ public class CraftingTest implements FabricClientGameTest {
 		int ingotAt = -1;
 		int swordAt = -1;
 		int doneAt = -1;
-		int pushCheckAt = -1;
-		BlockPos pushedFrom = null;
+		int atLava = 0;
+		int atWater = 0;
+		boolean lockChecked = false;
 		String startedAt = null;
 		String ingotWhen = null;
 		String swordWhen = null;
@@ -175,24 +187,20 @@ public class CraftingTest implements FabricClientGameTest {
 				doneAt = waited;
 			}
 
-			// While it works, a player put on another of its places is pushed off it.
-			if (pushedFrom == null && ingotAt >= 0 && waited == ingotAt + 40) {
-				pushedFrom = server.computeOnServer(s -> {
-					Villager villager = this.villager(s);
-					WorkRoutine.AtWork atWork = WorkRoutine.places(villager);
-					require(atWork != null, "the villager is not at work");
-					return atWork.places().stream().filter(place -> !place.equals(villager.blockPosition())).findFirst().orElseThrow();
-				});
-				server.runCommand("tp @a " + (pushedFrom.getX() + 0.5) + " " + pushedFrom.getY() + " " + (pushedFrom.getZ() + 0.5));
-				pushCheckAt = waited + 20;
+			if (LAVA.equals(sample.station())) {
+				atLava++;
+			} else if (WATER.equals(sample.station())) {
+				atWater++;
 			}
 
-			if (waited == pushCheckAt) {
-				BlockPos from = pushedFrom;
-				require(server.computeOnServer(s -> !Arena.player(s).getBoundingBox()
-						.intersects(new net.minecraft.world.phys.AABB(from).deflate(0.1, 0.0, 0.1))),
-					"the player put at " + from + " was not pushed off the villager's place");
-				server.runCommand("tp @a " + (BASE.getX() + 0.5) + " 200 " + (BASE.getZ() - 1.2) + " 0 12");
+			// While it works at the lava, the cauldron is its own: a player's right-click on it does nothing; the barrel
+			// nobody works at can be used.
+			if (!lockChecked && LAVA.equals(sample.station())) {
+				lockChecked = true;
+				server.runOnServer(s -> {
+					require(this.use(s, LAVA) == InteractionResult.FAIL, "a player could use the lava cauldron the villager works at");
+					require(this.use(s, BASE.offset(1, 0, 0)) == InteractionResult.PASS, "a player could not use the barrel nobody works at");
+				});
 			}
 		}
 
@@ -201,10 +209,12 @@ public class CraftingTest implements FabricClientGameTest {
 		require(doneAt >= 0, "the diamond sword was not made");
 		// Made, not brought back by a restock at the grindstone, which the villager passes by on its round.
 		require(server.computeOnServer(s -> Crafting.STATE.get(this.villager(s)).madeToday(diamond) == 1), "the diamond sword came back with a restock");
-		require(pushCheckAt >= 0 && pushCheckAt < doneAt, "no player was put on the villager's places while it worked");
-		// The ingot in the fire, the quench and the hammering take most of the making, not a few seconds.
+		require(lockChecked, "the villager never worked at the lava");
+		// Heating and hammering, twice, take most of the making; the quench is a moment.
 		require(swordAt - ingotAt >= 400, "the sword came " + (swordAt - ingotAt) + " ticks after the ingot; at work from " + startedAt + ", ingot at "
 			+ ingotWhen + ", sword at " + swordWhen);
+		require(atLava >= 150, "the ingot was in the fire only " + atLava + " ticks");
+		require(atWater > 0 && atWater <= 90, "the quench took " + atWater + " ticks");
 
 		// Held up, then put away.
 		require(server.computeOnServer(s -> this.villager(s).getMainHandItem().is(Items.DIAMOND_SWORD)), "the villager doesn't hold up the sword it made");
@@ -237,16 +247,26 @@ public class CraftingTest implements FabricClientGameTest {
 		});
 	}
 
-	/** The villager at a tick: what it holds, where its feet are, whether its offer is sold out still. */
-	private record Sample(ItemStack held, BlockPos feet, boolean onStation, boolean burning, boolean atWork, boolean outOfStock, String progress, double height,
-		String where) {
+	/** A player's right-click on the block, as the game's block use event sees it. */
+	private InteractionResult use(MinecraftServer server, BlockPos pos) {
+		return WorkRoutine.onUseBlock(Arena.player(server), server.overworld(), InteractionHand.MAIN_HAND,
+			new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+	}
+
+	/**
+	 * The villager at a tick: what it holds, where its feet are, the station it works at, whether its offer is sold
+	 * out still.
+	 */
+	private record Sample(ItemStack held, BlockPos feet, boolean onStation, boolean burning, boolean atWork, @Nullable BlockPos station, boolean outOfStock,
+		String progress, double height, String where) {
 		static Sample of(Villager villager, MinecraftServer server) {
 			ServerLevel level = server.overworld();
 			BlockPos feet = villager.blockPosition();
 			boolean onStation = WorkSteps.workBlock(level.getBlockState(feet)) || WorkSteps.workBlock(level.getBlockState(feet.below()));
 			MerchantOffer last = villager.getOffers().get(villager.getOffers().size() - 1);
 			return new Sample(villager.getMainHandItem().copy(), feet, onStation, villager.isInLava() || villager.isOnFire(), WorkRoutine.atWork(villager),
-				last.isOutOfStock(), level.getGameTime() + ": " + Crafting.jobs(villager), villager.getY() - BASE.getY(), villager.position() + " on " + level.getBlockState(feet.below()) + ", path " + pathOf(villager));
+				WorkRoutine.station(villager), last.isOutOfStock(), level.getGameTime() + ": " + Crafting.jobs(villager), villager.getY() - BASE.getY(),
+				villager.position() + " on " + level.getBlockState(feet.below()) + ", path " + pathOf(villager));
 		}
 	}
 

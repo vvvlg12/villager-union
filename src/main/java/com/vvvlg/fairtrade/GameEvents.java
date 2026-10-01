@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
 import com.vvvlg.fairtrade.content.ShopHighlights;
 import com.vvvlg.fairtrade.contract.ContractActions;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
@@ -46,7 +47,11 @@ public final class GameEvents {
 	 */
 	public static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
 		InteractionResult result = LawActions.onUseBlock(player, level, hand, hit);
-		return result != InteractionResult.PASS ? result : LedgerActions.onUseBlock(player, level, hand, hit);
+		if (result == InteractionResult.PASS) {
+			result = LedgerActions.onUseBlock(player, level, hand, hit);
+		}
+
+		return result != InteractionResult.PASS ? result : WorkRoutine.onUseBlock(player, level, hand, hit);
 	}
 
 	/**

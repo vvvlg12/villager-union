@@ -4,7 +4,7 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
-		{ "type": "block_count", "blocks": "#minecraft:wool", "radius": 4, "min": 4, "label": "fairtrade.label.wool", "points": 2, "required_for": 3 },
+		{ "type": "block_count", "blocks": "#minecraft:wool", "radius": 6, "min": 4, "label": "fairtrade.label.wool", "points": 2, "required_for": 3 },
 		{ "type": "block_count", "blocks": "#minecraft:wool_carpets", "radius": 4, "min": 2, "label": "fairtrade.label.carpets", "points": 1 },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },

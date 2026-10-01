@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.crafting;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -38,8 +39,8 @@ public final class Crafting {
 	public static final Attachment<CraftingState> STATE = Platform.INSTANCE.attachment(FairTrade.id("crafting"), CraftingState.CODEC);
 	private static final int UPDATE_INTERVAL = 20;
 	private static final int TICKS_PER_MINUTE = 20 * 60;
-	/** How far from its workstation a villager still works: its stations are up to 6 blocks away. */
-	static final double WORKPLACE = 8.0;
+	/** How far from its workstation a villager still works: its stations are up to 10 blocks away (WorkRoutine.REACH). */
+	static final double WORKPLACE = 12.0;
 
 	private Crafting() {
 	}
@@ -88,6 +89,31 @@ public final class Crafting {
 		tell(player, ServerText.tr("fairtrade.crafting.started", item, minutesLeft(state.jobs(), duration), verb(villager)));
 	}
 
+	/**
+	 * A demo villager ({@code /fairtrade demo}) with nothing to make sells out of its first goods and makes them, as
+	 * often as it likes: so the demo always shows the villagers at work. False if it has no shop or nothing to sell.
+	 */
+	public static boolean showOff(Villager villager, ServerLevel level) {
+		MerchantOffers offers = villager.getOffers();
+		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, ConfigManager.get(), false);
+		int tier = inspection.shop() != null ? inspection.shop().tier() : 0;
+		for (int index = 0; index < offers.size() && tier > 0; index++) {
+			MerchantOffer offer = offers.get(index);
+			if (!Markets.isPurchase(offer)) {
+				offer.setToOutOfStock();
+				int duration = (int) Math.round(ConfigManager.get().crafting.minutes(tier) * TICKS_PER_MINUTE);
+				STATE.set(villager, state(villager, level).withJob(new CraftingState.Job(index, 0, duration)));
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean demo(Villager villager) {
+		return villager.entityTags().contains(DemoBuilder.ENTITY_TAG);
+	}
+
 	/** When a trade opens with a villager busy making something: what, and how long it has still to go. */
 	public static void onTradeOpened(Villager villager, ServerPlayer player) {
 		CraftingState state = STATE.get(villager);
@@ -132,6 +158,10 @@ public final class Crafting {
 
 		CraftingState state = STATE.get(villager);
 		if (state == null || state.jobs().isEmpty() || !enabled()) {
+			if (enabled() && demo(villager) && villager.getTradingPlayer() == null && working(villager, level)) {
+				showOff(villager, level);
+			}
+
 			return;
 		}
 

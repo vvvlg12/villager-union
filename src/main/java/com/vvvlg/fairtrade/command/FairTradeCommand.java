@@ -129,7 +129,7 @@ public final class FairTradeCommand {
 	}
 
 	/**
-	 * Builds the showcase market so that the player stands on the plaza, 3 blocks south of the bell. Refuses when
+	 * Builds the demo street so that the player stands in it, 3 blocks south of the bell. Refuses when
 	 * something would be destroyed, unless forced; forcing also replaces the villagers of a demo built there before.
 	 */
 	private static int demo(CommandSourceStack source, boolean force) {
@@ -141,7 +141,7 @@ public final class FairTradeCommand {
 		BlockPos origin = BlockPos.containing(source.getPosition()).north(3);
 		int obstructions = DemoBuilder.obstructions(source.getLevel(), origin);
 		if (obstructions > 0 && !force) {
-			source.sendFailure(ServerText.tr("fairtrade.demo.occupied", obstructions, DemoBuilder.HALF * 2 + 1));
+			source.sendFailure(ServerText.tr("fairtrade.demo.occupied", obstructions, DemoBuilder.HALF_X * 2 + 1, DemoBuilder.HALF_Z * 2 + 1));
 			return 0;
 		}
 

@@ -40,8 +40,10 @@ Three tiers:
 2. **Shop**: a stall done up with a roof, light, a sign (hanging signs too), a chest and the trade's own things (bookshelves and candles
    for a librarian, an anvil and a grindstone for a smith, hay for a farmer...).
 3. **Store**: a real building (walls, a floor, windows, a door or gate villagers can open, a counter, many kinds of blocks) with the
-   profession's signature items, which a store can't do without: a library of 12 bookshelves, packed or blue ice for a butcher, a
-   forge with lava and an anvil for a smith, a field for a farmer, water for a fisherman, and so on.
+   profession's signature items and every station of its work round (below), which a store can't do without: a library of 12
+   bookshelves, ice and chains for a butcher, lava, an anvil and water to quench in for a smith, a field, hay and an oven for a
+   farmer, water and a campfire or smoker for a fisherman, a target and logs for a fletcher, cobblestone to cut for a mason, and
+   so on. The things of the trade count within 6 blocks of the workstation.
 
 Ordinary village houses stay stalls: the building counts for a store only. Shops and stores give a small discount
 and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lists what is there, what is missing and
@@ -97,15 +99,17 @@ minutes; the restocks still refill its other offers. Each offer is made again tw
 a restock as in vanilla, and so does a villager without a shop. Every profession has its own words for it: a
 librarian writes more books, a fisherman catches more fish. `crafting.*` sets the times and the limit.
 
-While it works, the villager goes round the stations of its trade with the work in hand. A weaponsmith takes an iron
-ingot at the lava (a lava cauldron or a pool), quenches it in water with a hiss of steam, hammers it on the anvil
-until it holds the sword and sharpens it at its grindstone. A librarian takes a book from the shelves to its lectern,
-a fisherman catches a fish in the water and smokes it, a mason chips stone and saws it, and so on: every profession
-has its round. One round takes as long as the making, so the ingot is in the fire for a good while before it goes
-to the water, and a player who comes by halfway finds the villager at the anvil. A station the shop doesn't have is
-skipped. Villagers walk round their stations, not over them. It is only for the eye, and only while a player is near
-(`crafting.animations`). A player who stands where the villager works, or in its way, is pushed aside
-(`crafting.keep_players_out`).
+While it works, the villager goes round the stations of its trade with the work in hand. A weaponsmith heats an iron
+ingot at the lava (a lava cauldron or a pool), hammers it on the anvil, heats and hammers it again until it holds the
+sword, quenches the blade in water for a moment with a hiss of steam and sharpens it at its grindstone. A librarian
+takes a book from the shelves and writes at its lectern, a fisherman fishes, cleans the catch and smokes it, a butcher
+takes meat from the ice, cuts it on the chains and smokes it, a mason chips cobblestone and cuts it, and so on: every
+profession has its round. One round takes as long as the making, each step about as long as it would really take: the
+forging most of it, the quench a few seconds. A player who comes by halfway finds the villager at the anvil. Stations
+up to 10 blocks from the workstation are used; one the shop doesn't have, or the villager can't get to, is skipped.
+Villagers walk round their stations, not over them. While a villager works at a station, players can't use it
+(`crafting.lock_stations`), and a furnace, smoker, campfire or candles it works at burn meanwhile. It is only for the
+eye, and only while a player is near (`crafting.animations`).
 
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
@@ -175,9 +179,10 @@ bored, and days a villager spends in unloaded chunks don't count. The ledger tel
 Exploiter, Honest Business, Union Approves, Where's My Librarian?
 
 ## Try it
-`/fairtrade demo` (operators) builds a small showcase market around you: three shops of different tiers, a villager
-locked in a cell, one in a boat, the market board, a shop sign hanging under a lamp, beds, and a chest with every item of the
-mod. It refuses to build over existing blocks unless you add `force`.
+`/fairtrade demo` (operators) builds a street of workshops around you: a store for each of the 13 professions with every
+station of its trade, its villager always at work going round them, a bed in each. In the middle of the street the bell,
+and on a little plaza the market board, a chest with every item of the mod, a villager locked in a cell and one in a
+boat. It takes 81 by 27 blocks and refuses to build over existing blocks unless you add `force`.
 
 ## Commands
 | Command | Who | What |
@@ -185,7 +190,7 @@ mod. It refuses to build over existing blocks unless you add `force`.
 | `/fairtrade inspect [target]` | everyone (configurable) | shop report of the villager or workstation you look at |
 | `/fairtrade config` | everyone | open the settings screen (needs the mod on your client) |
 | `/fairtrade reload` | operators | reload `config/fairtrade.json` |
-| `/fairtrade demo [force]` | operators | build the showcase market |
+| `/fairtrade demo [force]` | operators | build the demo street of workshops |
 | `/fairtrade laws release\|clear <pos>` | operators | free a bell whose owner is gone / remove its laws |
 | `/fairtrade blueprint save <name> <from> <to>` | operators | save a building as a blueprint for the ledger book |
 | `/fairtrade debug perf [seconds]` | operators | how much of the server tick the mod takes |

@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public record BlockCountCondition(BlockMatcher blocks, int radius, int height, int min, int minDistinct, Optional<String> label, boolean shared)
 	implements ShopCondition {
 	public static final String TYPE = "block_count";
-	public static final int MAX_RADIUS = 6;
+	public static final int MAX_RADIUS = 8;
 	public static final int MAX_HEIGHT = 4;
 
 	public static final MapCodec<BlockCountCondition> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(

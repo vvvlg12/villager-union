@@ -235,7 +235,7 @@ public class MarketBoardTest implements FabricClientGameTest {
 
 	/**
 	 * A store (tier 3): the building (Stores), lantern, sign and chest, the trade decor and the profession's
-	 * signature items (a library, ice, a second cauldron, holy water).
+	 * signature items (a library, ice, a second cauldron, a log to cut sticks from, holy water).
 	 *
 	 * @param anchor  the workstation; the villager stands north of it
 	 */
@@ -255,7 +255,7 @@ public class MarketBoardTest implements FabricClientGameTest {
 				Map.of(new BlockPos(-1, 0, 3), Blocks.CAULDRON)),
 			new Shop(new BlockPos(-20, 200, 20), Blocks.FLETCHING_TABLE, VillagerProfession.FLETCHER, PoiTypes.FLETCHER,
 				List.of(new BlockPos(-2, 0, 2)), Blocks.TARGET,
-				Map.of()),
+				Map.of(new BlockPos(-1, 0, 3), Blocks.OAK_LOG)),
 			new Shop(new BlockPos(20, 200, 20), Blocks.BREWING_STAND, VillagerProfession.CLERIC, PoiTypes.CLERIC,
 				List.of(new BlockPos(-2, 0, 2), new BlockPos(-2, 0, 3)), Blocks.CANDLE,
 				Map.of(new BlockPos(-1, 0, 3), Blocks.WATER_CAULDRON))

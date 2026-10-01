@@ -4,10 +4,11 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
-		{ "type": "block_count", "blocks": "#minecraft:anvil", "radius": 4, "label": "fairtrade.label.anvil", "points": 1, "required_for": 3 },
-		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:blast_furnace"], "radius": 4, "label": "fairtrade.label.furnace", "points": 1 },
-		{ "type": "block_count", "blocks": "minecraft:lava_cauldron", "radius": 4, "label": "fairtrade.label.lava_cauldron", "points": 1, "required_for": 3 },
-		{ "type": "block_count", "blocks": "minecraft:grindstone", "radius": 4, "label": "fairtrade.label.grindstone", "points": 1 },
+		{ "type": "block_count", "blocks": "#minecraft:anvil", "radius": 6, "label": "fairtrade.label.anvil", "points": 1, "required_for": 3 },
+		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:blast_furnace"], "radius": 6, "label": "fairtrade.label.furnace", "points": 1 },
+		{ "type": "block_count", "blocks": ["minecraft:lava_cauldron", "minecraft:lava"], "radius": 6, "label": "fairtrade.label.forge_lava", "points": 1, "required_for": 3 },
+		{ "type": "block_count", "blocks": ["minecraft:water_cauldron", "minecraft:water"], "radius": 6, "label": "fairtrade.label.quench_water", "points": 1, "required_for": 3 },
+		{ "type": "block_count", "blocks": "minecraft:grindstone", "radius": 6, "label": "fairtrade.label.grindstone", "points": 1, "required_for": 3 },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
 		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 5, "height": 4, "label": "fairtrade.label.signage", "points": 1 },
@@ -19,5 +20,5 @@
 		{ "type": "enclosure", "points": 2, "from_tier": 3 },
 		{ "type": "variety", "points": 2, "from_tier": 3 }
 	],
-	"tier_thresholds": { "2": 5, "3": 13 }
+	"tier_thresholds": { "2": 5, "3": 14 }
 }

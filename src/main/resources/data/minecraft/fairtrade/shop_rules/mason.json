@@ -14,14 +14,23 @@
 				"minecraft:deepslate_bricks", "minecraft:deepslate_tiles", "minecraft:tuff_bricks",
 				"minecraft:chiseled_tuff", "minecraft:chiseled_deepslate"
 			],
-			"radius": 5,
+			"radius": 6,
 			"min": 6,
 			"min_distinct": 3,
 			"label": "fairtrade.label.decorative_stone",
 			"points": 2,
 			"required_for": 3
 		},
-		{ "type": "block_count", "blocks": "#minecraft:walls", "radius": 4, "min": 2, "label": "fairtrade.label.walls", "points": 1 },
+		{
+			"type": "block_count",
+			"blocks": ["minecraft:cobblestone", "minecraft:mossy_cobblestone", "minecraft:cobbled_deepslate"],
+			"radius": 6,
+			"min": 2,
+			"label": "fairtrade.label.stone_stock",
+			"points": 1,
+			"required_for": 3
+		},
+		{ "type": "block_count", "blocks": "#minecraft:walls", "radius": 6, "min": 2, "label": "fairtrade.label.walls", "points": 1 },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
 		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 5, "height": 4, "label": "fairtrade.label.signage", "points": 1 },
@@ -33,5 +42,5 @@
 		{ "type": "enclosure", "points": 2, "from_tier": 3 },
 		{ "type": "variety", "points": 2, "from_tier": 3 }
 	],
-	"tier_thresholds": { "2": 5, "3": 12 }
+	"tier_thresholds": { "2": 5, "3": 13 }
 }

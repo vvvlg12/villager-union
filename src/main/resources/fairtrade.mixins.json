@@ -8,6 +8,7 @@
 		"BlockItemMixin",
 		"BrainMixin",
 		"EntityMixin",
+		"FurnaceAccessor",
 		"NodeEvaluatorAccessor",
 		"ResetProfessionMixin",
 		"ServerExplosionMixin",

@@ -221,8 +221,8 @@ public final class FairTradeConfig {
 		public double stallMinutes = 5.0;
 		/** Villagers go round the stations of their trade while they make something, if a player is near to see it. */
 		public boolean animations = true;
-		/** Players are pushed off the places a villager works at while it goes round its stations. */
-		public boolean keepPlayersOut = true;
+		/** Players can't use the station a villager works at now (its furnace while it smokes the meat). */
+		public boolean lockStations = true;
 
 		public double minutes(int tier) {
 			return tier >= 3 ? this.storeMinutes : tier == 2 ? this.shopMinutes : this.stallMinutes;
