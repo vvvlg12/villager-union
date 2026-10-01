@@ -92,16 +92,20 @@ bell has no market.
 ### Crafting
 Villagers make what they sell. Buy out a weaponsmith's swords and it says to come back in a few minutes: it will
 forge more. It works at its shop in its work hours, 3 minutes in a store, 4 in a shop, 5 at a stall, and then sells
-swords again. Each offer is made again twice a day at most, and vanilla's restocks still come on top; a villager
-without a shop just waits for those. Every profession has its own words for it: a librarian writes more books, a
-fisherman catches more fish. `crafting.*` sets the times and the limit.
+swords again. While it makes them, vanilla's restocks leave the swords alone, so they really are gone for those
+minutes; the restocks still refill its other offers. Each offer is made again twice a day at most, then it waits for
+a restock as in vanilla, and so does a villager without a shop. Every profession has its own words for it: a
+librarian writes more books, a fisherman catches more fish. `crafting.*` sets the times and the limit.
 
 While it works, the villager goes round the stations of its trade with the work in hand. A weaponsmith takes an iron
 ingot at the lava (a lava cauldron or a pool), quenches it in water with a hiss of steam, hammers it on the anvil
 until it holds the sword and sharpens it at its grindstone. A librarian takes a book from the shelves to its lectern,
 a fisherman catches a fish in the water and smokes it, a mason chips stone and saws it, and so on: every profession
-has its round. A station the shop doesn't have is skipped. It is only for the eye, and only while a player is near
-(`crafting.animations`).
+has its round. One round takes as long as the making, so the ingot is in the fire for a good while before it goes
+to the water, and a player who comes by halfway finds the villager at the anvil. A station the shop doesn't have is
+skipped. Villagers walk round their stations, not over them. It is only for the eye, and only while a player is near
+(`crafting.animations`). A player who stands where the villager works, or in its way, is pushed aside
+(`crafting.keep_players_out`).
 
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,

@@ -12,6 +12,7 @@
 		"ResetProfessionMixin",
 		"ServerExplosionMixin",
 		"VillagerGoalPackagesMixin",
+		"VillagerHandsMixin",
 		"VillagerMixin",
 		"VillagerPricesMixin",
 		"WalkNodeEvaluatorMixin",

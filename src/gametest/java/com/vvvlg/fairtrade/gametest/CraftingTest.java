@@ -5,6 +5,8 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.crafting.Crafting;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
+import com.vvvlg.fairtrade.crafting.WorkSteps;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -14,6 +16,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -23,10 +28,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
 
 /**
  * Villagers make what sells out: an offer bought out is made again at the shop and sells again, twice a day at most;
- * what the villager buys isn't made.
+ * what the villager buys isn't made. Then the round of the forge while it makes something.
  */
 public class CraftingTest implements FabricClientGameTest {
 	/** In the middle of a chunk: a villager walking into a chunk the test world doesn't load is unloaded with it. */
@@ -97,46 +103,166 @@ public class CraftingTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * A forge in the pen (lava and water in cauldrons, an anvil): while the villager makes a diamond sword, a player
-	 * watching, it goes round them, an iron ingot in hand at the lava and the sword once it is hammered out.
+	 * A forge in the pen, a row of stations across it with a way round at its east end: lava and water in cauldrons,
+	 * an anvil and a barrel. A villager's path from one side of the row to the other goes round it, not over the
+	 * cauldrons. While the weaponsmith makes a diamond sword, a player watching with emeralds in hand (vanilla would
+	 * show the trades and empty its hands), it goes round the stations once in the making time: the ingot from the
+	 * lava stays in its hand until the anvil makes it a sword, it never stands on a station or in the lava, a player
+	 * put on one of its places is pushed off, and the finished sword is held up and then put away.
 	 */
 	private void forge(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
 		server.runOnServer(s -> {
 			s.overworld().setBlockAndUpdate(BASE.offset(-2, 0, 0), Blocks.LAVA_CAULDRON.defaultBlockState());
-			s.overworld().setBlockAndUpdate(BASE.offset(-2, 0, 2), Blocks.WATER_CAULDRON.defaultBlockState()
+			s.overworld().setBlockAndUpdate(BASE.offset(-1, 0, 0), Blocks.WATER_CAULDRON.defaultBlockState()
 				.setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
-			s.overworld().setBlockAndUpdate(BASE.offset(2, 0, 1), Blocks.ANVIL.defaultBlockState());
+			s.overworld().setBlockAndUpdate(BASE.offset(0, 0, 0), Blocks.ANVIL.defaultBlockState());
+			s.overworld().setBlockAndUpdate(BASE.offset(1, 0, 0), Blocks.BARREL.defaultBlockState());
 			Villager villager = this.villager(s);
 			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 20), new ItemStack(Items.DIAMOND_SWORD), 1, 1, 0.05F));
 		});
-		// Watching from inside the pen, at its north edge.
+		this.pathGoesRound(server);
+
+		// Watching from inside the pen, north of the row, with emeralds in hand.
 		server.runCommand("gamemode creative @a");
-		server.runCommand("tp @a " + (BASE.getX() + 0.5) + " 200 " + (BASE.getZ() - 2.2) + " 0 25");
-		crafting.stallMinutes = 2.0;
+		server.runCommand("tp @a " + (BASE.getX() + 0.5) + " 200 " + (BASE.getZ() - 1.2) + " 0 12");
+		server.runCommand("item replace entity @a weapon.mainhand with minecraft:emerald 64");
+		// 900 ticks: the lava 225, the water 150, the anvil 300, the grindstone 225.
+		crafting.stallMinutes = 0.75;
 		int diamond = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
 		this.buyOut(server, diamond);
 
-		boolean ingot = false;
-		boolean sword = false;
-		for (int waited = 0; waited < 1200 && !(ingot && sword); waited += 5) {
-			context.waitTicks(5);
-			ItemStack held = server.computeOnServer(s -> this.villager(s).getMainHandItem().copy());
-			if (!ingot && held.is(Items.IRON_INGOT)) {
-				ingot = true;
+		int ingotAt = -1;
+		int swordAt = -1;
+		int doneAt = -1;
+		int pushCheckAt = -1;
+		BlockPos pushedFrom = null;
+		String startedAt = null;
+		String ingotWhen = null;
+		String swordWhen = null;
+		for (int waited = 0; waited < 1500 && doneAt < 0; waited++) {
+			context.waitTicks(1);
+			Sample sample = server.computeOnServer(s -> Sample.of(this.villager(s), s));
+			require(!sample.onStation(), "tick " + waited + ": the villager stands on a station or in it, at " + sample.feet());
+			require(!sample.burning(), "tick " + waited + ": the villager is in the lava or burning");
+			// The floor is flat: a villager higher than a carpet jumped onto something.
+			require(sample.height() < 0.3, "tick " + waited + ": the villager is up at " + sample.where() + ", " + sample.progress());
+			if (startedAt == null && sample.atWork()) {
+				startedAt = waited + " (" + sample.progress() + ")";
+			}
+
+			if (ingotAt < 0 && sample.held().is(Items.IRON_INGOT)) {
+				ingotAt = waited;
+				ingotWhen = sample.progress();
+				require(sample.atWork() && WorkRoutine.isWorkItem(sample.held()), "the ingot is not the villager's work: " + sample.held());
 				context.takeScreenshot("fairtrade_forge_ingot");
-			} else if (!sword && held.is(Items.DIAMOND_SWORD)) {
-				sword = true;
-				context.takeScreenshot("fairtrade_forge_sword");
-			} else if (ingot && !sword && waited % 15 == 0) {
-				// Now and then on the way: at the water, at the anvil with the arms going.
-				context.takeScreenshot("fairtrade_forge_" + waited);
+			} else if (ingotAt >= 0 && swordAt < 0) {
+				if (sample.held().is(Items.DIAMOND_SWORD)) {
+					swordAt = waited;
+					swordWhen = sample.progress();
+					context.takeScreenshot("fairtrade_forge_sword");
+				} else {
+					require(sample.held().is(Items.IRON_INGOT), "tick " + waited + ": the ingot left the villager's hand before the sword was made: " + sample.held());
+				}
+
+				if (waited == ingotAt + 200) {
+					context.takeScreenshot("fairtrade_forge_" + waited);
+				}
+			} else if (swordAt >= 0 && waited == swordAt + 60) {
+				context.takeScreenshot("fairtrade_forge_grinding");
+			}
+
+			if (swordAt >= 0 && !sample.outOfStock()) {
+				doneAt = waited;
+			}
+
+			// While it works, a player put on another of its places is pushed off it.
+			if (pushedFrom == null && ingotAt >= 0 && waited == ingotAt + 40) {
+				pushedFrom = server.computeOnServer(s -> {
+					Villager villager = this.villager(s);
+					WorkRoutine.AtWork atWork = WorkRoutine.places(villager);
+					require(atWork != null, "the villager is not at work");
+					return atWork.places().stream().filter(place -> !place.equals(villager.blockPosition())).findFirst().orElseThrow();
+				});
+				server.runCommand("tp @a " + (pushedFrom.getX() + 0.5) + " " + pushedFrom.getY() + " " + (pushedFrom.getZ() + 0.5));
+				pushCheckAt = waited + 20;
+			}
+
+			if (waited == pushCheckAt) {
+				BlockPos from = pushedFrom;
+				require(server.computeOnServer(s -> !Arena.player(s).getBoundingBox()
+						.intersects(new net.minecraft.world.phys.AABB(from).deflate(0.1, 0.0, 0.1))),
+					"the player put at " + from + " was not pushed off the villager's place");
+				server.runCommand("tp @a " + (BASE.getX() + 0.5) + " 200 " + (BASE.getZ() - 1.2) + " 0 12");
 			}
 		}
 
-		require(ingot, "the villager never took an ingot at the lava");
-		require(sword, "the villager never had the sword in hand");
-		context.waitTicks(40);
-		context.takeScreenshot("fairtrade_forge_grinding");
+		require(ingotAt >= 0, "the villager never took an ingot at the lava");
+		require(swordAt >= 0, "the villager never had the sword in hand");
+		require(doneAt >= 0, "the diamond sword was not made");
+		// Made, not brought back by a restock at the grindstone, which the villager passes by on its round.
+		require(server.computeOnServer(s -> Crafting.STATE.get(this.villager(s)).madeToday(diamond) == 1), "the diamond sword came back with a restock");
+		require(pushCheckAt >= 0 && pushCheckAt < doneAt, "no player was put on the villager's places while it worked");
+		// The ingot in the fire, the quench and the hammering take most of the making, not a few seconds.
+		require(swordAt - ingotAt >= 400, "the sword came " + (swordAt - ingotAt) + " ticks after the ingot; at work from " + startedAt + ", ingot at "
+			+ ingotWhen + ", sword at " + swordWhen);
+
+		// Held up, then put away.
+		require(server.computeOnServer(s -> this.villager(s).getMainHandItem().is(Items.DIAMOND_SWORD)), "the villager doesn't hold up the sword it made");
+		context.waitTicks(80);
+		// Vanilla may show the player its trades now (it holds emeralds): a sword in hand, but not the one it made.
+		require(server.computeOnServer(s -> !WorkRoutine.atWork(this.villager(s)) && !WorkRoutine.isWorkItem(this.villager(s).getMainHandItem())),
+			"the villager is still at work or holds what it made");
+		server.runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+	}
+
+	/** From one side of the row of stations to the other a villager walks round its east end, not over the cauldrons. */
+	private void pathGoesRound(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Villager walker = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			require(walker != null, "villager not created");
+			walker.snapTo(BASE.getX() - 1.5, BASE.getY(), BASE.getZ() - 0.5);
+			walker.setOnGround(true);
+			BlockPos target = BASE.offset(-2, 0, 1);
+			Path path = walker.getNavigation().createPath(target, 0);
+			require(path != null && path.canReach(), "no way round the row of stations to " + target);
+			for (int i = 0; i < path.getNodeCount(); i++) {
+				BlockPos node = path.getNodePos(i);
+				require(!WorkSteps.workBlock(level.getBlockState(node)) && !WorkSteps.workBlock(level.getBlockState(node.below())),
+					"the path goes over a station at " + node);
+			}
+
+			require(path.getNodeCount() >= 8, "the path is too short to go round the row: " + path.getNodeCount() + " nodes");
+			walker.discard();
+		});
+	}
+
+	/** The villager at a tick: what it holds, where its feet are, whether its offer is sold out still. */
+	private record Sample(ItemStack held, BlockPos feet, boolean onStation, boolean burning, boolean atWork, boolean outOfStock, String progress, double height,
+		String where) {
+		static Sample of(Villager villager, MinecraftServer server) {
+			ServerLevel level = server.overworld();
+			BlockPos feet = villager.blockPosition();
+			boolean onStation = WorkSteps.workBlock(level.getBlockState(feet)) || WorkSteps.workBlock(level.getBlockState(feet.below()));
+			MerchantOffer last = villager.getOffers().get(villager.getOffers().size() - 1);
+			return new Sample(villager.getMainHandItem().copy(), feet, onStation, villager.isInLava() || villager.isOnFire(), WorkRoutine.atWork(villager),
+				last.isOutOfStock(), level.getGameTime() + ": " + Crafting.jobs(villager), villager.getY() - BASE.getY(), villager.position() + " on " + level.getBlockState(feet.below()) + ", path " + pathOf(villager));
+		}
+	}
+
+	private static String pathOf(Villager villager) {
+		Path path = villager.getNavigation().getPath();
+		if (path == null) {
+			return "none";
+		}
+
+		StringBuilder nodes = new StringBuilder("next " + path.getNextNodeIndex() + ":");
+		for (int i = 0; i < path.getNodeCount(); i++) {
+			BlockPos node = path.getNodePos(i).subtract(BASE);
+			nodes.append(' ').append(node.getX()).append(',').append(node.getY()).append(',').append(node.getZ());
+		}
+
+		return nodes.toString();
 	}
 
 	/** The offer traded until it is sold out, as a trade does it. */

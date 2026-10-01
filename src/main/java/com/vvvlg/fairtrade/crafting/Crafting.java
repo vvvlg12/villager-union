@@ -44,8 +44,9 @@ public final class Crafting {
 	private Crafting() {
 	}
 
-	/** Loads the class, which registers the attachment type. */
+	/** Loads the classes, which register the attachment types. */
 	public static void init() {
+		WorkRoutine.init();
 	}
 
 	public static boolean enabled() {
@@ -102,6 +103,15 @@ public final class Crafting {
 		}
 	}
 
+	/**
+	 * Whether the villager is making this offer. Vanilla's restocks leave it alone meanwhile: the player was told to
+	 * come back in a few minutes, and a restock at the workstation brought the sword back seconds later.
+	 */
+	public static boolean beingMade(Villager villager, MerchantOffer offer) {
+		CraftingState state = STATE.get(villager);
+		return state != null && !state.jobs().isEmpty() && enabled() && state.making(villager.getOffers().indexOf(offer));
+	}
+
 	/** What the villager is making: the offers' indices, the one being made now first. */
 	public static List<CraftingState.Job> jobs(Villager villager) {
 		CraftingState state = STATE.get(villager);
@@ -114,13 +124,14 @@ public final class Crafting {
 			return;
 		}
 
+		// What it held for its work goes when the work stops (it stays if the game stopped while it worked). Only that:
+		// vanilla puts things in its hands too (the trades it shows a player).
+		if (!WorkRoutine.atWork(villager) && villager.getTradingPlayer() == null && WorkRoutine.isWorkItem(villager.getMainHandItem())) {
+			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		}
+
 		CraftingState state = STATE.get(villager);
 		if (state == null || state.jobs().isEmpty() || !enabled()) {
-			// Nothing to make: nothing in its hands either (left there if the game stopped while it worked).
-			if (villager.getTradingPlayer() == null && !villager.getMainHandItem().isEmpty()) {
-				villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-			}
-
 			return;
 		}
 

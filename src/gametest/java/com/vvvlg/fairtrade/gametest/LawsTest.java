@@ -155,10 +155,12 @@ public class LawsTest implements FabricClientGameTest {
 
 	/** A real sneak + right-click on the bell opens the laws; saving them claims the bell. */
 	private void bellScreen(ClientGameTestContext context, TestServerContext server) {
-		// Villagers standing still, so none walks into the line of sight.
+		// Villagers standing still out of the line of sight (gathered at the bell, one may stand right in front of it).
 		server.runOnServer(s -> {
 			this.librarian(s).setNoAi(true);
 			this.toolsmith(s).setNoAi(true);
+			this.librarian(s).snapTo(-2.5, 200, 0.5);
+			this.toolsmith(s).snapTo(2.5, 200, 0.5);
 		});
 		context.getInput().lookAt(BELL);
 		context.waitTicks(2);

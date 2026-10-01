@@ -80,14 +80,36 @@ public abstract class VillagerMixin {
 	}
 
 	// catchUpDemand: at the start of a day, offers of a villager that restocked less than twice are refilled for
-	// free. Not a gloomy villager's: that would give back the restock it goes without. Demand still catches up.
+	// free. Not a gloomy villager's: that would give back the restock it goes without. Nor an offer being made (see
+	// below). Demand still catches up.
 	@WrapOperation(
 		method = "catchUpDemand",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/trading/MerchantOffer;resetUses()V")
 	)
 	private void fairtrade$noFreeRestockWhenGloomy(MerchantOffer offer, Operation<Void> original) {
-		if (Leisure.catchesUp((Villager) (Object) this)) {
+		Villager villager = (Villager) (Object) this;
+		if (Leisure.catchesUp(villager) && !Crafting.beingMade(villager, offer)) {
 			original.call(offer);
 		}
+	}
+
+	// What a villager is making comes back when it is made, not with a restock (Crafting): restock() refills the
+	// other offers only, and an offer being made doesn't make the villager want to restock.
+	@WrapOperation(
+		method = "restock",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/trading/MerchantOffer;resetUses()V")
+	)
+	private void fairtrade$keepWhatIsBeingMade(MerchantOffer offer, Operation<Void> original) {
+		if (!Crafting.beingMade((Villager) (Object) this, offer)) {
+			original.call(offer);
+		}
+	}
+
+	@WrapOperation(
+		method = "needsToRestock",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/trading/MerchantOffer;needsRestock()Z")
+	)
+	private boolean fairtrade$noRestockForWhatIsBeingMade(MerchantOffer offer, Operation<Boolean> original) {
+		return original.call(offer) && !Crafting.beingMade((Villager) (Object) this, offer);
 	}
 }
