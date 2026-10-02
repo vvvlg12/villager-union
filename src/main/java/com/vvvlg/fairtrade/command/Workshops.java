@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -50,7 +49,7 @@ public final class Workshops {
 	public static final BlockPos COUNTER = new BlockPos(0, 0, 1);
 	/** The shop sign over the counter, under its lamp. */
 	public static final BlockPos SIGN = new BlockPos(2, 2, -1);
-	/** The sign in the street saying what the villager does. */
+	/** Where the demo puts the sign in the street saying what the villager does (it is no part of the building). */
 	public static final BlockPos INFO = new BlockPos(-3, 0, -2);
 
 	private Workshops() {
@@ -320,7 +319,5 @@ public final class Workshops {
 		if (shopSign != null) {
 			f.set(level, SIGN.getX(), SIGN.getY(), SIGN.getZ(), shopSign.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
 		}
-
-		f.set(level, INFO.getX(), INFO.getY(), INFO.getZ(), Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8));
 	}
 }

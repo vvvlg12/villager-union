@@ -32,6 +32,7 @@ import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -200,31 +201,56 @@ public final class WorkRoutine extends Behavior<Villager> {
 	 */
 	private boolean planFor(ServerLevel level, Villager villager, long now) {
 		this.plan.clear();
-		Optional<GlobalPos> site = villager.getBrain().getMemory(MemoryModuleType.JOB_SITE);
-		if (site.isEmpty() || !site.get().dimension().equals(level.dimension())) {
-			return false;
-		}
-
-		BlockPos workstation = site.get().pos();
 		// The round for what it makes first: a diamond sword takes another than an iron one.
 		List<CraftingState.Job> jobs = Crafting.jobs(villager);
 		this.steps = WorkSteps.of(professionOf(villager), jobs.isEmpty() ? Items.AIR : this.result(villager, jobs.getFirst().offer()).getItem());
-		List<List<BlockPos>> stations = stations(level, workstation, this.steps);
-		for (int index = 0; index < this.steps.size(); index++) {
-			WorkSteps.Step step = this.steps.get(index);
-			Planned planned = step.station() == null ? atWorkstation(level, villager, workstation, index, step)
-				: atStation(level, villager, workstation, index, step, stations.get(index));
-			if (planned != null) {
-				this.plan.add(planned);
-			}
-		}
-
+		this.plan.addAll(plan(level, villager, this.steps));
 		if (this.plan.isEmpty()) {
 			this.retryAt = now + RETRY_TICKS;
 			return false;
 		}
 
 		return true;
+	}
+
+	/** The steps the villager finds a station and a place for around its workstation, in order. */
+	private static List<Planned> plan(ServerLevel level, Villager villager, List<WorkSteps.Step> steps) {
+		Optional<GlobalPos> site = villager.getBrain().getMemory(MemoryModuleType.JOB_SITE);
+		if (site.isEmpty() || !site.get().dimension().equals(level.dimension())) {
+			return List.of();
+		}
+
+		BlockPos workstation = site.get().pos();
+		List<List<BlockPos>> stations = stations(level, workstation, steps);
+		List<Planned> planned = new ArrayList<>();
+		for (int index = 0; index < steps.size(); index++) {
+			WorkSteps.Step step = steps.get(index);
+			Planned found = step.station() == null ? atWorkstation(level, villager, workstation, index, step)
+				: atStation(level, villager, workstation, index, step, stations.get(index));
+			if (found != null) {
+				planned.add(found);
+			}
+		}
+
+		return planned;
+	}
+
+	/**
+	 * What the villager's round for this item would leave out in its shop, as it stands: the stations it has none of
+	 * within reach, or can't get to ("lava", "the workstation"). Empty if it would do every step.
+	 */
+	public static List<String> missing(ServerLevel level, Villager villager, Item made) {
+		List<WorkSteps.Step> steps = WorkSteps.of(professionOf(villager), made);
+		List<Planned> planned = plan(level, villager, steps);
+		List<String> missing = new ArrayList<>();
+		for (int index = 0; index < steps.size(); index++) {
+			int i = index;
+			if (planned.stream().noneMatch(found -> found.index() == i)) {
+				missing.add(steps.get(index).station() == null ? "the workstation" : steps.get(index).station().name());
+			}
+		}
+
+		return missing;
 	}
 
 	/** The profession's id path ("weaponsmith"). */
@@ -272,17 +298,31 @@ public final class WorkRoutine extends Behavior<Villager> {
 			return new Planned(index, step, workstation, counter.get());
 		}
 
-		BlockPos place = placeBy(level, villager, workstation, workstation, false);
+		BlockPos place = placeBy(level, villager, workstation, workstation, 0, 1);
 		return place == null ? null : new Planned(index, step, workstation, place);
 	}
 
-	/** The step's station nearest to the workstation that the villager can get to. */
+	/**
+	 * The step's station nearest to the workstation that the villager can get to. Stations with no room to stand
+	 * beside them (the top row of a bookshelf wall, a block inside a wall) are passed over without counting; of the
+	 * others, the {@link #CANDIDATES} nearest are tried with the pathfinder.
+	 */
 	private static @Nullable Planned atStation(ServerLevel level, Villager villager, BlockPos workstation, int index, WorkSteps.Step step,
 		List<BlockPos> stations) {
-		for (BlockPos station : stations.subList(0, Math.min(CANDIDATES, stations.size()))) {
-			BlockPos place = placeBy(level, villager, station, workstation, step.sunk());
+		int tried = 0;
+		for (BlockPos station : stations) {
+			List<BlockPos> places = places(level, station, workstation, step.station().above(), step.station().below());
+			if (places.isEmpty()) {
+				continue;
+			}
+
+			BlockPos place = firstReachable(villager, places);
 			if (place != null) {
 				return new Planned(index, step, station, place);
+			}
+
+			if (++tried >= CANDIDATES) {
+				break;
 			}
 		}
 
@@ -291,12 +331,27 @@ public final class WorkRoutine extends Behavior<Villager> {
 
 	/**
 	 * A place beside the station to work at: room for a villager on a floor that is no work block, near enough to
-	 * the workstation, and a way there. Level with the station or a step below it (an anvil on a counter); above
-	 * it too if the station may be sunk in the floor. The nearest to the workstation first.
+	 * the workstation, and a way there. Level with the station, or as far below or above it as the station allows
+	 * (an anvil on a counter, chains from the ceiling, lava sunk in the floor). The nearest to the workstation first.
 	 */
-	private static @Nullable BlockPos placeBy(ServerLevel level, Villager villager, BlockPos station, BlockPos workstation, boolean sunk) {
+	private static @Nullable BlockPos placeBy(ServerLevel level, Villager villager, BlockPos station, BlockPos workstation, int above, int below) {
+		return firstReachable(villager, places(level, station, workstation, above, below));
+	}
+
+	private static @Nullable BlockPos firstReachable(Villager villager, List<BlockPos> places) {
+		for (BlockPos place : places) {
+			if (reachable(villager, place)) {
+				return place;
+			}
+		}
+
+		return null;
+	}
+
+	/** The cells beside the station a villager could stand in to work, nearest to the workstation first. */
+	private static List<BlockPos> places(ServerLevel level, BlockPos station, BlockPos workstation, int above, int below) {
 		List<BlockPos> places = new ArrayList<>();
-		for (int dy : sunk ? new int[] {0, 1, -1} : new int[] {0, -1}) {
+		for (int dy = -below; dy <= above; dy++) {
 			for (Direction side : Direction.Plane.HORIZONTAL) {
 				BlockPos place = station.relative(side).above(dy);
 				if (standable(level, place) && Vec3.atBottomCenterOf(place).distanceTo(Vec3.atCenterOf(workstation)) <= Crafting.WORKPLACE - 0.6) {
@@ -306,13 +361,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 		}
 
 		places.sort(Comparator.comparingDouble(place -> place.distSqr(workstation)));
-		for (BlockPos place : places) {
-			if (reachable(villager, place)) {
-				return place;
-			}
-		}
-
-		return null;
+		return places;
 	}
 
 	/**
@@ -413,7 +462,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 			}
 
 			villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(planned.station()));
-			if (villager.position().distanceToSqr(Vec3.atCenterOf(planned.station())) < 3.0 * 3.0) {
+			if (villager.position().distanceToSqr(Vec3.atCenterOf(planned.station())) < 4.5 * 4.5) {
 				planned.step().effect().play(level, villager, planned.station(), this.ticks);
 			}
 

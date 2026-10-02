@@ -14,6 +14,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractCauldronBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FlowerPotBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -69,6 +70,18 @@ public final class BlueprintMaterials {
 
 		if (state.getBlock() instanceof FlowerPotBlock pot && pot.getPotted() != Blocks.AIR) {
 			return List.of(new ItemStack(Items.FLOWER_POT), new ItemStack(pot.getPotted().asItem()));
+		}
+
+		// A filled cauldron has no item of its own: a cauldron and a bucket of what is in it.
+		if (state.getBlock() instanceof AbstractCauldronBlock && !state.is(Blocks.CAULDRON)) {
+			Item filling = state.is(Blocks.WATER_CAULDRON) ? Items.WATER_BUCKET : state.is(Blocks.LAVA_CAULDRON) ? Items.LAVA_BUCKET
+				: state.is(Blocks.POWDER_SNOW_CAULDRON) ? Items.POWDER_SNOW_BUCKET : null;
+			return filling == null ? List.of(new ItemStack(Items.CAULDRON)) : List.of(new ItemStack(Items.CAULDRON), new ItemStack(filling));
+		}
+
+		// Farmland and paths are dirt with a hoe or a shovel taken to it.
+		if (state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT_PATH)) {
+			return List.of(new ItemStack(Items.DIRT));
 		}
 
 		Item item = state.getBlock().asItem();

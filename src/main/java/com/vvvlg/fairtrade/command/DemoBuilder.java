@@ -154,8 +154,7 @@ public final class DemoBuilder {
 		List<Villager> villagers = new ArrayList<>();
 		for (Placed placed : workshops(origin)) {
 			Workshops.build(level, placed.frame(), placed.workshop());
-			BlockPos info = placed.frame().pos(Workshops.INFO);
-			roundSign(level, info, placed.workshop().id());
+			roundSign(level, placed.frame(), placed.workshop().id());
 			Villager villager = villager(level, placed.frame().pos(Workshops.COUNTER), placed.workshop().profession(), placed.frame().origin(),
 				placed.workshop().poi());
 			// Something to make while you watch (Crafting.showOff), even for one that only rolled what it buys.
@@ -239,7 +238,9 @@ public final class DemoBuilder {
 	}
 
 	/** A workshop's sign in the street: the profession and its round, three lines from the lang file (fairtrade.demo.round.&lt;profession&gt;.1-3). */
-	private static void roundSign(ServerLevel level, BlockPos pos, String profession) {
+	private static void roundSign(ServerLevel level, Workshops.Frame frame, String profession) {
+		BlockPos pos = frame.pos(Workshops.INFO);
+		level.setBlockAndUpdate(pos, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8).rotate(frame.rotation()));
 		if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
 			List<Component> lines = new ArrayList<>();
 			lines.add(Component.translatable("entity.minecraft.villager." + profession));

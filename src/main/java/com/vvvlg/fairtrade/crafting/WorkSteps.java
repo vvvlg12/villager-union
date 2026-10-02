@@ -43,6 +43,30 @@ public final class WorkSteps {
 	}
 
 	/**
+	 * A kind of block a step is done at, named for reports ("lava", "anvil").
+	 *
+	 * @param above how far above it the villager may stand to work at it: 1 for what may be sunk in the floor (lava,
+	 *              water, a field)
+	 * @param below how far below it: 1 for something on a counter, more for what hangs from the ceiling (chains) or
+	 *              stands on a shelf (candles)
+	 */
+	public record Station(String name, Predicate<BlockState> blocks, int above, int below) implements Predicate<BlockState> {
+		Station(String name, Predicate<BlockState> blocks) {
+			this(name, blocks, 0, 1);
+		}
+
+		@Override
+		public boolean test(BlockState state) {
+			return this.blocks.test(state);
+		}
+
+		@Override
+		public String toString() {
+			return this.name;
+		}
+	}
+
+	/**
 	 * One step.
 	 *
 	 * @param station     the block to work at; null for the villager's own workstation
@@ -50,24 +74,19 @@ public final class WorkSteps {
 	 * @param share       its share of the making time, against the other steps' shares
 	 * @param makesResult at the end of the step it holds what it is making
 	 */
-	public record Step(@Nullable Predicate<BlockState> station, @Nullable Item holds, Effect effect, int share, boolean makesResult) {
+	public record Step(@Nullable Station station, @Nullable Item holds, Effect effect, int share, boolean makesResult) {
 		/** At a station (null: the workstation), taking up {@code holds} there if it isn't null. */
-		static Step at(@Nullable Predicate<BlockState> station, @Nullable Item holds, Effect effect, int share) {
+		static Step at(@Nullable Station station, @Nullable Item holds, Effect effect, int share) {
 			return new Step(station, holds, effect, share, false);
 		}
 
-		static Step at(@Nullable Predicate<BlockState> station, Effect effect, int share) {
+		static Step at(@Nullable Station station, Effect effect, int share) {
 			return at(station, null, effect, share);
 		}
 
 		/** The step turns what it holds into the result at its end. */
 		Step making() {
 			return new Step(this.station, this.holds, this.effect, this.share, true);
-		}
-
-		/** Worked at from above as well: lava, water or a field may be sunk in the floor beside the villager. */
-		boolean sunk() {
-			return this.station == LAVA || this.station == WATER || this.station == FIELD;
 		}
 	}
 
@@ -113,34 +132,34 @@ public final class WorkSteps {
 	private static final TagKey<Block> BARRELS = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "barrels"));
 
 	/** A lava cauldron or a pool of lava: the forge. */
-	static final Predicate<BlockState> LAVA = state -> state.getFluidState().is(FluidTags.LAVA) || state.is(Blocks.LAVA_CAULDRON);
+	static final Station LAVA = new Station("lava", state -> state.getFluidState().is(FluidTags.LAVA) || state.is(Blocks.LAVA_CAULDRON), 1, 1);
 	/** A water cauldron or water. */
-	static final Predicate<BlockState> WATER = state -> state.getFluidState().is(FluidTags.WATER) || state.is(Blocks.WATER_CAULDRON);
-	static final Predicate<BlockState> ANVIL = state -> state.is(BlockTags.ANVIL);
-	static final Predicate<BlockState> GRINDSTONE = state -> state.is(Blocks.GRINDSTONE);
-	static final Predicate<BlockState> BOOKSHELF = state -> state.is(Blocks.BOOKSHELF) || state.is(Blocks.CHISELED_BOOKSHELF) || state.is(BlockTags.WOODEN_SHELVES);
+	static final Station WATER = new Station("water", state -> state.getFluidState().is(FluidTags.WATER) || state.is(Blocks.WATER_CAULDRON), 1, 1);
+	static final Station ANVIL = new Station("anvil", state -> state.is(BlockTags.ANVIL));
+	static final Station GRINDSTONE = new Station("grindstone", state -> state.is(Blocks.GRINDSTONE));
+	static final Station BOOKSHELF = new Station("bookshelf", state -> state.is(Blocks.BOOKSHELF) || state.is(Blocks.CHISELED_BOOKSHELF) || state.is(BlockTags.WOODEN_SHELVES));
 	/** Where a cartographer spreads its maps: a lectern or a shelf. */
-	static final Predicate<BlockState> MAP_STAND = state -> state.is(Blocks.LECTERN) || state.is(BlockTags.WOODEN_SHELVES);
-	static final Predicate<BlockState> CAULDRON = state -> state.getBlock() instanceof AbstractCauldronBlock;
-	static final Predicate<BlockState> STORAGE = state -> state.is(CHESTS) || state.is(BARRELS) || state.is(Blocks.CHEST) || state.is(Blocks.BARREL);
+	static final Station MAP_STAND = new Station("map_stand", state -> state.is(Blocks.LECTERN) || state.is(BlockTags.WOODEN_SHELVES));
+	static final Station CAULDRON = new Station("cauldron", state -> state.getBlock() instanceof AbstractCauldronBlock);
+	static final Station STORAGE = new Station("storage", state -> state.is(CHESTS) || state.is(BARRELS) || state.is(Blocks.CHEST) || state.is(Blocks.BARREL));
 	/** Where a fisherman smokes its catch: a campfire or a smoker. */
-	static final Predicate<BlockState> SMOKEHOUSE = state -> state.is(BlockTags.CAMPFIRES) || state.is(Blocks.SMOKER);
+	static final Station SMOKEHOUSE = new Station("smokehouse", state -> state.is(BlockTags.CAMPFIRES) || state.is(Blocks.SMOKER));
 	/** Where a farmer bakes: a furnace or a smoker. */
-	static final Predicate<BlockState> OVEN = state -> state.is(Blocks.FURNACE) || state.is(Blocks.SMOKER);
-	static final Predicate<BlockState> CANDLES = state -> state.is(BlockTags.CANDLES);
+	static final Station OVEN = new Station("oven", state -> state.is(Blocks.FURNACE) || state.is(Blocks.SMOKER));
+	static final Station CANDLES = new Station("candles", state -> state.is(BlockTags.CANDLES), 0, 2);
 	/** A butcher's cold store. */
-	static final Predicate<BlockState> ICE = state -> state.is(Blocks.PACKED_ICE) || state.is(Blocks.BLUE_ICE);
+	static final Station ICE = new Station("ice", state -> state.is(Blocks.PACKED_ICE) || state.is(Blocks.BLUE_ICE));
 	/** Where a butcher hangs its meat. */
-	static final Predicate<BlockState> CHAINS = state -> state.is(BlockTags.CHAINS);
+	static final Station CHAINS = new Station("chains", state -> state.is(BlockTags.CHAINS), 0, 3);
 	/** Crops, or the farmland they grow on. */
-	static final Predicate<BlockState> FIELD = state -> state.is(BlockTags.CROPS) || state.is(Blocks.FARMLAND);
-	static final Predicate<BlockState> HAY = state -> state.is(Blocks.HAY_BLOCK);
-	static final Predicate<BlockState> LOG = state -> state.is(BlockTags.LOGS);
-	static final Predicate<BlockState> TARGET = state -> state.is(Blocks.TARGET);
-	static final Predicate<BlockState> CARPET = state -> state.is(BlockTags.WOOL_CARPETS);
+	static final Station FIELD = new Station("field", state -> state.is(BlockTags.CROPS) || state.is(Blocks.FARMLAND), 1, 1);
+	static final Station HAY = new Station("hay", state -> state.is(Blocks.HAY_BLOCK));
+	static final Station LOG = new Station("log", state -> state.is(BlockTags.LOGS));
+	static final Station TARGET = new Station("target", state -> state.is(Blocks.TARGET));
+	static final Station CARPET = new Station("carpet", state -> state.is(BlockTags.WOOL_CARPETS));
 	/** A mason's stock of stone to cut: cobblestone. */
-	static final Predicate<BlockState> RAW_STONE = state -> state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE) || state.is(Blocks.COBBLED_DEEPSLATE);
-	static final Predicate<BlockState> WOOL = state -> state.is(BlockTags.WOOL);
+	static final Station RAW_STONE = new Station("raw_stone", state -> state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE) || state.is(Blocks.COBBLED_DEEPSLATE));
+	static final Station WOOL = new Station("wool", state -> state.is(BlockTags.WOOL));
 
 	/**
 	 * The things of a trade a villager works at and doesn't climb onto: workstations, anvils, cauldrons, chests,

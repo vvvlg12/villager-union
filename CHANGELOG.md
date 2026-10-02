@@ -91,7 +91,8 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   take (with how many of each you carry). They come from the mod, data packs (`data/<namespace>/fairtrade/blueprints`)
   and the server's folder `config/fairtrade/blueprints`: a structure block's `.nbt` or a Litematica `.litematic`,
   older versions updated on loading, an optional `.json` for the name, author, profession and tier. Operators save a
-  building with `/fairtrade blueprint save <name> <from> <to>`. The first one is the demo's library.
+  building with `/fairtrade blueprint save <name> <from> <to>`. The mod comes with a workshop for each of the 13
+  professions (tier 3 stores with every station of the trade, the ones of the demo) and a small library.
   `blueprints.enabled`, `blueprints.max_size`.
 - Blueprint ghosts: the book shows a blueprint in the world as a see-through ghost that follows the crosshair
   (right-click puts it down, left-click turns it), then counts what is built into it and frames wrong blocks in red.

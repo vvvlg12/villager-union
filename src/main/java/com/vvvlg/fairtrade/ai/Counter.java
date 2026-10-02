@@ -20,6 +20,7 @@ import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.behavior.OneShot;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Behind the counter: where a villager stands to work. Next to its workstation, on the side with a wall close
@@ -178,16 +179,16 @@ public final class Counter {
 		return body instanceof Villager villager && spotOf(villager, level, timestamp).isPresent();
 	}
 
-	/** Room for a villager: nothing solid at its feet or head, something to stand on below. */
+	/** Room for a villager: nothing solid at its feet (a carpet is no obstacle) or head, something to stand on below. */
 	private static boolean standable(ServerLevel level, BlockPos pos) {
-		return empty(level, pos) && empty(level, pos.above()) && !empty(level, pos.below());
+		return low(level, pos) && empty(level, pos.above()) && !empty(level, pos.below());
 	}
 
 	/** Free cells, feet and head, from pos onwards in that direction, up to {@link #MAX_RUN}. */
 	private static int freeRun(ServerLevel level, BlockPos pos, Direction direction) {
 		for (int step = 1; step <= MAX_RUN; step++) {
 			BlockPos cell = pos.relative(direction, step);
-			if (!empty(level, cell) || !empty(level, cell.above())) {
+			if (!low(level, cell) || !empty(level, cell.above())) {
 				return step - 1;
 			}
 		}
@@ -197,5 +198,11 @@ public final class Counter {
 
 	private static boolean empty(ServerLevel level, BlockPos pos) {
 		return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+	}
+
+	/** Nothing in the cell a villager would bump into: empty, or a carpet, a snow layer, a pressure plate. */
+	private static boolean low(ServerLevel level, BlockPos pos) {
+		VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+		return shape.isEmpty() || shape.max(Direction.Axis.Y) <= 0.2;
 	}
 }

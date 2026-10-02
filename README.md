@@ -119,8 +119,10 @@ is at its shop: its prices and its sign stay as they are.
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
 a plan seen from above that you go through layer by layer (the workstation framed in gold, hover a cell for the
-block), and the materials it takes next to how many of each you carry. Every blueprint of the mod is checked to be a
-shop of the tier it is made for when built on its own.
+block), and the materials it takes next to how many of each you carry. The mod comes with a workshop for each of the
+13 professions, the ones of `/fairtrade demo`: a store (tier 3) with every station of the trade, built in a 11 by 9
+plot. Every blueprint of the mod is checked to be a shop of the tier it is made for when built on its own, and each
+workshop's villager to find every station of its round for everything its profession sells.
 
 **Show it in the world** and the book closes: a see-through ghost of the building follows your eyes. Right-click puts
 it down, left-click turns it, sneak and right-click puts it away. Then build into the ghost: blocks in place
