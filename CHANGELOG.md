@@ -85,6 +85,11 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   get to, are skipped. The station it works at is its own meanwhile: players can't use it
   (`crafting.lock_stations`); a furnace, smoker, campfire or candles burn while it works there. Going round its
   stations, a villager is at its shop. Only while a player is near (`crafting.animations`).
+- Stations decide what is made (`crafting.stations_matter`): without a key one, or one the villager can't get to (a
+  forge for an iron sword, an oven for bread), it isn't made and the villager says why; without a lesser one it comes
+  out worse (tools and armor worn by a quarter for each, marked in red, stacks a third fewer), until a restock or the
+  next proper one. The ledger and `/fairtrade inspect` show what a villager can't make in its shop and what comes out
+  worse.
 - Villagers don't climb onto workstations, anvils, cauldrons, chests, bells and the like any more: their paths go
   round them.
 - Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they

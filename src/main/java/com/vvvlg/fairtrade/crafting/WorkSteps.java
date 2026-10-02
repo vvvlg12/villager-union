@@ -66,6 +66,16 @@ public final class WorkSteps {
 		}
 	}
 
+	/** How much a step matters to what is made, when the villager can't do it (no such station, or none it can get to). */
+	public enum Need {
+		/** Only for the eye: skipped. */
+		NONE,
+		/** Done without it, the thing comes out worse: a sword not sharpened, fewer cuts of meat. */
+		QUALITY,
+		/** Can't be done without it: no forge, no iron sword. */
+		KEY
+	}
+
 	/**
 	 * One step.
 	 *
@@ -73,11 +83,14 @@ public final class WorkSteps {
 	 * @param holds       what the villager holds from its arrival, null to keep what it has
 	 * @param share       its share of the making time, against the other steps' shares
 	 * @param makesResult at the end of the step it holds what it is making
+	 * @param need        what it means for the thing when the villager can't do the step
+	 * @param flaw        for a step of quality, the flaw of a thing made without it ("not_sharpened")
 	 */
-	public record Step(@Nullable Station station, @Nullable Item holds, Effect effect, int share, boolean makesResult) {
+	public record Step(@Nullable Station station, @Nullable Item holds, Effect effect, int share, boolean makesResult, Need need,
+		@Nullable String flaw) {
 		/** At a station (null: the workstation), taking up {@code holds} there if it isn't null. */
 		static Step at(@Nullable Station station, @Nullable Item holds, Effect effect, int share) {
-			return new Step(station, holds, effect, share, false);
+			return new Step(station, holds, effect, share, false, Need.NONE, null);
 		}
 
 		static Step at(@Nullable Station station, Effect effect, int share) {
@@ -86,7 +99,17 @@ public final class WorkSteps {
 
 		/** The step turns what it holds into the result at its end. */
 		Step making() {
-			return new Step(this.station, this.holds, this.effect, this.share, true);
+			return new Step(this.station, this.holds, this.effect, this.share, true, this.need, this.flaw);
+		}
+
+		/** The thing can't be made without this step. */
+		Step key() {
+			return new Step(this.station, this.holds, this.effect, this.share, this.makesResult, Need.KEY, null);
+		}
+
+		/** Without this step the thing comes out worse. */
+		Step quality(String flaw) {
+			return new Step(this.station, this.holds, this.effect, this.share, this.makesResult, Need.QUALITY, flaw);
 		}
 	}
 
@@ -249,7 +272,7 @@ public final class WorkSteps {
 			case "farmer" -> farmer(item);
 			case "fletcher" -> fletcher(item);
 			// A hide from the chest, soaked in the cauldron, cut and sewn on the carpet.
-			case "leatherworker" -> List.of(Step.at(STORAGE, Items.LEATHER, PACK, 10), Step.at(null, SOAK, 40), Step.at(CARPET, SEW, 50).making());
+			case "leatherworker" -> List.of(Step.at(STORAGE, Items.LEATHER, PACK, 10), Step.at(null, SOAK, 40), Step.at(CARPET, SEW, 50).making().quality("sewn_in_a_hurry"));
 			case "mason" -> mason(item);
 			case "shepherd" -> shepherd(item);
 			default -> DEFAULT;
@@ -269,20 +292,20 @@ public final class WorkSteps {
 			default -> Step.at(null, SMITH, 25);
 		};
 		if (item.startsWith("diamond") || item.startsWith("netherite")) {
-			return profession.equals("armorer") ? List.of(Step.at(GRINDSTONE, Items.DIAMOND, FACET, 40), Step.at(ANVIL, FIT, 60).making())
-				: List.of(Step.at(GRINDSTONE, Items.DIAMOND, FACET, 35), Step.at(ANVIL, FIT, 35).making(), finish);
+			return profession.equals("armorer") ? List.of(Step.at(GRINDSTONE, Items.DIAMOND, FACET, 40).quality("roughly_cut"), Step.at(ANVIL, FIT, 60).making().key())
+				: List.of(Step.at(GRINDSTONE, Items.DIAMOND, FACET, 35).quality("roughly_cut"), Step.at(ANVIL, FIT, 35).making().key(), finish);
 		}
 
 		if (item.startsWith("stone_")) {
-			return List.of(Step.at(GRINDSTONE, Items.COBBLESTONE, CHIP, 40), Step.at(null, SMITH, 60).making());
+			return List.of(Step.at(GRINDSTONE, Items.COBBLESTONE, CHIP, 40).quality("roughly_cut"), Step.at(null, SMITH, 60).making());
 		}
 
 		if (item.startsWith("chainmail_")) {
-			return List.of(Step.at(LAVA, Items.IRON_NUGGET, HEAT, 25), Step.at(ANVIL, HAMMER, 45).making(), finish);
+			return List.of(Step.at(LAVA, Items.IRON_NUGGET, HEAT, 25).key(), Step.at(ANVIL, HAMMER, 45).making().key(), finish);
 		}
 
 		if (item.equals("shield")) {
-			return List.of(Step.at(null, Items.OAK_PLANKS, WORK, 25), Step.at(LAVA, Items.IRON_INGOT, HEAT, 20), Step.at(ANVIL, HAMMER, 35).making(), finish);
+			return List.of(Step.at(null, Items.OAK_PLANKS, WORK, 25), Step.at(LAVA, Items.IRON_INGOT, HEAT, 20).key(), Step.at(ANVIL, HAMMER, 35).making().key(), finish);
 		}
 
 		boolean gold = item.startsWith("golden_") || item.equals("bell");
@@ -290,16 +313,17 @@ public final class WorkSteps {
 		List<Step> steps = new ArrayList<>();
 		if (profession.equals("toolsmith")) {
 			// A head forged in one heat, quenched, ground, and fitted to its handle at the smithing table.
-			steps.addAll(List.of(Step.at(LAVA, ingot, HEAT, 22), Step.at(ANVIL, HAMMER, 28).making()));
+			steps.addAll(List.of(Step.at(LAVA, ingot, HEAT, 22).key(), Step.at(ANVIL, HAMMER, 28).making().key()));
 			if (!gold) {
-				steps.add(Step.at(WATER, QUENCH, 5));
+				steps.add(Step.at(WATER, QUENCH, 5).quality("not_hardened"));
 			}
 
-			steps.add(Step.at(GRINDSTONE, GRIND, 20));
+			steps.add(Step.at(GRINDSTONE, GRIND, 20).quality("not_sharpened"));
 		} else {
-			steps.addAll(List.of(Step.at(LAVA, ingot, HEAT, 20), Step.at(ANVIL, HAMMER, 22), Step.at(LAVA, HEAT, 12), Step.at(ANVIL, HAMMER, 20).making()));
+			steps.addAll(List.of(Step.at(LAVA, ingot, HEAT, 20).key(), Step.at(ANVIL, HAMMER, 22).key(), Step.at(LAVA, HEAT, 12).key(),
+				Step.at(ANVIL, HAMMER, 20).making().key()));
 			if (!gold) {
-				steps.add(Step.at(WATER, QUENCH, 5));
+				steps.add(Step.at(WATER, QUENCH, 5).quality("not_hardened"));
 			}
 		}
 
@@ -341,7 +365,7 @@ public final class WorkSteps {
 	/** Bottles are filled with water, brewed and blessed; redstone, lapis, glowstone and pearls are brewed and blessed. */
 	private static List<Step> cleric(String item) {
 		if (item.equals("experience_bottle") || item.contains("potion")) {
-			return List.of(Step.at(WATER, Items.GLASS_BOTTLE, FILL, 12), Step.at(null, BREW, 60).making(), Step.at(CANDLES, BLESS, 28));
+			return List.of(Step.at(WATER, Items.GLASS_BOTTLE, FILL, 12).key(), Step.at(null, BREW, 60).making(), Step.at(CANDLES, BLESS, 28));
 		}
 
 		return List.of(Step.at(null, BREW, 60).making(), Step.at(CANDLES, BLESS, 40));
@@ -354,11 +378,11 @@ public final class WorkSteps {
 	private static List<Step> fisherman(String item) {
 		return switch (item) {
 			case "cod_bucket", "salmon_bucket", "tropical_fish_bucket", "pufferfish_bucket" ->
-				List.of(Step.at(WATER, Items.BUCKET, FISH, 70).making(), Step.at(null, PACK, 30));
-			case "fishing_rod" -> List.of(Step.at(null, Items.STICK, WORK, 60).making(), Step.at(WATER, FISH, 40));
+				List.of(Step.at(WATER, Items.BUCKET, FISH, 70).making().key(), Step.at(null, PACK, 30));
+			case "fishing_rod" -> List.of(Step.at(null, Items.STICK, WORK, 60).making(), Step.at(WATER, FISH, 40).quality("not_tried"));
 			case "campfire" -> List.of(Step.at(null, Items.STICK, WORK, 100).making());
-			default -> List.of(Step.at(WATER, Items.FISHING_ROD, FISH, 40), Step.at(null, item.contains("salmon") ? Items.SALMON : Items.COD, CLEAN, 15),
-				Step.at(SMOKEHOUSE, SMOKE, 30).making(), Step.at(null, PACK, 15));
+			default -> List.of(Step.at(WATER, Items.FISHING_ROD, FISH, 40).key(), Step.at(null, item.contains("salmon") ? Items.SALMON : Items.COD, CLEAN, 15),
+				Step.at(SMOKEHOUSE, SMOKE, 30).making().key(), Step.at(null, PACK, 15));
 		};
 	}
 
@@ -371,7 +395,7 @@ public final class WorkSteps {
 			case "rabbit_stew", "cooked_rabbit" -> Items.RABBIT;
 			default -> Items.PORKCHOP;
 		};
-		return List.of(Step.at(ICE, meat, COLD, 12), Step.at(CHAINS, CUT, 20), Step.at(null, SMOKE, 68).making());
+		return List.of(Step.at(ICE, meat, COLD, 12).quality("not_kept_cold"), Step.at(CHAINS, CUT, 20).quality("badly_cut"), Step.at(null, SMOKE, 68).making());
 	}
 
 	/**
@@ -388,10 +412,10 @@ public final class WorkSteps {
 			default -> Items.WHEAT;
 		};
 		if (crop == Items.APPLE || crop == Items.CARROT || crop == Items.MELON_SLICE) {
-			return List.of(Step.at(FIELD, crop, HARVEST, 50), Step.at(null, COMPOST, 50).making());
+			return List.of(Step.at(FIELD, crop, HARVEST, 50).key(), Step.at(null, COMPOST, 50).making());
 		}
 
-		return List.of(Step.at(FIELD, crop, HARVEST, 25), Step.at(HAY, BIND, 10), Step.at(null, COMPOST, 15), Step.at(OVEN, BAKE, 50).making());
+		return List.of(Step.at(FIELD, crop, HARVEST, 25).key(), Step.at(HAY, BIND, 10), Step.at(null, COMPOST, 15), Step.at(OVEN, BAKE, 50).making().key());
 	}
 
 	/** Sticks cut from a log, fletched at the table, tried on the target; flint is sifted out of gravel. */
@@ -401,10 +425,10 @@ public final class WorkSteps {
 		}
 
 		if (item.equals("tipped_arrow")) {
-			return List.of(Step.at(null, Items.ARROW, FLETCH, 70).making(), Step.at(TARGET, TRY, 30));
+			return List.of(Step.at(null, Items.ARROW, FLETCH, 70).making(), Step.at(TARGET, TRY, 30).quality("not_tried"));
 		}
 
-		return List.of(Step.at(LOG, Items.STICK, CHOP, 25), Step.at(null, FLETCH, 50).making(), Step.at(TARGET, TRY, 25));
+		return List.of(Step.at(LOG, Items.STICK, CHOP, 25).quality("poor_wood"), Step.at(null, FLETCH, 50).making(), Step.at(TARGET, TRY, 25).quality("not_tried"));
 	}
 
 	/** A block chipped off the stock (clay for bricks, quartz for quartz, andesite for polished andesite), cut at the stonecutter. */
@@ -417,7 +441,7 @@ public final class WorkSteps {
 			case "dripstone_block" -> Items.POINTED_DRIPSTONE;
 			default -> item.startsWith("quartz") ? Items.QUARTZ : item.contains("terracotta") ? Items.CLAY_BALL : Items.STONE;
 		};
-		return List.of(Step.at(RAW_STONE, raw, CHIP, 40), Step.at(null, SAW, 60).making());
+		return List.of(Step.at(RAW_STONE, raw, CHIP, 40).quality("short_of_stone"), Step.at(null, SAW, 60).making());
 	}
 
 	/** Wool shorn and woven at the loom; shears are made of iron; a painting is painted on wool. */
@@ -427,9 +451,9 @@ public final class WorkSteps {
 		}
 
 		if (item.equals("painting")) {
-			return List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 30), Step.at(null, DRAW, 70).making());
+			return List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 30).quality("short_of_wool"), Step.at(null, DRAW, 70).making());
 		}
 
-		return List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 35), Step.at(null, WEAVE, 65).making());
+		return List.of(Step.at(WOOL, Items.WOOL.white(), SHEAR, 35).quality("short_of_wool"), Step.at(null, WEAVE, 65).making());
 	}
 }

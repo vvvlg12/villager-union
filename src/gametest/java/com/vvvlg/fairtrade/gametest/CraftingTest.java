@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -31,6 +32,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -83,6 +85,9 @@ public class CraftingTest implements FabricClientGameTest {
 			FairTradeConfig.Crafting crafting = ConfigManager.get().crafting;
 			double stall = crafting.stallMinutes;
 			crafting.stallMinutes = 0.05;
+			// The pen is a bare stall at first: the sword is made without a forge until the forge part below.
+			boolean stationsMatter = crafting.stationsMatter;
+			crafting.stationsMatter = false;
 			try {
 				for (int round = 1; round <= 2; round++) {
 					this.buyOut(server, this.sword);
@@ -105,10 +110,13 @@ public class CraftingTest implements FabricClientGameTest {
 				this.buyOut(server, this.purchase);
 				require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).isEmpty()), "the villager makes coal it buys");
 
+				crafting.stationsMatter = true;
 				this.forge(context, server, crafting);
+				this.forgeLacks(context, server, crafting);
 				this.diamond(context, server, crafting);
 			} finally {
 				crafting.stallMinutes = stall;
+				crafting.stationsMatter = stationsMatter;
 			}
 		}
 	}
@@ -224,6 +232,59 @@ public class CraftingTest implements FabricClientGameTest {
 		require(server.computeOnServer(s -> !WorkRoutine.atWork(this.villager(s)) && !WorkRoutine.isWorkItem(this.villager(s).getMainHandItem())),
 			"the villager is still at work or holds what it made");
 		server.runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+	}
+
+	/**
+	 * Stations decide what is made: with the forge's lava gone an iron sword isn't made at all and waits for a
+	 * restock; with the water gone it is made, but worn and marked "not hardened", until a restock brings a proper one.
+	 */
+	private void forgeLacks(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
+		BlockState water = server.computeOnServer(s -> s.overworld().getBlockState(WATER));
+		server.runOnServer(s -> {
+			s.overworld().setBlockAndUpdate(LAVA, Blocks.AIR.defaultBlockState());
+			this.villager(s).getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 5), new ItemStack(Items.IRON_SWORD), 1, 1, 0.05F));
+		});
+		int sword = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
+		this.buyOut(server, sword);
+		require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).isEmpty()), "an iron sword is being made without a forge");
+		require(server.computeOnServer(s -> this.villager(s).getOffers().get(sword).isOutOfStock()), "the iron sword came back without a forge");
+
+		// Lava back, the water gone: made, but not hardened.
+		server.runOnServer(s -> {
+			s.overworld().setBlockAndUpdate(LAVA, Blocks.LAVA_CAULDRON.defaultBlockState());
+			s.overworld().setBlockAndUpdate(WATER, Blocks.AIR.defaultBlockState());
+			this.villager(s).getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 5), new ItemStack(Items.IRON_SWORD), 1, 1, 0.05F));
+		});
+		int worn = server.computeOnServer(s -> this.villager(s).getOffers().size() - 1);
+		double shop = crafting.shopMinutes;
+		crafting.shopMinutes = 0.1;
+		crafting.stallMinutes = 0.1;
+		try {
+			this.buyOut(server, worn);
+			require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).size() == 1), "the sword without water to harden it is not being made");
+			boolean made = false;
+			for (int waited = 0; waited < 400 && !made; waited += 10) {
+				context.waitTicks(10);
+				made = server.computeOnServer(s -> !this.villager(s).getOffers().get(worn).isOutOfStock());
+			}
+
+			require(made, "the sword without water to harden it was not made");
+		} finally {
+			crafting.shopMinutes = shop;
+		}
+
+		server.runOnServer(s -> {
+			Villager villager = this.villager(s);
+			ItemStack goods = villager.getOffers().get(worn).getResult();
+			require(goods.getDamageValue() > 0, "the sword made without hardening is as good as new");
+			String lore = String.valueOf(goods.get(DataComponents.LORE));
+			require(lore.contains("not_hardened"), "the sword made without hardening doesn't say so: " + lore);
+			// A restock brings a proper one, and the water is back for the next.
+			villager.restock();
+			require(goods.getDamageValue() == 0 && goods.get(DataComponents.LORE) == null,
+				"the restocked sword is still worn: " + goods.getDamageValue() + ", " + goods.get(DataComponents.LORE));
+			s.overworld().setBlockAndUpdate(WATER, water);
+		});
 	}
 
 	/** A diamond sword after that: the diamond is cut at the grindstone and set on the anvil, never heated or quenched. */

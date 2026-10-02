@@ -223,6 +223,8 @@ public final class FairTradeConfig {
 		public boolean animations = true;
 		/** Players can't use the station a villager works at now (its furnace while it smokes the meat). */
 		public boolean lockStations = true;
+		/** Without a key station of its trade (a forge for an iron sword) a villager doesn't make the thing; without others it comes out worse. */
+		public boolean stationsMatter = true;
 
 		public double minutes(int tier) {
 			return tier >= 3 ? this.storeMinutes : tier == 2 ? this.shopMinutes : this.stallMinutes;

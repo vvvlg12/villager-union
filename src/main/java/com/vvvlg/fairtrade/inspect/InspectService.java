@@ -7,10 +7,14 @@ import com.vvvlg.fairtrade.contract.Employment;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.crafting.Crafting;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
+import com.vvvlg.fairtrade.crafting.WorkSteps;
 import com.vvvlg.fairtrade.jobsite.DecorProtection;
 import com.vvvlg.fairtrade.jobsite.JobSite;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
+import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -18,13 +22,18 @@ import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 import com.vvvlg.fairtrade.trader.Workstations;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PoiTypeTags;
@@ -36,6 +45,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -124,9 +135,40 @@ public final class InspectService {
 		if (inspection.shop() != null) {
 			report.shop(inspection.shop());
 			protectedDecor(report, level, inspection.shop());
+			making(report, level, villager);
 		}
 
 		return new Result(true, report.lines(), inspection.shop());
+	}
+
+	/**
+	 * What the villager can't make in its shop as it stands, and what comes out worse: "can't make an iron sword:
+	 * there's no forge I can get to". Offers that take the same round are looked at once.
+	 */
+	private static void making(InspectReport report, ServerLevel level, Villager villager) {
+		if (!Crafting.enabled() || !ConfigManager.get().crafting.stationsMatter || !villager.onGround()) {
+			return;
+		}
+
+		Map<List<WorkSteps.Step>, Crafting.Lacks> rounds = new HashMap<>();
+		Set<Item> seen = new HashSet<>();
+		for (MerchantOffer offer : villager.getOffers()) {
+			Item item = offer.getResult().getItem();
+			if (Markets.isPurchase(offer) || !seen.add(item)) {
+				continue;
+			}
+
+			List<WorkSteps.Step> round = WorkSteps.of(WorkRoutine.professionOf(villager), item);
+			Crafting.Lacks lacks = rounds.computeIfAbsent(round, steps -> Crafting.lacks(level, villager, item));
+			Component name = offer.getResult().getHoverName();
+			if (lacks.key() != null) {
+				report.line(ServerText.tr("fairtrade.inspect.cannot_make", name, Crafting.need(lacks.key())).withStyle(ChatFormatting.RED));
+			} else if (!lacks.flaws().isEmpty()) {
+				Component flaws = ComponentUtils.formatList(lacks.flaws(), Component.literal(", "),
+					flaw -> ServerText.tr("fairtrade.crafting.flaw." + flaw.flaw()));
+				report.line(ServerText.tr("fairtrade.inspect.makes_worse", name, flaws).withStyle(ChatFormatting.GOLD));
+			}
+		}
 	}
 
 	/** Who owns the shop at this workstation, and whether the ledger bound a villager to it. */

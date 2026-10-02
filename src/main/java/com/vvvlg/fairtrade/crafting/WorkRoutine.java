@@ -240,13 +240,18 @@ public final class WorkRoutine extends Behavior<Villager> {
 	 * within reach, or can't get to ("lava", "the workstation"). Empty if it would do every step.
 	 */
 	public static List<String> missing(ServerLevel level, Villager villager, Item made) {
+		return missingSteps(level, villager, made).stream().map(step -> step.station() == null ? "the workstation" : step.station().name()).toList();
+	}
+
+	/** The steps of the round for this item the villager can't do in its shop as it stands. */
+	public static List<WorkSteps.Step> missingSteps(ServerLevel level, Villager villager, Item made) {
 		List<WorkSteps.Step> steps = WorkSteps.of(professionOf(villager), made);
 		List<Planned> planned = plan(level, villager, steps);
-		List<String> missing = new ArrayList<>();
+		List<WorkSteps.Step> missing = new ArrayList<>();
 		for (int index = 0; index < steps.size(); index++) {
 			int i = index;
 			if (planned.stream().noneMatch(found -> found.index() == i)) {
-				missing.add(steps.get(index).station() == null ? "the workstation" : steps.get(index).station().name());
+				missing.add(steps.get(index));
 			}
 		}
 
@@ -254,7 +259,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 	}
 
 	/** The profession's id path ("weaponsmith"). */
-	static String professionOf(Villager villager) {
+	public static String professionOf(Villager villager) {
 		return villager.getVillagerData().profession().unwrapKey().map(key -> key.identifier().getPath()).orElse("");
 	}
 

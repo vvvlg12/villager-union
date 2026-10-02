@@ -14,7 +14,10 @@ import com.vvvlg.fairtrade.trader.TraderInspector;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +26,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
@@ -84,9 +89,109 @@ public final class Crafting {
 			return;
 		}
 
+		Lacks lacks = lacks(level, villager, offer.getResult().getItem());
+		if (lacks.key() != null) {
+			tell(player, ServerText.tr("fairtrade.crafting.cannot", item, need(lacks.key())));
+			return;
+		}
+
 		int duration = (int) Math.round(config.crafting.minutes(tier) * TICKS_PER_MINUTE);
 		STATE.set(villager, state.withJob(new CraftingState.Job(index, 0, duration)));
-		tell(player, ServerText.tr("fairtrade.crafting.started", item, minutesLeft(state.jobs(), duration), verb(villager)));
+		tell(player, ServerText.tr(lacks.flaws().isEmpty() ? "fairtrade.crafting.started" : "fairtrade.crafting.started_worse", item,
+			minutesLeft(state.jobs(), duration), verb(villager)));
+	}
+
+	/**
+	 * What the villager's shop lacks for making the item, as it stands: a key step it can't do (no forge it can get
+	 * to for an iron sword), and the steps whose lack makes it come out worse (no grindstone to sharpen it).
+	 */
+	public record Lacks(WorkSteps.@Nullable Step key, List<WorkSteps.Step> flaws) {
+		static final Lacks NOTHING = new Lacks(null, List.of());
+	}
+
+	public static Lacks lacks(ServerLevel level, Villager villager, Item made) {
+		if (!ConfigManager.get().crafting.stationsMatter) {
+			return Lacks.NOTHING;
+		}
+
+		WorkSteps.Step key = null;
+		List<WorkSteps.Step> flaws = new ArrayList<>();
+		for (WorkSteps.Step step : WorkRoutine.missingSteps(level, villager, made)) {
+			if (step.need() == WorkSteps.Need.KEY && key == null) {
+				key = step;
+			} else if (step.need() == WorkSteps.Need.QUALITY && flaws.stream().noneMatch(flaw -> step.flaw().equals(flaw.flaw()))) {
+				flaws.add(step);
+			}
+		}
+
+		return new Lacks(key, flaws);
+	}
+
+	/** "no forge I can get to": what a key step needs, for the villager to say. */
+	public static Component need(WorkSteps.Step step) {
+		String key = "fairtrade.crafting.need." + (step.station() == null ? "workstation" : step.station().name());
+		return ServerText.fallback(key) != null ? ServerText.tr(key) : ServerText.tr("fairtrade.crafting.need.default");
+	}
+
+	/**
+	 * The offer's goods as made this time: as they should be, or worse for each step the villager couldn't do. Tools,
+	 * weapons and armor wear a quarter of their durability for each, with a line saying why (not sharpened); goods
+	 * by the stack come fewer, a third less for each. What they were is kept, and they are given back their quality
+	 * when made properly again or restocked.
+	 */
+	private static CraftingState quality(Villager villager, CraftingState state, int index, List<WorkSteps.Step> flaws) {
+		CraftingState restored = restore(villager, state, index);
+		if (flaws.isEmpty()) {
+			return restored;
+		}
+
+		ItemStack goods = villager.getOffers().get(index).getResult();
+		ItemLore lore = goods.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
+		CraftingState.Worn worn = new CraftingState.Worn(index, goods.getCount(), goods.getDamageValue(), lore.lines().size());
+		if (goods.isDamageableItem()) {
+			int max = goods.getMaxDamage();
+			goods.setDamageValue(Math.min(max - 1, worn.damage() + max * flaws.size() / 4));
+			for (WorkSteps.Step flaw : flaws) {
+				lore = lore.withLineAdded(ServerText.tr("fairtrade.crafting.flaw." + flaw.flaw()).withStyle(ChatFormatting.RED));
+			}
+
+			goods.set(DataComponents.LORE, lore);
+		} else if (worn.count() > 1) {
+			goods.setCount(Math.max(1, Math.round(worn.count() * (1.0F - flaws.size() / 3.0F))));
+		} else {
+			return restored;
+		}
+
+		return restored.withWorn(worn);
+	}
+
+	/** The offer's goods as they were before they were made worse. */
+	private static CraftingState restore(Villager villager, CraftingState state, int index) {
+		Optional<CraftingState.Worn> worn = state.worn(index);
+		if (worn.isEmpty() || index >= villager.getOffers().size()) {
+			return worn.isEmpty() ? state : state.withoutWorn(index);
+		}
+
+		ItemStack goods = villager.getOffers().get(index).getResult();
+		goods.setCount(worn.get().count());
+		goods.setDamageValue(worn.get().damage());
+		ItemLore lore = goods.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
+		if (worn.get().loreLines() == 0) {
+			goods.remove(DataComponents.LORE);
+		} else if (lore.lines().size() > worn.get().loreLines()) {
+			goods.set(DataComponents.LORE, new ItemLore(lore.lines().subList(0, worn.get().loreLines())));
+		}
+
+		return state.withoutWorn(index);
+	}
+
+	/** Vanilla restocked the offer: its goods are as they should be again. */
+	public static void restocked(Villager villager, MerchantOffer offer) {
+		CraftingState state = STATE.get(villager);
+		int index = villager.getOffers().indexOf(offer);
+		if (state != null && index >= 0 && state.worn(index).isPresent()) {
+			STATE.set(villager, restore(villager, state, index));
+		}
 	}
 
 	/**
@@ -99,7 +204,7 @@ public final class Crafting {
 		int tier = inspection.shop() != null ? inspection.shop().tier() : 0;
 		for (int index = 0; index < offers.size() && tier > 0; index++) {
 			MerchantOffer offer = offers.get(index);
-			if (!Markets.isPurchase(offer)) {
+			if (!Markets.isPurchase(offer) && lacks(level, villager, offer.getResult().getItem()).key() == null) {
 				offer.setToOutOfStock();
 				int duration = (int) Math.round(ConfigManager.get().crafting.minutes(tier) * TICKS_PER_MINUTE);
 				STATE.set(villager, state(villager, level).withJob(new CraftingState.Job(index, 0, duration)));
@@ -174,13 +279,20 @@ public final class Crafting {
 		if (!jobs.isEmpty() && villager.getTradingPlayer() == null && working(villager, level)) {
 			CraftingState.Job job = jobs.getFirst();
 			CraftingState.Job worked = new CraftingState.Job(job.offer(), job.progress() + UPDATE_INTERVAL, job.duration());
-			if (worked.ticksLeft() > 0) {
+			if (worked.ticksLeft() > 0 || !villager.onGround()) {
+				// Done once it stands on the ground: what its shop lacks is found with its pathfinder, which plans
+				// from there.
 				jobs.set(0, worked);
 			} else {
 				jobs.removeFirst();
-				offers.get(job.offer()).resetUses();
-				state = state.on(today(level)).made(job.offer());
-				finished(villager, level);
+				Lacks lacks = lacks(level, villager, offers.get(job.offer()).getResult().getItem());
+				// A key station gone while it worked (the forge's lava taken away): nothing comes of it, the offer
+				// waits for a restock.
+				if (lacks.key() == null) {
+					offers.get(job.offer()).resetUses();
+					state = quality(villager, state.on(today(level)).made(job.offer()), job.offer(), lacks.flaws());
+					finished(villager, level);
+				}
 			}
 		}
 

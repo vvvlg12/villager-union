@@ -112,9 +112,18 @@ a pumpkin pie as a pumpkin; a librarian puts a lantern or a clock together from 
 it. A player who comes by halfway finds the villager at the anvil. Stations
 up to 10 blocks from the workstation are used; one the shop doesn't have, or the villager can't get to, is skipped.
 Villagers walk round their stations, not over them. While a villager works at a station, players can't use it
-(`crafting.lock_stations`), and a furnace, smoker, campfire or candles it works at burn meanwhile. It is only for the
-eye, and only while a player is near (`crafting.animations`). Going round its stations, even the far ones, a villager
+(`crafting.lock_stations`), and a furnace, smoker, campfire or candles it works at burn meanwhile. The round is
+shown only while a player is near (`crafting.animations`). Going round its stations, even the far ones, a villager
 is at its shop: its prices and its sign stay as they are.
+
+The stations matter (`crafting.stations_matter`). Without a key one, or one the villager can't get to (lava behind
+glass), it doesn't make the thing at all and says why: no forge for an iron sword, no anvil, no water for the
+cleric's bottles, no field, no oven for bread, no campfire or smoker for cooked fish. It comes back with a restock.
+Without a lesser one the thing comes out worse: a sword not sharpened or not hardened, armor sewn in a hurry, a bow
+never tried out lose a quarter of their durability each and say so in red; meat badly cut, arrows of poor wood,
+stone or wool in short supply come fewer to the trade. A restock, or the next one made properly, is as good as new.
+The ledger's page of a villager, and `/fairtrade inspect`, say what it can't make in its shop and what comes out
+worse.
 
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
