@@ -12,7 +12,7 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
 - **License:** MIT.
 - **Description:** everything in `docs/modrinth.md` from the `# Village Guilds` heading on, including the
   "How it was made" section. CurseForge's editor accepts Markdown when you pick it as the format.
-- **Logo:** your own drawing (the placeholder `icon.png` was made by the AI assistant; if you use it anyway, say so).
+- **Logo:** `docs/icon.png` (512x512), vvvlg's boat under a ban sign.
 - **Screenshots:** your own, taken in game.
 
 ## File

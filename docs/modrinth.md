@@ -18,11 +18,12 @@ Project settings to fill in on Modrinth:
 - Gallery: the pictures in docs/screenshots
 
 Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 2026) apply to this project:
-- The code, the icon and the placeholder textures were made with an AI assistant (Claude); the ledger
+- The code and the placeholder textures were made with an AI assistant (Claude); the ledger
   texture is the assistant's draft, finished by vvvlg in Aseprite (vvvlg redrew the emerald). The
   "Contains AI-generated content" disclosure must be set.
-- Icons and gallery images may not be created by or derived from generative AI: the icon.png made by the
-  assistant cannot be the project icon there; draw your own.
+- Icons and gallery images may not be created by or derived from generative AI. The icon (docs/icon.png, 512x512,
+  the same picture as the mod's icon.png) is vvvlg's: a boat under a ban sign, made from an in-game render; the
+  assistant only padded it to a square and scaled it.
 - Projects whose contents are primarily or entirely AI output may not be published publicly. Read the rules
   and decide before uploading; don't hide how the mod was made.
 - Screenshots: take your own in game (ideally after redrawing the textures); the ones in docs/screenshots are
@@ -94,7 +95,8 @@ Each day the village needs a couple of goods, shown on the market board. No more
 
 The code was written with an AI assistant (Claude) following my design: I came up with the features, made the
 decisions and tested everything in game with friends. The ledger texture started as the assistant's draft and I
-finished it in Aseprite; the other textures and the icon: see the project gallery.
+finished it in Aseprite; the icon, a boat under a ban sign, is mine; the other textures: see
+the project gallery.
 
 ## Differences from similar mods
 
