@@ -34,8 +34,9 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   light, sign, chest, the trade's things), **Store** (walls, floor, windows, a door, a counter, many kinds of blocks,
   and the profession's signature items and every station of its work round, which it can't do without: water to
   quench in for the smiths, a campfire or smoker for a fisherman, an oven for a farmer, logs for a fletcher,
-  cobblestone for a mason, a chest for a cartographer or a leatherworker...). They count within 6 blocks of the
-  workstation. New rule conditions `floor`, `variety`, `enclosure`; `required_for` makes a condition a must for a
+  cobblestone for a mason, a chest for a cartographer or a leatherworker...). They count within 8 blocks of the
+  workstation, and for every shop around them: smiths side by side can share one forge. New rule conditions
+  `floor`, `variety`, `enclosure`; `required_for` makes a condition a must for a
   tier, `from_tier` counts its points for that tier only. Village houses stay stalls.
 - `/fairtrade demo` builds a street of workshops: a store for each of the 13 professions with every station of its
   trade, its villager always at work, the bell, the market board, a chest with the mod's items, a villager in a cell
@@ -90,6 +91,14 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   out worse (tools and armor worn by a quarter for each, marked in red, stacks a third fewer), until a restock or the
   next proper one. The ledger and `/fairtrade inspect` show what a villager can't make in its shop and what comes out
   worse.
+- Villagers share stations: a smith that finds the forge in use takes another lava cauldron or waits its turn, so two
+  never work at one anvil.
+- Special orders: a master (level 5) smith, librarian, cartographer, fletcher or mason in a store offers an order as
+  its last trade, half the price for a ticket. It works on it for 3 days of its work hours, selling nothing meanwhile;
+  the ticket and the rest of the price get something better than any trade (3 to 5 enchantments on diamond gear,
+  books at the highest levels, maps to mansions and monuments, strong arrows, fine stone), good, excellent or a
+  masterwork, and what it is shows only then. A tired or gloomy master makes fewer masterworks; a missing station
+  makes it a step worse. `orders.*`.
 - Villagers don't climb onto workstations, anvils, cauldrons, chests, bells and the like any more: their paths go
   round them.
 - Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they

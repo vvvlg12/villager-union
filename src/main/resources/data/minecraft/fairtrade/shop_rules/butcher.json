@@ -5,8 +5,8 @@
 	],
 	"scored": [
 		{ "type": "block_count", "blocks": "#minecraft:campfires", "radius": 4, "label": "fairtrade.label.campfire", "points": 1 },
-		{ "type": "block_count", "blocks": "#minecraft:chains", "radius": 6, "min": 2, "label": "fairtrade.label.chains", "points": 2, "required_for": 3 },
-		{ "type": "block_count", "blocks": ["minecraft:packed_ice", "minecraft:blue_ice"], "radius": 6, "min": 2, "label": "fairtrade.label.ice", "points": 1, "required_for": 3 },
+		{ "type": "block_count", "blocks": "#minecraft:chains", "radius": 8, "min": 2, "label": "fairtrade.label.chains", "points": 2, "required_for": 3, "shared": true },
+		{ "type": "block_count", "blocks": ["minecraft:packed_ice", "minecraft:blue_ice"], "radius": 8, "min": 2, "label": "fairtrade.label.ice", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
 		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 5, "height": 4, "label": "fairtrade.label.signage", "points": 1 },

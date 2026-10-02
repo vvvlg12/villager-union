@@ -42,6 +42,7 @@ public final class FairTradeConfig {
 	public Leisure leisure = new Leisure();
 	public Market market = new Market();
 	public Crafting crafting = new Crafting();
+	public Orders orders = new Orders();
 	public Blueprints blueprints = new Blueprints();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
@@ -228,6 +229,28 @@ public final class FairTradeConfig {
 
 		public double minutes(int tier) {
 			return tier >= 3 ? this.storeMinutes : tier == 2 ? this.shopMinutes : this.stallMinutes;
+		}
+	}
+
+	/**
+	 * Special orders: a master (level 5) of a craft in a store takes an order for something better than it sells, paid
+	 * half up front; it works on it for days and sells nothing meanwhile.
+	 */
+	public static final class Orders {
+		public boolean enabled = true;
+		/** Days of work an order takes: only the villager's work hours at its shop count. */
+		public double workDays = 3.0;
+		/** Emeralds an order costs, half when ordering and half when collecting it. */
+		public int price = 48;
+		/** Days a finished order waits to be collected before the villager gives it up, and the deposit with it. */
+		public int keepDays = 10;
+
+		public int deposit() {
+			return Math.clamp(this.price / 2, 1, 64);
+		}
+
+		public int remainder() {
+			return Math.clamp(this.price - this.deposit(), 0, 64);
 		}
 	}
 

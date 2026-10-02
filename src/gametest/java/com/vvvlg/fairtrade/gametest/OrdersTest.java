@@ -1,0 +1,296 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.command.Workshops;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.crafting.Crafting;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
+import com.vvvlg.fairtrade.order.OrderState;
+import com.vvvlg.fairtrade.order.Orders;
+import com.vvvlg.fairtrade.trader.TradeController;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.GrindstoneBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * A special order from a master weaponsmith in the demo's weaponsmith workshop: offered as its last trade, taken for a
+ * ticket, the villager sells nothing while it works on it (going round its stations), and the ticket with the rest of
+ * the price gets an enchanted diamond weapon better than any trade. Then a second weaponsmith shares the forge: the two
+ * never work at the same station at once. Last, a villager that dies with an order drops the deposit.
+ */
+public class OrdersTest implements FabricClientGameTest {
+	private static final BlockPos ORIGIN = new BlockPos(0, 200, 900);
+	private static final BlockPos BELL = ORIGIN.offset(0, 0, -6);
+	/** The second weaponsmith's grindstone, in the counter beside the first one's. */
+	private static final BlockPos SECOND = ORIGIN.offset(-2, 0, 0);
+
+	private UUID master;
+	private UUID second;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			TestServerContext server = singleplayer.getServer();
+			TradingScenariosTest.prepareWorld(server);
+			server.runCommand("gamemode creative @a");
+			server.runCommand("tp @a " + (ORIGIN.getX() + 0.5) + " 205 " + (ORIGIN.getZ() - 4.5) + " 0 10");
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Workshops.build(level, new Workshops.Frame(ORIGIN, Rotation.NONE), Workshops.ALL.getFirst());
+				level.setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState());
+				// Where the player watches from, in front of the workshop: not over the void.
+				for (BlockPos pos : BlockPos.betweenClosed(ORIGIN.offset(-1, -1, -5), ORIGIN.offset(1, -1, -3))) {
+					level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+				}
+			});
+			server.runCommand("tp @a " + (ORIGIN.getX() + 0.5) + " 200 " + (ORIGIN.getZ() - 4.5) + " 0 10");
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				BlockPos counter = ORIGIN.offset(Workshops.COUNTER);
+				Villager villager = this.spawn(s.overworld(), counter, ORIGIN);
+				villager.setVillagerData(villager.getVillagerData().withLevel(5));
+				this.master = villager.getUUID();
+			});
+			context.waitTicks(20);
+
+			ItemStack ticket = this.order(server);
+			this.collect(context, server, ticket);
+			this.sharedForge(context, server);
+			this.deposit(context, server);
+		}
+	}
+
+	private Villager spawn(ServerLevel level, BlockPos at, BlockPos workstation) {
+		Villager villager = Arena.spawnVillager(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, VillagerProfession.WEAPONSMITH, workstation,
+			PoiTypes.WEAPONSMITH, false);
+		villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+		return villager;
+	}
+
+	/** The order offer comes last in a trade with the master; bought, the master works on it and won't trade. */
+	private ItemStack order(TestServerContext server) {
+		ItemStack ticket = server.computeOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade");
+			MerchantOffer offer = villager.getOffers().getLast();
+			require(Orders.isOrderOffer(offer), "the master offers no special order: " + villager.getOffers().size() + " offers");
+			villager.setTradingPlayer(player);
+			ItemStack bought = offer.getResult().copy();
+			villager.notifyTrade(offer);
+			villager.setTradingPlayer(null);
+			require(Orders.inProgress(villager) != null, "the order was not taken");
+			require(Crafting.jobs(villager).isEmpty(), "the order offer was taken for something to make again");
+			require(TradeController.onVillagerTradeStart(villager, player), "the master trades while working on the order");
+			return bought;
+		});
+		return ticket;
+	}
+
+	/**
+	 * The last half minute of the work: the master goes round its stations meanwhile. A ticket without the rest of the
+	 * price gets nothing; with it, an enchanted diamond weapon.
+	 */
+	private void collect(ClientGameTestContext context, TestServerContext server, ItemStack ticket) {
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			OrderState order = Orders.STATE.get(villager);
+			Orders.STATE.set(villager, new OrderState(order.id(), order.orderer(), order.deposit(), order.remainder(), order.duration() - 600,
+				order.duration(), 0, 0, 0, List.of(), 0L, -1L));
+		});
+
+		boolean atWork = false;
+		boolean ready = false;
+		for (int waited = 0; waited < 1200 && !ready; waited += 10) {
+			// The order offer is gone within a second of the trade.
+			if (waited >= 30) {
+				server.runOnServer(s -> require(!Arena.villager(s, this.master).getOffers().stream().anyMatch(Orders::isOrderOffer),
+					"the order offer stayed after the trade"));
+			}
+			atWork |= server.computeOnServer(s -> WorkRoutine.atWork(Arena.villager(s, this.master)));
+			ready = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).ready());
+			context.waitTicks(10);
+		}
+
+		require(ready, "the order is not ready: " + server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master))));
+		require(atWork, "the master didn't go round its stations while working on the order");
+
+		int remainder = ConfigManager.get().orders.remainder();
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			ServerLevel level = s.overworld();
+			player.getInventory().clearContent();
+			player.setItemInHand(InteractionHand.MAIN_HAND, ticket.copy());
+			require(Orders.onUseEntity(player, level, InteractionHand.MAIN_HAND, villager, null) != InteractionResult.PASS, "the ticket did nothing");
+			require(Orders.STATE.get(villager) != null && player.getMainHandItem().is(Items.PAPER), "the order was given without the rest of the price");
+
+			player.getInventory().add(new ItemStack(Items.EMERALD, remainder + 6));
+			Orders.onUseEntity(player, level, InteractionHand.MAIN_HAND, villager, null);
+			require(Orders.STATE.get(villager) == null, "the order was not given out");
+			require(count(player.getInventory(), new ItemStack(Items.PAPER)) == 0, "the ticket was not taken");
+			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == 6, "the rest of the price was not taken right");
+			ItemStack weapon = find(player.getInventory());
+			require(!weapon.isEmpty(), "no diamond sword or axe was given");
+			ItemEnchantments enchantments = weapon.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+			require(enchantments.size() >= 3, "the weapon has " + enchantments.size() + " enchantments, fewer than three");
+			int durability = new ItemStack(weapon.getItem()).getMaxDamage();
+			require(weapon.getMaxDamage() >= durability * 3 / 2, "the weapon's durability " + weapon.getMaxDamage() + " is not raised from " + durability);
+			require(weapon.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().size() >= 2, "the weapon says nothing of how it came out and who made it");
+			require(TradeController.onVillagerTradeStart(villager, player) == false, "the master doesn't trade after the order");
+		});
+	}
+
+	/**
+	 * A second weaponsmith with its grindstone in the same counter shares the forge (one lava cauldron, one anvil):
+	 * both store rules count it, and the two are never at the same station at once, one waiting for the other.
+	 */
+	private void sharedForge(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> s.overworld().setBlockAndUpdate(SECOND,
+			Blocks.GRINDSTONE.defaultBlockState().setValue(GrindstoneBlock.FACE, AttachFace.FLOOR)));
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			Villager villager = this.spawn(s.overworld(), SECOND.offset(0, 0, 1), SECOND);
+			this.second = villager.getUUID();
+		});
+		context.waitTicks(20);
+
+		FairTradeConfig.Crafting crafting = ConfigManager.get().crafting;
+		double store = crafting.storeMinutes;
+		double shop = crafting.shopMinutes;
+		double stall = crafting.stallMinutes;
+		crafting.storeMinutes = 0.75;
+		crafting.shopMinutes = 0.75;
+		crafting.stallMinutes = 0.75;
+		try {
+			server.runOnServer(s -> {
+				for (UUID id : List.of(this.master, this.second)) {
+					Villager villager = Arena.villager(s, id);
+					villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, 3), new ItemStack(Items.IRON_SWORD), 1, 1, 0.05F));
+					MerchantOffer sword = villager.getOffers().getLast();
+					villager.notifyTrade(sword);
+					require(!Crafting.jobs(villager).isEmpty(), "weaponsmith " + id + " doesn't make the sword: "
+						+ Crafting.lacks(s.overworld(), villager, Items.IRON_SWORD));
+				}
+			});
+
+			List<String> clashes = new ArrayList<>();
+			int waited = 0;
+			int bothAtWork = 0;
+			int firstAtWork = 0;
+			int secondAtWork = 0;
+			for (int tick = 0; tick < 900; tick++) {
+				context.waitTicks(1);
+				Pair pair = server.computeOnServer(s -> new Pair(WorkRoutine.atWorkOf(Arena.villager(s, this.master)),
+					WorkRoutine.atWorkOf(Arena.villager(s, this.second))));
+				if (pair.first() != null) {
+					firstAtWork++;
+				}
+
+				if (pair.second() != null) {
+					secondAtWork++;
+				}
+
+				if (pair.first() == null || pair.second() == null) {
+					continue;
+				}
+
+				bothAtWork++;
+				if (pair.first().station() != null && pair.first().station().equals(pair.second().station())) {
+					clashes.add("tick " + tick + " at " + pair.first().station());
+				}
+
+				if (pair.first().target() == null && pair.second().station() != null || pair.second().target() == null && pair.first().station() != null) {
+					waited++;
+				}
+			}
+
+			require(bothAtWork > 100, "the two weaponsmiths weren't at work together: " + firstAtWork + " and " + secondAtWork + " ticks at work");
+			require(clashes.isEmpty(), "two weaponsmiths at one station: " + clashes);
+			// More than the moment between two steps: one waited while the other worked.
+			require(waited > 20, "neither weaponsmith waited for the other: " + waited + " ticks");
+		} finally {
+			crafting.storeMinutes = store;
+			crafting.shopMinutes = shop;
+			crafting.stallMinutes = stall;
+		}
+	}
+
+	private record Pair(WorkRoutine.AtWork first, WorkRoutine.AtWork second) {
+	}
+
+	/** A villager that dies with an order on hand drops the deposit. */
+	private void deposit(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			Crafting.STATE.remove(villager);
+			ServerPlayer player = Arena.player(s);
+			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade");
+			MerchantOffer offer = villager.getOffers().getLast();
+			require(Orders.isOrderOffer(offer), "the master offers no second order");
+			villager.notifyTrade(offer);
+		});
+		int deposit = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).deposit());
+		server.runOnServer(s -> Arena.villager(s, this.master).kill(s.overworld()));
+		context.waitTicks(5);
+		int dropped = server.computeOnServer(s -> s.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(ORIGIN).inflate(8),
+			item -> item.getItem().is(Items.EMERALD)).stream().mapToInt(item -> item.getItem().getCount()).sum());
+		require(dropped == deposit, "the dead master dropped " + dropped + " emeralds, not the deposit of " + deposit);
+	}
+
+	private static int count(Inventory inventory, ItemStack kind) {
+		int count = 0;
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			if (ItemStack.isSameItem(inventory.getItem(slot), kind)) {
+				count += inventory.getItem(slot).getCount();
+			}
+		}
+
+		return count;
+	}
+
+	private static ItemStack find(Inventory inventory) {
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			ItemStack stack = inventory.getItem(slot);
+			if (stack.is(Items.DIAMOND_SWORD) || stack.is(Items.DIAMOND_AXE)) {
+				return stack;
+			}
+		}
+
+		return ItemStack.EMPTY;
+	}
+}

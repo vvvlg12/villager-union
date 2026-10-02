@@ -43,7 +43,9 @@ Three tiers:
    profession's signature items and every station of its work round (below), which a store can't do without: a library of 12
    bookshelves, ice and chains for a butcher, lava, an anvil and water to quench in for a smith, a field, hay and an oven for a
    farmer, water and a campfire or smoker for a fisherman, a target and logs for a fletcher, cobblestone to cut for a mason, and
-   so on. The things of the trade count within 6 blocks of the workstation.
+   so on. The stations of the trade count within 8 blocks of the workstation, and for every shop around them: smiths
+   side by side can share one forge. Other decoration counts nearer, for the nearest shop only (windows and a door may
+   serve two). A library is no forge: its bookshelves count for the nearest librarian only.
 
 Ordinary village houses stay stalls: the building counts for a store only. Shops and stores give a small discount
 and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lists what is there, what is missing and
@@ -111,6 +113,8 @@ from nuggets, a shield from planks and iron, a stone axe chipped from cobbleston
 a pumpkin pie as a pumpkin; a librarian puts a lantern or a clock together from what is in its chest instead of writing
 it. A player who comes by halfway finds the villager at the anvil. Stations
 up to 10 blocks from the workstation are used; one the shop doesn't have, or the villager can't get to, is skipped.
+Villagers share stations: when another villager works at the forge, a smith takes another lava cauldron if there is
+one, or waits its turn, so two never stand at one anvil.
 Villagers walk round their stations, not over them. While a villager works at a station, players can't use it
 (`crafting.lock_stations`), and a furnace, smoker, campfire or candles it works at burn meanwhile. The round is
 shown only while a player is near (`crafting.animations`). Going round its stations, even the far ones, a villager
@@ -124,6 +128,18 @@ never tried out lose a quarter of their durability each and say so in red; meat 
 stone or wool in short supply come fewer to the trade. A restock, or the next one made properly, is as good as new.
 The ledger's page of a villager, and `/fairtrade inspect`, say what it can't make in its shop and what comes out
 worse.
+
+### Special orders
+A master (level 5) weaponsmith, armorer, toolsmith, librarian, cartographer, fletcher or mason whose shop is a store,
+with the key stations of its trade, offers a **special order** as its last trade: half the price (24 emeralds) for an
+order ticket. It then works on the order for 3 days of its work hours at its shop, going round its stations, and
+sells nothing meanwhile. Whoever brings the ticket afterwards and pays the rest (right-click the master with the ticket
+in hand) gets something better than any trade, and only then sees what it is: a diamond weapon, piece of armor or tool
+with 3 to 5 enchantments and more durability, a book of enchantments at their highest level, maps to a mansion, a
+monument or trial chambers, an enchanted bow or crossbow or a stack of strong tipped arrows, stacks of fine stone. It
+comes out good, excellent or, now and then, a masterwork: less often from a master tired or gloomy over the work, and
+a step worse for each lesser station it lacked. A master that dies with an order drops the deposit; an order left
+uncollected for 10 days is given up. The ledger shows how long it has to go. `orders.*`.
 
 ### Blueprints
 The ledger book's Blueprints tab holds buildings for shops to copy: who drew each one and which villager it is for,
@@ -231,6 +247,8 @@ and Strict price presets and a Reset all button. Highlights:
   of a gloomy villager. `leisure.enabled: false` turns it off.
 - `market.*`: the village warehouse: how many days of stock are short, plenty and full, the prices for each, the
   daily needs and how fast villagers use goods. `market.enabled: false` turns it off.
+- `crafting.*`: villagers making what sells out: the minutes it takes, the stations, the rounds. `orders.*`: special
+  orders from masters: the days of work, the price, how long a finished one waits.
 - `blueprints.enabled`, `blueprints.max_size`: the Blueprints tab of the ledger book, and the largest blueprint loaded
   (48 blocks each way by default).
 - `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, which fence gates villagers

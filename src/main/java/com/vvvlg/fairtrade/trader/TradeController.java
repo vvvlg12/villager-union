@@ -19,6 +19,7 @@ import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.market.MarketTrade;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 
@@ -71,6 +72,10 @@ public final class TradeController {
 			return true;
 		}
 
+		if (Orders.busy(villager, player)) {
+			return true;
+		}
+
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), villager, inspection.facts(), assessment);
@@ -83,6 +88,8 @@ public final class TradeController {
 			return true;
 		}
 
+		// Before the session: its prices go over every offer, the order's too.
+		Orders.offer(villager, level, assessment.atShop() ? assessment.shopTier() : 0);
 		merchant.fairtrade$setSession(wellbeingSession(villager, level, player, assessment, config));
 		return false;
 	}
@@ -93,6 +100,10 @@ public final class TradeController {
 	 */
 	public static void onTradeCompleted(AbstractVillager trader, MerchantOffer offer) {
 		ServerPlayer player = trader.getTradingPlayer() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
+		if (trader instanceof Villager villager && Orders.onTrade(villager, player, offer)) {
+			return;
+		}
+
 		if (trader instanceof Villager villager && villager.level() instanceof ServerLevel level) {
 			Crafting.onTrade(villager, level, player, offer);
 		}

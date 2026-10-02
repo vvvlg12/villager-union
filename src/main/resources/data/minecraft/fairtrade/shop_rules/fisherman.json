@@ -4,9 +4,9 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
-		{ "type": "fluid_nearby", "fluid": "#minecraft:water", "radius": 6, "height": 2, "label": "fairtrade.label.water", "points": 2, "required_for": 3 },
-		{ "type": "block_count", "blocks": "#c:barrels", "radius": 6, "label": "fairtrade.label.barrels", "points": 1, "required_for": 3 },
-		{ "type": "block_count", "blocks": ["#minecraft:campfires", "minecraft:smoker"], "radius": 6, "label": "fairtrade.label.smokehouse", "points": 1, "required_for": 3 },
+		{ "type": "fluid_nearby", "fluid": "#minecraft:water", "radius": 8, "height": 2, "label": "fairtrade.label.water", "points": 2, "required_for": 3 },
+		{ "type": "block_count", "blocks": "#c:barrels", "radius": 8, "label": "fairtrade.label.barrels", "points": 1, "required_for": 3, "shared": true },
+		{ "type": "block_count", "blocks": ["#minecraft:campfires", "minecraft:smoker"], "radius": 8, "label": "fairtrade.label.smokehouse", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
 		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 5, "height": 4, "label": "fairtrade.label.signage", "points": 1 },

@@ -24,11 +24,12 @@
 		{
 			"type": "block_count",
 			"blocks": ["minecraft:cobblestone", "minecraft:mossy_cobblestone", "minecraft:cobbled_deepslate"],
-			"radius": 6,
+			"radius": 8,
 			"min": 2,
 			"label": "fairtrade.label.stone_stock",
 			"points": 1,
-			"required_for": 3
+			"required_for": 3,
+			"shared": true
 		},
 		{ "type": "block_count", "blocks": "#minecraft:walls", "radius": 6, "min": 2, "label": "fairtrade.label.walls", "points": 1 },
 		{ "type": "covered", "points": 1 },

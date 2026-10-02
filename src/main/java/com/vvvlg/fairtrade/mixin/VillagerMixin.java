@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.trader.TradeController;
 
 import net.minecraft.server.level.ServerLevel;
@@ -59,6 +60,7 @@ public abstract class VillagerMixin {
 		Laws.tick((Villager) (Object) this, level);
 		Leisure.tick((Villager) (Object) this, level);
 		Crafting.tick((Villager) (Object) this, level);
+		Orders.tick((Villager) (Object) this, level);
 	}
 
 	// rewardTradeXp: villagerXp += offer.getXp() -- the only getXp() call in the method.
@@ -88,7 +90,7 @@ public abstract class VillagerMixin {
 	)
 	private void fairtrade$noFreeRestockWhenGloomy(MerchantOffer offer, Operation<Void> original) {
 		Villager villager = (Villager) (Object) this;
-		if (Leisure.catchesUp(villager) && !Crafting.beingMade(villager, offer)) {
+		if (Leisure.catchesUp(villager) && !Crafting.beingMade(villager, offer) && !Orders.isOrderOffer(offer)) {
 			original.call(offer);
 			Crafting.restocked(villager, offer);
 		}
@@ -102,7 +104,7 @@ public abstract class VillagerMixin {
 	)
 	private void fairtrade$keepWhatIsBeingMade(MerchantOffer offer, Operation<Void> original) {
 		Villager villager = (Villager) (Object) this;
-		if (!Crafting.beingMade(villager, offer)) {
+		if (!Crafting.beingMade(villager, offer) && !Orders.isOrderOffer(offer)) {
 			original.call(offer);
 			// Restocked goods are as they should be, whatever the villager last made of them.
 			Crafting.restocked(villager, offer);
@@ -114,6 +116,6 @@ public abstract class VillagerMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/trading/MerchantOffer;needsRestock()Z")
 	)
 	private boolean fairtrade$noRestockForWhatIsBeingMade(MerchantOffer offer, Operation<Boolean> original) {
-		return original.call(offer) && !Crafting.beingMade((Villager) (Object) this, offer);
+		return original.call(offer) && !Crafting.beingMade((Villager) (Object) this, offer) && !Orders.isOrderOffer(offer);
 	}
 }

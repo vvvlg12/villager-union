@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
+import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 
 import net.minecraft.commands.CommandBuildContext;
@@ -60,7 +61,11 @@ public final class GameEvents {
 	 * @return PASS to let the game go on, anything else to stop it there
 	 */
 	public static InteractionResult useEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
-		InteractionResult result = LedgerActions.onUseEntity(player, level, hand, entity, hit);
+		InteractionResult result = Orders.onUseEntity(player, level, hand, entity, hit);
+		if (result == InteractionResult.PASS) {
+			result = LedgerActions.onUseEntity(player, level, hand, entity, hit);
+		}
+
 		if (result == InteractionResult.PASS) {
 			result = ContractActions.onUseEntity(player, level, hand, entity, hit);
 		}
@@ -91,6 +96,7 @@ public final class GameEvents {
 
 	/** A living entity died, or a mob turned into another (a villager into a witch or a zombie villager). */
 	public static void gone(Entity entity) {
+		Orders.gone(entity);
 		JobSites.release(entity);
 	}
 

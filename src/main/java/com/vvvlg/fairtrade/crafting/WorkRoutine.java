@@ -5,6 +5,9 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.mixin.FurnaceAccessor;
+import com.vvvlg.fairtrade.order.OrderGoods;
+import com.vvvlg.fairtrade.order.OrderState;
+import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -70,6 +73,8 @@ public final class WorkRoutine extends Behavior<Villager> {
 	private static final int HEIGHT = 3;
 	/** Stations of a kind tried, the nearest to the workstation first, before a step is left out. */
 	private static final int CANDIDATES = 6;
+	/** Stations of a kind a villager keeps in mind for a step, to take another when one is in use. */
+	private static final int SPOTS = 3;
 	/** Nobody to watch farther away than this: the villager just stands at its counter. */
 	private static final double WATCHED_WITHIN = 48.0;
 	/** A place it can't get to in this long is given up: it works from where it got to. */
@@ -81,16 +86,21 @@ public final class WorkRoutine extends Behavior<Villager> {
 	private static final float SPEED = 0.5F;
 	/** Marks what a villager holds for its work, so only that is taken from its hands afterwards. */
 	private static final String MARK = "fairtrade_work";
+	private static final int NONE = -1;
 
 	/** Not saved: the station a villager going round its stations works at now. */
 	private static final Attachment<AtWork> AT_WORK = Platform.INSTANCE.attachment(FairTrade.id("at_work"), null);
 
 	private final List<Planned> plan = new ArrayList<>();
 	private List<WorkSteps.Step> steps = List.of();
-	/** The offer being made, -1 between jobs. */
-	private int job = -1;
+	/** The key of what is being made ({@link Making}), {@link #NONE} between jobs. */
+	private int job = NONE;
+	/** What is being made. */
+	private ItemStack made = ItemStack.EMPTY;
 	/** The planned step it is at, -1 before the first. */
 	private int current = -1;
+	/** The station and place it works at for the current step, null while it waits for one. */
+	private @Nullable Spot spot;
 	private boolean arrived;
 	private boolean gaveUp;
 	private int ticks;
@@ -105,14 +115,23 @@ public final class WorkRoutine extends Behavior<Villager> {
 	 * A villager going round its stations.
 	 *
 	 * @param station the station it works at now, null on its way
+	 * @param target  the station it is at or on its way to, null while it waits for one; no other villager takes it
+	 * @param place   where it stands or will stand to work at it
 	 * @param planned how many steps of its round it found a station for (the others are left out)
 	 * @param steps   how many steps its round has
 	 */
-	public record AtWork(@Nullable BlockPos station, int planned, int steps) {
+	public record AtWork(@Nullable BlockPos station, @Nullable BlockPos target, @Nullable BlockPos place, int planned, int steps) {
 	}
 
-	/** A step with the station found for it in this shop and the place to stand at it; {@code index} among the profession's steps. */
-	private record Planned(int index, WorkSteps.Step step, BlockPos station, BlockPos place) {
+	/** A station for a step and the place to stand at it. */
+	private record Spot(BlockPos station, BlockPos place) {
+	}
+
+	/**
+	 * A step with the stations found for it in this shop, the nearest to the workstation first: when another villager
+	 * works at one (smiths sharing a forge), it takes the next, or waits. {@code index} among the profession's steps.
+	 */
+	private record Planned(int index, WorkSteps.Step step, List<Spot> spots) {
 	}
 
 	public WorkRoutine() {
@@ -188,9 +207,38 @@ public final class WorkRoutine extends Behavior<Villager> {
 
 	/** Making something, not trading, working at its shop, and somebody near enough to see it. */
 	private static boolean wanted(ServerLevel level, Villager villager) {
-		return Crafting.enabled() && ConfigManager.get().crafting.animations && !Crafting.jobs(villager).isEmpty()
+		return Crafting.enabled() && ConfigManager.get().crafting.animations && making(villager) != null
 			&& villager.getTradingPlayer() == null && level.hasNearbyAlivePlayer(villager.getX(), villager.getY(), villager.getZ(), WATCHED_WITHIN)
 			&& Crafting.working(villager, level);
+	}
+
+	/**
+	 * What the villager makes now: a sold-out offer (its index is the key), or else a special order, a round of its
+	 * stations after another (each with a key of its own, -2 and down), showing each kind of thing the order may turn
+	 * out to be in turn. Null if nothing.
+	 *
+	 * @param done how much of it (of the round, for an order) is done, 0 to 1
+	 */
+	private record Making(int key, ItemStack item, double done) {
+	}
+
+	private static @Nullable Making making(Villager villager) {
+		List<CraftingState.Job> jobs = Crafting.jobs(villager);
+		if (!jobs.isEmpty()) {
+			CraftingState.Job job = jobs.getFirst();
+			MerchantOffers offers = villager.getOffers();
+			ItemStack item = job.offer() < offers.size() ? offers.get(job.offer()).getResult().copy() : ItemStack.EMPTY;
+			return new Making(job.offer(), item, job.progress() / (double) job.duration());
+		}
+
+		OrderState order = Orders.inProgress(villager);
+		if (order == null) {
+			return null;
+		}
+
+		int round = Orders.roundTicks();
+		int number = order.progress() / round;
+		return new Making(-2 - number, new ItemStack(OrderGoods.roundItem(professionOf(villager), number)), order.progress() % round / (double) round);
 	}
 
 	// ---- Planning ------------------------------------------------------------------------------------------------
@@ -202,9 +250,9 @@ public final class WorkRoutine extends Behavior<Villager> {
 	private boolean planFor(ServerLevel level, Villager villager, long now) {
 		this.plan.clear();
 		// The round for what it makes first: a diamond sword takes another than an iron one.
-		List<CraftingState.Job> jobs = Crafting.jobs(villager);
-		this.steps = WorkSteps.of(professionOf(villager), jobs.isEmpty() ? Items.AIR : this.result(villager, jobs.getFirst().offer()).getItem());
-		this.plan.addAll(plan(level, villager, this.steps));
+		Making making = making(villager);
+		this.steps = WorkSteps.of(professionOf(villager), making == null ? Items.AIR : making.item().getItem());
+		this.plan.addAll(plan(level, villager, this.steps, SPOTS));
 		if (this.plan.isEmpty()) {
 			this.retryAt = now + RETRY_TICKS;
 			return false;
@@ -213,8 +261,8 @@ public final class WorkRoutine extends Behavior<Villager> {
 		return true;
 	}
 
-	/** The steps the villager finds a station and a place for around its workstation, in order. */
-	private static List<Planned> plan(ServerLevel level, Villager villager, List<WorkSteps.Step> steps) {
+	/** The steps the villager finds a station and a place for around its workstation, in order, with up to {@code spots} stations each. */
+	private static List<Planned> plan(ServerLevel level, Villager villager, List<WorkSteps.Step> steps, int spots) {
 		Optional<GlobalPos> site = villager.getBrain().getMemory(MemoryModuleType.JOB_SITE);
 		if (site.isEmpty() || !site.get().dimension().equals(level.dimension())) {
 			return List.of();
@@ -226,7 +274,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 		for (int index = 0; index < steps.size(); index++) {
 			WorkSteps.Step step = steps.get(index);
 			Planned found = step.station() == null ? atWorkstation(level, villager, workstation, index, step)
-				: atStation(level, villager, workstation, index, step, stations.get(index));
+				: atStation(level, villager, workstation, index, step, stations.get(index), spots);
 			if (found != null) {
 				planned.add(found);
 			}
@@ -246,7 +294,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 	/** The steps of the round for this item the villager can't do in its shop as it stands. */
 	public static List<WorkSteps.Step> missingSteps(ServerLevel level, Villager villager, Item made) {
 		List<WorkSteps.Step> steps = WorkSteps.of(professionOf(villager), made);
-		List<Planned> planned = plan(level, villager, steps);
+		List<Planned> planned = plan(level, villager, steps, 1);
 		List<WorkSteps.Step> missing = new ArrayList<>();
 		for (int index = 0; index < steps.size(); index++) {
 			int i = index;
@@ -300,20 +348,21 @@ public final class WorkRoutine extends Behavior<Villager> {
 	private static @Nullable Planned atWorkstation(ServerLevel level, Villager villager, BlockPos workstation, int index, WorkSteps.Step step) {
 		Optional<BlockPos> counter = Counter.find(level, workstation);
 		if (counter.isPresent() && reachable(villager, counter.get())) {
-			return new Planned(index, step, workstation, counter.get());
+			return new Planned(index, step, List.of(new Spot(workstation, counter.get())));
 		}
 
 		BlockPos place = placeBy(level, villager, workstation, workstation, 0, 1);
-		return place == null ? null : new Planned(index, step, workstation, place);
+		return place == null ? null : new Planned(index, step, List.of(new Spot(workstation, place)));
 	}
 
 	/**
-	 * The step's station nearest to the workstation that the villager can get to. Stations with no room to stand
-	 * beside them (the top row of a bookshelf wall, a block inside a wall) are passed over without counting; of the
-	 * others, the {@link #CANDIDATES} nearest are tried with the pathfinder.
+	 * The step's stations nearest to the workstation that the villager can get to, up to {@code spots} of them.
+	 * Stations with no room to stand beside them (the top row of a bookshelf wall, a block inside a wall) are passed
+	 * over without counting; of the others, the {@link #CANDIDATES} nearest are tried with the pathfinder.
 	 */
 	private static @Nullable Planned atStation(ServerLevel level, Villager villager, BlockPos workstation, int index, WorkSteps.Step step,
-		List<BlockPos> stations) {
+		List<BlockPos> stations, int spots) {
+		List<Spot> found = new ArrayList<>();
 		int tried = 0;
 		for (BlockPos station : stations) {
 			List<BlockPos> places = places(level, station, workstation, step.station().above(), step.station().below());
@@ -323,11 +372,36 @@ public final class WorkRoutine extends Behavior<Villager> {
 
 			BlockPos place = firstReachable(villager, places);
 			if (place != null) {
-				return new Planned(index, step, station, place);
+				found.add(new Spot(station, place));
 			}
 
-			if (++tried >= CANDIDATES) {
+			if (found.size() >= spots || ++tried >= CANDIDATES) {
 				break;
+			}
+		}
+
+		return found.isEmpty() ? null : new Planned(index, step, List.copyOf(found));
+	}
+
+	/**
+	 * The first of the step's stations no other villager works at or is on its way to, nor stands where this one
+	 * would stand; null if all are in use.
+	 */
+	private static @Nullable Spot freeSpot(ServerLevel level, Villager villager, Planned planned) {
+		List<Villager> others = level.getEntitiesOfClass(Villager.class, new AABB(planned.spots().getFirst().station()).inflate(2 * REACH),
+			other -> other != villager && AT_WORK.has(other));
+		for (Spot spot : planned.spots()) {
+			boolean taken = false;
+			for (Villager other : others) {
+				AtWork work = AT_WORK.get(other);
+				if (work != null && (spot.station().equals(work.target()) || spot.place().equals(work.place()))) {
+					taken = true;
+					break;
+				}
+			}
+
+			if (!taken) {
+				return spot;
 			}
 		}
 
@@ -405,70 +479,87 @@ public final class WorkRoutine extends Behavior<Villager> {
 		// Next to the forge's lava is where it works. Vanilla's paths shun every cell beside lava or fire as much as
 		// eight others, and went over walls and bells rather than along the forge.
 		villager.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0.0F);
-		this.job = -1;
+		this.job = NONE;
+		this.made = ItemStack.EMPTY;
 		this.current = -1;
 		this.showUntil = 0;
 		this.lost = false;
-		AT_WORK.set(villager, new AtWork(null, this.plan.size(), this.steps.size()));
+		this.spot = null;
+		AT_WORK.set(villager, new AtWork(null, null, null, this.plan.size(), this.steps.size()));
 	}
 
 	@Override
 	protected void tick(ServerLevel level, Villager villager, long timestamp) {
-		List<CraftingState.Job> jobs = Crafting.jobs(villager);
-		CraftingState.Job job = jobs.isEmpty() ? null : jobs.getFirst();
-		if (this.job >= 0 && (job == null || job.offer() != this.job)) {
+		Making making = making(villager);
+		if (this.job != NONE && (making == null || making.key() != this.job)) {
 			this.done(level, villager, timestamp);
 		}
 
-		if (timestamp < this.showUntil || job == null) {
+		if (timestamp < this.showUntil || making == null) {
 			stay(villager);
 			return;
 		}
 
-		if (job.offer() != this.job) {
-			this.job = job.offer();
+		if (making.key() != this.job) {
+			this.job = making.key();
+			this.made = making.item();
 			this.current = -1;
 			// The next thing may take another round (a diamond sword after an iron one): its stations are found anew.
-			if (!WorkSteps.of(professionOf(villager), this.result(villager, this.job).getItem()).equals(this.steps) && !this.planFor(level, villager, timestamp)) {
+			if (!WorkSteps.of(professionOf(villager), this.made.getItem()).equals(this.steps) && !this.planFor(level, villager, timestamp)) {
 				this.lost = true;
 				return;
 			}
 		}
 
-		int step = this.stepAt(job.progress() / (double) job.duration());
+		int step = this.stepAt(making.done());
 		if (step != this.current) {
 			this.leave(level, villager);
 			this.current = step;
 		}
 
 		Planned planned = this.plan.get(this.current);
-		if (this.ticks % 20 == 0 && !this.stillThere(level, planned)) {
+		if (this.spot == null) {
+			// Another villager works at the station (smiths sharing a forge): it takes another of its kind, or waits
+			// where it is until one is free, looking again once a second.
+			this.spot = this.ticks++ % 20 == 0 ? freeSpot(level, villager, planned) : null;
+			if (this.spot == null) {
+				stay(villager);
+				hold(villager, this.inHand(villager));
+				return;
+			}
+
+			this.ticks = 0;
+			AT_WORK.set(villager, new AtWork(null, this.spot.station(), this.spot.place(), this.plan.size(), this.steps.size()));
+		}
+
+		Spot spot = this.spot;
+		if (this.ticks % 20 == 0 && !this.stillThere(level, planned, spot)) {
 			this.lost = true;
 			return;
 		}
 
 		if (!this.arrived) {
-			if (isAt(villager, planned.place())) {
-				this.arrive(level, villager, planned);
+			if (isAt(villager, spot.place())) {
+				this.arrive(level, villager, spot);
 			} else if (++this.ticks > WALK_TICKS) {
 				this.gaveUp = true;
-				this.arrive(level, villager, planned);
+				this.arrive(level, villager, spot);
 			} else {
-				walkTo(villager, planned.place());
+				walkTo(villager, spot.place());
 			}
 		}
 
 		if (this.arrived) {
-			if (this.gaveUp || isAt(villager, planned.place())) {
+			if (this.gaveUp || isAt(villager, spot.place())) {
 				stay(villager);
 			} else {
 				// Pushed off its place: back to it.
-				walkTo(villager, planned.place());
+				walkTo(villager, spot.place());
 			}
 
-			villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(planned.station()));
-			if (villager.position().distanceToSqr(Vec3.atCenterOf(planned.station())) < 4.5 * 4.5) {
-				planned.step().effect().play(level, villager, planned.station(), this.ticks);
+			villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(spot.station()));
+			if (villager.position().distanceToSqr(Vec3.atCenterOf(spot.station())) < 4.5 * 4.5) {
+				planned.step().effect().play(level, villager, spot.station(), this.ticks);
 			}
 
 			this.ticks++;
@@ -478,24 +569,25 @@ public final class WorkRoutine extends Behavior<Villager> {
 	}
 
 	/** At the step's station: it works there now, and lights it if it is an oven, a campfire or candles. */
-	private void arrive(ServerLevel level, Villager villager, Planned planned) {
+	private void arrive(ServerLevel level, Villager villager, Spot spot) {
 		this.arrived = true;
 		this.ticks = 0;
-		AT_WORK.set(villager, new AtWork(planned.station(), this.plan.size(), this.steps.size()));
+		AT_WORK.set(villager, new AtWork(spot.station(), spot.station(), spot.place(), this.plan.size(), this.steps.size()));
 		if (!this.gaveUp) {
-			this.light(level, planned.station());
+			this.light(level, spot.station());
 		}
 	}
 
 	/** Off to another step (or done): the station is free again and what it lit goes out. */
 	private void leave(ServerLevel level, Villager villager) {
+		this.spot = null;
 		this.arrived = false;
 		this.gaveUp = false;
 		this.ticks = 0;
 		this.putOut(level);
 		villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
 		if (AT_WORK.has(villager)) {
-			AT_WORK.set(villager, new AtWork(null, this.plan.size(), this.steps.size()));
+			AT_WORK.set(villager, new AtWork(null, null, null, this.plan.size(), this.steps.size()));
 		}
 	}
 
@@ -559,7 +651,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 			}
 
 			if (step.makesResult() && !here) {
-				held = this.result(villager, this.job);
+				held = this.made.copy();
 			}
 		}
 
@@ -569,27 +661,21 @@ public final class WorkRoutine extends Behavior<Villager> {
 	/** The job is done (or vanilla restocked the offer): it holds up what it made a moment, then goes on. */
 	private void done(ServerLevel level, Villager villager, long timestamp) {
 		this.leave(level, villager);
-		ItemStack made = this.result(villager, this.job);
-		if (!made.isEmpty()) {
-			hold(villager, made);
+		if (!this.made.isEmpty()) {
+			hold(villager, this.made);
 			this.showUntil = timestamp + SHOW_TICKS;
 		}
 
-		this.job = -1;
+		this.job = NONE;
+		this.made = ItemStack.EMPTY;
 		this.current = -1;
 	}
 
 	/** Whether the step's station and place are still there: somebody may have broken the anvil, or built over the place. */
-	private boolean stillThere(ServerLevel level, Planned planned) {
-		BlockState station = level.getBlockState(planned.station());
+	private boolean stillThere(ServerLevel level, Planned planned, Spot spot) {
+		BlockState station = level.getBlockState(spot.station());
 		boolean stationThere = planned.step().station() == null ? !station.isAir() : planned.step().station().test(station);
-		return stationThere && (this.gaveUp || standable(level, planned.place()));
-	}
-
-	/** What the villager makes in this job: the goods of the offer. */
-	private ItemStack result(Villager villager, int offer) {
-		MerchantOffers offers = villager.getOffers();
-		return offer >= 0 && offer < offers.size() ? offers.get(offer).getResult().copy() : ItemStack.EMPTY;
+		return stationThere && (this.gaveUp || standable(level, spot.place()));
 	}
 
 	private static void walkTo(Villager villager, BlockPos place) {

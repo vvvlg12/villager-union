@@ -4,9 +4,9 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
-		{ "type": "block_count", "blocks": "minecraft:hay_block", "radius": 6, "min": 2, "label": "fairtrade.label.hay", "points": 1, "required_for": 3 },
-		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:smoker"], "radius": 6, "label": "fairtrade.label.oven", "points": 1, "required_for": 3 },
-		{ "type": "block_count", "blocks": "minecraft:farmland", "radius": 6, "height": 2, "min": 4, "label": "fairtrade.label.farmland", "points": 2, "required_for": 3 },
+		{ "type": "block_count", "blocks": "minecraft:hay_block", "radius": 8, "min": 2, "label": "fairtrade.label.hay", "points": 1, "required_for": 3, "shared": true },
+		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:smoker"], "radius": 8, "label": "fairtrade.label.oven", "points": 1, "required_for": 3, "shared": true },
+		{ "type": "block_count", "blocks": "minecraft:farmland", "radius": 8, "height": 2, "min": 4, "label": "fairtrade.label.farmland", "points": 2, "required_for": 3, "shared": true },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },
 		{ "type": "block_count", "blocks": ["#minecraft:all_signs", "#minecraft:banners", "#fairtrade:shop_signs"], "radius": 5, "height": 4, "label": "fairtrade.label.signage", "points": 1 },

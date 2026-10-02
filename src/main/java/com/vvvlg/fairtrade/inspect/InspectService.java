@@ -15,6 +15,7 @@ import com.vvvlg.fairtrade.jobsite.JobSite;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.market.Markets;
+import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -136,6 +137,10 @@ public final class InspectService {
 			report.shop(inspection.shop());
 			protectedDecor(report, level, inspection.shop());
 			making(report, level, villager);
+			Component order = Orders.report(level, villager);
+			if (order != null) {
+				report.line(order);
+			}
 		}
 
 		return new Result(true, report.lines(), inspection.shop());

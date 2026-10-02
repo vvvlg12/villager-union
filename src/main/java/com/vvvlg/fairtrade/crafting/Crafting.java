@@ -303,7 +303,7 @@ public final class Crafting {
 	 * In its work hours, with a shop, and at it: near enough to its workstation to be at one of its stations (a forge's
 	 * lava may be farther than the counter). Not in a boat, not locked in.
 	 */
-	static boolean working(Villager villager, ServerLevel level) {
+	public static boolean working(Villager villager, ServerLevel level) {
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, ConfigManager.get(), false);
 		TraderFacts facts = inspection.facts();
 		return facts.workHours() && facts.hasShop() && !facts.inVehicle() && !facts.confined() && inspection.distance() <= WORKPLACE;
