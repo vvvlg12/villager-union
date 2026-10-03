@@ -290,6 +290,8 @@ public final class FairTradeConfig {
 		public boolean showStock = true;
 		/** A blueprint's ghost goes away once every block of it is in place. */
 		public boolean hideFinishedGhost = true;
+		/** Build it now puts a building up block by block (the server's blueprints.build_seconds), not all at once. */
+		public boolean animatedBuild = true;
 	}
 
 	/** Sounds and particles. */

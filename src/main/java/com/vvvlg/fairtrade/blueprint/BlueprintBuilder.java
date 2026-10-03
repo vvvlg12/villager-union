@@ -85,7 +85,7 @@ public final class BlueprintBuilder {
 
 		LAST_BUILD.put(player, now);
 		double seconds = config.blueprints.buildSeconds;
-		if (seconds <= 0) {
+		if (seconds <= 0 || !request.animated()) {
 			int changed = build(player.level(), blueprint.shape(), placement);
 			player.sendOverlayMessage(ServerText.tr("fairtrade.build.done", changed));
 			return;

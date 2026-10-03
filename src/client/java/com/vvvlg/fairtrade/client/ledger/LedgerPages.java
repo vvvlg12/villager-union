@@ -6,6 +6,8 @@ import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Element;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen.Flow;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
@@ -18,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -754,7 +757,7 @@ final class LedgerPages {
 
 		@Override
 		public int height() {
-			return ROW * 5;
+			return ROW * 6;
 		}
 
 		@Override
@@ -790,6 +793,21 @@ final class LedgerPages {
 			if (creative()) {
 				this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.build_now"), x, y + ROW * 4,
 					!ghost.following() && ghost.done() < ghost.total(), mouseX, mouseY);
+				this.link(screen, graphics, Component.translatable("fairtrade.ledger.blueprint.build_style",
+					Component.translatable(ConfigManager.get().client.animatedBuild ? "fairtrade.ledger.blueprint.build_style.animated"
+						: "fairtrade.ledger.blueprint.build_style.instant")), x, y + ROW * 5, true, mouseX, mouseY);
+			}
+		}
+
+		/** Block by block or all at once: the player's own setting, saved like the settings screen saves it. */
+		private static void toggleBuildStyle() {
+			FairTradeConfig edited = ConfigManager.copy();
+			edited.client.animatedBuild = !edited.client.animatedBuild;
+			IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+			if (server != null) {
+				server.execute(() -> ConfigManager.apply(edited));
+			} else {
+				ConfigManager.apply(edited);
 			}
 		}
 
@@ -826,6 +844,13 @@ final class LedgerPages {
 					}
 
 					ghost.buildNow();
+				}
+				case 5 -> {
+					if (!creative()) {
+						return false;
+					}
+
+					toggleBuildStyle();
 				}
 				default -> {
 					return false;

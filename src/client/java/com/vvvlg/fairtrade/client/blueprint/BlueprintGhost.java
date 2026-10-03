@@ -321,7 +321,7 @@ public final class BlueprintGhost {
 	/** Has the server build the blueprint where the ghost stands; it checks that the player may. */
 	public void buildNow() {
 		if (!this.following && ClientPlatform.INSTANCE.canSend(BuildBlueprintPayload.TYPE)) {
-			ClientPlatform.INSTANCE.send(new BuildBlueprintPayload(this.id, this.origin, this.rotation));
+			ClientPlatform.INSTANCE.send(new BuildBlueprintPayload(this.id, this.origin, this.rotation, ConfigManager.get().client.animatedBuild));
 		}
 	}
 
