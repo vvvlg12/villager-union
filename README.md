@@ -161,7 +161,9 @@ corner a plain list shows what the layers shown still need, with how many you ca
 with an enchanting table and a rising experience chime the first time a ghost is put down (**M** slides the list
 away and back). Chests, beds and signs show as their shape. Once every block is in place the ghost goes away
 (`client.hide_finished_ghost`). The keys can be changed in Controls, and the plan in the book follows the same
-layer. The ghost is only on your screen; nothing of it goes to the server.
+layer. The ghost is yours alone until you show it: **J** opens who sees it, only you, everyone, or the players you
+pick, so friends build one house together. They see it where you put it, with the layers you show, and it follows
+when you move it (they need the mod; `blueprints.share_ghosts`).
 
 In creative mode, **Build it now** in the book puts the whole blueprint where its ghost stands, in one go. Blocks
 holding something (chests, bells) are left alone. `blueprints.build_now` says who may: anyone in creative (default),

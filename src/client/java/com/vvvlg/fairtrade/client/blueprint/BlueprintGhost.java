@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.network.BuildBlueprintPayload;
+import com.vvvlg.fairtrade.network.SharedGhostPayload;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
@@ -33,6 +35,7 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -66,8 +69,9 @@ import org.jspecify.annotations.Nullable;
  * the crosshair (right-click puts it down, left-click turns it, sneak + right-click puts it away); then it stays,
  * and every few ticks it is checked against the world: blocks in place disappear from the ghost, missing ones stay
  * see-through, and a wrong block in the way gets a red frame. Like Litematica it can show one layer at a time, or
- * every layer up to one (Page Up, Page Down, Home); a finished layer turns to the next by itself. Only on this
- * client: nothing is sent to the server, except when a player in creative mode has it built at once.
+ * every layer up to one (Page Up, Page Down, Home); a finished layer turns to the next by itself. It lives on this
+ * client; the player may show it to others (key J, {@link GhostSharing}), and sees the ghosts others show it, and a
+ * player in creative mode may have it built at once.
  */
 public final class BlueprintGhost {
 	/** How far the ghost can be put while it follows the crosshair. */
@@ -84,8 +88,12 @@ public final class BlueprintGhost {
 		BlockStateProperties.ATTACH_FACE, BlockStateProperties.ROTATION_16, BlockStateProperties.HANGING);
 
 	private static @Nullable BlueprintGhost current;
+	/** Other players' ghosts shown to this one, by owner: see-through and checked like the own, but theirs to move. */
+	private static final Map<UUID, BlueprintGhost> SHARED = new HashMap<>();
 
 	private final Identifier id;
+	/** Whose ghost it is, if another player's. */
+	private @Nullable String ownerName;
 	private final Component name;
 	private final BlueprintShape shape;
 	private final ResourceKey<Level> dimension;
@@ -161,9 +169,43 @@ public final class BlueprintGhost {
 		current = null;
 	}
 
-	/** Forgets the ghost: the player left the world. */
+	/** Forgets the ghost, and the others shown to the player: it left the world. */
 	public static void clear() {
 		current = null;
+		SHARED.clear();
+		GhostSharing.clear();
+	}
+
+	/** Another player's ghost shown to this one, the same moved, or gone. */
+	public static void receive(SharedGhostPayload payload) {
+		if (!payload.shown()) {
+			SHARED.remove(payload.owner());
+			return;
+		}
+
+		BlueprintGhost before = SHARED.get(payload.owner());
+		BlueprintShape shape = payload.shape().orElse(before != null && before.id.equals(payload.id()) ? before.shape : null);
+		if (shape == null) {
+			return;
+		}
+
+		BlueprintGhost ghost = before != null && before.id.equals(payload.id()) ? before : new BlueprintGhost(payload.id(),
+			Component.translatable("fairtrade.ghost.shared_name", Component.translatableWithFallback(payload.name(), payload.name()), payload.ownerName()),
+			shape, ResourceKey.create(Registries.DIMENSION, payload.dimension()));
+		ghost.ownerName = payload.ownerName();
+		ghost.layers = Layers.values()[Math.clamp(payload.layers(), 0, Layers.values().length - 1)];
+		ghost.setLayer(payload.layer());
+		ghost.placeAt(payload.origin(), payload.rotation());
+		if (before != ghost) {
+			SHARED.put(payload.owner(), ghost);
+			Minecraft.getInstance().gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.shared_by", payload.ownerName(),
+				Component.translatableWithFallback(payload.name(), payload.name())), false);
+		}
+	}
+
+	/** Other players' ghosts shown to this one, for tests. */
+	public static Map<UUID, BlueprintGhost> shared() {
+		return Map.copyOf(SHARED);
 	}
 
 	public Identifier id() {
@@ -303,6 +345,37 @@ public final class BlueprintGhost {
 	public static void tick(Minecraft minecraft) {
 		Map<GhostKeys.Key, Integer> presses = GhostKeys.presses();
 		MaterialsPanel.tick(minecraft);
+		for (BlueprintGhost shared : SHARED.values()) {
+			if (minecraft.level != null && minecraft.level.dimension().equals(shared.dimension) && ++shared.ticks % CHECK_TICKS == 0) {
+				shared.check();
+			}
+		}
+
+		if (presses.getOrDefault(GhostKeys.Key.SHARE, 0) > 0) {
+			openSharing(minecraft);
+		}
+
+		try {
+			tickOwn(minecraft, presses);
+		} finally {
+			// Whatever happened to it, the players it is shown to see it as it is now.
+			GhostSharing.sync(current);
+		}
+	}
+
+	/** Key J: who sees the ghost, once it is put down. */
+	private static void openSharing(Minecraft minecraft) {
+		Component refusal = current == null ? Component.translatable("fairtrade.ghost.share.no_ghost")
+			: current.following ? Component.translatable("fairtrade.ghost.share.not_placed")
+			: !GhostSharing.available() ? Component.translatable("fairtrade.ghost.share.off") : null;
+		if (refusal != null) {
+			minecraft.gui.hud.setOverlayMessage(refusal, false);
+		} else if (minecraft.gui.screen() == null) {
+			minecraft.gui.setScreen(new ShareGhostScreen());
+		}
+	}
+
+	private static void tickOwn(Minecraft minecraft, Map<GhostKeys.Key, Integer> presses) {
 		BlueprintGhost ghost = current;
 		if (ghost == null) {
 			return;
@@ -530,7 +603,9 @@ public final class BlueprintGhost {
 			}
 		}
 
-		boolean layerFinished = !this.following && this.layers != Layers.ALL && this.left(this.layer) > 0 && leftNow[this.layer] == 0;
+		// Another player's ghost shows the layers its owner picks.
+		boolean layerFinished = !this.following && this.ownerName == null && this.layers != Layers.ALL && this.left(this.layer) > 0
+			&& leftNow[this.layer] == 0;
 		this.missing = missingNow;
 		this.wrong = wrongNow;
 		this.left = leftNow;
@@ -569,16 +644,23 @@ public final class BlueprintGhost {
 	 * in the way.
 	 */
 	public static void submit(SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera) {
-		BlueprintGhost ghost = current;
-		if (ghost == null) {
-			return;
-		}
-
 		Level level = Minecraft.getInstance().level;
 		if (level == null) {
 			return;
 		}
 
+		if (current != null) {
+			submit(current, collector, poseStack, camera, level);
+		}
+
+		for (BlueprintGhost shared : SHARED.values()) {
+			if (shared.dimension.equals(level.dimension())) {
+				submit(shared, collector, poseStack, camera, level);
+			}
+		}
+	}
+
+	private static void submit(BlueprintGhost ghost, SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera, Level level) {
 		BlueprintPlacement placement = ghost.placement();
 		int bottom = ghost.layers == Layers.ONLY ? ghost.layer : 0;
 		int top = ghost.layers == Layers.ALL ? ghost.shape.height() : ghost.layer + 1;

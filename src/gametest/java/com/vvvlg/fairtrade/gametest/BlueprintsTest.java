@@ -9,12 +9,16 @@ import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.blueprint.LitematicMath;
+import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
+import com.vvvlg.fairtrade.client.blueprint.GhostSharing;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
+import com.vvvlg.fairtrade.client.blueprint.ShareGhostScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.command.Workshops;
+import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopEvaluator;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
@@ -25,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -49,6 +54,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -145,6 +151,41 @@ public class BlueprintsTest implements FabricClientGameTest {
 	 * The ghost in the world: it follows the crosshair, a left-click turns it and a right-click puts it down; then it
 	 * counts the blocks built into it and those in the way, and it turns the way structures do.
 	 */
+	/**
+	 * Shown to everyone, the ghost reaches the server, and it forgets it once the ghost is the player's own again.
+	 * Another player's ghost as the server passes it on shows next to the own one, and goes when its owner puts it away.
+	 */
+	private void sharing(ClientGameTestContext context, TestServerContext server, BlockPos origin) {
+		UUID me = context.computeOnClient(mc -> mc.player.getUUID());
+		context.runOnClient(mc -> mc.gui.setScreen(new ShareGhostScreen()));
+		context.waitTicks(3);
+		context.takeScreenshot("fairtrade_ghost_share_screen");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.runOnClient(mc -> GhostSharing.everyone());
+		context.waitTicks(5);
+		require(server.computeOnServer(s -> SharedGhosts.sharedAt(me)).equals(Optional.of(origin)),
+			"the server didn't get the ghost shown to everyone: " + server.computeOnServer(s -> SharedGhosts.sharedAt(me)));
+		context.runOnClient(mc -> GhostSharing.onlyMe());
+		context.waitTicks(5);
+		require(server.computeOnServer(s -> SharedGhosts.sharedAt(me)).isEmpty(), "the ghost is still shown to others");
+
+		UUID friend = new UUID(1L, 2L);
+		BlueprintShape shape = server.computeOnServer(s -> BlueprintManager.INSTANCE.find(DEMO_LIBRARY).orElseThrow().shape());
+		BlockPos theirs = origin.offset(0, 0, 14);
+		context.runOnClient(mc -> BlueprintGhost.receive(new SharedGhostPayload(friend, "Alex", true, DEMO_LIBRARY, "fairtrade.blueprint.demo_library",
+			Optional.of(shape), Level.OVERWORLD.identifier(), theirs, Rotation.NONE, 0, 0)));
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> BlueprintGhost.shared().containsKey(friend) && BlueprintGhost.shared().get(friend).total() > 0),
+			"another player's ghost isn't shown");
+		// Moved by its owner: the blocks aren't sent again.
+		context.runOnClient(mc -> BlueprintGhost.receive(new SharedGhostPayload(friend, "Alex", true, DEMO_LIBRARY, "fairtrade.blueprint.demo_library",
+			Optional.empty(), Level.OVERWORLD.identifier(), theirs.east(), Rotation.NONE, 1, 0)));
+		require(context.computeOnClient(mc -> BlueprintGhost.shared().get(friend).origin()).equals(theirs.east()), "another player's ghost didn't move");
+		context.takeScreenshot("fairtrade_ghost_shared");
+		context.runOnClient(mc -> BlueprintGhost.receive(SharedGhostPayload.gone(friend)));
+		require(context.computeOnClient(mc -> BlueprintGhost.shared().isEmpty()), "another player's ghost stayed after it was put away");
+	}
+
 	private void ghost(ClientGameTestContext context, TestServerContext server) {
 		BlockPos ground = new BlockPos(3, 200, 46);
 		server.runOnServer(s -> Arena.build(s.overworld(), ground, 14, false));
@@ -304,6 +345,7 @@ public class BlueprintsTest implements FabricClientGameTest {
 		}
 
 		context.runOnClient(mc -> BlueprintGhost.current().placeAt(origin, Rotation.NONE));
+		this.sharing(context, server, origin);
 
 		// Built at once in creative mode, but not by a player who may not; finished, the ghost goes away.
 		require(server.computeOnServer(s -> !BlueprintBuilder.allowed(Arena.player(s), InstantBuild.NEVER)), "building at once is allowed with NEVER");

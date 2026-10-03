@@ -38,7 +38,9 @@ public final class GhostKeys {
 		MOVE_PLUS_2(InputConstants.KEY_UP),
 		MOVE_MINUS_2(InputConstants.KEY_DOWN),
 		/** The panel of materials still needed. */
-		MATERIALS(InputConstants.KEY_M);
+		MATERIALS(InputConstants.KEY_M),
+		/** Who sees the ghost besides the player. */
+		SHARE(InputConstants.KEY_J);
 
 		final int defaultKey;
 

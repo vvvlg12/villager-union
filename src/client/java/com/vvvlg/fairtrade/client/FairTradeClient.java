@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
 import java.util.List;
@@ -40,7 +41,8 @@ public final class FairTradeClient {
 			if (Minecraft.getInstance().gui.screen() instanceof LedgerBookScreen book) {
 				book.acceptPlan(payload);
 			}
-		})
+		}),
+		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive)
 	);
 
 	private FairTradeClient() {

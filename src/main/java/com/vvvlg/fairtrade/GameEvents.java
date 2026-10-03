@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
 import com.vvvlg.fairtrade.content.ShopHighlights;
@@ -21,6 +22,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -102,10 +104,14 @@ public final class GameEvents {
 
 	public static void playerJoined(MinecraftServer server, Player player) {
 		Ownership.seen(server, player.getUUID());
+		if (player instanceof ServerPlayer serverPlayer) {
+			SharedGhosts.joined(serverPlayer);
+		}
 	}
 
 	public static void playerLeft(MinecraftServer server, Player player) {
 		Ownership.seen(server, player.getUUID());
+		SharedGhosts.left(server, player.getUUID());
 	}
 
 	/** The end of every server tick. */
@@ -119,6 +125,7 @@ public final class GameEvents {
 		LedgerCatalog.invalidate();
 		ShopHighlights.clear();
 		LedgerBinding.clear();
+		SharedGhosts.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {
