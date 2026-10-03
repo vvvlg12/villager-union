@@ -4,6 +4,7 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
+		{ "type": "village_house", "points": 0, "grants_tier": 2 },
 		{ "type": "block_count", "blocks": "#minecraft:cauldrons", "radius": 8, "label": "fairtrade.label.cauldrons", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "block_count", "blocks": "#minecraft:wool_carpets", "radius": 8, "min": 2, "label": "fairtrade.label.carpets", "points": 2, "required_for": 3, "shared": true },
 		{ "type": "covered", "points": 1 },

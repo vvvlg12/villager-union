@@ -85,18 +85,21 @@ public record ShopRule(List<ShopCondition> required, List<ScoredCondition> score
 	 *                    signature items); 0 if it only gives points
 	 * @param fromTier    the points count from this tier on: 3 for what makes a building a store (walls, floor...),
 	 *                    so an ordinary house doesn't get tier 2 out of them; 0 for every tier
+	 * @param grantsTier  met, the shop is at least this tier whatever its points (a house of a generated village is a
+	 *                    shop); 0 if it only gives points
 	 */
-	public record ScoredCondition(ShopCondition condition, int points, int requiredFor, int fromTier) {
-		// "points", "required_for" and "from_tier" sit next to the condition's own fields: {"type": "covered", "points": 1}
+	public record ScoredCondition(ShopCondition condition, int points, int requiredFor, int fromTier, int grantsTier) {
+		// "points", "required_for", "from_tier" and "grants_tier" sit next to the condition's own fields: {"type": "covered", "points": 1}
 		public static final Codec<ScoredCondition> CODEC = RecordCodecBuilder.create(i -> i.group(
 			ConditionTypes.MAP_CODEC.forGetter(ScoredCondition::condition),
 			Codec.intRange(0, 100).optionalFieldOf("points", 1).forGetter(ScoredCondition::points),
 			Codec.intRange(0, ShopScoring.MAX_TIER).optionalFieldOf("required_for", 0).forGetter(ScoredCondition::requiredFor),
-			Codec.intRange(0, ShopScoring.MAX_TIER).optionalFieldOf("from_tier", 0).forGetter(ScoredCondition::fromTier)
+			Codec.intRange(0, ShopScoring.MAX_TIER).optionalFieldOf("from_tier", 0).forGetter(ScoredCondition::fromTier),
+			Codec.intRange(0, ShopScoring.MAX_TIER).optionalFieldOf("grants_tier", 0).forGetter(ScoredCondition::grantsTier)
 		).apply(i, ScoredCondition::new));
 
 		public ScoredCondition(ShopCondition condition, int points) {
-			this(condition, points, 0, 0);
+			this(condition, points, 0, 0, 0);
 		}
 
 		/** Whether these points help towards tier 2 too. */
@@ -107,7 +110,10 @@ public record ShopRule(List<ShopCondition> required, List<ScoredCondition> score
 
 	/** Points needed for tier 2 and tier 3. */
 	public record Thresholds(int tier2, int tier3) {
-		/** Measured on 25 generated villages: with 4, about 9 in 10 village shops are tier 1. */
+		/**
+		 * Measured on 25 generated villages: with 4, about 9 in 10 village shops are tier 1 by points alone (their houses
+		 * are shops through village_house).
+		 */
 		public static final Thresholds DEFAULT = new Thresholds(4, 6);
 
 		public static final Codec<Thresholds> CODEC = RecordCodecBuilder.create(i -> i.group(

@@ -4,6 +4,7 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
+		{ "type": "village_house", "points": 0, "grants_tier": 2 },
 		{ "type": "block_count", "blocks": "#minecraft:anvil", "radius": 8, "label": "fairtrade.label.anvil", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:blast_furnace"], "radius": 6, "label": "fairtrade.label.furnace", "points": 1 },
 		{ "type": "block_count", "blocks": ["minecraft:lava_cauldron", "minecraft:lava"], "radius": 8, "label": "fairtrade.label.forge_lava", "points": 1, "required_for": 3, "shared": true },

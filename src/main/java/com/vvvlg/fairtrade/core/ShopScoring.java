@@ -3,8 +3,8 @@ package com.vvvlg.fairtrade.core;
 /**
  * Converts required-condition results and scored points into a shop tier: 1 a stall (the workstation near a bell),
  * 2 a shop, 3 a store. Tier 2 counts the points of a stall done up (roof, light, sign, the trade's things); tier 3
- * counts everything, the building too (walls, floor...), which only a store needs, so an ordinary village house
- * isn't a shop just for being a house. A condition marked "required_for" a tier keeps the shop below that tier while
+ * counts everything, the building too (walls, floor...), which only a store needs, so a house a player builds isn't a
+ * shop just for being a house; the houses a village is built with are, through a condition that grants the tier. A condition marked "required_for" a tier keeps the shop below that tier while
  * it fails (a store needs its profession's signature items).
  */
 public final class ShopScoring {
@@ -15,16 +15,24 @@ public final class ShopScoring {
 
 	/** Every point counts for every tier, nothing is a must. */
 	public static Score score(boolean requiredMet, int points, int maxPoints, int tier2Threshold, int tier3Threshold) {
-		return score(requiredMet, points, points, maxPoints, maxPoints, tier2Threshold, tier3Threshold, 0);
+		return score(requiredMet, points, points, maxPoints, maxPoints, tier2Threshold, tier3Threshold, 0, 0);
+	}
+
+	/** No condition grants a tier. */
+	public static Score score(boolean requiredMet, int points, int tier2Points, int maxPoints, int maxTier2Points,
+		int tier2Threshold, int tier3Threshold, int lockedTier) {
+		return score(requiredMet, points, tier2Points, maxPoints, maxTier2Points, tier2Threshold, tier3Threshold, lockedTier, 0);
 	}
 
 	/**
 	 * @param points       all points earned
 	 * @param tier2Points  the points that count towards tier 2
 	 * @param lockedTier   the lowest tier a failed "required_for" condition bars, 0 if none
+	 * @param grantedTier  the highest tier a met "grants_tier" condition gives whatever the points (a village house is
+	 *                     a shop), 0 if none
 	 */
 	public static Score score(boolean requiredMet, int points, int tier2Points, int maxPoints, int maxTier2Points,
-		int tier2Threshold, int tier3Threshold, int lockedTier) {
+		int tier2Threshold, int tier3Threshold, int lockedTier, int grantedTier) {
 		// A rule with tier 3 below tier 2 would make tier 2 unreachable; treat them as equal instead.
 		int tier3 = Math.max(tier2Threshold, tier3Threshold);
 		int tier;
@@ -36,11 +44,15 @@ public final class ShopScoring {
 			tier = points >= tier3 ? 3 : 2;
 		}
 
+		if (requiredMet) {
+			tier = Math.max(tier, grantedTier);
+		}
+
 		if (lockedTier > 0) {
 			tier = Math.min(tier, lockedTier - 1);
 		}
 
-		return new Score(tier, points, tier2Points, maxPoints, maxTier2Points, tier2Threshold, tier3, lockedTier);
+		return new Score(tier, points, tier2Points, maxPoints, maxTier2Points, tier2Threshold, tier3, lockedTier, grantedTier);
 	}
 
 	/**
@@ -52,9 +64,10 @@ public final class ShopScoring {
 	 * @param tier2Threshold  points needed for tier 2
 	 * @param tier3Threshold  points needed for tier 3
 	 * @param lockedTier      the lowest tier a failed "required_for" condition bars, 0 if none
+	 * @param grantedTier     the tier a met "grants_tier" condition gives, 0 if none
 	 */
 	public record Score(int tier, int points, int tier2Points, int maxPoints, int maxTier2Points, int tier2Threshold, int tier3Threshold,
-		int lockedTier) {
+		int lockedTier, int grantedTier) {
 		/** Next tier to aim for, or -1 when already at the top. */
 		public int nextTier() {
 			return this.tier >= MAX_TIER ? -1 : this.tier + 1;

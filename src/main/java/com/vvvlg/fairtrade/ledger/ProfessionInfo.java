@@ -67,13 +67,15 @@ public record ProfessionInfo(Identifier id, Component name, ItemStack workstatio
 	/**
 	 * @param requiredFor  the tier it is a must for, 0 if none
 	 * @param fromTier     the lowest tier its points count for
+	 * @param grantsTier   the tier it makes the shop when met, 0 if none
 	 */
-	public record Scored(Component label, int points, int requiredFor, int fromTier) {
+	public record Scored(Component label, int points, int requiredFor, int fromTier, int grantsTier) {
 		public static final StreamCodec<RegistryFriendlyByteBuf, Scored> STREAM_CODEC = StreamCodec.composite(
 			ComponentSerialization.STREAM_CODEC, Scored::label,
 			ByteBufCodecs.VAR_INT, Scored::points,
 			ByteBufCodecs.VAR_INT, Scored::requiredFor,
 			ByteBufCodecs.VAR_INT, Scored::fromTier,
+			ByteBufCodecs.VAR_INT, Scored::grantsTier,
 			Scored::new
 		);
 	}

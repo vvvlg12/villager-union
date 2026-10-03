@@ -41,8 +41,9 @@ public record ShopEvaluation(
 	 * @param matches     positions that counted towards the condition
 	 * @param requiredFor the tier this condition is a must for (see {@link com.vvvlg.fairtrade.shop.rule.ShopRule.ScoredCondition}), 0 if none
 	 * @param fromTier    the tier its points start counting for, 0 for every tier
+	 * @param grantsTier  the tier it makes the shop when met, 0 if none
 	 */
 	public record Report(ShopCondition condition, boolean passed, int points, @Nullable Component detail, List<BlockPos> matches, int requiredFor,
-		int fromTier) {
+		int fromTier, int grantsTier) {
 	}
 }

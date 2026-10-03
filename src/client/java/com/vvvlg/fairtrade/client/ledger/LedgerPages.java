@@ -349,7 +349,9 @@ final class LedgerPages {
 	/** "+2 Bookshelves (radius 5)", the points gold and marked with "!" when a tier can't do without it. */
 	private static void scoredLine(Flow flow, ProfessionInfo.Scored scored) {
 		String prefix = "+" + scored.points() + (scored.requiredFor() > 0 ? "!" : "");
-		flow.bullet(Component.literal(prefix), scored.requiredFor() > 0 ? LedgerBookScreen.MUST : LedgerBookScreen.GOOD, scored.label(),
+		// A condition that makes the shop a tier by itself (a village house) shows the tier instead of its points.
+		Component shown = scored.grantsTier() > 0 && scored.points() == 0 ? tier(scored.grantsTier()) : Component.literal(prefix);
+		flow.bullet(shown, scored.requiredFor() > 0 ? LedgerBookScreen.MUST : LedgerBookScreen.GOOD, scored.label(),
 			LedgerBookScreen.INK);
 	}
 

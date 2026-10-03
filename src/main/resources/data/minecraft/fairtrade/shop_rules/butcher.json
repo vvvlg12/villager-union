@@ -4,6 +4,7 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
+		{ "type": "village_house", "points": 0, "grants_tier": 2 },
 		{ "type": "block_count", "blocks": "#minecraft:campfires", "radius": 4, "label": "fairtrade.label.campfire", "points": 1 },
 		{ "type": "block_count", "blocks": "#minecraft:chains", "radius": 8, "min": 2, "label": "fairtrade.label.chains", "points": 2, "required_for": 3, "shared": true },
 		{ "type": "block_count", "blocks": ["minecraft:packed_ice", "minecraft:blue_ice"], "radius": 8, "min": 2, "label": "fairtrade.label.ice", "points": 1, "required_for": 3, "shared": true },

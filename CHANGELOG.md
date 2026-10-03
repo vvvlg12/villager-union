@@ -37,7 +37,8 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   cobblestone for a mason, a chest for a cartographer or a leatherworker...). They count within 8 blocks of the
   workstation, and for every shop around them: smiths side by side can share one forge. New rule conditions
   `floor`, `variety`, `enclosure`; `required_for` makes a condition a must for a
-  tier, `from_tier` counts its points for that tier only. Village houses stay stalls.
+  tier, `from_tier` counts its points for that tier only, `grants_tier` makes a shop that tier when met. The houses
+  and farms a village is built with are shops (`village_house`): 162 of 165 job sites in 25 generated villages.
 - `/fairtrade demo` builds a street of workshops: a store for each of the 13 professions with every station of its
   trade, its villager always at work, the bell, the market board, a chest with the mod's items, a villager in a cell
   and one in a boat.

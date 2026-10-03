@@ -278,6 +278,8 @@ final class InspectReport {
 			line.append(ServerText.tr("fairtrade.inspect.must_for", tierName(report.requiredFor())).withStyle(ChatFormatting.GOLD));
 		} else if (report.fromTier() > 2) {
 			line.append(ServerText.tr("fairtrade.inspect.points_for", tierName(report.fromTier())).withStyle(ChatFormatting.DARK_AQUA));
+		} else if (report.grantsTier() > 0) {
+			line.append(ServerText.tr("fairtrade.inspect.grants", tierName(report.grantsTier())).withStyle(ChatFormatting.DARK_AQUA));
 		}
 
 		this.lines.add(line);

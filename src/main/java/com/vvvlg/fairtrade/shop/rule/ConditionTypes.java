@@ -33,6 +33,7 @@ public final class ConditionTypes {
 		register(FloorCondition.TYPE, FloorCondition.CODEC);
 		register(VarietyCondition.TYPE, VarietyCondition.CODEC);
 		register(EnclosureCondition.TYPE, EnclosureCondition.CODEC);
+		register(VillageHouseCondition.TYPE, VillageHouseCondition.CODEC);
 	}
 
 	private ConditionTypes() {

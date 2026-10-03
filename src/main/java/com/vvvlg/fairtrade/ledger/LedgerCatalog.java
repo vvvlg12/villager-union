@@ -176,7 +176,8 @@ public final class LedgerCatalog {
 	private static ProfessionInfo.ShopRequirements shop(ShopRule rule) {
 		List<ProfessionInfo.Scored> scored = new ArrayList<>();
 		for (ShopRule.ScoredCondition condition : rule.scored()) {
-			scored.add(new ProfessionInfo.Scored(condition.condition().describe(), condition.points(), condition.requiredFor(), condition.fromTier()));
+			scored.add(new ProfessionInfo.Scored(condition.condition().describe(), condition.points(), condition.requiredFor(), condition.fromTier(),
+				condition.grantsTier()));
 		}
 
 		return new ProfessionInfo.ShopRequirements(rule.required().stream().map(ShopCondition::describe).toList(), scored,

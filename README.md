@@ -47,7 +47,8 @@ Three tiers:
    side by side can share one forge. Other decoration counts nearer, for the nearest shop only (windows and a door may
    serve two). A library is no forge: its bookshelves count for the nearest librarian only.
 
-Ordinary village houses stay stalls: the building counts for a store only. Shops and stores give a small discount
+The houses and farms a village is built with are shops as they stand (a house while its roof is there); otherwise
+the building counts for a store only. Shops and stores give a small discount
 and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lists what is there, what is missing and
 what is a must. Rules for every profession live in a datapack and reload with `/reload`.
 

@@ -96,7 +96,7 @@ public final class VillageSurvey {
 				.allMatch(report -> report.passed() || report.condition() instanceof WorkstationCondition);
 			ShopScoring.Score score = shop.score();
 			int potentialTier = ShopScoring.score(requiredExceptClaim, score.points(), score.tier2Points(), score.maxPoints(), score.maxTier2Points(),
-				score.tier2Threshold(), score.tier3Threshold(), score.lockedTier()).tier();
+				score.tier2Threshold(), score.tier3Threshold(), score.lockedTier(), score.grantedTier()).tier();
 			sites.add(new Site(pos, profession.get().getRegisteredName(), bellDistance, record.isOccupied(), potentialTier, score.points()));
 		}
 

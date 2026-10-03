@@ -31,28 +31,30 @@ public final class ShopEvaluator {
 		for (ShopCondition condition : rule.required()) {
 			ConditionResult result = condition.test(context);
 			requiredMet &= result.passed();
-			required.add(new ShopEvaluation.Report(condition, result.passed(), 0, result.detail(), result.matches(), 0, 0));
+			required.add(new ShopEvaluation.Report(condition, result.passed(), 0, result.detail(), result.matches(), 0, 0, 0));
 		}
 
 		int points = 0;
 		int tier2Points = 0;
 		int lockedTier = 0;
+		int grantedTier = 0;
 		List<ShopEvaluation.Report> scored = new ArrayList<>(rule.scored().size());
 		for (ShopRule.ScoredCondition entry : rule.scored()) {
 			ConditionResult result = entry.condition().test(context);
 			if (result.passed()) {
 				points += entry.points();
 				tier2Points += entry.countsForTier2() ? entry.points() : 0;
+				grantedTier = Math.max(grantedTier, entry.grantsTier());
 			} else if (entry.requiredFor() > 0) {
 				lockedTier = lockedTier == 0 ? entry.requiredFor() : Math.min(lockedTier, entry.requiredFor());
 			}
 
 			scored.add(new ShopEvaluation.Report(entry.condition(), result.passed(), entry.points(), result.detail(), result.matches(),
-				entry.requiredFor(), entry.fromTier()));
+				entry.requiredFor(), entry.fromTier(), entry.grantsTier()));
 		}
 
 		ShopScoring.Score score = ShopScoring.score(requiredMet, points, tier2Points, rule.maxPoints(), rule.maxTier2Points(),
-			rule.thresholds().tier2(), rule.thresholds().tier3(), lockedTier);
+			rule.thresholds().tier2(), rule.thresholds().tier3(), lockedTier, grantedTier);
 		return new ShopEvaluation(professionId, resolved.id(), anchor.immutable(), required, scored, score, level.getGameTime());
 	}
 }

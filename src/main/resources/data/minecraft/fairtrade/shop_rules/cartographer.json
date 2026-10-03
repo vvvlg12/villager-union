@@ -4,6 +4,7 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
+		{ "type": "village_house", "points": 0, "grants_tier": 2 },
 		{ "type": "block_count", "blocks": "#minecraft:banners", "radius": 6, "min": 2, "label": "fairtrade.label.banners", "points": 2, "required_for": 3 },
 		{ "type": "block_count", "blocks": ["minecraft:lectern", "#minecraft:wooden_shelves"], "radius": 8, "label": "fairtrade.label.map_stand", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "covered", "points": 1 },

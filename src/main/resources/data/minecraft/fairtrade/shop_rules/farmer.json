@@ -4,6 +4,7 @@
 		{ "type": "poi_nearby", "poi": "minecraft:meeting", "radius": 80 }
 	],
 	"scored": [
+		{ "type": "village_house", "points": 0, "grants_tier": 2 },
 		{ "type": "block_count", "blocks": "minecraft:hay_block", "radius": 8, "min": 2, "label": "fairtrade.label.hay", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "block_count", "blocks": ["minecraft:furnace", "minecraft:smoker"], "radius": 8, "label": "fairtrade.label.oven", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "block_count", "blocks": "minecraft:farmland", "radius": 8, "height": 2, "min": 4, "label": "fairtrade.label.farmland", "points": 2, "required_for": 3, "shared": true },
