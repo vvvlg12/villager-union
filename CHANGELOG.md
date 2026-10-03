@@ -116,7 +116,8 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   list in the top right corner shows what the layers shown still need (M slides it away). A finished building's
   ghost goes away (`client.hide_finished_ghost`). J shows the ghost to others: everyone, or the players you pick,
   to build one house together; they see it with your layers and as you move it (`blueprints.share_ghosts`).
-- Build it now: in creative mode the book builds a blueprint where its ghost stands, in one go
+- Build it now: in creative mode the book builds a blueprint where its ghost stands, block by block and layer by
+  layer in about 5 seconds (`blueprints.build_seconds`, 0 for at once)
   (`blueprints.build_now`: anyone in creative, operators, nobody).
 - New models for the market board (a notice board on a post with notes pinned to it) and the shop sign (a chalk
   board on a chain). The shop sign now hangs under a block, like a lantern, and falls when that block goes; it

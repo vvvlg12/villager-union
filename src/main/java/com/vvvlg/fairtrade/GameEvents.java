@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
@@ -117,6 +118,7 @@ public final class GameEvents {
 	/** The end of every server tick. */
 	public static void serverTick(MinecraftServer server) {
 		ShopHighlights.tick(server);
+		BlueprintBuilder.tick(server);
 		ModProfiler.onTick(server);
 	}
 
@@ -126,6 +128,7 @@ public final class GameEvents {
 		ShopHighlights.clear();
 		LedgerBinding.clear();
 		SharedGhosts.clear();
+		BlueprintBuilder.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

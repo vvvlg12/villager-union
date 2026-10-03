@@ -349,7 +349,17 @@ public class BlueprintsTest implements FabricClientGameTest {
 
 		// Built at once in creative mode, but not by a player who may not; finished, the ghost goes away.
 		require(server.computeOnServer(s -> !BlueprintBuilder.allowed(Arena.player(s), InstantBuild.NEVER)), "building at once is allowed with NEVER");
+		// It goes up block by block, layer by layer, in about blueprints.build_seconds.
+		UUID me = context.computeOnClient(mc -> mc.player.getUUID());
 		context.runOnClient(mc -> BlueprintGhost.current().buildNow());
+		context.waitTicks(40);
+		require(server.computeOnServer(s -> BlueprintBuilder.building(me)), "the building isn't going up block by block");
+		context.takeScreenshot("fairtrade_ghost_building");
+		for (int waited = 0; waited < 400 && server.computeOnServer(s -> BlueprintBuilder.building(me)); waited += 10) {
+			context.waitTicks(10);
+		}
+
+		require(!server.computeOnServer(s -> BlueprintBuilder.building(me)), "the building is still going up after 20 seconds");
 		context.waitTicks(10);
 		require(context.computeOnClient(mc -> BlueprintGhost.current()) == null, "the ghost of the finished building is still there");
 		int built = server.computeOnServer(s -> {

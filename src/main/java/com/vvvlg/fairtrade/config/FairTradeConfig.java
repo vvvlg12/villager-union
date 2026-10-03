@@ -261,6 +261,8 @@ public final class FairTradeConfig {
 		public int maxSize = 48;
 		/** Who may build a blueprint at once from its ghost, in creative mode. */
 		public InstantBuild buildNow = InstantBuild.CREATIVE;
+		/** Seconds a building built at once from its ghost takes to go up, block by block; 0 puts it all in at once. */
+		public double buildSeconds = 5.0;
 		/** Players may show their blueprint ghosts to others (everyone, or the ones they choose). */
 		public boolean shareGhosts = true;
 	}

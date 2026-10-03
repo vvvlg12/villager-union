@@ -165,7 +165,8 @@ layer. The ghost is yours alone until you show it: **J** opens who sees it, only
 pick, so friends build one house together. They see it where you put it, with the layers you show, and it follows
 when you move it (they need the mod; `blueprints.share_ghosts`).
 
-In creative mode, **Build it now** in the book puts the whole blueprint where its ghost stands, in one go. Blocks
+In creative mode, **Build it now** in the book puts the whole blueprint where its ghost stands: it goes up block by block,
+layer by layer from the ground, with the sound of each block, in about 5 seconds (`blueprints.build_seconds`, 0 for at once). Blocks
 holding something (chests, bells) are left alone. `blueprints.build_now` says who may: anyone in creative (default),
 operators in creative, or nobody.
 
