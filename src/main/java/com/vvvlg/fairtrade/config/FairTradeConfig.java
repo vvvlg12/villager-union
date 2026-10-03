@@ -281,6 +281,8 @@ public final class FairTradeConfig {
 	public static final class Client {
 		/** The colored status line over the trading screen. */
 		public boolean showStatusBadge = true;
+		/** How many more times each offer can be traded, under its arrow in the trading screen. */
+		public boolean showStock = true;
 		/** A blueprint's ghost goes away once every block of it is in place. */
 		public boolean hideFinishedGhost = true;
 	}

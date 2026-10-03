@@ -9,6 +9,8 @@ Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep thei
 Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per game version and loader.
 
 ### Added
+- The trading screen shows how many more times each offer can be traded before it sells out, under its arrow
+  (gold for the last one; `client.show_stock`).
 - Village council: the owner of a bell adds friends who may change the laws and schedules too, and can hand the
   bell over or give it up. Nothing of it shows in a single player world.
 - Bells can go to the council member seen last when the owner has been away `laws.auto_release_days` days (off by

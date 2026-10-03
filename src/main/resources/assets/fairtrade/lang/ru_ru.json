@@ -842,6 +842,8 @@
 	"fairtrade.config.messages.collapse_news.tooltip": "Игроки рядом и владелец колокола узнают, что житель слёг от переутомления.",
 	"fairtrade.config.client.show_status_badge": "Плашка над окном торговли",
 	"fairtrade.config.client.show_status_badge.tooltip": "Показывать ли тебе цветную строку над окном торговли. Действует только в твоей игре, на любом сервере.",
+	"fairtrade.config.client.show_stock": "Сколько осталось в окне торговли",
+	"fairtrade.config.client.show_stock.tooltip": "Маленькая цифра под стрелкой каждой сделки: сколько ещё раз её можно совершить, пока товар не кончится (золотая, если остался последний).",
 	"fairtrade.config.client.hide_finished_ghost": "Убирать призрак готовой постройки",
 	"fairtrade.config.client.hide_finished_ghost.tooltip": "Когда все блоки чертежа на месте, его призрак исчезает сам. Если выключить, он остаётся, пока не уберёшь его в Гроссбухе. Действует только в твоей игре.",
 	"fairtrade.config.hint.multiplier": "В процентах: +25% значит на четверть дороже, -10% на десятую дешевле, 0% без изменений.",
