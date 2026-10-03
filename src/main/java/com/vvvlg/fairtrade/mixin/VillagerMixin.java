@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.vvvlg.fairtrade.crafting.Crafting;
+import com.vvvlg.fairtrade.crafting.Restocks;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.leisure.Leisure;
@@ -74,11 +75,13 @@ public abstract class VillagerMixin {
 
 	// An exhausted villager at its workstation would restock mid-trade and so undo its mixed-up offers: it
 	// restocks once the trade is over instead. Only the answer changes; the method's own bookkeeping still runs.
-	// A gloomy villager restocks fewer times a day, too.
+	// On schedule (Restocks), the day's count is the mod's, not vanilla's: twice a calendar day at most, the second
+	// half a working day after the first; once for a gloomy villager.
 	@ModifyReturnValue(method = "shouldRestock", at = @At("RETURN"))
 	private boolean fairtrade$noRestockWhileMixedUp(boolean original) {
 		Villager villager = (Villager) (Object) this;
-		return original && !TradeController.hasMixedUpOffers(villager) && Leisure.mayRestock(villager, this.numberOfRestocksToday);
+		boolean allowed = Restocks.onSchedule() ? Restocks.needsRestock(villager) : original;
+		return allowed && !TradeController.hasMixedUpOffers(villager) && Restocks.mayRestock(villager, this.numberOfRestocksToday);
 	}
 
 	// catchUpDemand: at the start of a day, offers of a villager that restocked less than twice are refilled for
@@ -90,10 +93,16 @@ public abstract class VillagerMixin {
 	)
 	private void fairtrade$noFreeRestockWhenGloomy(MerchantOffer offer, Operation<Void> original) {
 		Villager villager = (Villager) (Object) this;
-		if (Leisure.catchesUp(villager) && !Crafting.beingMade(villager, offer) && !Orders.isOrderOffer(offer)) {
+		if (Leisure.catchesUp(villager) && !Crafting.beingMade(villager, offer) && !Orders.isOrderOffer(offer) && Restocks.catchesUp(villager)) {
 			original.call(offer);
 			Crafting.restocked(villager, offer);
 		}
+	}
+
+	// Counted for the restock schedule: two a day, half a working day apart (Restocks).
+	@Inject(method = "restock", at = @At("TAIL"))
+	private void fairtrade$countRestock(CallbackInfo ci) {
+		Restocks.restocked((Villager) (Object) this);
 	}
 
 	// What a villager is making comes back when it is made, not with a restock (Crafting): restock() refills the

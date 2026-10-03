@@ -53,6 +53,7 @@ public final class Crafting {
 	/** Loads the classes, which register the attachment types. */
 	public static void init() {
 		WorkRoutine.init();
+		Restocks.init();
 	}
 
 	public static boolean enabled() {

@@ -133,6 +133,9 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   opens its page (players without the mod still get the report in chat).
 
 ### Fixed
+- Villagers restocked far more than twice a day: vanilla takes ten minutes since a restock for a new day, so the
+  count started again and sold-out goods came back for free besides. Now twice a calendar day, the second half a
+  working day after the first, and the free refill once, when the day turns (`crafting.restocks_on_schedule`).
 - Villagers got tired without any laws when players slept through the night or the clock was stopped; fatigue now
   follows the in-game clock and only builds up under a law.
 - Offers an exhausted villager mixed up could stay sold out after a crash.

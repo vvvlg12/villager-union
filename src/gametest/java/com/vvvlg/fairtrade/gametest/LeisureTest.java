@@ -170,32 +170,40 @@ public class LeisureTest implements FabricClientGameTest {
 	/**
 	 * A gloomy villager restocks once a day: not a second time, and not for free at the start of the next day
 	 * either. A villager in good spirits does both, like vanilla.
+	 * On vanilla's count of restocks (the schedule off): the schedule keeps its own, see RestocksTest.
 	 */
 	private void restock(ClientGameTestContext context, TestServerContext server) {
-		server.runOnServer(s -> {
-			ServerLevel level = s.overworld();
-			Villager librarian = this.librarian(s);
-			MerchantOffer offer = librarian.getOffers().getFirst();
-			long now = level.getGameTime();
+		boolean schedule = ConfigManager.get().crafting.restocksOnSchedule;
+		ConfigManager.get().crafting.restocksOnSchedule = false;
+		try {
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Villager librarian = this.librarian(s);
+				MerchantOffer offer = librarian.getOffers().getFirst();
+				long now = level.getGameTime();
 
-			// Restocked once today, long enough ago for a second time.
-			offer.increaseUses();
-			restocks(librarian, 1, now - 3000);
-			require(!librarian.shouldRestock(level), "a gloomy villager restocks a second time in a day");
-			Leisure.setDays(librarian, level, 0);
-			restocks(librarian, 1, now - 3000);
-			require(librarian.shouldRestock(level), "a villager in good spirits does not restock a second time");
+				// Restocked once today, long enough ago for a second time.
+				offer.increaseUses();
+				restocks(librarian, 1, now - 3000);
+				require(!librarian.shouldRestock(level), "a gloomy villager restocks a second time in a day");
+				Leisure.setDays(librarian, level, 0);
+				restocks(librarian, 1, now - 3000);
+				require(librarian.shouldRestock(level), "a villager in good spirits does not restock a second time");
 
-			// A new day: vanilla refills the offers of a villager that restocked less than twice.
-			Leisure.setDays(librarian, level, 3);
-			restocks(librarian, 1, now - 13000);
-			require(librarian.shouldRestock(level), "a gloomy villager does not restock at all on a new day");
-			require(offer.getUses() > 0, "a gloomy villager got the free restock of a new day");
-			Leisure.setDays(librarian, level, 0);
-			restocks(librarian, 1, now - 13000);
-			librarian.shouldRestock(level);
-			require(offer.getUses() == 0, "a villager in good spirits did not get the free restock of a new day");
-		});
+				// A new day: vanilla refills the offers of a villager that restocked less than twice.
+				Leisure.setDays(librarian, level, 3);
+				restocks(librarian, 1, now - 13000);
+				require(librarian.shouldRestock(level), "a gloomy villager does not restock at all on a new day");
+				require(offer.getUses() > 0, "a gloomy villager got the free restock of a new day");
+				Leisure.setDays(librarian, level, 0);
+				restocks(librarian, 1, now - 13000);
+				librarian.shouldRestock(level);
+				require(offer.getUses() == 0, "a villager in good spirits did not get the free restock of a new day");
+			});
+		} finally {
+			ConfigManager.get().crafting.restocksOnSchedule = schedule;
+		}
+
 		System.out.println("[fairtrade] leisure: gloomy villagers restock once a day");
 	}
 

@@ -99,8 +99,10 @@ Villagers make what they sell. Buy out a weaponsmith's swords and it says to com
 forge more. It works at its shop in its work hours, 3 minutes in a store, 4 in a shop, 5 at a stall, and then sells
 swords again. While it makes them, vanilla's restocks leave the swords alone, so they really are gone for those
 minutes; the restocks still refill its other offers. Each offer is made again twice a day at most, then it waits for
-a restock as in vanilla, and so does a villager without a shop. Every profession has its own words for it: a
-librarian writes more books, a fisherman catches more fish. `crafting.*` sets the times and the limit.
+a restock as in vanilla, and so does a villager without a shop. Restocks themselves come twice a day, a morning
+and an afternoon one half a working day apart (vanilla lets them come every ten minutes;
+`crafting.restocks_on_schedule`). Every profession has its own words for it: a librarian writes more books, a
+fisherman catches more fish. `crafting.*` sets the times and the limit.
 
 While it works, the villager goes round the stations of its trade with the work in hand. A weaponsmith heats an iron
 ingot at the lava (a lava cauldron or a pool), hammers it on the anvil, heats and hammers it again until it holds the

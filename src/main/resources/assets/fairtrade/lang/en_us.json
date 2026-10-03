@@ -807,6 +807,8 @@
 	"fairtrade.config.crafting.lock_stations.tooltip": "While a villager works at a furnace, a cauldron, a barrel or its workstation, players can't open or use it until the villager moves on.",
 	"fairtrade.config.crafting.stations_matter": "Stations decide what can be made",
 	"fairtrade.config.crafting.stations_matter.tooltip": "Without a key station of its trade, or one it can't get to (a forge for an iron sword, an oven for bread), a villager doesn't make the thing: it comes back with a restock. Without others (a grindstone to sharpen the sword) it comes out worse: worn tools and armor, fewer by the stack.",
+	"fairtrade.config.crafting.restocks_on_schedule": "Restocks twice a day, morning and afternoon",
+	"fairtrade.config.crafting.restocks_on_schedule.tooltip": "A villager restocks at its workstation twice a day at most: once, then again half a working day later. Vanilla takes ten minutes since the last restock for a new day, so its villagers restock again and again and get their goods back for free besides. Off: as in vanilla.",
 	"fairtrade.config.section.orders": "Special orders",
 	"fairtrade.config.orders.enabled": "Masters take special orders",
 	"fairtrade.config.orders.enabled.tooltip": "A master (level 5) smith, librarian, cartographer, fletcher or mason in a store offers a special order as its last trade: half the price now, for a ticket. It works on it for days and sells nothing meanwhile; then the ticket and the rest of the price get something better than it sells, and what it is shows only then.",

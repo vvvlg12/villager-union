@@ -226,6 +226,11 @@ public final class FairTradeConfig {
 		public boolean lockStations = true;
 		/** Without a key station of its trade (a forge for an iron sword) a villager doesn't make the thing; without others it comes out worse. */
 		public boolean stationsMatter = true;
+		/**
+		 * Vanilla's restocks twice a calendar day, the second half a working day after the first (vanilla takes ten minutes
+		 * since the last restock for a new day).
+		 */
+		public boolean restocksOnSchedule = true;
 
 		public double minutes(int tier) {
 			return tier >= 3 ? this.storeMinutes : tier == 2 ? this.shopMinutes : this.stallMinutes;
