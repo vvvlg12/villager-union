@@ -6,7 +6,7 @@ license = "MIT"
 modId = "fairtrade"
 version = "${version}"
 displayName = "Villager Union"
-authors = "vvvlg"
+authors = "vvvlg12"
 iconFile = "assets/fairtrade/icon.png"
 description = '''
 Villagers trade fairly at real shops, not in boxes: shop tiers, villagers forging what sells out at their stations, special orders from masters, blueprints with a shared ghost, a village market and labor laws.

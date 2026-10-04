@@ -13,7 +13,7 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
 - **Description:** all of `docs/description.md` (pick Markdown as the format in CurseForge's editor). Put the
   trailer's YouTube link in place of TRAILER_LINK, and the friend's nick in place of FRIEND_NICK (or drop that
   sentence).
-- **Logo:** `docs/icon.png` (512x512), vvvlg's villager in a boat under a ban sign.
+- **Logo:** `docs/icon.png` (512x512), vvvlg12's villager in a boat under a ban sign.
 - **Screenshots:** your own, taken in game (the demo street, a smith at the anvil, the ledger album, a blueprint
   ghost). AI-edited images would need a visible disclaimer.
 

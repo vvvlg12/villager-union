@@ -21,10 +21,10 @@ Project settings to fill in on Modrinth:
 
 Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 2026) apply to this project:
 - The code and the placeholder textures were made with an AI assistant (Claude); the ledger
-  texture is the assistant's draft, finished by vvvlg in Aseprite (vvvlg redrew the emerald). The
+  texture is the assistant's draft, finished by vvvlg12 in Aseprite (vvvlg12 redrew the emerald). The
   "Contains AI-generated content" disclosure must be set.
 - Icons and gallery images may not be created by or derived from generative AI. The icon (docs/icon.png, 512x512,
-  the same picture as the mod's icon.png) is vvvlg's: a villager in a boat under a ban sign, made from an in-game
+  the same picture as the mod's icon.png) is vvvlg12's: a villager in a boat under a ban sign, made from an in-game
   render; the assistant only took away the white background, padded it to a square and scaled it.
 - Projects whose contents are primarily or entirely AI output may not be published publicly. Read the rules
   and decide before uploading; don't hide how the mod was made.

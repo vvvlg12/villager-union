@@ -5,23 +5,23 @@
 	"name": "Villager Union",
 	"description": "Villagers trade fairly at real shops, not in boxes: shop tiers, villagers forging what sells out at their stations, special orders from masters, blueprints with a shared ghost, a village market and labor laws.",
 	"authors": [
-		"vvvlg"
+		"vvvlg12"
 	],
 	"license": "MIT",
 	"icon": "assets/fairtrade/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"com.vvvlg.fairtrade.fabric.FairTradeFabric"
+			"com.vvvlg12.fairtrade.fabric.FairTradeFabric"
 		],
 		"client": [
-			"com.vvvlg.fairtrade.fabric.client.FairTradeFabricClient"
+			"com.vvvlg12.fairtrade.fabric.client.FairTradeFabricClient"
 		],
 		"modmenu": [
-			"com.vvvlg.fairtrade.fabric.client.ModMenuIntegration"
+			"com.vvvlg12.fairtrade.fabric.client.ModMenuIntegration"
 		],
 		"jade": [
-			"com.vvvlg.fairtrade.client.compat.JadePlugin"
+			"com.vvvlg12.fairtrade.client.compat.JadePlugin"
 		]
 	},
 	"mixins": [
