@@ -2,8 +2,8 @@
 	"schemaVersion": 1,
 	"id": "fairtrade",
 	"version": "${version}",
-	"name": "Village Guilds",
-	"description": "Villagers trade fairly when they work in a proper shop, and overcharge (or refuse) when kept in a boat or a 1x1 cell. Decorated shops earn tiers, a market board finds any trade in the village, and bell laws set the working day.",
+	"name": "Villager Union",
+	"description": "Villagers trade fairly at real shops, not in boxes: shop tiers, villagers forging what sells out at their stations, special orders from masters, blueprints with a shared ghost, a village market and labor laws.",
 	"authors": [
 		"vvvlg"
 	],

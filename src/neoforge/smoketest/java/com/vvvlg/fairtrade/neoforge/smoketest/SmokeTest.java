@@ -188,7 +188,7 @@ public final class SmokeTest {
 		player.interactOn(villager, InteractionHand.MAIN_HAND, villager.position());
 		this.check(villager.getTradingPlayer() == player, "a right-click opens the trade");
 		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
-		this.check(session != null, "the trade has a Village Guilds session");
+		this.check(session != null, "the trade has a Villager Union session");
 		if (session != null) {
 			this.check(session.market() != null, "the village market prices the trade");
 			MerchantOffer sticks = villager.getOffers().getFirst();

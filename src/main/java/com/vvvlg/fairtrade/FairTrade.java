@@ -50,7 +50,7 @@ public final class FairTrade {
 			LOGGER.info("register_content is off: no blocks or items, clients without the mod can join");
 		}
 
-		LOGGER.debug("Village Guilds on {}", Platform.INSTANCE.name());
+		LOGGER.debug("Villager Union on {}", Platform.INSTANCE.name());
 	}
 
 	public static Identifier id(String path) {

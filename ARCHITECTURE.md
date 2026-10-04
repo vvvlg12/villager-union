@@ -887,8 +887,9 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 
 ### Раунд 2, этап B — полировка и подготовка к релизу
 
-- **Название для игроков — Village Guilds / «Гильдии деревни»** («Fair Trade» на Modrinth уже занят другим модом).
-  Mod id, пространство имён, команды и данные остались `fairtrade`: миры не теряют данные. Jar — `village-guilds-*.jar`,
+- **Название для игроков — Villager Union / «Профсоюз жителей»** (до 2026-10-04 Village Guilds / «Гильдии деревни»;
+  «Fair Trade» на Modrinth уже занят другим модом).
+  Mod id, пространство имён, команды и данные остались `fairtrade`: миры не теряют данные. Jar — `villager-union-*.jar`,
   версия 0.2.0, иконка `assets/fairtrade/icon.png`.
 - **Совет деревни** (`VillageLaws.council`, до 16 человек): владелец и совет меняют законы и графики; владелец (и
   операторы) добавляет/убирает членов, передаёт колокол (прежний владелец остаётся в совете), отказывается от него.
@@ -958,7 +959,7 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   путаницу. Теперь `shouldRestock` отвечает «нет», пока идёт сделка с перепутанными офферами
   (`VillagerMixin`, `TradeController.hasMixedUpOffers`); пополнит после. Проверка — в `LawsTest.exhausted`.
 - `./gradlew build` собирает и тестирует обе версии; jar'ы — в корневой `build/libs`
-  (`village-guilds-fabric-<мод>+<версия>.jar`). `./gradlew runClientGameTest` гоняет игровые тесты сначала
+  (`villager-union-fabric-<мод>+<версия>.jar`). `./gradlew runClientGameTest` гоняет игровые тесты сначала
   на 26.2, потом на 26.3 (по окну за раз); одна версия — `./gradlew :fabric-26.3:runClientGameTest`.
 - JUnit-тесты читают lang/data/исходники от корня проекта: путь передаётся свойством `fairtrade.projectDir`
   (`ProjectFiles`).
@@ -1100,7 +1101,7 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 
 - Проекты: `:fabric-<mc>` (`gradle/fabric.gradle`, Loom) и `:neoforge-<mc>` (`gradle/neoforge.gradle`, ModDevGradle
   `moddev_version`), папки `versions/<mc>/{fabric,neoforge}`; версии NeoForge и Jade для него — в
-  `versions/<mc>/version.properties`. Jar'ы: `build/libs/village-guilds-{fabric,neoforge}-<мод>+<mc>.jar`.
+  `versions/<mc>/version.properties`. Jar'ы: `build/libs/villager-union-{fabric,neoforge}-<мод>+<mc>.jar`.
 - `src/main`, `src/client` — общий код без API загрузчика (проверка: `grep -r net.fabricmc src/main src/client`
   пусто). `src/fabric/{main,client}` — точки входа Fabric, `fabric.mod.json`, Mod Menu. `src/neoforge/main` —
   `@Mod`-классы, `neoforge.mods.toml`. У NeoForge нет отдельного клиентского набора: клиентский код в том же jar

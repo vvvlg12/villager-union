@@ -9,7 +9,7 @@
 		"description": { "translate": "advancements.fairtrade.root.description", "fallback": "Trade with a villager" },
 		"icon": { "id": "minecraft:emerald" },
 		"show_toast": false,
-		"title": { "translate": "advancements.fairtrade.root.title", "fallback": "Village Guilds" }
+		"title": { "translate": "advancements.fairtrade.root.title", "fallback": "Villager Union" }
 	},
 	"requirements": [["traded", "fairtrade"]]
 }

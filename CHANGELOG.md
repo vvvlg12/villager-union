@@ -4,7 +4,7 @@
 
 Licensed under MIT.
 
-Renamed to **Village Guilds** (the mod id stays `fairtrade`, so worlds keep their data).
+Renamed to **Villager Union** (the mod id stays `fairtrade`, so worlds keep their data).
 
 Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per game version and loader.
 

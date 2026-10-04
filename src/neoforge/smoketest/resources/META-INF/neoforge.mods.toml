@@ -6,7 +6,7 @@ license = "MIT"
 [[mods]]
 modId = "fairtrade_smoketest"
 version = "1"
-displayName = "Village Guilds smoke test"
+displayName = "Villager Union smoke test"
 
 [[dependencies.fairtrade_smoketest]]
 modId = "fairtrade"

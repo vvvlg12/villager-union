@@ -1,4 +1,4 @@
-# Village Guilds
+# Villager Union
 
 **Villagers trade fairly when they are at work.** A villager at its workstation, in a proper shop, during work
 hours sells at the normal price. Kept in a boat or a 1x1 cell, it overcharges or refuses to trade. Decorated shops
@@ -238,7 +238,7 @@ boat. It takes 81 by 27 blocks and refuses to build over existing blocks unless 
 
 ## Configuration
 `config/fairtrade.json`, created on first start. Every setting is also on a settings screen: `/fairtrade config`, or
-with **Mod Menu** installed, Mod Menu → Village Guilds → Configure. Price changes are shown there in percent (+25%, -10%), with Gentle, Standard
+with **Mod Menu** installed, Mod Menu → Villager Union → Configure. Price changes are shown there in percent (+25%, -10%), with Gentle, Standard
 and Strict price presets and a Reset all button. Highlights:
 
 - `pricing.multipliers.*`, `pricing.tier_bonus.*`: the price changes above; `combine_mode`: worst penalty or multiplied.

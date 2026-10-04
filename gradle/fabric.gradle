@@ -142,7 +142,7 @@ test {
 
 jar {
 	from(rootProject.file("LICENSE")) {
-		rename { "${it}_village-guilds" }
+		rename { "${it}_villager-union" }
 	}
 }
 
@@ -160,13 +160,13 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = "UTF-8"
 }
 
-// All versions' jars side by side in build/libs at the root: village-guilds-fabric-<mod>+<minecraft>.jar
+// All versions' jars side by side in build/libs at the root: villager-union-fabric-<mod>+<minecraft>.jar
 tasks.withType(Jar).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
 }
 
 base {
-	archivesName = "village-guilds-fabric"
+	archivesName = "villager-union-fabric"
 }
 
 java {

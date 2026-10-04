@@ -139,7 +139,7 @@ tasks.matching { it.name == "runClient" }.configureEach {
 
 jar {
 	from(rootProject.file("LICENSE")) {
-		rename { "${it}_village-guilds" }
+		rename { "${it}_villager-union" }
 	}
 }
 
@@ -157,13 +157,13 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = "UTF-8"
 }
 
-// Next to the Fabric jars in build/libs at the root: village-guilds-neoforge-<mod>+<minecraft>.jar
+// Next to the Fabric jars in build/libs at the root: villager-union-neoforge-<mod>+<minecraft>.jar
 tasks.withType(Jar).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
 }
 
 base {
-	archivesName = "village-guilds-neoforge"
+	archivesName = "villager-union-neoforge"
 }
 
 java {
