@@ -10,7 +10,7 @@ orders for gear no trade gives.
 The mod doesn't ban trading halls. It makes an honest market worth more than a basement full of prisoners, and it
 fixes the reason those basements exist: finding the librarian with the right book.
 
-TRAILER_LINK
+[Watch the trailer](https://youtu.be/Hq2zURT79Uo)
 
 ## What you get
 
@@ -78,7 +78,7 @@ The humane way to move villagers.
 
 The code was written with an AI assistant (Claude) following my design: I came up with the features, made the
 decisions and tested them in game. The icon is mine. The ledger texture started as the assistant's draft and I
-finished it in Aseprite. The market board and shop sign models are by FRIEND_NICK. The other textures are the
+finished it in Aseprite. The market board and shop sign models are by martyr_1. The other textures are the
 assistant's placeholders.
 
 ## Differences from similar mods
@@ -105,3 +105,7 @@ assistant's placeholders.
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,
 законы с рабочим днём, усталостью и больничным, трудовой договор. Всё настраивается: `/fairtrade config` или
 Mod Menu.
+
+---
+
+*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*

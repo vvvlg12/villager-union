@@ -1,7 +1,7 @@
 # Modrinth upload notes for Villager Union
 
 The description itself is docs/description.md: paste all of it into the "Description" field (the same text goes to
-CurseForge). Put the trailer's YouTube link in place of TRAILER_LINK, or delete that line.
+CurseForge). The trailer link and the credits are filled in.
 
 Project settings to fill in on Modrinth:
 - Name: Villager Union
@@ -30,5 +30,5 @@ Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 202
   and decide before uploading; don't hide how the mod was made.
 - Screenshots: take your own in game (ideally after redrawing the textures); the ones in docs/screenshots are
   from automated tests and show the assistant's placeholder textures.
-- Adjust "How it was made" in docs/description.md to what is true when you upload: put the friend's nick in
-  place of FRIEND_NICK (or drop that sentence if the models go), and say so if you redraw textures.
+- Adjust "How it was made" in docs/description.md if that changes (the board and sign models are martyr_1's;
+  say so if you redraw textures).
