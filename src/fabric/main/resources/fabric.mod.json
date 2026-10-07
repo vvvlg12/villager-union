@@ -12,16 +12,16 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"com.vvvlg12.fairtrade.fabric.FairTradeFabric"
+			"com.vvvlg.fairtrade.fabric.FairTradeFabric"
 		],
 		"client": [
-			"com.vvvlg12.fairtrade.fabric.client.FairTradeFabricClient"
+			"com.vvvlg.fairtrade.fabric.client.FairTradeFabricClient"
 		],
 		"modmenu": [
-			"com.vvvlg12.fairtrade.fabric.client.ModMenuIntegration"
+			"com.vvvlg.fairtrade.fabric.client.ModMenuIntegration"
 		],
 		"jade": [
-			"com.vvvlg12.fairtrade.client.compat.JadePlugin"
+			"com.vvvlg.fairtrade.client.compat.JadePlugin"
 		]
 	},
 	"mixins": [
