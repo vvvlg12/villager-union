@@ -27,6 +27,7 @@ import net.minecraft.world.item.trading.MerchantOffers;
  * @param icon           the profession's workstation
  * @param offers         the villager's offers at base price (no reputation, no Fair Trade modifier)
  * @param fatigue        {@link FatigueMath.Level} ordinal
+ * @param striking       its village is rallying (see Union): it trades with nobody
  */
 public record MarketListing(
 	int entityId,
@@ -38,7 +39,8 @@ public record MarketListing(
 	BlockPos pos,
 	ItemStack icon,
 	MerchantOffers offers,
-	int fatigue
+	int fatigue,
+	boolean striking
 ) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, MarketListing> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.VAR_INT, MarketListing::entityId,
@@ -51,6 +53,7 @@ public record MarketListing(
 		ItemStack.OPTIONAL_STREAM_CODEC, MarketListing::icon,
 		MerchantOffers.STREAM_CODEC, MarketListing::offers,
 		ByteBufCodecs.VAR_INT, MarketListing::fatigue,
+		ByteBufCodecs.BOOL, MarketListing::striking,
 		MarketListing::new
 	);
 
@@ -66,6 +69,6 @@ public record MarketListing(
 
 	/** Open for business: the villager is at its shop in working hours. */
 	public boolean open() {
-		return this.traderState() == TraderState.AT_SHOP;
+		return this.traderState() == TraderState.AT_SHOP && !this.striking;
 	}
 }

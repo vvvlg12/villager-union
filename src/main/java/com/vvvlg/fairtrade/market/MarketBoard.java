@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -153,7 +154,8 @@ public final class MarketBoard {
 				villager.blockPosition(),
 				new ItemStack(workstationIcon(profession)),
 				basePriceOffers(villager),
-				Laws.level(villager).ordinal()
+				Laws.level(villager).ordinal(),
+				Union.striking(villager, level)
 			));
 		}
 

@@ -1,0 +1,164 @@
+package com.vvvlg.fairtrade.union;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.vvvlg.fairtrade.core.DataFormat;
+
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.StringRepresentable;
+
+/**
+ * A village's union, stored on its bell (and saved with it): what the villagers hold against each player, the rally
+ * planned or going on, and when the next one may be.
+ *
+ * @param day            the in-game day the grievances were last brought up to
+ * @param grievances     by player
+ * @param rally          planned (tomorrow, or as soon as the player is around) or going on
+ * @param nextRallyDay   no rally is planned before this day: the villagers take a break after one
+ */
+public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay) {
+	public static final UnionState EMPTY = new UnionState(0L, Map.of(), Optional.empty(), 0L);
+
+	public static final Codec<UnionState> CODEC = RecordCodecBuilder.create(i -> i.group(
+		DataFormat.field(),
+		Codec.LONG.fieldOf("day").forGetter(UnionState::day),
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, Grievance.CODEC).optionalFieldOf("grievances", Map.of()).forGetter(UnionState::grievances),
+		Rally.CODEC.optionalFieldOf("rally").forGetter(UnionState::rally),
+		Codec.LONG.optionalFieldOf("next_rally_day", 0L).forGetter(UnionState::nextRallyDay)
+	).apply(i, (format, day, grievances, rally, nextRallyDay) -> new UnionState(day, grievances, rally, nextRallyDay)));
+
+	public UnionState {
+		// Kept in the order players gave offence, so equal grievances go to whoever started first.
+		grievances = Collections.unmodifiableMap(new LinkedHashMap<>(grievances));
+	}
+
+	public Grievance grievance(UUID player) {
+		Grievance grievance = this.grievances.get(player);
+		return grievance != null ? grievance : Grievance.NONE;
+	}
+
+	public boolean isEmpty() {
+		return this.grievances.isEmpty() && this.rally.isEmpty();
+	}
+
+	/** The rally going on now, if any. */
+	public Optional<Rally> activeRally() {
+		return this.rally.filter(Rally::active);
+	}
+
+	public UnionState withGrievance(UUID player, Grievance grievance) {
+		Map<UUID, Grievance> grievances = new LinkedHashMap<>(this.grievances);
+		if (grievance.isEmpty()) {
+			grievances.remove(player);
+		} else {
+			grievances.put(player, grievance);
+		}
+
+		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay);
+	}
+
+	public UnionState withRally(Optional<Rally> rally) {
+		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay);
+	}
+
+	/** What the villagers hold against a player. */
+	public enum Reason implements StringRepresentable {
+		/** The player trades with villagers locked in a cell or kept in a boat. */
+		PRISONERS("prisoners"),
+		/** The player killed a villager of the village. */
+		KILLING("killing"),
+		/** A schedule the player set worked a villager into sick leave. */
+		OVERWORK("overwork");
+
+		public static final Codec<Reason> CODEC = StringRepresentable.fromEnum(Reason::values);
+
+		private final String key;
+
+		Reason(String key) {
+			this.key = key;
+		}
+
+		public String key() {
+			return this.key;
+		}
+
+		@Override
+		public String getSerializedName() {
+			return this.key;
+		}
+	}
+
+	/**
+	 * @param name           the player's name when they last gave offence, for display while they are offline
+	 * @param points         how much the village holds against them; a rally once it reaches the threshold
+	 * @param reasons        what for; the rally demands these be put right
+	 * @param lastDay        the day they last gave offence; the points go down on days without
+	 * @param ignored        rallies against them that ended with nothing done; enough of them start a boycott
+	 * @param boycottUntil   the village doesn't trade with them before this day (0: no boycott)
+	 */
+	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil) {
+		public static final Grievance NONE = new Grievance("", 0, Set.of(), 0L, 0, 0L);
+
+		public static final Codec<Grievance> CODEC = RecordCodecBuilder.create(i -> i.group(
+			Codec.STRING.optionalFieldOf("name", "").forGetter(Grievance::name),
+			Codec.INT.optionalFieldOf("points", 0).forGetter(Grievance::points),
+			Reason.CODEC.listOf().xmap(Set::copyOf, List::copyOf).optionalFieldOf("reasons", Set.of()).forGetter(Grievance::reasons),
+			Codec.LONG.optionalFieldOf("last_day", 0L).forGetter(Grievance::lastDay),
+			Codec.INT.optionalFieldOf("ignored", 0).forGetter(Grievance::ignored),
+			Codec.LONG.optionalFieldOf("boycott_until", 0L).forGetter(Grievance::boycottUntil)
+		).apply(i, Grievance::new));
+
+		public Grievance {
+			reasons = reasons.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(reasons));
+		}
+
+		/** Nothing to remember: no points, no rallies ignored, no boycott. */
+		public boolean isEmpty() {
+			return this.points <= 0 && this.ignored <= 0 && this.boycottUntil <= 0L;
+		}
+
+		public boolean boycotted(long day) {
+			return day < this.boycottUntil;
+		}
+	}
+
+	/**
+	 * @param culprit       the player the rally is against
+	 * @param culpritName   their name, for display while they are offline
+	 * @param demands       what the villagers want put right
+	 * @param day           the rally is not before this day; while it goes on, the day it started
+	 * @param active        going on now (else planned)
+	 * @param prisoner      a villager kept locked up or in a boat: the rally pickets it instead of meeting at the bell
+	 */
+	public record Rally(UUID culprit, String culpritName, Set<Reason> demands, long day, boolean active, Optional<UUID> prisoner) {
+		public static final Codec<Rally> CODEC = RecordCodecBuilder.create(i -> i.group(
+			UUIDUtil.STRING_CODEC.fieldOf("culprit").forGetter(Rally::culprit),
+			Codec.STRING.optionalFieldOf("culprit_name", "").forGetter(Rally::culpritName),
+			Reason.CODEC.listOf().xmap(Set::copyOf, List::copyOf).optionalFieldOf("demands", Set.of()).forGetter(Rally::demands),
+			Codec.LONG.fieldOf("day").forGetter(Rally::day),
+			Codec.BOOL.optionalFieldOf("active", false).forGetter(Rally::active),
+			UUIDUtil.STRING_CODEC.optionalFieldOf("prisoner").forGetter(Rally::prisoner)
+		).apply(i, Rally::new));
+
+		public Rally {
+			demands = demands.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(demands));
+		}
+
+		public Rally started(long today, Optional<UUID> prisoner) {
+			return new Rally(this.culprit, this.culpritName, this.demands, today, true, prisoner);
+		}
+
+		public Rally postponed(long day) {
+			return new Rally(this.culprit, this.culpritName, this.demands, day, false, Optional.empty());
+		}
+	}
+}

@@ -1,20 +1,67 @@
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 
 import javax.imageio.ImageIO;
 
 /**
  * Generates the 16x16 placeholder textures. Run from the project root:
- *   java tools/GenerateTextures.java
- * The shop sign and the market board have drawn textures now and are not generated.
+ *   java tools/GenerateTextures.java [name...]
+ * Without names it writes the labor contract and the placard. The ledger was finished by hand in Aseprite: it is
+ * written only when named ("ledger"), which overwrites the drawn one. The shop sign and the market board have drawn
+ * textures and are not generated.
  */
 public class GenerateTextures {
 	private static final String ROOT = "src/main/resources/assets/fairtrade/textures/";
 
 	public static void main(String[] args) throws IOException {
-		write(ledger(), "item/ledger.png");
-		write(laborContract(), "item/labor_contract.png");
+		List<String> names = args.length > 0 ? List.of(args) : List.of("labor_contract", "placard");
+		for (String name : names) {
+			switch (name) {
+				case "ledger" -> write(ledger(), "item/ledger.png");
+				case "labor_contract" -> write(laborContract(), "item/labor_contract.png");
+				case "placard" -> write(placard(), "item/placard.png");
+				default -> System.out.println("unknown texture " + name);
+			}
+		}
+	}
+
+	/** A union placard on a stick: a light board in a wooden frame with a red slogan. */
+	private static BufferedImage placard() {
+		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 1; y <= 9; y++) {
+			for (int x = 1; x <= 14; x++) {
+				boolean frame = x == 1 || x == 14 || y == 1 || y == 9;
+				image.setRGB(x, y, frame ? 0xFF7A5230 : 0xFFF1EAD6);
+			}
+		}
+
+		// The slogan: two red lines and an exclamation mark.
+		for (int x = 3; x <= 10; x++) {
+			image.setRGB(x, 3, 0xFFC0392B);
+		}
+
+		for (int x = 3; x <= 8; x++) {
+			image.setRGB(x, 5, 0xFFC0392B);
+		}
+
+		for (int x = 3; x <= 9; x++) {
+			image.setRGB(x, 7, 0xFF3A3A3A);
+		}
+
+		image.setRGB(12, 3, 0xFFC0392B);
+		image.setRGB(12, 4, 0xFFC0392B);
+		image.setRGB(12, 5, 0xFFC0392B);
+		image.setRGB(12, 7, 0xFFC0392B);
+
+		// The stick.
+		for (int y = 10; y <= 15; y++) {
+			image.setRGB(7, y, 0xFF6B4A2B);
+			image.setRGB(8, y, 0xFF54391F);
+		}
+
+		return image;
 	}
 
 	private static BufferedImage ledger() {

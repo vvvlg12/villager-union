@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -51,6 +52,10 @@ public final class GameEvents {
 	 */
 	public static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
 		InteractionResult result = LawActions.onUseBlock(player, level, hand, hit);
+		if (result == InteractionResult.PASS) {
+			result = Union.onUseBlock(player, level, hand, hit);
+		}
+
 		if (result == InteractionResult.PASS) {
 			result = LedgerActions.onUseBlock(player, level, hand, hit);
 		}
@@ -99,6 +104,7 @@ public final class GameEvents {
 
 	/** A living entity died, or a mob turned into another (a villager into a witch or a zombie villager). */
 	public static void gone(Entity entity) {
+		Union.gone(entity);
 		Orders.gone(entity);
 		JobSites.release(entity);
 	}
@@ -129,6 +135,7 @@ public final class GameEvents {
 		LedgerBinding.clear();
 		SharedGhosts.clear();
 		BlueprintBuilder.clear();
+		Union.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

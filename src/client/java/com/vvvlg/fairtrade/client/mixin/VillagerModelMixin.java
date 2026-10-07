@@ -27,7 +27,11 @@ public abstract class VillagerModelMixin {
 	@Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;)V", at = @At("TAIL"))
 	private void fairtrade$blow(VillagerRenderState state, CallbackInfo ci) {
 		float lift = ((BlowPose) state).fairtrade$lift();
-		if (lift > 0.0F) {
+		if (((BlowPose) state).fairtrade$placard()) {
+			// A placard up over its head (CrossedArmsItemLayerMixin puts it there): the arms reach up to it, and shake it.
+			this.arms.xRot = -2.6F + lift * 0.25F;
+			this.arms.y -= 1.0F + lift;
+		} else if (lift > 0.0F) {
 			this.arms.xRot -= lift * 0.9F;
 			this.arms.y -= lift * 1.5F;
 			this.head.xRot += lift * 0.25F;

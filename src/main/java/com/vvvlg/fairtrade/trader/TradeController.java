@@ -22,6 +22,7 @@ import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,13 +73,14 @@ public final class TradeController {
 			return true;
 		}
 
-		if (Orders.busy(villager, player)) {
+		if (Orders.busy(villager, player) || Union.refuses(villager, level, player)) {
 			return true;
 		}
 
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), villager, inspection.facts(), assessment);
+		Union.onTradeStart(villager, level, player, assessment);
 		TradeFeedback.onTradeStart(villager, player, assessment);
 		if (assessment.primary() == TraderState.IN_VEHICLE) {
 			FairTradeAdvancements.award(player, FairTradeAdvancements.EXPLOITER);

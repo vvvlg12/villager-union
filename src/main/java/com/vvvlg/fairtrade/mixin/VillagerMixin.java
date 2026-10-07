@@ -11,6 +11,7 @@ import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.trader.TradeController;
+import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,6 +63,7 @@ public abstract class VillagerMixin {
 		Leisure.tick((Villager) (Object) this, level);
 		Crafting.tick((Villager) (Object) this, level);
 		Orders.tick((Villager) (Object) this, level);
+		Union.tick((Villager) (Object) this, level);
 	}
 
 	// rewardTradeXp: villagerXp += offer.getXp() -- the only getXp() call in the method.

@@ -438,7 +438,10 @@ public class MarketBoardScreen extends Screen {
 
 		details.append(" · ").append(this.distance(listing.pos()));
 		FatigueMath.Level fatigue = listing.fatigueLevel();
-		if (fatigue == FatigueMath.Level.COLLAPSED) {
+		if (listing.striking()) {
+			// The rally explains a closed shop better than the state it causes (off hours).
+			details.append(" · ").append(Component.translatable("fairtrade.board.striking"));
+		} else if (fatigue == FatigueMath.Level.COLLAPSED) {
 			// Sick leave explains a closed shop better than the state it causes (off hours).
 			details.append(" · ").append(Component.translatable("fairtrade.fatigue.collapsed"));
 		} else {

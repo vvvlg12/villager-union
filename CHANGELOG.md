@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 (not released yet)
+
+### Added
+- Union rallies. A village holds it against a player who trades with its villagers kept locked up or in a boat,
+  kills them, or works them into sick leave with a schedule they set. Enough of it, and the player is warned; the
+  next working day (while they are in the game) the villagers rally at the bell, or picket the prisoner's cell, with
+  placards up, and nobody in the village trades. It ends when the player puts things right (the villagers then think
+  better of them), when somebody pays the union off at the bell (right-click it with 16 emeralds), or in the evening.
+  Three rallies ignored, and the village boycotts that player for three days; other players trade as usual.
+  Everything is in `rallies.*`, and it can be turned off.
+- The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
+- Operators: `/fairtrade rally <bell> [start <player> | stop | forgive <player>]`.
+
 ## 0.2.0: first public version
 
 Licensed under MIT.

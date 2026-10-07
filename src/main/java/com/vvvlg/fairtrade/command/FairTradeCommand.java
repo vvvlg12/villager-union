@@ -16,7 +16,9 @@ import com.vvvlg.fairtrade.network.OpenConfigPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.union.Union;
 
+import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.commands.CommandBuildContext;
@@ -64,6 +66,18 @@ public final class FairTradeCommand {
 				.then(Commands.literal("clear")
 					.then(Commands.argument("bell", BlockPosArgument.blockPos())
 						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), true)))))
+			.then(Commands.literal("rally")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.argument("bell", BlockPosArgument.blockPos())
+					.executes(ctx -> rallyStatus(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell")))
+					.then(Commands.literal("start")
+						.then(Commands.argument("player", EntityArgument.player())
+							.executes(ctx -> rallyStart(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
+					.then(Commands.literal("stop")
+						.executes(ctx -> rallyStop(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"))))
+					.then(Commands.literal("forgive")
+						.then(Commands.argument("player", EntityArgument.player())
+							.executes(ctx -> rallyForgive(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))))
 			.then(Commands.literal("blueprint")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("save")
@@ -196,6 +210,66 @@ public final class FairTradeCommand {
 		Laws.setVillageLaws(level, bell, clear ? null : new VillageLaws(laws.schedule(), Optional.empty(), ""));
 		String key = clear ? "fairtrade.command.laws.cleared" : "fairtrade.command.laws.released";
 		source.sendSuccess(() -> ServerText.tr(key, laws.ownerName().isEmpty() ? "-" : laws.ownerName()), true);
+		return 1;
+	}
+
+	private static boolean isBell(CommandSourceStack source, BlockPos bell) {
+		if (source.getLevel().getBlockEntity(bell) instanceof BellBlockEntity) {
+			return true;
+		}
+
+		source.sendFailure(ServerText.tr("fairtrade.command.laws.no_bell", bell.getX(), bell.getY(), bell.getZ()));
+		return false;
+	}
+
+	private static int rallyStatus(CommandSourceStack source, BlockPos bell) {
+		if (!isBell(source, bell)) {
+			return 0;
+		}
+
+		List<Component> lines = Union.report(source.getLevel(), bell);
+		if (lines.isEmpty()) {
+			source.sendSuccess(() -> ServerText.tr("fairtrade.union.report.none"), false);
+		} else {
+			lines.forEach(line -> source.sendSuccess(() -> line, false));
+		}
+
+		return lines.size();
+	}
+
+	private static int rallyStart(CommandSourceStack source, BlockPos bell, ServerPlayer player) {
+		if (!isBell(source, bell) || !Union.start(source.getLevel(), bell, player)) {
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.started", player.getDisplayName()), true);
+		return 1;
+	}
+
+	private static int rallyStop(CommandSourceStack source, BlockPos bell) {
+		if (!isBell(source, bell)) {
+			return 0;
+		}
+
+		if (!Union.stop(source.getLevel(), bell)) {
+			source.sendFailure(ServerText.tr("fairtrade.command.rally.none"));
+			return 0;
+		}
+
+		return 1;
+	}
+
+	private static int rallyForgive(CommandSourceStack source, BlockPos bell, ServerPlayer player) {
+		if (!isBell(source, bell)) {
+			return 0;
+		}
+
+		if (!Union.forgive(source.getLevel(), bell, player.getUUID())) {
+			source.sendFailure(ServerText.tr("fairtrade.command.rally.nothing", player.getDisplayName()));
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.forgiven", player.getDisplayName()), true);
 		return 1;
 	}
 

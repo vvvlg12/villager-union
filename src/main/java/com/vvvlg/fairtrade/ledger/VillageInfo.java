@@ -23,21 +23,23 @@ import net.minecraft.network.codec.StreamCodec;
  * @param council    names of the council members
  * @param laws       the working day set at the bell, if any
  * @param market     the bell's warehouse, if the market is on
+ * @param union      what the union at the bell is up to: its rally, what it holds against whom
  * @param villagers  the traders around the player, nearest first
  */
 public record VillageInfo(Optional<BlockPos> bell, String owner, List<String> council, Optional<WorkSchedule> laws, Optional<MarketView> market,
-	List<Villager> villagers) {
+	List<Component> union, List<Villager> villagers) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, VillageInfo> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.optional(BlockPos.STREAM_CODEC), VillageInfo::bell,
 		ByteBufCodecs.STRING_UTF8, VillageInfo::owner,
 		ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), VillageInfo::council,
 		ByteBufCodecs.optional(LawsScreenPayload.SCHEDULE_CODEC), VillageInfo::laws,
 		ByteBufCodecs.optional(MarketView.STREAM_CODEC), VillageInfo::market,
+		ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageInfo::union,
 		Villager.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageInfo::villagers,
 		VillageInfo::new
 	);
 
-	public static final VillageInfo EMPTY = new VillageInfo(Optional.empty(), "", List.of(), Optional.empty(), Optional.empty(), List.of());
+	public static final VillageInfo EMPTY = new VillageInfo(Optional.empty(), "", List.of(), Optional.empty(), Optional.empty(), List.of(), List.of());
 
 	/**
 	 * One trader.

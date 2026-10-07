@@ -1,0 +1,355 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.player;
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.inspect.InspectService;
+import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.union.RallyBehavior;
+import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionState;
+
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The union in a small village: a bell, a librarian and an armorer free, a weaponsmith locked in a glass cell.
+ * Trading with the prisoner adds up to a rally the next day; the free villagers picket the cell with placards up and
+ * nobody trades; letting the prisoner out ends it and the villagers like the player better. A killing can only be
+ * paid off at the bell; rallies ignored three times end in a boycott of that player only; a schedule that works a
+ * villager into sick leave is held against its author.
+ */
+public class RallyTest implements FabricClientGameTest {
+	private static final BlockPos CENTER = new BlockPos(0, 200, 1400);
+	private static final BlockPos BELL = CENTER;
+	private static final BlockPos LECTERN = CENTER.offset(-6, 0, -2);
+	private static final BlockPos BLAST_FURNACE = CENTER.offset(6, 0, -2);
+	private static final BlockPos CELL = CENTER.offset(0, 0, 7);
+	private static final BlockPos GRINDSTONE = CELL.east();
+	private static final BlockPos FLETCHING_TABLE = CENTER.offset(-6, 0, 6);
+
+	private UUID librarianId;
+	private UUID armorerId;
+	private UUID prisonerId;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		int prisonerPoints = config.prisonerPoints;
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			TestServerContext server = singleplayer.getServer();
+			TradingScenariosTest.prepareWorld(server);
+			this.build(context, server);
+
+			this.grievancesAddUp(context, server);
+			config.prisonerPoints = 10;
+			this.rallyAtTheCell(context, server);
+			config.prisonerPoints = prisonerPoints;
+			this.killingIsPaidOff(context, server);
+			this.ignoredRalliesEndInABoycott(context, server);
+			this.overworkIsHeldAgainstTheAuthor(server);
+		} finally {
+			config.prisonerPoints = prisonerPoints;
+		}
+	}
+
+	private void build(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Arena.build(level, CENTER, 12, true);
+			level.setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState());
+			level.setBlockAndUpdate(LECTERN, Blocks.LECTERN.defaultBlockState());
+			level.setBlockAndUpdate(BLAST_FURNACE, Blocks.BLAST_FURNACE.defaultBlockState());
+			level.setBlockAndUpdate(GRINDSTONE, Blocks.GRINDSTONE.defaultBlockState());
+			setCell(level, true);
+		});
+		server.runCommand("tp @a 0 200 1395");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			this.librarianId = this.villager(level, LECTERN.east(), VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, false);
+			this.armorerId = this.villager(level, BLAST_FURNACE.west(), VillagerProfession.ARMORER, BLAST_FURNACE, PoiTypes.ARMORER, false);
+			this.prisonerId = this.villager(level, CELL, VillagerProfession.WEAPONSMITH, GRINDSTONE, PoiTypes.WEAPONSMITH, true);
+		});
+		context.waitTicks(20);
+	}
+
+	private UUID villager(ServerLevel level, BlockPos at, ResourceKey<VillagerProfession> profession, BlockPos jobSite,
+		ResourceKey<PoiType> poi, boolean noAi) {
+		Villager villager = Arena.spawnVillager(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, profession, jobSite, poi, noAi);
+		villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+		return villager.getUUID();
+	}
+
+	/** A 1x1 glass cell round the prisoner, the grindstone its fourth wall; or none. */
+	private static void setCell(ServerLevel level, boolean locked) {
+		var state = locked ? Blocks.GLASS.defaultBlockState() : Blocks.AIR.defaultBlockState();
+		for (int y = 0; y <= 1; y++) {
+			level.setBlockAndUpdate(CELL.west().above(y), state);
+			level.setBlockAndUpdate(CELL.north().above(y), state);
+			level.setBlockAndUpdate(CELL.south().above(y), state);
+		}
+
+		level.setBlockAndUpdate(GRINDSTONE.above(), state);
+		level.setBlockAndUpdate(CELL.above(2), state);
+	}
+
+	/** Trading with the prisoner counts once a day; the points fade a little each day. */
+	private void grievancesAddUp(ClientGameTestContext context, TestServerContext server) {
+		this.tradeWithPrisoner(context, server);
+		require(this.points(server) == 3, "trading with a prisoner didn't count 3 points: " + this.points(server));
+		this.tradeWithPrisoner(context, server);
+		require(this.points(server) == 3, "the same prisoner counted twice in a day: " + this.points(server));
+
+		server.runCommand("time add 24000");
+		context.waitTicks(2);
+		this.tradeWithPrisoner(context, server);
+		require(this.points(server) == 5, "a day later: 3, less 1 forgiven, plus 3; got " + this.points(server));
+		require(server.computeOnServer(s -> this.state(s).rally().isEmpty()), "a rally planned below the threshold");
+	}
+
+	private void rallyAtTheCell(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("time add 24000");
+		context.waitTicks(2);
+		this.tradeWithPrisoner(context, server);
+		// The villagers bring the union up to date once a second: the rally is planned for tomorrow.
+		this.waitFor(context, server, 60, s -> this.state(s).rally().isPresent(), "no rally planned at 14 points");
+		server.runOnServer(s -> {
+			UnionState state = this.state(s);
+			UnionState.Rally rally = state.rally().orElseThrow();
+			require(!rally.active() && rally.day() == state.day() + 1, "the rally isn't planned for tomorrow: " + rally);
+			require(rally.culprit().equals(player(s).getUUID()), "the rally is against someone else");
+			require(rally.demands().contains(UnionState.Reason.PRISONERS), "the rally doesn't demand the prisoners' freedom");
+			require(text(Union.villagerLine(this.librarian(s), s.overworld())).contains("grumbling"), "the report doesn't say the village grumbles");
+		});
+
+		server.runCommand("time add 24000");
+		this.waitFor(context, server, 60, s -> this.state(s).activeRally().isPresent(), "the rally didn't start the next working day");
+		server.runOnServer(s -> {
+			UnionState.Rally rally = this.state(s).activeRally().orElseThrow();
+			require(rally.prisoner().equals(Optional.of(this.prisonerId)), "the rally doesn't picket the prisoner: " + rally.prisoner());
+		});
+
+		// The free villagers walk to the cell and stand round it, placards up.
+		this.waitFor(context, server, 600, s -> this.picketing(s, this.librarian(s)) && this.picketing(s, this.armorer(s)),
+			"the villagers didn't picket the cell");
+		server.runOnServer(s -> {
+			require(Union.rallying(this.prisoner(s)) == null, "the prisoner rallies too");
+			ServerPlayer player = player(s);
+			player.teleportTo(CELL.getX() + 0.5, CELL.getY(), CELL.getZ() - 6.5);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(CELL));
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("fairtrade_rally_picket");
+
+		// On strike: nobody trades.
+		server.runOnServer(s -> {
+			Villager librarian = this.librarian(s);
+			ServerPlayer player = player(s);
+			player.teleportTo(librarian.getX() + 1.0, librarian.getY(), librarian.getZ());
+			librarian.mobInteract(player, InteractionHand.MAIN_HAND);
+			require(!(player.containerMenu instanceof MerchantMenu), "a rallying villager traded");
+			require(text(Union.villagerLine(librarian, s.overworld())).contains("strike"), "the report doesn't say the villager is on strike");
+			require(InspectService.inspectEntity(librarian).lines().stream().anyMatch(line -> line.getString().contains("strike")),
+				"inspect doesn't show the strike");
+		});
+
+		// Let the prisoner out: the demands are met, the rally ends and the villagers think better of the player.
+		server.runOnServer(s -> setCell(s.overworld(), false));
+		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "letting the prisoner out didn't end the rally");
+		server.runOnServer(s -> {
+			UnionState state = this.state(s);
+			UUID player = player(s).getUUID();
+			require(state.grievance(player).points() == 0, "the grievance wasn't forgiven: " + state.grievance(player));
+			require(this.librarian(s).getGossips().getReputation(player, type -> type == GossipType.MINOR_POSITIVE) > 0,
+				"the villagers don't think better of the player");
+		});
+		this.waitFor(context, server, 100, s -> !RallyBehavior.isPlacard(this.librarian(s).getMainHandItem()), "the placard stayed in hand");
+		this.tradeWith(context, server, this.librarianId, true);
+	}
+
+	/** A killing can't be put right: the rally ends when somebody pays the union off at the bell. */
+	private void killingIsPaidOff(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(FLETCHING_TABLE, Blocks.FLETCHING_TABLE.defaultBlockState());
+			UUID victim = this.villager(level, FLETCHING_TABLE.east(), VillagerProfession.FLETCHER, FLETCHING_TABLE, PoiTypes.FLETCHER, true);
+			ServerPlayer player = player(s);
+			Villager fletcher = Arena.villager(s, victim);
+			fletcher.hurtServer(level, level.damageSources().playerAttack(player), 1000.0F);
+			require(fletcher.isDeadOrDying(), "the fletcher didn't die");
+		});
+		context.waitTicks(2);
+		server.runOnServer(s -> {
+			UnionState.Grievance g = this.state(s).grievance(player(s).getUUID());
+			require(g.points() == ConfigManager.get().rallies.killingPoints && g.reasons().contains(UnionState.Reason.KILLING),
+				"the killing wasn't held against the player: " + g);
+		});
+
+		server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d start @p", BELL.getX(), BELL.getY(), BELL.getZ()));
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			require(this.state(s).activeRally().isPresent(), "the command didn't start a rally");
+			// Not enough emeralds: the bell doesn't take them.
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 5));
+			require(this.useBell(player, level) == InteractionResult.FAIL, "five emeralds paid the union off");
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 20));
+			require(this.useBell(player, level).consumesAction(), "the bell didn't take the payoff");
+			require(player.getMainHandItem().getCount() == 20 - ConfigManager.get().rallies.payoff, "the payoff wasn't taken");
+			UnionState state = this.state(s);
+			require(state.rally().isEmpty(), "paying the union off didn't end the rally");
+			require(state.grievance(player.getUUID()).points() == ConfigManager.get().rallies.killingPoints / 2, "half wasn't forgiven");
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		});
+	}
+
+	/** Three rallies that end with the working day make a boycott: of that player only. */
+	private void ignoredRalliesEndInABoycott(ClientGameTestContext context, TestServerContext server) {
+		for (int rally = 1; rally <= 3; rally++) {
+			server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d start @p", BELL.getX(), BELL.getY(), BELL.getZ()));
+			context.waitTicks(25);
+			// The working day ends with nothing done (9:00 to 16:00), then the next morning.
+			server.runCommand("time add 7000");
+			this.waitFor(context, server, 60, s -> this.state(s).rally().isEmpty(), "the rally didn't end with the working day");
+			int ignored = rally;
+			server.runOnServer(s -> require(this.state(s).grievance(player(s).getUUID()).ignored() == ignored,
+				"rallies ignored: " + this.state(s).grievance(player(s).getUUID()).ignored() + ", expected " + ignored));
+			server.runCommand("time add 17000");
+			context.waitTicks(2);
+		}
+
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			UnionState state = this.state(s);
+			require(state.grievance(player(s).getUUID()).boycotted(state.day()), "no boycott after three ignored rallies");
+			require(Union.refuses(this.librarian(s), level, player(s)), "a boycotted player could trade");
+			require(!Union.refuses(this.librarian(s), level, FakePlayer.get(level)), "the boycott hit another player too");
+		});
+
+		server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d forgive @p", BELL.getX(), BELL.getY(), BELL.getZ()));
+		server.runOnServer(s -> require(!Union.refuses(this.librarian(s), s.overworld(), player(s)), "forgiving didn't end the boycott"));
+	}
+
+	/** A villager worked into sick leave under the village's laws: held against the bell's owner. */
+	private void overworkIsHeldAgainstTheAuthor(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			Laws.setVillageLaws(level, BELL, new VillageLaws(new WorkSchedule(6, 6, 22, 23), Optional.of(player.getUUID()), player.getScoreboardName()));
+			Laws.collapse(this.armorer(s), level, ConfigManager.get().laws);
+			UnionState.Grievance g = this.state(s).grievance(player.getUUID());
+			require(g.reasons().contains(UnionState.Reason.OVERWORK), "overwork wasn't held against the bell's owner: " + g);
+			require(!Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK)), "a 16-hour day met the demand for rest");
+			Laws.setVillageLaws(level, BELL, new VillageLaws(WorkSchedule.VANILLA, Optional.of(player.getUUID()), player.getScoreboardName()));
+			require(Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK)), "vanilla's 7-hour day didn't meet the demand");
+		});
+		System.out.println("[fairtrade] rally: picket, strike, demands met, payoff, boycott and overwork all happened");
+	}
+
+	// ---- Helpers -----------------------------------------------------------------------------------------------------
+
+	private void tradeWithPrisoner(ClientGameTestContext context, TestServerContext server) {
+		this.tradeWith(context, server, this.prisonerId, true);
+	}
+
+	private void tradeWith(ClientGameTestContext context, TestServerContext server, UUID id, boolean opens) {
+		Vec3 at = server.computeOnServer(s -> Arena.villager(s, id).position());
+		// Next to it: vanilla closes a trade at once when the player is out of reach. Through the glass for the prisoner.
+		server.runCommand(String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", at.x, at.y, at.z - 2.0));
+		context.waitTicks(2);
+		server.runOnServer(s -> Arena.villager(s, id).mobInteract(player(s), InteractionHand.MAIN_HAND));
+		context.waitTicks(5);
+		boolean opened = server.computeOnServer(s -> player(s).containerMenu instanceof MerchantMenu);
+		require(opened == opens, opens ? "the trade with " + id + " didn't open" : "the trade with " + id + " opened");
+		server.runOnServer(s -> player(s).closeContainer());
+		context.waitTicks(5);
+	}
+
+	private InteractionResult useBell(ServerPlayer player, ServerLevel level) {
+		return GameEvents.useBlock(player, level, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(BELL), Direction.NORTH, BELL, false));
+	}
+
+	private boolean picketing(MinecraftServer server, Villager villager) {
+		Union.Rallying rallying = Union.rallying(villager);
+		return rallying != null && rallying.picket() && villager.distanceToSqr(Vec3.atBottomCenterOf(CELL)) < 4.5 * 4.5
+			&& RallyBehavior.isPlacard(villager.getMainHandItem());
+	}
+
+	private int points(TestServerContext server) {
+		return server.computeOnServer(s -> this.state(s).grievance(player(s).getUUID()).points());
+	}
+
+	private UnionState state(MinecraftServer server) {
+		UnionState state = Union.at(server.overworld(), BELL);
+		require(state != null, "no bell");
+		return state;
+	}
+
+	private static String text(Component component) {
+		return component == null ? "" : component.getString();
+	}
+
+	private void waitFor(ClientGameTestContext context, TestServerContext server, int maxTicks, Predicate<MinecraftServer> condition, String failure) {
+		for (int waited = 0; waited <= maxTicks; waited += 10) {
+			if (server.computeOnServer(condition::test)) {
+				return;
+			}
+
+			context.waitTicks(10);
+		}
+
+		throw new AssertionError(failure);
+	}
+
+	private Villager librarian(MinecraftServer server) {
+		return Arena.villager(server, this.librarianId);
+	}
+
+	private Villager armorer(MinecraftServer server) {
+		return Arena.villager(server, this.armorerId);
+	}
+
+	private Villager prisoner(MinecraftServer server) {
+		return Arena.villager(server, this.prisonerId);
+	}
+}

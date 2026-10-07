@@ -32,6 +32,8 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> MARKET_BOARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("market_board"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
 	public static final ResourceKey<Item> WORK_SCHEDULE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("work_schedule"));
+	/** What rallying villagers hold up; not for players, so in no creative tab. */
+	public static final ResourceKey<Item> PLACARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("placard"));
 
 	private static @Nullable Block shopSign;
 	private static @Nullable Block marketBoard;
@@ -40,6 +42,7 @@ public final class FairTradeContent {
 	private static @Nullable Item ledger;
 	private static @Nullable Item laborContract;
 	private static @Nullable Item workSchedule;
+	private static @Nullable Item placard;
 
 	private FairTradeContent() {
 	}
@@ -77,11 +80,13 @@ public final class FairTradeContent {
 		ledger = new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1));
 		laborContract = new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16));
 		workSchedule = new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1));
+		placard = new Item(new Item.Properties().setId(PLACARD_ITEM).stacksTo(1));
 		registry.accept(SHOP_SIGN_ITEM, signItem);
 		registry.accept(LEDGER_ITEM, ledger);
 		registry.accept(MARKET_BOARD_ITEM, boardItem);
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
 		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
+		registry.accept(PLACARD_ITEM, placard);
 	}
 
 	/** What the mod adds to a vanilla creative tab. */
@@ -123,5 +128,10 @@ public final class FairTradeContent {
 
 	public static boolean isLaborContract(ItemStack stack) {
 		return laborContract != null && stack.is(laborContract);
+	}
+
+	/** The placard, or null with the mod's content off. */
+	public static @Nullable Item placard() {
+		return placard;
 	}
 }

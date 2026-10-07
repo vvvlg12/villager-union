@@ -43,6 +43,7 @@ public final class FairTradeConfig {
 	public Market market = new Market();
 	public Crafting crafting = new Crafting();
 	public Orders orders = new Orders();
+	public Rallies rallies = new Rallies();
 	public Blueprints blueprints = new Blueprints();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
@@ -257,6 +258,37 @@ public final class FairTradeConfig {
 		public int remainder() {
 			return Math.clamp(this.price - this.deposit(), 0, 64);
 		}
+	}
+
+	/**
+	 * The union stands up for the villagers: a village holds it against a player who trades with villagers kept locked
+	 * up, kills villagers or works them into sick leave. Enough of it and the villagers rally for a working day and
+	 * trade with nobody; ignore three rallies and they boycott that player.
+	 */
+	public static final class Rallies {
+		public boolean enabled = true;
+		/** Points for trading with a villager locked up or in a boat (once a day for each villager). */
+		public int prisonerPoints = 3;
+		/** Points for killing a villager of the village. */
+		public int killingPoints = 5;
+		/** Points for a schedule that worked a villager into sick leave, to the player who set it. */
+		public int overworkPoints = 3;
+		/** Points from which the village plans a rally against the player. */
+		public int threshold = 10;
+		/** Points forgiven for each day without new offence. */
+		public int forgivePerDay = 1;
+		/** Days after a rally before the next one. */
+		public int cooldownDays = 3;
+		/** Emeralds that pay the union off and end a rally (right-click the bell with them). */
+		public int payoff = 16;
+		/** Rallies ignored before the village boycotts the player. */
+		public int boycottAfter = 3;
+		/** Days the village won't trade with a player it boycotts. */
+		public int boycottDays = 3;
+		/** A law with this many work hours or fewer meets the demand for rest. */
+		public int fairWorkHours = 8;
+		/** Rallying villagers shout their demands to players nearby. */
+		public boolean chants = true;
 	}
 
 	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
@@ -488,6 +520,22 @@ public final class FairTradeConfig {
 		making.storeMinutes = clamp(making.storeMinutes, 0.05, 60.0);
 		making.shopMinutes = clamp(making.shopMinutes, 0.05, 60.0);
 		making.stallMinutes = clamp(making.stallMinutes, 0.05, 60.0);
+
+		if (this.rallies == null) {
+			this.rallies = new Rallies();
+		}
+
+		Rallies u = this.rallies;
+		u.prisonerPoints = Math.clamp(u.prisonerPoints, 0, 100);
+		u.killingPoints = Math.clamp(u.killingPoints, 0, 100);
+		u.overworkPoints = Math.clamp(u.overworkPoints, 0, 100);
+		u.threshold = Math.clamp(u.threshold, 1, 100);
+		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
+		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);
+		u.payoff = Math.clamp(u.payoff, 1, 64);
+		u.boycottAfter = Math.clamp(u.boycottAfter, 1, 10);
+		u.boycottDays = Math.clamp(u.boycottDays, 0, 30);
+		u.fairWorkHours = Math.clamp(u.fairWorkHours, 1, 24);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();

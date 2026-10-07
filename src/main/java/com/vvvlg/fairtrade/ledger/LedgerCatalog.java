@@ -17,6 +17,7 @@ import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.shop.rule.ShopCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopRule;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
+import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.version.VersionBridge;
 
 import java.util.ArrayList;
@@ -100,6 +101,7 @@ public final class LedgerCatalog {
 			laws != null ? laws.council().stream().map(VillageLaws.Member::name).toList() : List.of(),
 			laws != null ? Optional.of(laws.schedule()) : Optional.empty(),
 			Optional.ofNullable(Markets.view(level, pos, config)),
+			bell != null ? Union.report(level, bell) : List.of(),
 			villagers
 		);
 	}
