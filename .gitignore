@@ -41,3 +41,6 @@ replay_*.log
 
 # test logs (fabric-loader-junit)
 logs/
+
+# finished jars for playing and uploading, not sources
+/Готовый мод/
