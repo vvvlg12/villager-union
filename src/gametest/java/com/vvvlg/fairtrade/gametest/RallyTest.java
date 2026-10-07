@@ -179,6 +179,14 @@ public class RallyTest implements FabricClientGameTest {
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("fairtrade_rally_picket");
+		// From the other side too: the ring faces the cell, so each side shows some villagers from the front.
+		server.runOnServer(s -> {
+			ServerPlayer player = player(s);
+			player.teleportTo(CELL.getX() + 0.5, CELL.getY(), CELL.getZ() + 4.5);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(CELL));
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("fairtrade_rally_picket_back");
 
 		// On strike: nobody trades.
 		server.runOnServer(s -> {

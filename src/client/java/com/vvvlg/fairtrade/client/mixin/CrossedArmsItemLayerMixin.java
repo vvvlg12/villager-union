@@ -13,9 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(CrossedArmsItemLayer.class)
 public abstract class CrossedArmsItemLayerMixin {
-	/** Above the head, in blocks from the model's origin at its neck (its y grows downwards). */
-	private static final float PLACARD_Y = -1.05F;
-	private static final float PLACARD_SCALE = 1.4F;
+	/**
+	 * Where the placard goes, in blocks from the model's origin at the neck (its y grows downwards, -z is forward): big
+	 * enough that the stick starts at the raised hands, about the eyes, and the board is all above the head; in front of the
+	 * face, so the stick doesn't go through it.
+	 */
+	private static final float PLACARD_Y = -0.53F;
+	private static final float PLACARD_Z = -0.3F;
+	private static final float PLACARD_SCALE = 1.7F;
 
 	// A rallying villager holds its placard up over its head rather than in front of its crossed arms: upright, facing
 	// the way the villager looks, bobbing up with each shake.
@@ -23,7 +28,7 @@ public abstract class CrossedArmsItemLayerMixin {
 		at = @At("HEAD"), cancellable = true)
 	private void fairtrade$placardUp(HoldingEntityRenderState state, PoseStack poseStack, CallbackInfo ci) {
 		if (state instanceof BlowPose pose && pose.fairtrade$placard()) {
-			poseStack.translate(0.0F, PLACARD_Y - pose.fairtrade$lift() * 0.08F, -0.05F);
+			poseStack.translate(0.0F, PLACARD_Y - pose.fairtrade$lift() * 0.08F, PLACARD_Z);
 			// Turned half round the x axis, as vanilla turns what villagers hold, and made bigger: one call that works on
 			// both versions (26.3 has no mulPose with a quaternion, 26.2 no rotate with an axis).
 			poseStack.scale(PLACARD_SCALE, -PLACARD_SCALE, -PLACARD_SCALE);

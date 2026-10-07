@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.contract.Employment;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.FatigueState;
@@ -16,8 +17,12 @@ import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
+import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionState;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -88,6 +93,13 @@ public class PersistenceTest implements FabricClientGameTest {
 
 				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(this.playerId), "Owner")
 					.withCouncilMember(new VillageLaws.Member(FRIEND, "Friend")));
+
+				// The union holds it against the friend, who is offline: the rally waits for them.
+				long day = LeisureMath.day(level.getOverworldClockTime());
+				UnionState union = new UnionState(day, Map.of(FRIEND, new UnionState.Grievance("Friend", 20, Set.of(UnionState.Reason.PRISONERS), day, 2, 0L)),
+					Optional.of(new UnionState.Rally(FRIEND, "Friend", Set.of(UnionState.Reason.PRISONERS), day + 1, false, Optional.empty())), 0L);
+				Union.STATE.set(level.getBlockEntity(BELL), union);
+				level.getBlockEntity(BELL).setChanged();
 			});
 			context.waitTicks(20);
 			save = singleplayer.getWorldSave();
@@ -112,8 +124,14 @@ public class PersistenceTest implements FabricClientGameTest {
 				Employment employment = Contracts.employment(Arena.villager(s, this.hiredId));
 				require(employment != null && employment.employer().equals(this.playerId), "labor contract lost: " + employment);
 				require(employment.formerJobSite().map(site -> site.pos().equals(LECTERN.offset(8, 0, 0))).orElse(false), "former job site lost");
+
+				UnionState union = Union.at(level, BELL);
+				UnionState.Grievance grievance = union != null ? union.grievance(FRIEND) : UnionState.Grievance.NONE;
+				require(grievance.name().equals("Friend") && grievance.points() >= 15 && grievance.ignored() == 2
+					&& grievance.reasons().equals(Set.of(UnionState.Reason.PRISONERS)), "the union's grievance lost: " + grievance);
+				require(union.rally().filter(r -> r.culprit().equals(FRIEND) && !r.active()).isPresent(), "the planned rally lost: " + union.rally());
 			});
-			System.out.println("[fairtrade] persistence: laws, owner, schedule, fatigue and contract survived a reload");
+			System.out.println("[fairtrade] persistence: laws, owner, schedule, fatigue, contract and union survived a reload");
 
 			this.autoRelease(server);
 
