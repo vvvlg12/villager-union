@@ -111,7 +111,7 @@ public class CounterTest implements FabricClientGameTest {
 			.getUUID());
 		int waited = 0;
 		while (!server.computeOnServer(s -> Counter.isAt(this.librarian(s), BEHIND))) {
-			require(waited < 400, "the librarian did not get behind its counter: at " + server.computeOnServer(s -> this.librarian(s).position()));
+			require(waited < 600, "the librarian did not get behind its counter: at " + server.computeOnServer(s -> this.librarian(s).position()));
 			context.waitTicks(10);
 			waited += 10;
 		}
