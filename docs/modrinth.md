@@ -10,7 +10,7 @@ Project settings to fill in on Modrinth:
 - Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
 - Environment: Client and server (required on the server; on the client for the screens, blocks and items)
 - License: MIT
-- Version upload, four files from build/libs, one Modrinth version each (Modrinth ties a file to its loaders and
+- Version upload, four files from `Готовый мод/<version>`, one Modrinth version each (Modrinth ties a file to its loaders and
   game versions):
   - villager-union-fabric-0.2.0+26.2.jar: game version 26.2, loader Fabric
   - villager-union-fabric-0.2.0+26.3.jar: game version 26.3, loader Fabric

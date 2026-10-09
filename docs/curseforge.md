@@ -17,7 +17,8 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
   ghost). AI-edited images would need a visible disclaimer.
 
 ## Files
-Four uploads from `build/libs` (not the `-sources` jars), one per game version and loader. CurseForge asks for
+Four uploads from the folder `Готовый мод/<version>` at the root (every build puts the jars there, without the
+`-sources` ones), one per game version and loader. CurseForge asks for
 the game version and the loader of each:
 
 | File | Game version | Loader | Required |

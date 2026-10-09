@@ -13,6 +13,12 @@
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
 - Operators: `/fairtrade rally <bell> [start <player> | stop | forgive <player>]`.
 
+## 0.2.1
+
+### Fixed
+- The Fabric jars of 0.2.0 crashed the game at startup (the mod's classes were listed under a wrong package). The
+  NeoForge jars were fine; 0.2.1 changes nothing else.
+
 ## 0.2.0: first public version
 
 Licensed under MIT.
