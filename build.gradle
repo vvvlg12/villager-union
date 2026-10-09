@@ -4,3 +4,20 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
 	id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
+
+// The finished jars of this version, without the sources jars, in "Готовый мод/<version>" at the root: the folder to take
+// them from to play or upload (not in git). Filled after every assemble (and so every build). The folder name is
+// written with escapes so the script reads the same whatever the system's file encoding.
+def readyMod = tasks.register("readyMod", Copy) {
+	from(layout.buildDirectory.dir("libs")) {
+		include "villager-union-*-${mod_version}+*.jar"
+		exclude "*-sources.jar"
+	}
+	into(layout.projectDirectory.dir("Готовый мод/${mod_version}"))
+}
+
+subprojects {
+	tasks.matching { it.name == "assemble" }.configureEach {
+		finalizedBy(readyMod)
+	}
+}
