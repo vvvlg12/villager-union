@@ -29,8 +29,8 @@
   included, nobody working a longer day than `fair_work_hours`, nothing held against anybody), now and then (about one
   day in five) the villagers gather at the bell to thank the player who trades with them most (at least 24 trades
   since the last thanks), when that player is about the village. They stand round the bell waving little flags, look
-  at the player and cheer; come to the bell, and one of them gives you a small gift (3 emeralds and a poppy), and the
-  villagers think a little better of you. Not a festival: work stops only for a few minutes. Any offence calls it off;
+  at the player and cheer; once they have gathered, come to the bell, and the one nearest to you walks up and hands
+  you a small gift (3 emeralds and a poppy), and the villagers think a little better of you. Not a festival: work stops only for a few minutes. Any offence calls it off;
   the next thanks waits a week. `rallies.thanks`, `thanks_chance`, `thanks_min_trades`, `thanks_cooldown_days`,
   `thanks_gift`.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
