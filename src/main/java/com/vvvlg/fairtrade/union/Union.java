@@ -5,7 +5,6 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.core.LeisureMath;
-import com.vvvlg.fairtrade.crafting.WorkAnimation;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
