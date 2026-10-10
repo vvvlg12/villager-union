@@ -273,6 +273,15 @@ public final class FairTradeConfig {
 		public int killingPoints = 5;
 		/** Points for a schedule that worked a villager into sick leave, to the player who set it. */
 		public int overworkPoints = 3;
+		/**
+		 * Points for a child of the village that was free and is now locked up or in a boat, to the player nearest to it
+		 * (once a day for each child): twice a prisoner's.
+		 */
+		public int childPoints = 6;
+		/** Points for a child born in a cell or a breeder it can't get out of, to the player nearest to it; 0: none. */
+		public int birthPoints = 1;
+		/** Children of the village run round their parents' rallies. */
+		public boolean childrenJoin = true;
 		/** Points from which the village plans a rally against the player. */
 		public int threshold = 10;
 		/** Points forgiven for each day without new offence. */
@@ -529,6 +538,8 @@ public final class FairTradeConfig {
 		u.prisonerPoints = Math.clamp(u.prisonerPoints, 0, 100);
 		u.killingPoints = Math.clamp(u.killingPoints, 0, 100);
 		u.overworkPoints = Math.clamp(u.overworkPoints, 0, 100);
+		u.childPoints = Math.clamp(u.childPoints, 0, 100);
+		u.birthPoints = Math.clamp(u.birthPoints, 0, 100);
 		u.threshold = Math.clamp(u.threshold, 1, 100);
 		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
 		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);

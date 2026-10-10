@@ -77,7 +77,9 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		/** The player killed a villager of the village. */
 		KILLING("killing"),
 		/** A schedule the player set worked a villager into sick leave. */
-		OVERWORK("overwork");
+		OVERWORK("overwork"),
+		/** Children of the village locked up or in a boat, or born in a cell with no way out, near the player. */
+		CHILDREN("children");
 
 		public static final Codec<Reason> CODEC = StringRepresentable.fromEnum(Reason::values);
 

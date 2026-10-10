@@ -27,7 +27,10 @@ public abstract class VillagerModelMixin {
 	@Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;)V", at = @At("TAIL"))
 	private void fairtrade$blow(VillagerRenderState state, CallbackInfo ci) {
 		float lift = ((BlowPose) state).fairtrade$lift();
-		if (((BlowPose) state).fairtrade$placard()) {
+		if (((BlowPose) state).fairtrade$placard() && state.isBaby) {
+			// A child's flag (CrossedArmsItemLayerMixin): it holds it in its crossed arms as they are.
+			return;
+		} else if (((BlowPose) state).fairtrade$placard()) {
 			// A placard up over its head (CrossedArmsItemLayerMixin puts it there): the crossed arms stick out at the chest,
 			// gripping the foot of the stick in front of the nose, and push it up with each shake. Low and forward enough
 			// that they pass under the nose even at the top of a shake.

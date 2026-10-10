@@ -20,6 +20,8 @@
 				{"when": "overwork", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/overwork"}},
 				{"when": "killing", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/killing"}},
 				{"when": "emerald", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/emerald"}},
+				{"when": "children", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/children"}},
+				{"when": "flag", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/flag"}},
 				{
 					"when": "culprit",
 					"model": {

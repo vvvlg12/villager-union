@@ -10,8 +10,13 @@
   better of them), when somebody pays the union off at the bell (right-click it with 16 emeralds), or in the evening.
   Three rallies ignored, and the village boycotts that player for three days; other players trade as usual.
   Everything is in `rallies.*`, and it can be turned off.
-- Placards show what the rally is about: a villager behind bars, a clock with too many hours, a gravestone, or a
-  slogan (lower prices, a raised fist); now and then the culprit's own face, crossed out. The placard model is by
+- Children at rallies: the village's children run round the grown-ups waving little flags. A child that was free and
+  is now locked up or in a boat counts twice a prisoner's against the player nearest to it (once a day); a child born
+  in a cell or a breeder it can't get out of counts a little, once (breeders that let the children out cost nothing).
+  The rally then demands the children out, and pickets their cell. `rallies.child_points`, `birth_points`,
+  `children_join`.
+- Placards show what the rally is about: a villager behind bars, children in a cage, a clock with too many hours, a
+  gravestone, or a slogan (lower prices, a raised fist); now and then the culprit's own face, crossed out. The placard model is by
   martyr_1.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
   The village page also says why no rally comes yet: waiting for working hours or for the player, a break after the

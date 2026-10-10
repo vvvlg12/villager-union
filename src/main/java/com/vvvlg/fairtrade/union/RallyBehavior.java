@@ -29,6 +29,7 @@ import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.Vec3;
 
 import org.jspecify.annotations.Nullable;
 
@@ -48,6 +49,21 @@ public final class RallyBehavior extends Behavior<Villager> {
 	private static final int TRIES = 16;
 	/** Ticks to get to its place; after that it rallies where it stands. */
 	private static final int WALK_TICKS = 20 * 30;
+	/** Children run this much further out than the grown-ups stand, from place to place round the ring. */
+	private static final int CHILD_RING_EXTRA = 2;
+	private static final int CHILD_STEPS = 8;
+	private static final float CHILD_SPEED = 0.7F;
+	/** Ticks a child runs for a place before it makes for the next one. */
+	private static final int CHILD_RUN_TICKS = 20 * 6;
+	/** A child that has hardly moved (blocks a tick) for this many ticks is stuck: it makes for the next place. */
+	private static final double STILL_DISTANCE = 0.03;
+	private static final int CHILD_STILL_TICKS = 20;
+	/** Children make only for places a block up or down from the middle: one on top of a wall they can't get to. */
+	private static final int CHILD_CLIMB = 1;
+	/** Heights tried for a place, from the ring's own. */
+	private static final int[] CLIMBS = {0, 1, -1, 2, -2};
+	/** The board's picture on a child's little flag. */
+	public static final String FLAG_PICTURE = "flag";
 	private static final String MARK = "fairtrade_rally";
 
 	private @Nullable BlockPos center;
@@ -56,6 +72,12 @@ public final class RallyBehavior extends Behavior<Villager> {
 	private boolean arrived;
 	private boolean gaveUp;
 	private long nextShout;
+	/** Where a child is going round the ring, and which way. */
+	private double angle;
+	private int direction = 1;
+	/** Where the child was a tick ago, and for how many ticks it has hardly moved. */
+	private @Nullable Vec3 lastPosition;
+	private int still;
 
 	public RallyBehavior() {
 		super(ImmutableMap.of(
@@ -71,22 +93,42 @@ public final class RallyBehavior extends Behavior<Villager> {
 	 */
 	public static ItemStack placard(Villager villager, ServerLevel level, UnionState.Rally rally) {
 		Item item = FairTradeContent.placard();
-		ItemStack stack = new ItemStack(item != null ? item : Items.OAK_SIGN);
-		CompoundTag tag = new CompoundTag();
-		tag.putBoolean(MARK, true);
-		stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 		if (item == null) {
-			return stack;
+			return marked(new ItemStack(Items.OAK_SIGN));
 		}
 
 		ServerPlayer culprit = level.getServer().getPlayerList().getPlayer(rally.culprit());
 		String picture = UnionMath.placardPicture(villager.getUUID(), rally.demands(), culprit != null);
-		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(picture), List.of()));
+		ItemStack stack = picture(item, picture);
 		if (culprit != null && picture.equals(UnionMath.CULPRIT_PICTURE)) {
 			stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(culprit.getGameProfile()));
 		}
 
 		return stack;
+	}
+
+	/** What a child waves at a rally: a little flag on a stick; nothing with the mod's content off. */
+	public static ItemStack flag() {
+		Item item = FairTradeContent.placard();
+		return item != null ? picture(item, FLAG_PICTURE) : ItemStack.EMPTY;
+	}
+
+	private static ItemStack picture(Item item, String picture) {
+		ItemStack stack = marked(new ItemStack(item));
+		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(picture), List.of()));
+		return stack;
+	}
+
+	private static ItemStack marked(ItemStack stack) {
+		CompoundTag tag = new CompoundTag();
+		tag.putBoolean(MARK, true);
+		stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		return stack;
+	}
+
+	/** What the villager holds up at the rally: a placard, or a child's flag. */
+	public static ItemStack rallyItem(Villager villager, ServerLevel level, Union.Rallying rallying) {
+		return rallying.child() ? flag() : placard(villager, level, rallying.rally());
 	}
 
 	/** Whether the stack is a placard a villager took up for a rally. */
@@ -110,6 +152,10 @@ public final class RallyBehavior extends Behavior<Villager> {
 		this.center = null;
 		this.place = null;
 		this.nextShout = timestamp + 20 + villager.getRandom().nextInt(60);
+		this.angle = startAngle(villager);
+		this.direction = villager.getRandom().nextBoolean() ? 1 : -1;
+		this.lastPosition = null;
+		this.still = 0;
 		// Its placard stays with it if it dies; tick hands it one.
 		villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
 	}
@@ -118,6 +164,11 @@ public final class RallyBehavior extends Behavior<Villager> {
 	protected void tick(ServerLevel level, Villager villager, long timestamp) {
 		Union.Rallying rallying = Union.rallying(villager);
 		if (rallying == null) {
+			return;
+		}
+
+		if (rallying.child()) {
+			this.runAround(level, villager, rallying, timestamp);
 			return;
 		}
 
@@ -152,7 +203,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 
 		villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.center.above()));
 		if (!isPlacard(villager.getMainHandItem()) && villager.getTradingPlayer() == null) {
-			villager.setItemSlot(EquipmentSlot.MAINHAND, placard(villager, level, rallying.rally()));
+			villager.setItemSlot(EquipmentSlot.MAINHAND, rallyItem(villager, level, rallying));
 		}
 
 		if (this.arrived && timestamp >= this.nextShout) {
@@ -177,6 +228,59 @@ public final class RallyBehavior extends Behavior<Villager> {
 		this.place = null;
 	}
 
+	/**
+	 * A child at the rally, like at a village fair: it runs round the grown-ups from place to place on a wider ring, its
+	 * little flag up, now and then turning back, jumping and cheering.
+	 */
+	private void runAround(ServerLevel level, Villager child, Union.Rallying rallying, long timestamp) {
+		this.still = this.lastPosition != null && child.position().distanceToSqr(this.lastPosition) < STILL_DISTANCE * STILL_DISTANCE ? this.still + 1 : 0;
+		this.lastPosition = child.position();
+		if (this.place == null || !rallying.center().equals(this.center) || near(child, this.place, 1.0) || ++this.ticks > CHILD_RUN_TICKS
+			|| this.still > CHILD_STILL_TICKS) {
+			if (this.place != null) {
+				if (child.getRandom().nextInt(5) == 0) {
+					this.direction = -this.direction;
+				}
+
+				if (child.onGround() && child.getRandom().nextInt(3) == 0) {
+					child.getJumpControl().jump();
+					level.sendParticles(ParticleTypes.HAPPY_VILLAGER, child.getX(), child.getEyeY() + 0.3, child.getZ(), 2, 0.2, 0.1, 0.2, 0.0);
+				}
+			}
+
+			this.center = rallying.center();
+			int radius = (rallying.picket() ? PICKET_RING : BELL_RING) + CHILD_RING_EXTRA;
+			// On round the ring to a place it isn't at already; a wall in the way (every place on that side is the same
+			// one, the nearest it can stand in) turns it back.
+			BlockPos next = null;
+			for (int i = 0; i < 2 * CHILD_STEPS && (next == null || near(child, next, 1.5)); i++) {
+				if (i == CHILD_STEPS) {
+					this.direction = -this.direction;
+				}
+
+				this.angle += this.direction * Mth.TWO_PI / CHILD_STEPS;
+				next = placeNear(child, this.center, radius, this.angle, CHILD_CLIMB);
+			}
+
+			this.place = next;
+			this.ticks = 0;
+			this.still = 0;
+		}
+
+		child.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(this.place, CHILD_SPEED, 0));
+		if (!isPlacard(child.getMainHandItem())) {
+			ItemStack flag = flag();
+			if (!flag.isEmpty()) {
+				child.setItemSlot(EquipmentSlot.MAINHAND, flag);
+			}
+		}
+
+		if (timestamp >= this.nextShout) {
+			this.nextShout = timestamp + 80 + child.getRandom().nextInt(120);
+			child.makeSound(SoundEvents.VILLAGER_CELEBRATE);
+		}
+	}
+
 	private static boolean near(Villager villager, BlockPos place, double distance) {
 		return villager.position().distanceToSqr(place.getX() + 0.5, villager.getY(), place.getZ() + 0.5) <= distance * distance
 			&& Math.abs(villager.getY() - place.getY()) < 2.0;
@@ -187,15 +291,25 @@ public final class RallyBehavior extends Behavior<Villager> {
 	 * there, going round from it. None at all: the middle, and the walk ends as near as it gets.
 	 */
 	private static BlockPos placeFor(ServerLevel level, Villager villager, Union.Rallying rallying) {
-		BlockPos center = rallying.center();
-		int radius = rallying.picket() ? PICKET_RING : BELL_RING;
-		double start = (villager.getUUID().getLeastSignificantBits() & 0xFFFF) / 65536.0 * Mth.TWO_PI;
+		return placeNear(villager, rallying.center(), rallying.picket() ? PICKET_RING : BELL_RING, startAngle(villager), 2);
+	}
+
+	private static double startAngle(Villager villager) {
+		return (villager.getUUID().getLeastSignificantBits() & 0xFFFF) / 65536.0 * Mth.TWO_PI;
+	}
+
+	/** The first cell the villager can stand in on the ring, going round both ways from the angle; or the middle. */
+	private static BlockPos placeNear(Villager villager, BlockPos center, int radius, double start, int climb) {
 		for (int i = 0; i < TRIES; i++) {
 			// Round both ways from its own angle: 0, +1, -1, +2...
 			int step = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
 			double angle = start + step * Mth.TWO_PI / TRIES;
 			BlockPos column = center.offset(Mth.floor(Math.cos(angle) * radius + 0.5), 0, Mth.floor(Math.sin(angle) * radius + 0.5));
-			for (int dy : new int[] {0, 1, -1, 2, -2}) {
+			for (int dy : CLIMBS) {
+				if (Math.abs(dy) > climb) {
+					continue;
+				}
+
 				BlockPos pos = column.above(dy);
 				if (WalkNodeEvaluator.getPathTypeStatic(villager, pos) == PathType.WALKABLE) {
 					return pos;

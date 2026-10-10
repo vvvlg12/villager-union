@@ -21,17 +21,31 @@ public abstract class CrossedArmsItemLayerMixin {
 	private static final float PLACARD_Y = -0.15F;
 	private static final float PLACARD_Z = -0.45F;
 	private static final float PLACARD_SCALE = 1.36F;
+	/**
+	 * A child's flag, in the child's own model (its head from 8 to 16 pixels down, its crossed arms at 17.5): the foot of
+	 * the stick in its hands, the stick up beside its head, the flag by the top of it.
+	 */
+	private static final float FLAG_X = 5.0F / 16.0F;
+	private static final float FLAG_Y = 14.8F / 16.0F;
+	private static final float FLAG_Z = -3.0F / 16.0F;
+	private static final float FLAG_SCALE = 1.3F;
 
 	// A rallying villager holds its placard up over its head rather than in front of its crossed arms: upright, facing
-	// the way the villager looks, bobbing up with each shake.
+	// the way the villager looks, bobbing up with each shake. A child holds up its flag.
 	@Inject(method = "applyTranslation(Lnet/minecraft/client/renderer/entity/state/HoldingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V",
 		at = @At("HEAD"), cancellable = true)
 	private void fairtrade$placardUp(HoldingEntityRenderState state, PoseStack poseStack, CallbackInfo ci) {
 		if (state instanceof BlowPose pose && pose.fairtrade$placard()) {
-			poseStack.translate(0.0F, PLACARD_Y - pose.fairtrade$lift() * 0.075F, PLACARD_Z);
+			float scale = state.isBaby ? FLAG_SCALE : PLACARD_SCALE;
+			if (state.isBaby) {
+				poseStack.translate(FLAG_X, FLAG_Y, FLAG_Z);
+			} else {
+				poseStack.translate(0.0F, PLACARD_Y - pose.fairtrade$lift() * 0.075F, PLACARD_Z);
+			}
+
 			// Turned half round the x axis, as vanilla turns what villagers hold, and made bigger: one call that works on
 			// both versions (26.3 has no mulPose with a quaternion, 26.2 no rotate with an axis).
-			poseStack.scale(PLACARD_SCALE, -PLACARD_SCALE, -PLACARD_SCALE);
+			poseStack.scale(scale, -scale, -scale);
 			ci.cancel();
 		}
 	}

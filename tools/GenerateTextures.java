@@ -40,6 +40,8 @@ public class GenerateTextures {
 					write(killingBoard(), "block/placard/killing.png");
 					write(emeraldBoard(), "block/placard/emerald.png");
 					write(fistBoard(), "block/placard/fist.png");
+					write(childrenBoard(), "block/placard/children.png");
+					write(flagCloth(), "block/placard/flag.png");
 					write(board(PAPER), "block/placard/culprit.png");
 					write(noSign(), "block/placard/no_sign.png");
 				}
@@ -93,6 +95,38 @@ public class GenerateTextures {
 		}
 
 		fill(image, IRON, 1, 1, 16, 1);
+		return image;
+	}
+
+	/** Two children of the village, small faces over small robes, in a cage with a bar between them. */
+	private static BufferedImage childrenBoard() {
+		BufferedImage image = board(PAPER);
+		for (int x0 : new int[] {2, 11}) {
+			fill(image, SKIN, x0, 3, x0 + 4, 6);
+			paint(image, 0xFF2E7D32, new int[][] {{x0 + 1, 4}, {x0 + 3, 4}});
+			paint(image, SKIN_DARK, new int[][] {{x0 + 2, 4}, {x0 + 2, 5}});
+			paint(image, NOSE_TIP, new int[][] {{x0 + 2, 6}});
+			fill(image, ROBE, x0, 7, x0 + 4, 9);
+		}
+
+		for (int x : new int[] {1, 8, 9, 16}) {
+			fill(image, IRON, x, 1, x, 9);
+		}
+
+		fill(image, IRON, 1, 1, 16, 1);
+		return image;
+	}
+
+	/** A child's little flag: red, an emerald in the middle, the free edge darker. */
+	private static BufferedImage flagCloth() {
+		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		fill(image, RED, 0, 0, 7, 6);
+		fill(image, 0xFF8E2A20, 7, 0, 7, 6);
+		fill(image, 0xFF17DD62, 3, 1, 4, 1);
+		fill(image, 0xFF17DD62, 2, 2, 5, 4);
+		fill(image, 0xFF17DD62, 3, 5, 4, 5);
+		paint(image, 0xFFB4FFD0, new int[][] {{3, 2}});
+		paint(image, 0xFF0B8A3A, new int[][] {{5, 4}, {4, 5}});
 		return image;
 	}
 

@@ -41,6 +41,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -64,7 +65,8 @@ import net.minecraft.world.phys.Vec3;
  * Trading with the prisoner adds up to a rally the next day; the free villagers picket the cell with placards up and
  * nobody trades; letting the prisoner out ends it and the villagers like the player better. A killing can only be
  * paid off at the bell; rallies ignored three times end in a boycott of that player only; a schedule that works a
- * villager into sick leave is held against its author.
+ * villager into sick leave is held against its author. A child runs round the rallies with a flag; children locked up
+ * are held against the player nearest to them.
  */
 public class RallyTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 1400);
@@ -74,10 +76,14 @@ public class RallyTest implements FabricClientGameTest {
 	private static final BlockPos CELL = CENTER.offset(0, 0, 7);
 	private static final BlockPos GRINDSTONE = CELL.east();
 	private static final BlockPos FLETCHING_TABLE = CENTER.offset(-6, 0, 6);
+	/** Cells for children: one born in it, one put in it. */
+	private static final BlockPos NURSERY = CENTER.offset(7, 0, -6);
+	private static final BlockPos CHILD_CELL = CENTER.offset(10, 0, -6);
 
 	private UUID librarianId;
 	private UUID armorerId;
 	private UUID prisonerId;
+	private UUID childId;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -95,6 +101,7 @@ public class RallyTest implements FabricClientGameTest {
 			this.killingIsPaidOff(context, server);
 			this.ignoredRalliesEndInABoycott(context, server);
 			this.overworkIsHeldAgainstTheAuthor(server);
+			this.childrenLockedUp(context, server);
 		} finally {
 			config.prisonerPoints = prisonerPoints;
 		}
@@ -117,6 +124,7 @@ public class RallyTest implements FabricClientGameTest {
 			this.librarianId = this.villager(level, LECTERN.east(), VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, false);
 			this.armorerId = this.villager(level, BLAST_FURNACE.west(), VillagerProfession.ARMORER, BLAST_FURNACE, PoiTypes.ARMORER, false);
 			this.prisonerId = this.villager(level, CELL, VillagerProfession.WEAPONSMITH, GRINDSTONE, PoiTypes.WEAPONSMITH, true);
+			this.childId = child(level, CENTER.offset(3, 0, 3));
 		});
 		context.waitTicks(20);
 	}
@@ -128,14 +136,85 @@ public class RallyTest implements FabricClientGameTest {
 		return villager.getUUID();
 	}
 
+	/** A child of the village, just born. */
+	private static UUID child(ServerLevel level, BlockPos at) {
+		Villager child = EntityTypes.VILLAGER.create(level, EntitySpawnReason.BREEDING);
+		require(child != null, "child not created");
+		child.setAge(AgeableMob.BABY_START_AGE);
+		child.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+		level.addFreshEntity(child);
+		child.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+		return child.getUUID();
+	}
+
+	/** A 1x1 glass cell round the spot, or none. */
+	private static void cage(ServerLevel level, BlockPos at, boolean locked) {
+		var state = locked ? Blocks.GLASS.defaultBlockState() : Blocks.AIR.defaultBlockState();
+		for (Direction side : Direction.Plane.HORIZONTAL) {
+			level.setBlockAndUpdate(at.relative(side), state);
+			level.setBlockAndUpdate(at.relative(side).above(), state);
+		}
+
+		level.setBlockAndUpdate(at.above(2), state);
+	}
+
+	/**
+	 * Children: one born in a cell it can't get out of counts a little, once; one that was free and is put in a cell
+	 * counts twice a prisoner's, and the rally then demands the children out.
+	 */
+	private void childrenLockedUp(ClientGameTestContext context, TestServerContext server) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		UUID[] newborn = new UUID[1];
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Union.forgive(level, BELL, player(s).getUUID());
+			player(s).teleportTo(CENTER.getX() + 0.5, CENTER.getY(), CENTER.getZ() - 3.0);
+			cage(level, NURSERY, true);
+			newborn[0] = child(level, NURSERY);
+		});
+		this.waitFor(context, server, 600, s -> this.state(s).grievance(player(s).getUUID()).reasons().contains(UnionState.Reason.CHILDREN),
+			"a child born in a cell wasn't held against the player");
+		require(this.points(server) == config.birthPoints, "a child born in a cell didn't count birth_points: " + this.points(server));
+		// It never was free: kept there, it counts no more.
+		context.waitTicks(220);
+		require(this.points(server) == config.birthPoints, "a child born in a cell counted again: " + this.points(server));
+
+		// The child that ran round the rallies, put in a cell.
+		server.runOnServer(s -> {
+			Villager child = Arena.villager(s, this.childId);
+			require(child.isBaby(), "the child grew up during the test");
+			child.teleportTo(CHILD_CELL.getX() + 0.5, CHILD_CELL.getY(), CHILD_CELL.getZ() + 0.5);
+			cage(s.overworld(), CHILD_CELL, true);
+		});
+		int expected = config.birthPoints + config.childPoints;
+		this.waitFor(context, server, 300, s -> this.state(s).grievance(player(s).getUUID()).points() >= expected,
+			"a child locked up wasn't held against the player");
+		require(this.points(server) == expected, "a child locked up didn't count child_points: " + this.points(server));
+
+		// Rallying for the children, the village pickets a child's cell; letting them out ends it.
+		server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d start @p", BELL.getX(), BELL.getY(), BELL.getZ()));
+		this.waitFor(context, server, 60, s -> this.state(s).activeRally().isPresent(), "the rally for the children didn't start");
+		server.runOnServer(s -> {
+			UnionState.Rally rally = this.state(s).activeRally().orElseThrow();
+			require(rally.demands().contains(UnionState.Reason.CHILDREN), "the rally doesn't demand the children out: " + rally.demands());
+			require(rally.prisoner().filter(id -> id.equals(this.childId) || id.equals(newborn[0])).isPresent(),
+				"the rally doesn't picket a child: " + rally.prisoner());
+			cage(s.overworld(), NURSERY, false);
+			cage(s.overworld(), CHILD_CELL, false);
+		});
+		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "letting the children out didn't end the rally");
+	}
+
 	/**
 	 * Every placard picture, each up in a still villager's hands in a row, for a screenshot: they rally too (the rally
 	 * going on keeps their placards in hand), but without a brain they stay put. The face is the test player's.
 	 */
 	private void placardsInARow(ClientGameTestContext context, TestServerContext server) {
-		List<String> pictures = new ArrayList<>(List.of("prisoners", "overwork", "killing"));
+		List<String> pictures = new ArrayList<>(List.of("prisoners", "overwork", "killing", "children"));
 		pictures.addAll(UnionMath.SLOGANS);
 		pictures.add(UnionMath.CULPRIT_PICTURE);
+		// Last, a child with its flag.
+		pictures.add(RallyBehavior.FLAG_PICTURE);
 		List<UUID> row = new ArrayList<>();
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
@@ -143,7 +222,11 @@ public class RallyTest implements FabricClientGameTest {
 			for (int i = 0; i < pictures.size(); i++) {
 				Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
 				require(villager != null, "villager not created");
-				villager.snapTo(CENTER.getX() - 5.5 + i * 2.2, CENTER.getY(), CENTER.getZ() - 8.5, 0.0F, 0.0F);
+				villager.snapTo(CENTER.getX() - 6.0 + i * 1.8, CENTER.getY(), CENTER.getZ() - 8.5, 0.0F, 0.0F);
+				if (i == pictures.size() - 1) {
+					villager.setAge(AgeableMob.BABY_START_AGE);
+				}
+
 				villager.setYHeadRot(0.0F);
 				villager.setYBodyRot(0.0F);
 				villager.setNoAi(true);
@@ -157,8 +240,8 @@ public class RallyTest implements FabricClientGameTest {
 			}
 
 			ServerPlayer player = player(s);
-			player.teleportTo(CENTER.getX() + 0.5, CENTER.getY(), CENTER.getZ() - 3.0);
-			player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(CENTER.getX() + 0.5, CENTER.getY() + 2.0, CENTER.getZ() - 8.5));
+			player.teleportTo(CENTER.getX() + 0.3, CENTER.getY(), CENTER.getZ() - 1.5);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(CENTER.getX() + 0.3, CENTER.getY() + 1.6, CENTER.getZ() - 8.5));
 		});
 		// The rally's messages would cover the row.
 		context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
@@ -234,6 +317,29 @@ public class RallyTest implements FabricClientGameTest {
 		// The free villagers walk to the cell and stand round it, placards up.
 		this.waitFor(context, server, 600, s -> this.picketing(s, this.librarian(s)) && this.picketing(s, this.armorer(s)),
 			"the villagers didn't picket the cell");
+		// The child runs round them with a little flag.
+		this.waitFor(context, server, 600, s -> {
+			Union.Rallying rallying = Union.rallying(this.child(s));
+			return rallying != null && rallying.child() && RallyBehavior.isPlacard(this.child(s).getMainHandItem());
+		}, "the child doesn't run round the rally with a flag");
+		Vec3[] seen = new Vec3[1];
+		server.runOnServer(s -> seen[0] = this.child(s).position());
+		context.waitTicks(100);
+		server.runOnServer(s -> {
+			Villager child = this.child(s);
+			require(child.position().distanceTo(seen[0]) > 1.5, "the child stands still at the rally: at " + child.position() + ", walking to "
+				+ child.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(t -> t.getTarget().currentBlockPosition()) + ", path "
+				+ child.getBrain().getMemory(MemoryModuleType.PATH).map(p -> p.getTarget() + " done " + p.isDone()) + ", doing "
+				+ child.getBrain().getActiveActivities() + ", running " + child.getBrain().getRunningBehaviors());
+			require(child.position().distanceTo(Vec3.atBottomCenterOf(CELL)) < 9.0, "the child runs off from the rally: " + child.position());
+			ServerPlayer player = player(s);
+			player.teleportTo(child.getX() + 2.5, child.getY(), child.getZ() + 1.0);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, child.position().add(0.0, 0.8, 0.0));
+		});
+		context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_rally_child");
+
 		server.runOnServer(s -> {
 			require(Union.rallying(this.prisoner(s)) == null, "the prisoner rallies too");
 			ServerPlayer player = player(s);
@@ -431,5 +537,9 @@ public class RallyTest implements FabricClientGameTest {
 
 	private Villager prisoner(MinecraftServer server) {
 		return Arena.villager(server, this.prisonerId);
+	}
+
+	private Villager child(MinecraftServer server) {
+		return Arena.villager(server, this.childId);
 	}
 }

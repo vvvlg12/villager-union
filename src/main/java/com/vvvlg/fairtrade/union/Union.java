@@ -37,7 +37,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -54,9 +56,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The villagers' union. A village (its bell) holds it against a player who trades with its villagers kept locked up
- * or in a boat, kills them, or works them into sick leave with a schedule they set. Once it holds enough against a
- * player it warns them, and the next working day the villagers rally: at the bell, or round the prisoner's cell.
- * While they rally the village trades with nobody. The rally ends when the player puts things right, when somebody pays
+ * or in a boat, kills them, works them into sick leave with a schedule they set, or locks up its children near them.
+ * Once it holds enough against a player it warns them, and the next working day the villagers rally: at the bell, or
+ * round the prisoner's cell, the children running round them. While they rally the village trades with nobody. The rally ends when the player puts things right, when somebody pays
  * the union off at the bell, or with the working day; rallies ignored often enough end in a boycott of that player.
  *
  * <p>Nothing ticks on its own: the villagers of a village bring their union up to date once a second between them.
@@ -68,6 +70,8 @@ public final class Union {
 	private static final Attachment<Rallying> RALLYING = Platform.INSTANCE.attachment(FairTrade.id("rallying"), null);
 	/** On a villager (not saved): the day each player last traded with it while it was kept locked up. */
 	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), null);
+	/** On a child of a village (not saved): what the union saw of it, see {@link #watchChildren}. */
+	private static final Attachment<ChildWatch> CHILD_WATCH = Platform.INSTANCE.attachment(FairTrade.id("child_watch"), null);
 
 	/** Villagers this far from their bell still count as its village's (as for the village market). */
 	public static final double VILLAGE_RADIUS = 128.0;
@@ -80,6 +84,13 @@ public final class Union {
 	private static final int CHANT_SECONDS = 10;
 	private static final int BOYCOTT_CHECK_SECONDS = 30;
 	private static final int CHANTS_PER_REASON = 3;
+	private static final int CHILD_CHECK_SECONDS = 10;
+	/** A child is first looked at this many ticks after its birth, so a breeder has time to let it out. */
+	private static final int CHILD_SETTLE_TICKS = 20 * 10;
+	/** A child first seen locked up younger than this (ticks) was born there. */
+	private static final int NEWBORN_TICKS = 20 * 60;
+	/** A child locked up is held against the nearest player this close to it. */
+	private static final double CHILD_BLAME_RADIUS = 48.0;
 
 	/** When each bell was last brought up to date, by game time: its villagers do it once a second between them. */
 	private static final Map<GlobalPos, Long> UPDATED = new HashMap<>();
@@ -95,8 +106,18 @@ public final class Union {
 	 * @param center  the bell, or the prisoner the rally pickets
 	 * @param picket  round a prisoner rather than at the bell
 	 * @param rally   the rally, for its culprit and demands
+	 * @param child   a child, running round the rally rather than standing in it
 	 */
-	public record Rallying(BlockPos bell, BlockPos center, boolean picket, UnionState.Rally rally) {
+	public record Rallying(BlockPos bell, BlockPos center, boolean picket, UnionState.Rally rally, boolean child) {
+	}
+
+	/**
+	 * What the union saw of a child of the village.
+	 *
+	 * @param seenFree   it has been out of a cell since the union first saw it
+	 * @param countedDay the day it was last held against a player for being locked up; -1 for never
+	 */
+	private record ChildWatch(boolean seenFree, long countedDay) {
 	}
 
 	/** Loads the class, which registers the attachment types. */
@@ -298,9 +319,10 @@ public final class Union {
 		}
 	}
 
-	/** Where the villager rallies, or null if it doesn't take part. */
+	/** Where the villager rallies, or null if it doesn't take part. Children run round it, if the config lets them. */
 	private static @Nullable Rallying joins(Villager villager, ServerLevel level, BlockPos bell, UnionState.Rally rally) {
-		if (villager.isBaby() || villager.isPassenger() || villager.isSleeping() || Contracts.isHired(villager) || Laws.fatigue(villager).collapsed()
+		boolean child = villager.isBaby();
+		if (child && !ConfigManager.get().rallies.childrenJoin || villager.isPassenger() || villager.isSleeping() || Contracts.isHired(villager) || Laws.fatigue(villager).collapsed()
 			|| rally.prisoner().filter(villager.getUUID()::equals).isPresent()) {
 			return null;
 		}
@@ -313,10 +335,10 @@ public final class Union {
 
 		if (rally.prisoner().isPresent() && level.getEntity(rally.prisoner().get()) instanceof Villager prisoner && prisoner.isAlive()
 			&& prisoner.blockPosition().closerThan(bell, VILLAGE_RADIUS)) {
-			return new Rallying(bell, prisoner.blockPosition(), true, rally);
+			return new Rallying(bell, prisoner.blockPosition(), true, rally, child);
 		}
 
-		return new Rallying(bell, bell, false, rally);
+		return new Rallying(bell, bell, false, rally, child);
 	}
 
 	/** Brings the union at the bell up to date, once a second at most; null without a bell. */
@@ -341,6 +363,14 @@ public final class Union {
 		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
 		long today = state.day();
 		boolean workHours = workHours(level, bell);
+		if (second % CHILD_CHECK_SECONDS == 0) {
+			UnionState watched = watchChildren(level, state, bell);
+			if (watched != state) {
+				save(level, bell, watched);
+				state = watched;
+			}
+		}
+
 		Optional<UnionState.Rally> rally = state.rally();
 		if (rally.isPresent() && rally.get().active()) {
 			UnionState.Rally r = rally.get();
@@ -374,7 +404,7 @@ public final class Union {
 				return forgiven;
 			}
 
-			Optional<UUID> prisoner = r.demands().contains(UnionState.Reason.PRISONERS) ? prisoner(level, bell) : Optional.empty();
+			Optional<UUID> prisoner = prisoner(level, bell, r.demands());
 			UnionState started = state.withRally(Optional.of(r.started(today, prisoner)));
 			save(level, bell, started);
 			FairTrade.debug("The village at {} rallies against {}", bell, r.culpritName());
@@ -420,7 +450,8 @@ public final class Union {
 
 		FairTradeConfig config = ConfigManager.get();
 		for (Villager villager : villagersOf(level, bell)) {
-			if (demands.contains(UnionState.Reason.PRISONERS) && isPrisoner(villager, config)) {
+			if (demands.contains(UnionState.Reason.PRISONERS) && isPrisoner(villager, config)
+				|| demands.contains(UnionState.Reason.CHILDREN) && isLockedUpChild(villager, config)) {
 				return false;
 			}
 
@@ -439,15 +470,83 @@ public final class Union {
 			return false;
 		}
 
+		return lockedUp(villager, config);
+	}
+
+	/** A child kept locked up or in a boat; asleep in a small bedroom it isn't. */
+	private static boolean isLockedUpChild(Villager villager, FairTradeConfig config) {
+		return villager.isBaby() && !villager.isSleeping() && lockedUp(villager, config);
+	}
+
+	private static boolean lockedUp(Villager villager, FairTradeConfig config) {
 		return villager.isPassenger() || ConfinementCheck.isConfined(villager, config.detection.minFreeArea, config.detection.floodFillLimit);
 	}
 
-	/** A villager of the village kept locked up or in a boat, the nearest to the bell. */
-	private static Optional<UUID> prisoner(ServerLevel level, BlockPos bell) {
+	/**
+	 * The children of the village, every few seconds. One that was free and is now locked up (or in a boat) is held
+	 * against the player nearest to it, once a day; one born where it can't get out (a breeder that doesn't let the
+	 * children out) only a little, once. One the union first sees locked up when older (the game was restarted, say)
+	 * counts only after it has been free.
+	 */
+	private static UnionState watchChildren(ServerLevel level, UnionState state, BlockPos bell) {
+		FairTradeConfig config = ConfigManager.get();
+		for (Villager child : villagersOf(level, bell)) {
+			int age = child.getAge() - AgeableMob.BABY_START_AGE;
+			ChildWatch watch = CHILD_WATCH.get(child);
+			if (!child.isBaby() || child.isSleeping() || watch == null && age < CHILD_SETTLE_TICKS) {
+				continue;
+			}
+
+			boolean locked = lockedUp(child, config);
+			if (watch == null) {
+				if (locked && age < NEWBORN_TICKS) {
+					state = blame(level, bell, state, child, config.rallies.birthPoints);
+				}
+
+				CHILD_WATCH.set(child, new ChildWatch(!locked, -1L));
+			} else if (!watch.seenFree()) {
+				if (!locked) {
+					CHILD_WATCH.set(child, new ChildWatch(true, watch.countedDay()));
+				}
+			} else if (locked && watch.countedDay() != state.day()) {
+				UnionState blamed = blame(level, bell, state, child, config.rallies.childPoints);
+				if (blamed != state) {
+					state = blamed;
+					CHILD_WATCH.set(child, new ChildWatch(true, state.day()));
+				}
+			}
+		}
+
+		return state;
+	}
+
+	/** Holds the child locked up against the player nearest to it; nobody near, nobody to blame. */
+	private static UnionState blame(ServerLevel level, BlockPos bell, UnionState state, Villager child, int points) {
+		Player player = level.getNearestPlayer(child.getX(), child.getY(), child.getZ(), CHILD_BLAME_RADIUS, EntitySelector.NO_SPECTATORS);
+		if (player == null || points <= 0) {
+			return state;
+		}
+
+		FairTrade.debug("The village at {} holds {} against {} for a child locked up", bell, points, player.getScoreboardName());
+		return UnionMath.offend(state, player.getUUID(), player.getScoreboardName(), UnionState.Reason.CHILDREN, points, state.day());
+	}
+
+	/**
+	 * Whom the rally pickets: a villager of the village kept locked up or in a boat (or a child, when the village
+	 * demands the children out), the nearest to the bell. None without such demands.
+	 */
+	private static Optional<UUID> prisoner(ServerLevel level, BlockPos bell, Set<UnionState.Reason> demands) {
+		boolean adults = demands.contains(UnionState.Reason.PRISONERS);
+		boolean children = demands.contains(UnionState.Reason.CHILDREN);
+		if (!adults && !children) {
+			return Optional.empty();
+		}
+
 		FairTradeConfig config = ConfigManager.get();
 		Villager nearest = null;
 		for (Villager villager : villagersOf(level, bell)) {
-			if (isPrisoner(villager, config) && (nearest == null || villager.distanceToSqr(Vec3.atCenterOf(bell)) < nearest.distanceToSqr(Vec3.atCenterOf(bell)))) {
+			boolean prisoner = adults && isPrisoner(villager, config) || children && isLockedUpChild(villager, config);
+			if (prisoner && (nearest == null || villager.distanceToSqr(Vec3.atCenterOf(bell)) < nearest.distanceToSqr(Vec3.atCenterOf(bell)))) {
 				nearest = villager;
 			}
 		}
@@ -676,7 +775,7 @@ public final class Union {
 
 		UnionState.Grievance g = state.grievance(culprit.getUUID());
 		Set<UnionState.Reason> demands = g.reasons().isEmpty() ? Set.of(UnionState.Reason.PRISONERS) : g.reasons();
-		Optional<UUID> prisoner = demands.contains(UnionState.Reason.PRISONERS) ? prisoner(level, bell) : Optional.empty();
+		Optional<UUID> prisoner = prisoner(level, bell, demands);
 		UnionState.Rally rally = new UnionState.Rally(culprit.getUUID(), culprit.getScoreboardName(), demands, state.day(), true, prisoner);
 		UnionState started = new UnionState(state.day(), state.grievances(), Optional.of(rally), 0L);
 		save(level, bell, started);
