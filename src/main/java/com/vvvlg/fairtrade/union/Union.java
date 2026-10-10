@@ -45,7 +45,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.gossip.GossipType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -107,8 +106,16 @@ public final class Union {
 	private static final int GATHER_TICKS = 20 * 15;
 	/** Once the gathering has settled and the player they thank is this close to the bell, one of them takes them the gift. */
 	private static final double GIFT_RADIUS = 8.0;
-	/** The giver hands the gift over this close to the player. */
+	/** The giver starts its speech this close to the player. */
 	private static final double HAND_REACH = 2.5;
+	/** The speech goes on while the player stays this close to the giver. */
+	private static final double SPEECH_RANGE = 8.0;
+	/** Seconds between the lines of the speech. */
+	private static final int SPEECH_PAUSE = 3;
+	/** Lines the middle of the speech is picked from. */
+	private static final int SPEECH_THANKS = 3;
+	/** Seconds the giver holds the gift up before handing it over. */
+	private static final int GIFT_SHOWN_SECONDS = 2;
 	/** How much each villager at the thanks thinks better of the player who got the gift. */
 	private static final int THANKS_GOSSIP = 25;
 	/** Players this close to the bell see the villagers they thank look at them. */
@@ -120,6 +127,8 @@ public final class Union {
 	private static final Map<UUID, Long> WARNED = new HashMap<>();
 	/** The villager taking the gift to the player, by bell (not saved: the next one to go is picked again). */
 	private static final Map<GlobalPos, UUID> GIVERS = new HashMap<>();
+	/** The giver's speech going on, by bell (not saved). */
+	private static final Map<GlobalPos, Speech> SPEECHES = new HashMap<>();
 	/**
 	 * Bells whose rally is the demo's, or whose thanks an operator started (not saved): it goes on outside working hours
 	 * too, till stopped or the day ends.
@@ -148,6 +157,15 @@ public final class Union {
 	}
 
 	/**
+	 * The giver's speech going on.
+	 *
+	 * @param giver    the villager speaking
+	 * @param seconds  seconds since it started
+	 */
+	private record Speech(UUID giver, int seconds) {
+	}
+
+	/**
 	 * What the union saw of a child of the village.
 	 *
 	 * @param seenFree   it has been out of a cell since the union first saw it
@@ -165,6 +183,7 @@ public final class Union {
 		WARNED.clear();
 		DEMOS.clear();
 		GIVERS.clear();
+		SPEECHES.clear();
 	}
 
 	public static boolean enabled() {
@@ -354,7 +373,8 @@ public final class Union {
 		}
 
 		// A placard left in its hand by a rally that didn't stop properly (the game stopped during it).
-		if (now == null && villager.getTradingPlayer() == null && RallyBehavior.isPlacard(villager.getMainHandItem())) {
+		if (now == null && villager.getTradingPlayer() == null && (RallyBehavior.isPlacard(villager.getMainHandItem())
+			|| ThanksGift.isShown(villager.getMainHandItem()))) {
 			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
 	}
@@ -841,12 +861,27 @@ public final class Union {
 			return endThanks(level, bell, state, null, null);
 		}
 
-		// Once they have gathered and the player is at the bell, the villager nearest to them takes them the gift.
 		GlobalPos key = GlobalPos.of(level.dimension(), bell);
 		ServerPlayer player = level.getServer().getPlayerList().getPlayer(thanks.player());
+		boolean present = player != null && player.level() == level && !player.isSpectator();
+		Speech speech = SPEECHES.get(key);
+		if (speech != null) {
+			Villager speaker = level.getEntity(speech.giver()) instanceof Villager known && gathered(known) ? known : null;
+			if (speaker != null && present && speaker.distanceTo(player) <= SPEECH_RANGE) {
+				return speak(level, bell, state, speech, speaker, player);
+			}
+
+			// The player walked off, or the speaker is gone: another goes when the player is back.
+			SPEECHES.remove(key);
+			GIVERS.remove(key);
+			if (speaker != null && ThanksGift.isShown(speaker.getMainHandItem())) {
+				speaker.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			}
+		}
+
+		// Once they have gathered and the player is at the bell, the villager nearest to them goes up to them.
 		boolean settled = level.getGameTime() >= thanks.until() - THANKS_TICKS + GATHER_TICKS;
-		if (settled && player != null && player.level() == level && !player.isSpectator()
-			&& player.position().closerThan(Vec3.atCenterOf(bell), GIFT_RADIUS)) {
+		if (settled && present && player.position().closerThan(Vec3.atCenterOf(bell), GIFT_RADIUS)) {
 			UUID chosen = GIVERS.get(key);
 			Villager giver = chosen != null && level.getEntity(chosen) instanceof Villager known && gathered(known) ? known : null;
 			if (giver == null) {
@@ -862,7 +897,7 @@ public final class Union {
 			}
 
 			if (giver != null && giver.distanceTo(player) <= HAND_REACH) {
-				return endThanks(level, bell, state, giver, player);
+				return speak(level, bell, state, new Speech(giver.getUUID(), 0), giver, player);
 			}
 		} else {
 			// The player went away: the giver goes back to its place.
@@ -874,6 +909,49 @@ public final class Union {
 		}
 
 		return state;
+	}
+
+	/**
+	 * The giver's speech, a second at a time: a few words with a pause after each, then it takes out the gift, holds it up
+	 * and hands it over.
+	 */
+	private static UnionState speak(ServerLevel level, BlockPos bell, UnionState state, Speech speech, Villager speaker, ServerPlayer player) {
+		GlobalPos key = GlobalPos.of(level.dimension(), bell);
+		int second = speech.seconds();
+		SPEECHES.put(key, new Speech(speech.giver(), second + 1));
+		speaker.getLookControl().setLookAt(player);
+		if (second == 0) {
+			say(level, speaker, ServerText.tr("fairtrade.union.thanks.speech.open", player.getDisplayName()));
+		} else if (second == SPEECH_PAUSE) {
+			say(level, speaker, ServerText.tr("fairtrade.union.thanks.speech.thanks." + (1 + level.getRandom().nextInt(SPEECH_THANKS))));
+		} else if (second == 2 * SPEECH_PAUSE) {
+			say(level, speaker, ServerText.tr("fairtrade.union.thanks.speech.close"));
+			WorkAnimation.swing(level, speaker);
+		} else if (second == 3 * SPEECH_PAUSE) {
+			// Takes out the gift and holds it up.
+			speaker.setItemSlot(EquipmentSlot.MAINHAND, ThanksGift.shown());
+			speaker.playSound(SoundEvents.BUNDLE_INSERT, 1.0F, 1.0F);
+		} else if (second >= 3 * SPEECH_PAUSE + GIFT_SHOWN_SECONDS) {
+			SPEECHES.remove(key);
+			if (ThanksGift.isShown(speaker.getMainHandItem())) {
+				speaker.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+			}
+
+			return endThanks(level, bell, state, speaker, player);
+		}
+
+		return state;
+	}
+
+	/** The villager says the line to the players near it, in chat. */
+	private static void say(ServerLevel level, Villager speaker, Component line) {
+		speaker.playSound(SoundEvents.VILLAGER_AMBIENT, 1.0F, 1.0F);
+		Component said = ServerText.tr("fairtrade.union.chant", speaker.getDisplayName(), line).withStyle(ChatFormatting.YELLOW);
+		for (ServerPlayer player : level.players()) {
+			if (player.distanceTo(speaker) <= CHANT_RADIUS) {
+				player.sendSystemMessage(said);
+			}
+		}
 	}
 
 	/** A grown-up gathered at the bell to thank a player. */
@@ -890,6 +968,7 @@ public final class Union {
 		save(level, bell, ended);
 		DEMOS.remove(GlobalPos.of(level.dimension(), bell));
 		GIVERS.remove(GlobalPos.of(level.dimension(), bell));
+		SPEECHES.remove(GlobalPos.of(level.dimension(), bell));
 		FairTrade.debug("The thanks at {} for {} ends: {}", bell, thanks.name(), given ? "given" : "not given");
 
 		for (Villager villager : villagersOf(level, bell)) {
@@ -910,28 +989,19 @@ public final class Union {
 			return ended;
 		}
 
-		gift(level, giver, player);
+		gift(level, bell, giver, player);
 		tell(level, bell, player.getUUID(), ServerText.tr("fairtrade.union.thanks.given", giver.getDisplayName(), bell.getX(), bell.getZ())
 			.withStyle(ChatFormatting.GREEN), ServerText.tr("fairtrade.union.thanks.given_others", bell.getX(), bell.getZ(), player.getDisplayName())
 			.withStyle(ChatFormatting.GREEN));
 		return ended;
 	}
 
-	/** The gift: thanks_gift emeralds and a poppy, into the player's inventory (at their feet if it is full). */
-	private static void gift(ServerLevel level, Villager giver, ServerPlayer player) {
-		List<ItemStack> gift = new ArrayList<>();
-		int emeralds = ConfigManager.get().rallies.thanksGift;
-		if (emeralds > 0) {
-			gift.add(new ItemStack(Items.EMERALD, emeralds));
-		}
-
-		gift.add(new ItemStack(Items.POPPY));
-		for (ItemStack stack : gift) {
-			if (!player.getInventory().add(stack)) {
-				level.addFreshEntity(new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack));
-			}
-		}
-
+	/**
+	 * The gift, wrapped: thanks_gift emeralds and a poppy inside, into the player's inventory (at their feet if it is
+	 * full).
+	 */
+	private static void gift(ServerLevel level, BlockPos bell, Villager giver, ServerPlayer player) {
+		ThanksGift.give(level, player, ThanksGift.item(giver.getDisplayName(), bell, ConfigManager.get().rallies.thanksGift));
 		giver.getLookControl().setLookAt(player);
 		WorkAnimation.swing(level, giver);
 		giver.playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
