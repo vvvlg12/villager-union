@@ -36,6 +36,17 @@
   it feels heavier than it looks. The villagers think a little better of you after it. Not a festival: work stops only for a few minutes. Any offence calls it off;
   the next thanks waits a week. `rallies.thanks`, `thanks_chance`, `thanks_min_trades`, `thanks_cooldown_days`,
   `thanks_gift`.
+- Rallies escalate. At a picket against a player who ignored a rally before, after half a minute round the cell one
+  of the picketers goes up to it and breaks one soft block (wood, glass, a fence, a door, a trapdoor; never stone or
+  obsidian), cracks spreading over it for a few seconds, or the boat the prisoner is kept in. The block drops as an
+  item; the prisoner walks to the bell with the picket round it, and the rally is over as if its demand were met (the
+  villagers just don't think better of the player for it). Only one block, and only with the `mobGriefing` game rule
+  on: a stone cell or a wall two blocks thick stays as it is. `rallies.jailbreak`, `jailbreak_after`.
+- The iron golem's warning. While a village boycotts a player, or after two rallies they ignored, the village's iron
+  golem (not one a player built) walks up to them once a day and hits them once: about three hearts, never leaving
+  less than four (with less, it only swings and holds back), with a hit's usual knockback. Never in creative or
+  spectator mode, never on peaceful. Hit it back, and it fights you as golems do. `rallies.golem_warning`,
+  `golem_after`.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
   The village page also says why no rally comes yet: waiting for working hours or for the player, a break after the
   last rally, how many ignored rallies are left before a boycott, or no villagers left at the bell.

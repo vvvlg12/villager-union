@@ -140,8 +140,9 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	 * @param lastDay        the day they last gave offence; the points go down on days without
 	 * @param ignored        rallies against them that ended with nothing done; enough of them start a boycott
 	 * @param boycottUntil   the village doesn't trade with them before this day (0: no boycott)
+	 * @param golemDay       the day the village's iron golem last went to warn them (-1: never)
 	 */
-	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil) {
+	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay) {
 		public static final Grievance NONE = new Grievance("", 0, Set.of(), 0L, 0, 0L);
 
 		public static final Codec<Grievance> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -150,11 +151,17 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			Reason.CODEC.listOf().xmap(Set::copyOf, List::copyOf).optionalFieldOf("reasons", Set.of()).forGetter(Grievance::reasons),
 			Codec.LONG.optionalFieldOf("last_day", 0L).forGetter(Grievance::lastDay),
 			Codec.INT.optionalFieldOf("ignored", 0).forGetter(Grievance::ignored),
-			Codec.LONG.optionalFieldOf("boycott_until", 0L).forGetter(Grievance::boycottUntil)
+			Codec.LONG.optionalFieldOf("boycott_until", 0L).forGetter(Grievance::boycottUntil),
+			Codec.LONG.optionalFieldOf("golem_day", -1L).forGetter(Grievance::golemDay)
 		).apply(i, Grievance::new));
 
 		public Grievance {
 			reasons = reasons.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(reasons));
+		}
+
+		/** Never warned by the golem. */
+		public Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil) {
+			this(name, points, reasons, lastDay, ignored, boycottUntil, -1L);
 		}
 
 		/** Nothing to remember: no points, no rallies ignored, no boycott. */

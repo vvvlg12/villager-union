@@ -32,6 +32,14 @@ public final class ConfinementCheck {
 	 * Stops early once {@code stopAt} cells are found or {@code nodeLimit} candidates were examined.
 	 */
 	public static int countStandableCells(Mob mob, int stopAt, int nodeLimit) {
+		return standableCells(mob, stopAt, nodeLimit).size();
+	}
+
+	/**
+	 * The standing cells reachable from the mob's position (as {@link BlockPos#asLong}), its own included; at most
+	 * {@code stopAt} of them, from {@code nodeLimit} candidates at most.
+	 */
+	public static LongSet standableCells(Mob mob, int stopAt, int nodeLimit) {
 		PathfindingContext context = new PathfindingContext(mob.level(), mob);
 		boolean canOpenDoors = mob.getNavigation().getNodeEvaluator().canOpenDoors();
 		BlockPos start = mob.blockPosition();
@@ -63,7 +71,12 @@ public final class ConfinementCheck {
 			}
 		}
 
-		return found;
+		return visited;
+	}
+
+	/** Whether the mob could stand in the cell: on something, with room for its feet and head. */
+	public static boolean isStandable(Mob mob, BlockPos pos) {
+		return isStandable(new PathfindingContext(mob.level(), mob), mob, pos, mob.getNavigation().getNodeEvaluator().canOpenDoors());
 	}
 
 	private static boolean isStandable(PathfindingContext context, Mob mob, BlockPos pos, boolean canOpenDoors) {

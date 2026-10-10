@@ -318,6 +318,21 @@ public final class FairTradeConfig {
 		public int thanksCooldownDays = 7;
 		/** Emeralds in the gift. */
 		public int thanksGift = 3;
+		/**
+		 * Picketing a prisoner for a player who ignored rallies before, the villagers break one soft block of the cell
+		 * (wood, glass, a fence, a door, a trapdoor; never stone) or the boat, and walk the prisoner to the bell. Only with
+		 * the mobGriefing game rule on.
+		 */
+		public boolean jailbreak = true;
+		/** Rallies the player ignored before the picketers break the prisoner out. */
+		public int jailbreakAfter = 1;
+		/**
+		 * The village's iron golem walks up to a player the village boycotts (or who ignored golem_after rallies) and hits
+		 * them once, never below four hearts; once a day at most, never in creative or spectator mode or on peaceful.
+		 */
+		public boolean golemWarning = true;
+		/** Rallies the player ignored before the golem warns them, boycott or not. */
+		public int golemAfter = 2;
 	}
 
 	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
@@ -572,6 +587,8 @@ public final class FairTradeConfig {
 		u.thanksMinTrades = Math.clamp(u.thanksMinTrades, 1, 1000);
 		u.thanksCooldownDays = Math.clamp(u.thanksCooldownDays, 1, 60);
 		u.thanksGift = Math.clamp(u.thanksGift, 0, 64);
+		u.jailbreakAfter = Math.clamp(u.jailbreakAfter, 1, 10);
+		u.golemAfter = Math.clamp(u.golemAfter, 1, 10);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();

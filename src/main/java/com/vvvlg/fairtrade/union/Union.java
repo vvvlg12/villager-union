@@ -63,6 +63,8 @@ import org.jspecify.annotations.Nullable;
  * Once it holds enough against a player it warns them, and the next working day the villagers rally: at the bell, or
  * round the prisoner's cell, the children running round them. While they rally the village trades with nobody. The rally ends when the player puts things right, when somebody pays
  * the union off at the bell, or with the working day; rallies ignored often enough end in a boycott of that player.
+ * Ignored rallies escalate: the picketers break the prisoner out themselves ({@link Breakout}), and the village's iron
+ * golem gives the player a warning blow ({@link GolemWarning}).
  *
  * <p>A village with nothing to complain about now and then gathers at the bell the other way round: to thank the player
  * who trades with it most, with a small gift, once they come to the bell.
@@ -147,9 +149,11 @@ public final class Union {
 	 * @param child    a child, running round the rally rather than standing in it
 	 * @param thanked  the player the village thanks; null at a rally
 	 * @param giver    at a thanks, the villager taking the player the gift: it goes to them rather than standing in the ring
+	 * @param walkTo   where it goes straight to rather than to its place in the ring: the picketer breaking the prisoner
+	 *                 out to the block it breaks, the prisoner set free to the bell (see {@link Breakout}); else null
 	 */
 	public record Rallying(BlockPos bell, BlockPos center, boolean picket, UnionState.@Nullable Rally rally, boolean child, @Nullable UUID thanked,
-		boolean giver) {
+		boolean giver, @Nullable BlockPos walkTo) {
 		/** Gathered to thank a player rather than to rally against one. */
 		public boolean thanks() {
 			return this.thanked != null;
@@ -184,6 +188,8 @@ public final class Union {
 		DEMOS.clear();
 		GIVERS.clear();
 		SPEECHES.clear();
+		Breakout.clear();
+		GolemWarning.clear();
 	}
 
 	public static boolean enabled() {
@@ -385,8 +391,13 @@ public final class Union {
 	 */
 	private static @Nullable Rallying joins(Villager villager, ServerLevel level, BlockPos bell, UnionState.@Nullable Rally rally, @Nullable UUID thanked) {
 		boolean child = villager.isBaby();
-		if (child && !ConfigManager.get().rallies.childrenJoin || villager.isPassenger() || villager.isSleeping() || Contracts.isHired(villager) || Laws.fatigue(villager).collapsed()
-			|| rally != null && rally.prisoner().filter(villager.getUUID()::equals).isPresent()) {
+		if (rally != null && rally.prisoner().filter(villager.getUUID()::equals).isPresent()) {
+			// The prisoner itself: only once the picketers broke it out, on its way to the bell.
+			BlockPos free = Breakout.walkTo(level, bell, villager);
+			return free != null && !villager.isPassenger() ? new Rallying(bell, bell, false, rally, child, null, false, free) : null;
+		}
+
+		if (child && !ConfigManager.get().rallies.childrenJoin || villager.isPassenger() || villager.isSleeping() || Contracts.isHired(villager) || Laws.fatigue(villager).collapsed()) {
 			return null;
 		}
 
@@ -398,11 +409,11 @@ public final class Union {
 
 		if (rally != null && rally.prisoner().isPresent() && level.getEntity(rally.prisoner().get()) instanceof Villager prisoner && prisoner.isAlive()
 			&& prisoner.blockPosition().closerThan(bell, VILLAGE_RADIUS)) {
-			return new Rallying(bell, prisoner.blockPosition(), true, rally, child, null, false);
+			return new Rallying(bell, prisoner.blockPosition(), true, rally, child, null, false, child ? null : Breakout.walkTo(level, bell, villager));
 		}
 
 		boolean giver = thanked != null && villager.getUUID().equals(GIVERS.get(GlobalPos.of(level.dimension(), bell)));
-		return new Rallying(bell, bell, false, rally, child, thanked, giver);
+		return new Rallying(bell, bell, false, rally, child, thanked, giver, null);
 	}
 
 	/** Brings the union at the bell up to date, once a second at most; null without a bell. */
@@ -435,6 +446,8 @@ public final class Union {
 			}
 		}
 
+		state = GolemWarning.step(level, bell, state, second % CHECK_SECONDS == 0, config);
+
 		Optional<UnionState.Rally> rally = state.rally();
 		if (rally.isPresent() && rally.get().active()) {
 			UnionState.Rally r = rally.get();
@@ -442,7 +455,12 @@ public final class Union {
 				return finish(level, bell, state, UnionMath.Outcome.IGNORED, null);
 			}
 
-			if (second % CHECK_SECONDS == 0 && demandsMet(level, bell, r.demands())) {
+			if (breakOut(level, bell, state, r, config)) {
+				return finish(level, bell, state, UnionMath.Outcome.FREED, null);
+			}
+
+			// The prisoner the picketers let out walks to the bell first.
+			if (second % CHECK_SECONDS == 0 && !Breakout.freeing(level, bell) && demandsMet(level, bell, r.demands())) {
 				return finish(level, bell, state, UnionMath.Outcome.MET, null);
 			}
 
@@ -515,6 +533,27 @@ public final class Union {
 		}
 
 		return planned;
+	}
+
+	/**
+	 * The picketers break the prisoner out, if the culprit ignored rallies before (see {@link Breakout}); true once it
+	 * is out and at the bell.
+	 */
+	private static boolean breakOut(ServerLevel level, BlockPos bell, UnionState state, UnionState.Rally rally, FairTradeConfig.Rallies config) {
+		if (rally.prisoner().isEmpty() || !(level.getEntity(rally.prisoner().get()) instanceof Villager prisoner) || !prisoner.isAlive()
+			|| !UnionMath.breaksOut(state, config, Breakout.freeing(level, bell) || Breakout.mobGriefing(level))) {
+			return false;
+		}
+
+		List<Villager> picketers = new ArrayList<>();
+		for (Villager villager : villagersOf(level, bell)) {
+			Rallying rallying = RALLYING.get(villager);
+			if (rallying != null && rallying.picket() && !rallying.child()) {
+				picketers.add(villager);
+			}
+		}
+
+		return Breakout.step(level, bell, rally, prisoner, picketers);
 	}
 
 	/** The working day of the village's laws (vanilla's without them) is on. */
@@ -648,6 +687,7 @@ public final class Union {
 		long today = state.day();
 		UnionState ended = UnionMath.end(state, outcome, today, config);
 		save(level, bell, ended);
+		Breakout.end(level, bell);
 		FairTrade.debug("The rally at {} against {} ends: {}", bell, rally.culpritName(), outcome);
 
 		List<Villager> villagers = villagersOf(level, bell);
@@ -663,6 +703,7 @@ public final class Union {
 		MutableComponent message = switch (outcome) {
 			case MET -> ServerText.tr("fairtrade.union.met", bell.getX(), bell.getZ()).withStyle(ChatFormatting.GREEN);
 			case KEPT -> ServerText.tr("fairtrade.union.kept", bell.getX(), bell.getZ()).withStyle(ChatFormatting.GREEN);
+			case FREED -> ServerText.tr("fairtrade.union.freed", bell.getX(), bell.getZ()).withStyle(ChatFormatting.GOLD);
 			case PAID -> ServerText.tr("fairtrade.union.paid", payer != null ? payer.getDisplayName() : Component.literal("?"), bell.getX(), bell.getZ())
 				.withStyle(ChatFormatting.YELLOW);
 			case IGNORED -> {
@@ -741,7 +782,7 @@ public final class Union {
 	}
 
 	/** Tells the culprit (wherever they are) and the players near the bell. */
-	private static void tell(ServerLevel level, BlockPos bell, UUID culprit, Component message) {
+	static void tell(ServerLevel level, BlockPos bell, UUID culprit, Component message) {
 		tell(level, bell, culprit, message, message);
 	}
 

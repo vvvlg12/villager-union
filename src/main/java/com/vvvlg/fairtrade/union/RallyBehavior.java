@@ -41,6 +41,9 @@ import org.jspecify.annotations.Nullable;
  * place in a ring round the bell or the prisoner's cell, stands there facing the middle with a placard up, now and then
  * angry and shaking it. A raid or a zombie takes the villager out of the idle activity, and so out of the rally.
  *
+ * <p>At a rally against a player who ignored rallies before, one of the picketers goes up to the prisoner's cell and
+ * breaks it open, and the prisoner walks to the bell (see {@link Breakout}).
+ *
  * <p>Gathered to thank a player, the villagers stand in the same ring round the bell with little flags, look at the
  * player while they are near, wave and cheer.
  */
@@ -179,6 +182,14 @@ public final class RallyBehavior extends Behavior<Villager> {
 	protected void tick(ServerLevel level, Villager villager, long timestamp) {
 		Union.Rallying rallying = Union.rallying(villager);
 		if (rallying == null) {
+			return;
+		}
+
+		if (rallying.walkTo() != null) {
+			// Breaking the prisoner out, or the prisoner set free on its way to the bell; back to its place afterwards.
+			villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(rallying.walkTo(), SPEED, 1));
+			villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(rallying.walkTo()));
+			this.place = null;
 			return;
 		}
 

@@ -487,4 +487,119 @@ class UnionMathTest {
 		assertEquals(List.of(new UnionMath.GiftItem("minecraft:bread", 2, UnionMath.Rarity.COMMON)),
 			UnionMath.readGift("minecraft:bread*2;nonsense;minecraft:apple*x;*3;minecraft:cake*0"));
 	}
+
+	// ---- Escalations ---------------------------------------------------------------------------------------------
+
+	/** A prisoner picket going on against Alex, who ignored this many rallies before. */
+	private static UnionState picket(int ignored) {
+		UnionState state = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, ignored, 0L));
+		state = UnionMath.plan(state, ALEX, 1L);
+		return state.withRally(state.rally().map(r -> r.started(2L, Optional.of(PRISONER))));
+	}
+
+	@Test
+	void picketersBreakThePrisonerOutOnlyAfterARallyIgnored() {
+		assertFalse(UnionMath.breaksOut(picket(0), CONFIG, true));
+		assertTrue(UnionMath.breaksOut(picket(1), CONFIG, true));
+		// Not without the mobGriefing rule, nor with the setting off.
+		assertFalse(UnionMath.breaksOut(picket(1), CONFIG, false));
+		FairTradeConfig.Rallies off = new FairTradeConfig.Rallies();
+		off.jailbreak = false;
+		assertFalse(UnionMath.breaksOut(picket(1), off, true));
+		// A rally at the bell has no prisoner to break out, and a planned one isn't on yet.
+		UnionState atBell = picket(1);
+		atBell = atBell.withRally(atBell.rally().map(r -> r.started(2L, Optional.empty())));
+		assertFalse(UnionMath.breaksOut(atBell, CONFIG, true));
+		assertFalse(UnionMath.breaksOut(UnionMath.plan(picket(1).withRally(Optional.empty()), ALEX, 1L), CONFIG, true));
+		FairTradeConfig.Rallies later = new FairTradeConfig.Rallies();
+		later.jailbreakAfter = 2;
+		assertFalse(UnionMath.breaksOut(picket(1), later, true));
+		assertTrue(UnionMath.breaksOut(picket(2), later, true));
+	}
+
+	@Test
+	void oneSoftBlockIsBrokenNeverStone() {
+		UnionMath.Side stone = new UnionMath.Side(UnionMath.Cell.HARD, UnionMath.Cell.HARD, true);
+		UnionMath.Side glass = new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.SOFT, true);
+		UnionMath.Side fence = new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.OPEN, true);
+		UnionMath.Side door = new UnionMath.Side(UnionMath.Cell.DOOR, UnionMath.Cell.DOOR, true);
+		UnionMath.Side window = new UnionMath.Side(UnionMath.Cell.OPEN, UnionMath.Cell.SOFT, true);
+		UnionMath.Side stoneUnderGlass = new UnionMath.Side(UnionMath.Cell.HARD, UnionMath.Cell.SOFT, true);
+		// Stone all round, or glass two blocks high: one block won't do.
+		assertEquals(Optional.empty(), UnionMath.breach(List.of(stone, stone, stone, stone)));
+		assertEquals(Optional.empty(), UnionMath.breach(List.of(stone, glass, stoneUnderGlass)));
+		// A fence at the feet, a door (both halves go), a block at the head over an opening.
+		assertEquals(Optional.of(new UnionMath.Breach(1, false)), UnionMath.breach(List.of(stone, fence, door)));
+		assertEquals(Optional.of(new UnionMath.Breach(2, false)), UnionMath.breach(List.of(stone, glass, door)));
+		assertEquals(Optional.of(new UnionMath.Breach(0, true)), UnionMath.breach(List.of(window, fence)));
+		// No room past the wall (two blocks thick): the next side.
+		UnionMath.Side thick = new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.OPEN, false);
+		assertEquals(Optional.of(new UnionMath.Breach(1, false)), UnionMath.breach(List.of(thick, fence)));
+		assertEquals(Optional.empty(), UnionMath.breach(List.of(thick)));
+	}
+
+	@Test
+	void theCracksSpreadTillTheBlockGoes() {
+		assertEquals(0, UnionMath.cracks(0, 6));
+		assertEquals(5, UnionMath.cracks(3, 6));
+		assertEquals(9, UnionMath.cracks(6, 6));
+		assertEquals(9, UnionMath.cracks(60, 6));
+	}
+
+	@Test
+	void aPrisonerBrokenOutEndsTheRallyAsMetWithoutThanks() {
+		UnionState freed = UnionMath.end(picket(1), UnionMath.Outcome.FREED, 2L, CONFIG);
+		assertTrue(freed.rally().isEmpty());
+		assertTrue(freed.grievances().isEmpty());
+		assertEquals(2L + CONFIG.cooldownDays, freed.nextRallyDay());
+	}
+
+	@Test
+	void theGolemComesDuringABoycottOrAfterTwoRalliesIgnored() {
+		UnionState state = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 1, 0L));
+		assertFalse(UnionMath.golemDue(state, ALEX, 3L, CONFIG));
+		state = state.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 2, 0L));
+		assertTrue(UnionMath.golemDue(state, ALEX, 3L, CONFIG));
+		// Nobody else, and not with the setting off.
+		assertFalse(UnionMath.golemDue(state, STEVE, 3L, CONFIG));
+		FairTradeConfig.Rallies off = new FairTradeConfig.Rallies();
+		off.golemWarning = false;
+		assertFalse(UnionMath.golemDue(state, ALEX, 3L, off));
+
+		// A boycott (rallies ignored forgotten or not): the golem comes.
+		UnionState boycott = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 0, 6L));
+		assertTrue(UnionMath.golemDue(boycott, ALEX, 3L, CONFIG));
+		assertFalse(UnionMath.golemDue(boycott, ALEX, 6L, CONFIG));
+	}
+
+	@Test
+	void theGolemComesOnceADay() {
+		UnionState state = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 3, 9L));
+		UnionState sent = UnionMath.golemSent(state, ALEX, 4L);
+		assertFalse(UnionMath.golemDue(sent, ALEX, 4L, CONFIG));
+		assertTrue(UnionMath.golemDue(sent, ALEX, 5L, CONFIG));
+		// The day it came survives new offences, the days going by, rallies and saving.
+		sent = offend(sent, ALEX, UnionState.Reason.KILLING, 5, 4L);
+		assertFalse(UnionMath.golemDue(sent, ALEX, 4L, CONFIG));
+		assertEquals(4L, UnionMath.newDay(sent.withDay(3L, sent.grievances(), 0L), 4L, CONFIG).grievance(ALEX).golemDay());
+		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, UnionState.CODEC.encodeStart(JsonOps.INSTANCE, sent).getOrThrow()).getOrThrow();
+		assertEquals(sent, loaded);
+		assertEquals(4L, loaded.grievance(ALEX).golemDay());
+		// Saved before the golem: never came.
+		var old = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, sent).getOrThrow().getAsJsonObject();
+		old.getAsJsonObject("grievances").getAsJsonObject(ALEX.toString()).remove("golem_day");
+		assertEquals(-1L, UnionState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow().grievance(ALEX).golemDay());
+	}
+
+	@Test
+	void theGolemNeverLeavesLessThanFourHearts() {
+		assertEquals(6.0F, UnionMath.golemDamage(20.0F, 1.0F));
+		assertEquals(4.0F, UnionMath.golemDamage(12.0F, 1.0F));
+		// Only a swing: less than a half heart to take, or nothing at all.
+		assertEquals(0.0F, UnionMath.golemDamage(8.5F, 1.0F));
+		assertEquals(0.0F, UnionMath.golemDamage(5.0F, 1.0F));
+		// On hard the hit comes out half as much again: as much as on normal after all.
+		assertEquals(6.0F, UnionMath.golemDamage(20.0F, 1.5F) * 1.5F, 1.0E-4F);
+		assertEquals(4.0F, UnionMath.golemDamage(12.0F, 1.5F) * 1.5F, 1.0E-4F);
+	}
 }

@@ -42,6 +42,11 @@ public final class UnionMath {
 		KEPT,
 		/** Somebody paid the union off: half the grievance is forgiven. */
 		PAID,
+		/**
+		 * The picketers broke the prisoner out themselves: the rally is over as if its demand were met, but the village
+		 * doesn't think better of the culprit for it.
+		 */
+		FREED,
 		/** The working day ended with nothing done: one more rally ignored. */
 		IGNORED,
 		/** Called off by an operator: nothing changes. */
@@ -61,7 +66,7 @@ public final class UnionMath {
 		Set<UnionState.Reason> reasons = EnumSet.of(reason);
 		reasons.addAll(old.reasons());
 		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, Math.min(MAX_POINTS, old.points() + points), reasons, today,
-			old.ignored(), old.boycottUntil()));
+			old.ignored(), old.boycottUntil(), old.golemDay()));
 		if (offended.thanks().isPresent()) {
 			offended = offended.withThanks(Optional.empty(), today + 1);
 		}
@@ -100,7 +105,7 @@ public final class UnionMath {
 			}
 
 			Set<UnionState.Reason> reasons = points > 0 ? g.reasons() : Set.of();
-			UnionState.Grievance faded = new UnionState.Grievance(g.name(), points, reasons, g.lastDay(), ignored, boycottUntil);
+			UnionState.Grievance faded = new UnionState.Grievance(g.name(), points, reasons, g.lastDay(), ignored, boycottUntil, g.golemDay());
 			if (!faded.isEmpty()) {
 				grievances.put(entry.getKey(), faded);
 			}
@@ -202,18 +207,18 @@ public final class UnionMath {
 		UUID culprit = rally.get().culprit();
 		UnionState.Grievance g = state.grievance(culprit);
 		UnionState.Grievance after = switch (outcome) {
-			case MET, KEPT -> new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L);
+			case MET, KEPT, FREED -> new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L, g.golemDay());
 			case PAID -> new UnionState.Grievance(g.name(), g.points() / 2, g.points() / 2 > 0 ? g.reasons() : Set.of(), g.lastDay(), g.ignored(),
-				g.boycottUntil());
+				g.boycottUntil(), g.golemDay());
 			case IGNORED -> {
 				// A rally after a broken promise ignored counts twice.
 				int ignored = g.ignored() + (rally.get().promiseBroken() ? 2 : 1);
 				if (ignored >= Math.max(1, config.boycottAfter) && config.boycottDays > 0) {
 					// The rest of today and boycott_days more.
-					yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, today + 1 + config.boycottDays);
+					yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, today + 1 + config.boycottDays, g.golemDay());
 				}
 
-				yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, g.boycottUntil());
+				yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, g.boycottUntil(), g.golemDay());
 			}
 			case CALLED_OFF -> g;
 		};
@@ -228,7 +233,7 @@ public final class UnionMath {
 	 */
 	public static UnionState forgive(UnionState state, UUID player) {
 		UnionState.Grievance g = state.grievance(player);
-		UnionState forgiven = state.withGrievance(player, new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L));
+		UnionState forgiven = state.withGrievance(player, new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L, g.golemDay()));
 		return forgiven.rally().filter(r -> r.culprit().equals(player) && !r.active()).isPresent() ? forgiven.withRally(Optional.empty()) : forgiven;
 	}
 
@@ -436,6 +441,105 @@ public final class UnionMath {
 		}
 
 		return gift;
+	}
+
+	// ---- Escalations -------------------------------------------------------------------------------------------------
+
+	/** Iron golem's warning hit: about three hearts. */
+	public static final float GOLEM_HIT = 6.0F;
+	/** ...but it never leaves the player with less than four hearts. */
+	public static final float GOLEM_FLOOR = 8.0F;
+	/** A hit smaller than this isn't worth it: the golem only swings its arms. */
+	private static final float GOLEM_LEAST_HIT = 1.0F;
+
+	/**
+	 * Whether the picketers of the rally going on break its prisoner out: the culprit ignored jailbreak_after rallies
+	 * before, and the world lets mobs break blocks (the mobGriefing game rule).
+	 */
+	public static boolean breaksOut(UnionState state, FairTradeConfig.Rallies config, boolean mobGriefing) {
+		return config.jailbreak && mobGriefing && state.activeRally()
+			.filter(r -> r.prisoner().isPresent() && state.grievance(r.culprit()).ignored() >= Math.max(1, config.jailbreakAfter)).isPresent();
+	}
+
+	/** What a block of a cell's wall is, for breaking out. */
+	public enum Cell {
+		/** Nothing to stand against: air, a carpet, an open trapdoor. */
+		OPEN,
+		/** Wood, glass, a fence, a trapdoor: the villagers can break it. */
+		SOFT,
+		/** A door the villagers can break: both halves go at once. */
+		DOOR,
+		/** Stone, obsidian, iron, anything else: never broken. */
+		HARD
+	}
+
+	/**
+	 * A side of the prisoner's cell: the wall's block at the prisoner's feet and at its head, and whether there is room to
+	 * stand past the wall.
+	 */
+	public record Side(Cell feet, Cell head, boolean roomBeyond) {
+	}
+
+	/** The block to break: in the side at this index, the one at the head (else at the feet). */
+	public record Breach(int side, boolean head) {
+	}
+
+	/**
+	 * The one block whose breaking lets the prisoner out: the first side (they come nearest the bell first) where one
+	 * soft block (or a door) is all that stands in the way and there is room past it. None if one block won't do.
+	 */
+	public static Optional<Breach> breach(List<Side> sides) {
+		for (int i = 0; i < sides.size(); i++) {
+			Side side = sides.get(i);
+			if (!side.roomBeyond()) {
+				continue;
+			}
+
+			if (side.feet() == Cell.DOOR && (side.head() == Cell.DOOR || side.head() == Cell.OPEN)
+				|| side.feet() == Cell.SOFT && side.head() == Cell.OPEN) {
+				return Optional.of(new Breach(i, false));
+			}
+
+			if (side.feet() == Cell.OPEN && side.head() == Cell.SOFT) {
+				return Optional.of(new Breach(i, true));
+			}
+		}
+
+		return Optional.empty();
+	}
+
+	/** How far the cracks have spread (0 to 9) after seconds of the total it takes to break the block. */
+	public static int cracks(int seconds, int total) {
+		return Math.clamp(seconds * 10L / Math.max(1, total), 0, 9);
+	}
+
+	/**
+	 * Whether the village's golem goes to warn the player today: the village boycotts them or they ignored golem_after
+	 * rallies, and it hasn't gone to them today already.
+	 */
+	public static boolean golemDue(UnionState state, UUID player, long today, FairTradeConfig.Rallies config) {
+		UnionState.Grievance g = state.grievance(player);
+		return config.golemWarning && g.golemDay() != today && (g.boycotted(today) || g.ignored() >= Math.max(1, config.golemAfter));
+	}
+
+	/** The golem went to warn the player today: not again before tomorrow. */
+	public static UnionState golemSent(UnionState state, UUID player, long today) {
+		UnionState.Grievance g = state.grievance(player);
+		if (g.isEmpty()) {
+			return state;
+		}
+
+		return state.withGrievance(player, new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), g.ignored(), g.boycottUntil(), today));
+	}
+
+	/**
+	 * The damage the golem's warning deals to a player with this much health: GOLEM_HIT, but never leaving less than
+	 * GOLEM_FLOOR; 0 (only a swing) when that leaves less than a half heart to take. Scale: how much the difficulty
+	 * makes a mob's hit worse (1.5 on hard), taken off beforehand.
+	 */
+	public static float golemDamage(float health, float scale) {
+		float hit = Math.min(GOLEM_HIT, health - GOLEM_FLOOR);
+		return hit < GOLEM_LEAST_HIT ? 0.0F : hit / Math.max(1.0F, scale);
 	}
 
 	/** Days of boycott left for the player, counting today; 0 without one. */
