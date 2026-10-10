@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.crafting.WorkAnimation;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
@@ -902,7 +903,7 @@ public final class Union {
 		}
 
 		giver.getLookControl().setLookAt(player);
-		giver.swing(InteractionHand.MAIN_HAND);
+		WorkAnimation.swing(level, giver);
 		giver.playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getEyeY(), player.getZ(), 10, 0.5, 0.5, 0.5, 0.0);
 		level.playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.4F, 1.0F);
