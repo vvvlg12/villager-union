@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.commands.CommandBuildContext;
@@ -87,7 +88,8 @@ public final class GameEvents {
 	 * @return PASS to let the game go on, anything else to stop it there
 	 */
 	public static InteractionResult useItem(Player player, Level level, InteractionHand hand) {
-		return LedgerActions.onUseItem(player, level, hand);
+		InteractionResult result = LedgerActions.onUseItem(player, level, hand);
+		return result != InteractionResult.PASS ? result : Petitions.onUseItem(player, level, hand);
 	}
 
 	/** A player is about to break a block; false stops it. */

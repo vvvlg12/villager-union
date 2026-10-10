@@ -57,6 +57,7 @@ public class PersistenceTest implements FabricClientGameTest {
 	private static final WorkSchedule PERSONAL = new WorkSchedule(7, 9, 13, 21);
 
 	private static final UUID FRIEND = UUID.fromString("00000000-0000-0000-0000-00000000f00d");
+	private static final UUID PETITION = UUID.fromString("00000000-0000-0000-0000-0000000be71e");
 	private static final UUID GONE = UUID.fromString("00000000-0000-0000-0000-0000000060e0");
 
 	private UUID librarianId;
@@ -94,10 +95,11 @@ public class PersistenceTest implements FabricClientGameTest {
 				Laws.setVillageLaws(level, BELL, new VillageLaws(VILLAGE, Optional.of(this.playerId), "Owner")
 					.withCouncilMember(new VillageLaws.Member(FRIEND, "Friend")));
 
-				// The union holds it against the friend, who is offline: the rally waits for them.
+				// The union holds it against the friend, who is offline: the rally waits for them, its petition unanswered.
 				long day = LeisureMath.day(level.getOverworldClockTime());
 				UnionState union = new UnionState(day, Map.of(FRIEND, new UnionState.Grievance("Friend", 20, Set.of(UnionState.Reason.PRISONERS), day, 2, 0L)),
-					Optional.of(new UnionState.Rally(FRIEND, "Friend", Set.of(UnionState.Reason.PRISONERS), day + 1, false, Optional.empty())), 0L);
+					Optional.of(new UnionState.Rally(FRIEND, "Friend", Set.of(UnionState.Reason.PRISONERS), day + 1, false, Optional.empty(),
+						Optional.of(new UnionState.Petition(PETITION, UnionState.Petition.Status.HANDED, 0L)))), 0L);
 				Union.STATE.set(level.getBlockEntity(BELL), union);
 				level.getBlockEntity(BELL).setChanged();
 			});
@@ -130,6 +132,8 @@ public class PersistenceTest implements FabricClientGameTest {
 				require(grievance.name().equals("Friend") && grievance.points() >= 15 && grievance.ignored() == 2
 					&& grievance.reasons().equals(Set.of(UnionState.Reason.PRISONERS)), "the union's grievance lost: " + grievance);
 				require(union.rally().filter(r -> r.culprit().equals(FRIEND) && !r.active()).isPresent(), "the planned rally lost: " + union.rally());
+				require(union.rally().flatMap(UnionState.Rally::petition)
+					.filter(p -> p.id().equals(PETITION) && p.status() == UnionState.Petition.Status.HANDED).isPresent(), "the petition lost: " + union.rally());
 			});
 			System.out.println("[fairtrade] persistence: laws, owner, schedule, fatigue, contract and union survived a reload");
 

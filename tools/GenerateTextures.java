@@ -34,6 +34,7 @@ public class GenerateTextures {
 				case "ledger" -> write(ledger(), "item/ledger.png");
 				case "labor_contract" -> write(laborContract(), "item/labor_contract.png");
 				case "placard" -> write(placard(), "item/placard.png");
+				case "petition" -> write(petition(), "item/petition.png");
 				case "boards" -> {
 					write(prisonersBoard(), "block/placard/prisoners.png");
 					write(overworkBoard(), "block/placard/overwork.png");
@@ -324,6 +325,30 @@ public class GenerateTextures {
 		}
 
 		image.setRGB(10, 11, 0xFFB4FFD0);
+		return image;
+	}
+
+	/** The petition the villagers hand a player: a sheet rolled at the top, a red heading, lines and a blue signature. */
+	private static BufferedImage petition() {
+		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 2; y <= 14; y++) {
+			for (int x = 3; x <= 12; x++) {
+				boolean edge = x == 3 || x == 12 || y == 14;
+				image.setRGB(x, y, edge ? 0xFFB8AE92 : 0xFFF1E4C3);
+			}
+		}
+
+		// The roll along the top.
+		fill(image, 0xFFB8AE92, 2, 1, 13, 1);
+		fill(image, 0xFFD8C392, 2, 2, 13, 2);
+		image.setRGB(2, 2, 0xFFB8AE92);
+		image.setRGB(13, 2, 0xFFB8AE92);
+
+		fill(image, RED, 5, 4, 10, 4);
+		fill(image, 0xFF6F6A60, 5, 6, 10, 6);
+		fill(image, 0xFF6F6A60, 5, 8, 10, 8);
+		fill(image, 0xFF6F6A60, 5, 10, 8, 10);
+		paint(image, 0xFF1D2C78, new int[][] {{5, 13}, {6, 12}, {7, 13}, {8, 12}, {9, 12}, {10, 13}});
 		return image;
 	}
 

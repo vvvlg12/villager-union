@@ -298,6 +298,13 @@ public final class FairTradeConfig {
 		public int fairWorkHours = 8;
 		/** Rallying villagers shout their demands to players nearby. */
 		public boolean chants = true;
+		/**
+		 * Before a rally a villager hands the player a petition: signing it promises to put things right and puts the
+		 * rally off; a promise broken makes the rally angrier.
+		 */
+		public boolean petitions = true;
+		/** Days a signed petition gives the player to put things right. */
+		public int petitionDays = 2;
 	}
 
 	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
@@ -547,6 +554,7 @@ public final class FairTradeConfig {
 		u.boycottAfter = Math.clamp(u.boycottAfter, 1, 10);
 		u.boycottDays = Math.clamp(u.boycottDays, 0, 30);
 		u.fairWorkHours = Math.clamp(u.fairWorkHours, 1, 24);
+		u.petitionDays = Math.clamp(u.petitionDays, 1, 14);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();

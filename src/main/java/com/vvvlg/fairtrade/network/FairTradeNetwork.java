@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.market.MarketBoard;
+import com.vvvlg.fairtrade.union.Petitions;
 
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -26,7 +27,8 @@ public final class FairTradeNetwork {
 		new ToClient<>(OpenConfigPayload.TYPE, OpenConfigPayload.CODEC),
 		new ToClient<>(LedgerBookPayload.TYPE, LedgerBookPayload.CODEC),
 		new ToClient<>(BlueprintPlanPayload.TYPE, BlueprintPlanPayload.CODEC),
-		new ToClient<>(SharedGhostPayload.TYPE, SharedGhostPayload.CODEC)
+		new ToClient<>(SharedGhostPayload.TYPE, SharedGhostPayload.CODEC),
+		new ToClient<>(PetitionScreenPayload.TYPE, PetitionScreenPayload.CODEC)
 	);
 	public static final List<ToServer<?>> TO_SERVER = List.of(
 		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),
@@ -34,7 +36,8 @@ public final class FairTradeNetwork {
 		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council),
 		new ToServer<>(BlueprintRequestPayload.TYPE, BlueprintRequestPayload.CODEC, BlueprintManager::sendPlan),
 		new ToServer<>(BuildBlueprintPayload.TYPE, BuildBlueprintPayload.CODEC, BlueprintBuilder::build),
-		new ToServer<>(ShareGhostPayload.TYPE, ShareGhostPayload.CODEC, SharedGhosts::share)
+		new ToServer<>(ShareGhostPayload.TYPE, ShareGhostPayload.CODEC, SharedGhosts::share),
+		new ToServer<>(PetitionAnswerPayload.TYPE, PetitionAnswerPayload.CODEC, Petitions::answer)
 	);
 
 	private FairTradeNetwork() {

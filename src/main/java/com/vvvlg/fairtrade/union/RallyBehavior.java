@@ -100,7 +100,8 @@ public final class RallyBehavior extends Behavior<Villager> {
 		}
 
 		ServerPlayer culprit = level.getServer().getPlayerList().getPlayer(rally.culprit());
-		String picture = Union.PLACARD_PICTURE.getOrElse(villager, UnionMath.placardPicture(villager.getUUID(), rally.demands(), culprit != null));
+		String picture = Union.PLACARD_PICTURE.getOrElse(villager, UnionMath.placardPicture(villager.getUUID(), rally.demands(), culprit != null,
+			rally.promiseBroken()));
 		ItemStack stack = picture(item, picture);
 		if (culprit != null && picture.equals(UnionMath.CULPRIT_PICTURE)) {
 			stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(culprit.getGameProfile()));

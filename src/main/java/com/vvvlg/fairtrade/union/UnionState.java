@@ -140,15 +140,18 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	 * @param day           the rally is not before this day; while it goes on, the day it started
 	 * @param active        going on now (else planned)
 	 * @param prisoner      a villager kept locked up or in a boat: the rally pickets it instead of meeting at the bell
+	 * @param petition      the petition the villagers handed the culprit before the rally, if they did
 	 */
-	public record Rally(UUID culprit, String culpritName, Set<Reason> demands, long day, boolean active, Optional<UUID> prisoner) {
+	public record Rally(UUID culprit, String culpritName, Set<Reason> demands, long day, boolean active, Optional<UUID> prisoner,
+		Optional<Petition> petition) {
 		public static final Codec<Rally> CODEC = RecordCodecBuilder.create(i -> i.group(
 			UUIDUtil.STRING_CODEC.fieldOf("culprit").forGetter(Rally::culprit),
 			Codec.STRING.optionalFieldOf("culprit_name", "").forGetter(Rally::culpritName),
 			Reason.CODEC.listOf().xmap(Set::copyOf, List::copyOf).optionalFieldOf("demands", Set.of()).forGetter(Rally::demands),
 			Codec.LONG.fieldOf("day").forGetter(Rally::day),
 			Codec.BOOL.optionalFieldOf("active", false).forGetter(Rally::active),
-			UUIDUtil.STRING_CODEC.optionalFieldOf("prisoner").forGetter(Rally::prisoner)
+			UUIDUtil.STRING_CODEC.optionalFieldOf("prisoner").forGetter(Rally::prisoner),
+			Petition.CODEC.optionalFieldOf("petition").forGetter(Rally::petition)
 		).apply(i, Rally::new));
 
 		public Rally {
@@ -156,11 +159,74 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		}
 
 		public Rally started(long today, Optional<UUID> prisoner) {
-			return new Rally(this.culprit, this.culpritName, this.demands, today, true, prisoner);
+			return new Rally(this.culprit, this.culpritName, this.demands, today, true, prisoner, this.petition);
 		}
 
 		public Rally postponed(long day) {
-			return new Rally(this.culprit, this.culpritName, this.demands, day, false, Optional.empty());
+			return new Rally(this.culprit, this.culpritName, this.demands, day, false, Optional.empty(), this.petition);
+		}
+
+		public Rally withPetition(Petition petition) {
+			return new Rally(this.culprit, this.culpritName, this.demands, this.day, this.active, this.prisoner, Optional.of(petition));
+		}
+
+		/** The culprit signed the petition and may still keep their word: the rally waits till the deadline. */
+		public boolean signed() {
+			return this.petition.filter(p -> p.status() == Petition.Status.SIGNED).isPresent();
+		}
+
+		/** The culprit signed the petition, whether they kept their word since or not. */
+		public boolean promised() {
+			return this.petition.filter(p -> p.status() == Petition.Status.SIGNED || p.status() == Petition.Status.BROKEN).isPresent();
+		}
+
+		/** Going on although the culprit signed the petition: they broke their word, and the villagers are angrier. */
+		public boolean promiseBroken() {
+			return this.active && this.promised();
+		}
+	}
+
+	/**
+	 * The paper the villagers hand the player before a rally: their demands, to sign (a promise to put things right in a
+	 * few days) or to refuse.
+	 *
+	 * @param id        written on the petition item too, so an old one can't answer a new rally
+	 * @param status    handed over, signed or refused
+	 * @param deadline  once signed: the rally comes this day if things aren't put right by then; else 0
+	 */
+	public record Petition(UUID id, Status status, long deadline) {
+		public static final Codec<Petition> CODEC = RecordCodecBuilder.create(i -> i.group(
+			UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(Petition::id),
+			Status.CODEC.optionalFieldOf("status", Status.HANDED).forGetter(Petition::status),
+			Codec.LONG.optionalFieldOf("deadline", 0L).forGetter(Petition::deadline)
+		).apply(i, Petition::new));
+
+		public enum Status implements StringRepresentable {
+			/** The player has it and hasn't answered. */
+			HANDED("handed"),
+			/** The player signed it: a promise. */
+			SIGNED("signed"),
+			/** The player refused: the rally goes ahead. */
+			REFUSED("refused"),
+			/** The player signed, then gave the village new offence before the deadline: the rally comes at once. */
+			BROKEN("broken");
+
+			public static final Codec<Status> CODEC = StringRepresentable.fromEnum(Status::values);
+
+			private final String key;
+
+			Status(String key) {
+				this.key = key;
+			}
+
+			public String key() {
+				return this.key;
+			}
+
+			@Override
+			public String getSerializedName() {
+				return this.key;
+			}
 		}
 	}
 }

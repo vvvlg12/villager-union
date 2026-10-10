@@ -24,6 +24,8 @@ public final class UnionMath {
 	public static final List<String> SLOGANS = List.of("emerald", "fist");
 	/** About how many rallying villagers carry the culprit's face. */
 	private static final int FACE_PERCENT = 20;
+	/** ...and how many when the culprit signed the petition and broke their word. */
+	private static final int ANGRY_FACE_PERCENT = 40;
 
 	private UnionMath() {
 	}
@@ -32,6 +34,8 @@ public final class UnionMath {
 	public enum Outcome {
 		/** The player put right what the villagers demanded: all is forgiven. */
 		MET,
+		/** The player signed the petition and kept their word before the rally came: all is forgiven. */
+		KEPT,
 		/** Somebody paid the union off: half the grievance is forgiven. */
 		PAID,
 		/** The working day ended with nothing done: one more rally ignored. */
@@ -40,7 +44,10 @@ public final class UnionMath {
 		CALLED_OFF
 	}
 
-	/** The player gave the village offence today. */
+	/**
+	 * The player gave the village offence today. One who signed the village's petition broke their word with it: the
+	 * rally doesn't wait for the deadline.
+	 */
 	public static UnionState offend(UnionState state, UUID player, String name, UnionState.Reason reason, int points, long today) {
 		if (points <= 0) {
 			return state;
@@ -49,8 +56,17 @@ public final class UnionMath {
 		UnionState.Grievance old = state.grievance(player);
 		Set<UnionState.Reason> reasons = EnumSet.of(reason);
 		reasons.addAll(old.reasons());
-		return state.withGrievance(player, new UnionState.Grievance(name, Math.min(MAX_POINTS, old.points() + points), reasons, today, old.ignored(),
-			old.boycottUntil()));
+		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, Math.min(MAX_POINTS, old.points() + points), reasons, today,
+			old.ignored(), old.boycottUntil()));
+		Optional<UnionState.Rally> signed = state.rally().filter(r -> r.culprit().equals(player) && !r.active() && r.signed());
+		if (signed.isEmpty()) {
+			return offended;
+		}
+
+		UnionState.Petition petition = signed.get().petition().orElseThrow();
+		UnionState.Rally broken = signed.get().postponed(today)
+			.withPetition(new UnionState.Petition(petition.id(), UnionState.Petition.Status.BROKEN, petition.deadline()));
+		return offended.withRally(Optional.of(broken));
 	}
 
 	/**
@@ -82,9 +98,9 @@ public final class UnionMath {
 			}
 		}
 
-		// A planned rally against a player the village no longer holds enough against is off.
+		// A planned rally against a player the village no longer holds enough against is off; a promise signed holds.
 		Optional<UnionState.Rally> rally = state.rally()
-			.filter(r -> r.active() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() >= config.threshold);
+			.filter(r -> r.active() || r.promised() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() >= config.threshold);
 		return new UnionState(today, grievances, rally, state.nextRallyDay());
 	}
 
@@ -113,7 +129,59 @@ public final class UnionMath {
 	/** Plans a rally against the player for tomorrow, demanding they put right what the village holds against them. */
 	public static UnionState plan(UnionState state, UUID culprit, long today) {
 		UnionState.Grievance g = state.grievance(culprit);
-		return state.withRally(Optional.of(new UnionState.Rally(culprit, g.name(), g.reasons(), today + 1, false, Optional.empty())));
+		return state.withRally(Optional.of(new UnionState.Rally(culprit, g.name(), g.reasons(), today + 1, false, Optional.empty(), Optional.empty())));
+	}
+
+	/** The villagers handed the culprit of the planned rally a petition. */
+	public static UnionState handPetition(UnionState state, UUID id) {
+		return state.rally()
+			.filter(r -> !r.active())
+			.map(r -> state.withRally(Optional.of(r.withPetition(new UnionState.Petition(id, UnionState.Petition.Status.HANDED, 0L)))))
+			.orElse(state);
+	}
+
+	/**
+	 * The petition this id is of, if the player can still answer it: handed to them for the rally planned now, and not
+	 * answered yet.
+	 */
+	public static Optional<UnionState.Rally> answerable(UnionState state, UUID id, UUID player) {
+		return state.rally().filter(r -> !r.active() && r.culprit().equals(player)
+			&& r.petition().filter(p -> p.id().equals(id) && p.status() == UnionState.Petition.Status.HANDED).isPresent());
+	}
+
+	/** The culprit signed the petition: the rally waits days more, till the deadline, and is off if they keep their word. */
+	public static UnionState sign(UnionState state, long today, int days) {
+		return state.rally().flatMap(UnionState.Rally::petition).map(p -> {
+			long deadline = today + Math.max(1, days);
+			UnionState.Rally rally = state.rally().get();
+			UnionState.Rally signed = new UnionState.Rally(rally.culprit(), rally.culpritName(), rally.demands(), Math.max(rally.day(), deadline), false,
+				Optional.empty(), Optional.of(new UnionState.Petition(p.id(), UnionState.Petition.Status.SIGNED, deadline)));
+			return state.withRally(Optional.of(signed));
+		}).orElse(state);
+	}
+
+	/** The culprit refused the petition: the rally goes ahead as planned. */
+	public static UnionState refuse(UnionState state) {
+		return state.rally().flatMap(UnionState.Rally::petition)
+			.map(p -> state.withRally(Optional.of(state.rally().get().withPetition(new UnionState.Petition(p.id(), UnionState.Petition.Status.REFUSED, 0L)))))
+			.orElse(state);
+	}
+
+	/**
+	 * The culprit kept the word they signed: what can be put right is (fixed), and if they killed, they didn't again
+	 * till the deadline (any new offence breaks the promise at once, see {@link #offend}).
+	 */
+	public static boolean kept(UnionState.Rally rally, boolean fixed, long today) {
+		if (!rally.signed() || !fixed) {
+			return false;
+		}
+
+		return !rally.demands().contains(UnionState.Reason.KILLING) || today >= rally.petition().orElseThrow().deadline();
+	}
+
+	/** Emeralds that pay the union off and end the rally: twice as many when the culprit broke their word. */
+	public static int payoff(UnionState.Rally rally, FairTradeConfig.Rallies config) {
+		return Math.max(0, config.payoff) * (rally.promiseBroken() ? 2 : 1);
 	}
 
 	/** Ends the rally (planned or going on) and starts the break before the next one. */
@@ -126,11 +194,12 @@ public final class UnionMath {
 		UUID culprit = rally.get().culprit();
 		UnionState.Grievance g = state.grievance(culprit);
 		UnionState.Grievance after = switch (outcome) {
-			case MET -> new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L);
+			case MET, KEPT -> new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L);
 			case PAID -> new UnionState.Grievance(g.name(), g.points() / 2, g.points() / 2 > 0 ? g.reasons() : Set.of(), g.lastDay(), g.ignored(),
 				g.boycottUntil());
 			case IGNORED -> {
-				int ignored = g.ignored() + 1;
+				// A rally after a broken promise ignored counts twice.
+				int ignored = g.ignored() + (rally.get().promiseBroken() ? 2 : 1);
 				if (ignored >= Math.max(1, config.boycottAfter) && config.boycottDays > 0) {
 					// The rest of today and boycott_days more.
 					yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, today + 1 + config.boycottDays);
@@ -163,14 +232,14 @@ public final class UnionMath {
 
 	/**
 	 * What a rallying villager's placard shows, the same for the villager all rally long: about one in five carries the
-	 * culprit's face (when it can be shown), the rest one of the demands or a general slogan. The item model picks the
-	 * board's picture by this name.
+	 * culprit's face (when it can be shown; two in five when the culprit broke their word), the rest one of the demands
+	 * or a general slogan. The item model picks the board's picture by this name.
 	 */
-	public static String placardPicture(UUID villager, Set<UnionState.Reason> demands, boolean face) {
+	public static String placardPicture(UUID villager, Set<UnionState.Reason> demands, boolean face, boolean angry) {
 		// Mixed, so villagers with ids close together don't all pick alike.
 		long bits = villager.getMostSignificantBits() * 0x9E3779B97F4A7C15L ^ villager.getLeastSignificantBits();
 		int roll = (int) ((bits >>> 33) % 100);
-		if (face && roll < FACE_PERCENT) {
+		if (face && roll < (angry ? ANGRY_FACE_PERCENT : FACE_PERCENT)) {
 			return CULPRIT_PICTURE;
 		}
 

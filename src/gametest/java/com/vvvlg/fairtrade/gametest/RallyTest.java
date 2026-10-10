@@ -3,13 +3,17 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.GameEvents;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.network.PetitionAnswerPayload;
+import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.RallyBehavior;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionMath;
@@ -29,6 +33,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -103,6 +111,7 @@ public class RallyTest implements FabricClientGameTest {
 			this.killingIsPaidOff(context, server);
 			this.ignoredRalliesEndInABoycott(context, server);
 			this.overworkIsHeldAgainstTheAuthor(server);
+			this.petitions(context, server);
 			this.childrenLockedUp(context, server);
 			this.demoShowsEverything(context, server);
 		} finally {
@@ -352,6 +361,9 @@ public class RallyTest implements FabricClientGameTest {
 			require(rally.demands().contains(UnionState.Reason.PRISONERS), "the rally doesn't demand the prisoners' freedom");
 			require(text(Union.villagerLine(this.librarian(s), s.overworld())).contains("grumbling"), "the report doesn't say the village grumbles");
 		});
+		// A villager near the player hands over the petition; left unanswered, the rally comes all the same.
+		this.waitFor(context, server, 60, s -> this.state(s).rally().flatMap(UnionState.Rally::petition).isPresent() && petitionSlot(player(s)) >= 0,
+			"no villager handed the petition over");
 
 		server.runCommand("time add 24000");
 		this.waitFor(context, server, 60, s -> this.state(s).activeRally().isPresent(), "the rally didn't start the next working day");
@@ -525,6 +537,189 @@ public class RallyTest implements FabricClientGameTest {
 			require(Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK)), "vanilla's 7-hour day didn't meet the demand");
 		});
 		System.out.println("[fairtrade] rally: picket, strike, demands met, payoff, boycott and overwork all happened");
+	}
+
+	/**
+	 * The petition: handed over (by the command here), signed with the mouse on its sheet and kept by letting the
+	 * prisoner out; signed and broken by trading with a prisoner again, which brings an angrier rally at once; refused
+	 * on its sheet (Refuse, Yes).
+	 */
+	private void petitions(ClientGameTestContext context, TestServerContext server) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		String command = String.format(Locale.ROOT, "fairtrade rally %d %d %d petition @p", BELL.getX(), BELL.getY(), BELL.getZ());
+		this.lockUpPrisoner(context, server);
+		server.runCommand(command);
+		context.waitTicks(2);
+		server.runOnServer(s -> {
+			UnionState.Rally rally = this.state(s).rally().orElseThrow(() -> new AssertionError("the command planned no rally"));
+			require(!rally.active() && rally.petition().filter(p -> p.status() == UnionState.Petition.Status.HANDED).isPresent(),
+				"no petition handed over: " + rally);
+			require(petitionSlot(player(s)) >= 0, "the petition isn't in the inventory");
+		});
+
+		// Right-click: the sheet. Sign on its line with the mouse.
+		this.readPetition(context, server);
+		context.runOnClient(mc -> {
+			PetitionScreen screen = (PetitionScreen) mc.gui.screen();
+			int x = screen.canvasX();
+			int y = screen.canvasY();
+			int[][] pen = {{8, 22}, {16, 6}, {22, 26}, {30, 8}, {38, 24}, {46, 10}, {60, 20}, {76, 14}, {96, 18}, {120, 12}};
+			screen.mouseClicked(click(x + pen[0][0], y + pen[0][1]), false);
+			for (int i = 1; i < pen.length; i++) {
+				screen.mouseDragged(click(x + pen[i][0], y + pen[i][1]), 0.0, 0.0);
+			}
+
+			screen.mouseReleased(click(x + 120, y + 12));
+			screen.mouseClicked(click(x + 30, y + 28), false);
+			screen.mouseDragged(click(x + 90, y + 30), 0.0, 0.0);
+			screen.mouseReleased(click(x + 90, y + 30));
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_petition");
+		this.press(context, "fairtrade.petition.sign");
+		this.waitFor(context, server, 40, s -> this.state(s).rally().filter(UnionState.Rally::signed).isPresent(), "signing the sheet didn't sign the petition");
+		server.runOnServer(s -> {
+			UnionState state = this.state(s);
+			UnionState.Rally rally = state.rally().orElseThrow();
+			long deadline = state.day() + config.petitionDays;
+			require(rally.day() == deadline && rally.petition().orElseThrow().deadline() == deadline, "the rally isn't put off till the deadline: " + rally);
+			ItemStack sheet = player(s).getInventory().getItem(petitionSlot(player(s)));
+			require(Petitions.status(sheet) == UnionState.Petition.Status.SIGNED && Petitions.isSigned(sheet), "the sheet doesn't keep the signature");
+		});
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the sheet stayed open after signing");
+		// Read again: signed, the signature on it.
+		this.readPetition(context, server);
+		context.takeScreenshot("fairtrade_petition_signed");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+
+		// The promise kept: the prisoner let out, all is forgiven and no rally comes.
+		server.runOnServer(s -> setCell(s.overworld(), false));
+		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "keeping the promise didn't call the rally off");
+		require(this.points(server) == 0, "keeping the promise didn't forgive everything: " + this.points(server));
+		server.runOnServer(s -> removePetitions(player(s)));
+
+		// Signed, then the prisoner traded with again: the promise broken, the rally comes now and costs twice.
+		this.lockUpPrisoner(context, server);
+		server.runCommand(command);
+		context.waitTicks(2);
+		server.runOnServer(s -> {
+			UUID id = this.state(s).rally().orElseThrow().petition().orElseThrow().id();
+			Petitions.answer(player(s), new PetitionAnswerPayload(id, true, List.of(PetitionAnswerPayload.point(1, 1, true),
+				PetitionAnswerPayload.point(20, 10, false))));
+			require(this.state(s).rally().orElseThrow().signed(), "the petition wasn't signed");
+			// The working day, for the rally to start.
+			long time = s.overworld().getOverworldClockTime() % 24000L;
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "time add " + Math.floorMod(5000L - time, 24000L));
+		});
+		this.tradeWithPrisoner(context, server);
+		this.waitFor(context, server, 60, s -> this.state(s).activeRally().filter(UnionState.Rally::promiseBroken).isPresent(),
+			"a broken promise didn't bring the rally on at once");
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			player.teleportTo(BELL.getX() + 0.5, BELL.getY(), BELL.getZ() - 2.0);
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, config.payoff + 4));
+			require(this.useBell(player, level) == InteractionResult.FAIL, "the usual payoff ended a rally after a broken promise");
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, config.payoff * 2 + 4));
+			require(this.useBell(player, level).consumesAction() && player.getMainHandItem().getCount() == 4, "the bell didn't take twice the payoff");
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			setCell(level, false);
+			removePetitions(player);
+			Union.forgive(level, BELL, player.getUUID());
+		});
+
+		// Refused on the sheet: Refuse, then Yes. The rally stays planned for tomorrow.
+		server.runCommand(command);
+		context.waitTicks(2);
+		this.readPetition(context, server);
+		this.press(context, "fairtrade.petition.refuse");
+		context.waitTicks(1);
+		this.press(context, "fairtrade.petition.yes");
+		this.waitFor(context, server, 40, s -> this.state(s).rally().flatMap(UnionState.Rally::petition)
+			.filter(p -> p.status() == UnionState.Petition.Status.REFUSED).isPresent(), "refusing on the sheet didn't refuse the petition");
+		server.runOnServer(s -> {
+			UnionState state = this.state(s);
+			require(state.rally().orElseThrow().day() == state.day() + 1, "a refusal moved the rally");
+			require(Petitions.status(player(s).getInventory().getItem(petitionSlot(player(s)))) == UnionState.Petition.Status.REFUSED,
+				"the sheet doesn't say it was refused");
+		});
+		this.readPetition(context, server);
+		context.takeScreenshot("fairtrade_petition_refused");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		server.runOnServer(s -> {
+			Union.stop(s.overworld(), BELL);
+			Union.forgive(s.overworld(), BELL, player(s).getUUID());
+			removePetitions(player(s));
+		});
+	}
+
+	/** The weaponsmith back in its cell, the player by the bell. */
+	private void lockUpPrisoner(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Union.forgive(level, BELL, player(s).getUUID());
+			Union.stop(level, BELL);
+			removePetitions(player(s));
+			this.prisoner(s).teleportTo(CELL.getX() + 0.5, CELL.getY(), CELL.getZ() + 0.5);
+			setCell(level, true);
+			player(s).teleportTo(BELL.getX() + 0.5, BELL.getY(), BELL.getZ() + 3.0);
+		});
+		context.waitTicks(5);
+	}
+
+	/** The petition in the main hand, used: its sheet opens on the client. */
+	private void readPetition(ClientGameTestContext context, TestServerContext server) {
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		server.runOnServer(s -> {
+			ServerPlayer player = player(s);
+			int slot = petitionSlot(player);
+			require(slot >= 0, "no petition to read");
+			ItemStack sheet = player.getInventory().getItem(slot);
+			ItemStack held = player.getMainHandItem();
+			player.getInventory().setItem(slot, held);
+			player.setItemInHand(InteractionHand.MAIN_HAND, sheet);
+			require(GameEvents.useItem(player, s.overworld(), InteractionHand.MAIN_HAND).consumesAction(), "using the petition did nothing");
+		});
+		for (int waited = 0; !context.computeOnClient(mc -> mc.gui.screen() instanceof PetitionScreen); waited += 2) {
+			require(waited < 100, "the petition sheet didn't open");
+			context.waitTicks(2);
+		}
+
+		context.waitTicks(2);
+	}
+
+	/** Clicks the button with this text on the open screen. */
+	private void press(ClientGameTestContext context, String key) {
+		context.runOnClient(mc -> {
+			Screen screen = mc.gui.screen();
+			require(screen != null, "no screen to press " + key + " on");
+			Button button = screen.children().stream().filter(child -> child instanceof Button b && b.getMessage().equals(Component.translatable(key)))
+				.map(Button.class::cast).findFirst().orElseThrow(() -> new AssertionError("no button " + key));
+			require(button.active, "the button " + key + " is off");
+			screen.mouseClicked(click(button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() / 2), false);
+		});
+	}
+
+	private static MouseButtonEvent click(int x, int y) {
+		return new MouseButtonEvent(x + 0.5, y + 0.5, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+	}
+
+	private static int petitionSlot(ServerPlayer player) {
+		for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+			if (Petitions.isPetition(player.getInventory().getItem(slot))) {
+				return slot;
+			}
+		}
+
+		return -1;
+	}
+
+	private static void removePetitions(ServerPlayer player) {
+		for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+			if (Petitions.isPetition(player.getInventory().getItem(slot))) {
+				player.getInventory().setItem(slot, ItemStack.EMPTY);
+			}
+		}
 	}
 
 	// ---- Helpers -----------------------------------------------------------------------------------------------------

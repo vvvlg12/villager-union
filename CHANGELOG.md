@@ -18,11 +18,18 @@
 - Placards show what the rally is about: a villager behind bars, children in a cage, a clock with too many hours, a
   gravestone, or a slogan (lower prices, a raised fist); now and then the culprit's own face, crossed out. The placard model is by
   martyr_1.
+- Petitions. Before a rally, a villager near the player hands them a petition: a sheet with the demands (the
+  prisoners by name and place, ticked off once let out) and a deadline. Right-click opens it; sign on the line at the
+  bottom with the mouse, or refuse at the top right (Refuse, Sure? Yes), and the villagers answer "Well, that says it
+  all." Signed, the rally waits two days: put things right by then and all is forgiven. A promise broken (the deadline
+  missed, or new offence given) brings the rally at once and angrier: the payoff costs twice as much, ignoring it
+  counts as two ignored rallies, the villagers chant about the broken word and hold up the player's face more often.
+  The signed sheet keeps the signature. `rallies.petitions`, `petition_days`.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
   The village page also says why no rally comes yet: waiting for working hours or for the player, a break after the
   last rally, how many ignored rallies are left before a boycott, or no villagers left at the bell.
-- Operators: `/fairtrade rally [<bell>] [start <player> | stop | forgive <player>]`; without a position, the
-  nearest bell. `/fairtrade rally demo [force]` builds a rally to look at next to you: every placard picture,
+- Operators: `/fairtrade rally [<bell>] [start <player> | petition <player> | stop | forgive <player>]`; without a
+  position, the nearest bell. `petition` plans a rally for tomorrow and hands the player its petition at once. `/fairtrade rally demo [force]` builds a rally to look at next to you: every placard picture,
   children with flags, a grown-up and a child in cells; it rallies against you at once and goes on till stopped.
 
 ## 0.2.1

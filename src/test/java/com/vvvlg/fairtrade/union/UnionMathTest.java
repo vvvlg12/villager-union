@@ -161,10 +161,10 @@ class UnionMathTest {
 		Map<String, Integer> counts = new HashMap<>();
 		for (int i = 0; i < 2000; i++) {
 			UUID villager = new UUID(random.nextLong(), random.nextLong());
-			String picture = UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true);
+			String picture = UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true, false);
 			// The same villager, the same placard.
-			assertEquals(picture, UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true));
-			assertFalse(UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), false).equals(UnionMath.CULPRIT_PICTURE));
+			assertEquals(picture, UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true, false));
+			assertFalse(UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), false, false).equals(UnionMath.CULPRIT_PICTURE));
 			counts.merge(picture, 1, Integer::sum);
 		}
 
@@ -173,7 +173,110 @@ class UnionMathTest {
 		assertTrue(counts.get(UnionMath.CULPRIT_PICTURE) > 300 && counts.get(UnionMath.CULPRIT_PICTURE) < 500, counts.toString());
 		assertTrue(counts.get("prisoners") > counts.get("emerald") && counts.get("prisoners") > counts.get("fist"), counts.toString());
 		// No demands: slogans only.
-		assertTrue(UnionMath.SLOGANS.contains(UnionMath.placardPicture(ALEX, Set.of(), false)));
+		assertTrue(UnionMath.SLOGANS.contains(UnionMath.placardPicture(ALEX, Set.of(), false, false)));
+
+		// A promise broken: about two in five.
+		int angry = 0;
+		for (int i = 0; i < 2000; i++) {
+			UUID villager = new UUID(random.nextLong(), random.nextLong());
+			if (UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true, true).equals(UnionMath.CULPRIT_PICTURE)) {
+				angry++;
+			}
+		}
+
+		assertTrue(angry > 700 && angry < 900, "faces: " + angry);
+	}
+
+	private static final UUID PETITION = UUID.fromString("00000000-0000-0000-0000-0000000be71e");
+
+	/** A rally planned against Alex on day 4 (for day 5), with its petition handed over. */
+	private static UnionState petitioned(UnionState.Reason reason) {
+		UnionState state = offend(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, reason, 12, 4L);
+		return UnionMath.handPetition(UnionMath.plan(state, ALEX, 4L), PETITION);
+	}
+
+	@Test
+	void onlyTheCulpritAnswersTheirOwnPetitionOnce() {
+		UnionState state = petitioned(UnionState.Reason.PRISONERS);
+		assertTrue(UnionMath.answerable(state, PETITION, ALEX).isPresent());
+		assertTrue(UnionMath.answerable(state, PETITION, STEVE).isEmpty());
+		assertTrue(UnionMath.answerable(state, UUID.randomUUID(), ALEX).isEmpty());
+		assertTrue(UnionMath.answerable(UnionMath.sign(state, 4L, 2), PETITION, ALEX).isEmpty());
+		assertTrue(UnionMath.answerable(UnionMath.refuse(state), PETITION, ALEX).isEmpty());
+		// Too late once the rally is on.
+		UnionState going = state.withRally(state.rally().map(r -> r.started(5L, Optional.empty())));
+		assertTrue(UnionMath.answerable(going, PETITION, ALEX).isEmpty());
+	}
+
+	@Test
+	void signingPutsTheRallyOffTillTheDeadlineAndKeepingForgives() {
+		UnionState state = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
+		UnionState.Rally rally = state.rally().orElseThrow();
+		assertTrue(rally.signed());
+		assertEquals(6L, rally.day());
+		assertEquals(6L, rally.petition().orElseThrow().deadline());
+		assertFalse(UnionMath.kept(rally, false, 5L));
+		// Put right before the deadline: kept at once.
+		assertTrue(UnionMath.kept(rally, true, 5L));
+		UnionState kept = UnionMath.end(state, UnionMath.Outcome.KEPT, 5L, CONFIG);
+		assertEquals(0, kept.grievance(ALEX).points());
+		assertTrue(kept.rally().isEmpty());
+
+		// While the promise holds, a grievance fading under the threshold doesn't call the rally off.
+		FairTradeConfig.Rallies forgiving = new FairTradeConfig.Rallies();
+		forgiving.forgivePerDay = 10;
+		assertTrue(UnionMath.newDay(state, 6L, forgiving).rally().isPresent());
+	}
+
+	@Test
+	void aKillingIsForgivenOnlyAtTheDeadline() {
+		UnionState state = UnionMath.sign(petitioned(UnionState.Reason.KILLING), 4L, 2);
+		UnionState.Rally rally = state.rally().orElseThrow();
+		assertFalse(UnionMath.kept(rally, true, 5L));
+		assertTrue(UnionMath.kept(rally, true, 6L));
+	}
+
+	@Test
+	void aNewOffenceBreaksThePromiseAndTheRallyIsAngrier() {
+		UnionState state = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
+		state = offend(state, ALEX, UnionState.Reason.PRISONERS, 3, 5L);
+		UnionState.Rally rally = state.rally().orElseThrow();
+		// The rally doesn't wait for the deadline any more, and keeping the rest no longer helps.
+		assertEquals(5L, rally.day());
+		assertFalse(rally.signed());
+		assertTrue(rally.promised());
+		assertFalse(UnionMath.kept(rally, true, 5L));
+
+		// Somebody else's offence breaks nothing.
+		UnionState other = offend(UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2), STEVE, UnionState.Reason.KILLING, 5, 5L);
+		assertTrue(other.rally().orElseThrow().signed());
+
+		UnionState.Rally going = rally.started(5L, Optional.empty());
+		assertTrue(going.promiseBroken());
+		assertEquals(CONFIG.payoff * 2, UnionMath.payoff(going, CONFIG));
+		UnionState ignored = UnionMath.end(state.withRally(Optional.of(going)), UnionMath.Outcome.IGNORED, 5L, CONFIG);
+		assertEquals(2, ignored.grievance(ALEX).ignored());
+	}
+
+	@Test
+	void aPromiseNotKeptByTheDeadlineMakesAnAngrierRallyToo() {
+		UnionState state = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
+		UnionState.Rally going = state.rally().orElseThrow().started(6L, Optional.empty());
+		assertTrue(going.promiseBroken());
+		assertEquals(CONFIG.payoff * 2, UnionMath.payoff(going, CONFIG));
+	}
+
+	@Test
+	void refusingKeepsTheRallyAsPlanned() {
+		UnionState state = UnionMath.refuse(petitioned(UnionState.Reason.PRISONERS));
+		UnionState.Rally rally = state.rally().orElseThrow();
+		assertEquals(UnionState.Petition.Status.REFUSED, rally.petition().orElseThrow().status());
+		assertEquals(5L, rally.day());
+		assertFalse(rally.promised());
+		UnionState.Rally going = rally.started(5L, Optional.empty());
+		assertFalse(going.promiseBroken());
+		assertEquals(CONFIG.payoff, UnionMath.payoff(going, CONFIG));
+		assertEquals(1, UnionMath.end(state.withRally(Optional.of(going)), UnionMath.Outcome.IGNORED, 5L, CONFIG).grievance(ALEX).ignored());
 	}
 
 	@Test
@@ -188,5 +291,11 @@ class UnionMathTest {
 		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
 		assertEquals(state, loaded);
 		assertEquals(Optional.of(PRISONER), loaded.activeRally().orElseThrow().prisoner());
+
+		// With a signed petition.
+		UnionState signed = UnionMath.sign(petitioned(UnionState.Reason.OVERWORK), 4L, 3);
+		UnionState reloaded = UnionState.CODEC.parse(JsonOps.INSTANCE, UnionState.CODEC.encodeStart(JsonOps.INSTANCE, signed).getOrThrow()).getOrThrow();
+		assertEquals(signed, reloaded);
+		assertEquals(new UnionState.Petition(PETITION, UnionState.Petition.Status.SIGNED, 7L), reloaded.rally().orElseThrow().petition().orElseThrow());
 	}
 }
