@@ -18,14 +18,19 @@ import net.minecraft.util.StringRepresentable;
 
 /**
  * A village's union, stored on its bell (and saved with it): what the villagers hold against each player, the rally
- * planned or going on, and when the next one may be.
+ * planned or going on, and when the next one may be; and on the good side, how much each player trades with the
+ * village and the gathering that thanks the best of them.
  *
  * @param day            the in-game day the grievances were last brought up to
  * @param grievances     by player
  * @param rally          planned (tomorrow, or as soon as the player is around) or going on
  * @param nextRallyDay   no rally is planned before this day: the villagers take a break after one
+ * @param patrons        trades with the village by player, since its last thanks
+ * @param thanks         the villagers gathered at the bell to thank a player, if they are
+ * @param nextThanksDay  no thanks before this day
  */
-public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay) {
+public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
+	Optional<Thanks> thanks, long nextThanksDay) {
 	public static final UnionState EMPTY = new UnionState(0L, Map.of(), Optional.empty(), 0L);
 
 	public static final Codec<UnionState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -33,12 +38,23 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		Codec.LONG.fieldOf("day").forGetter(UnionState::day),
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, Grievance.CODEC).optionalFieldOf("grievances", Map.of()).forGetter(UnionState::grievances),
 		Rally.CODEC.optionalFieldOf("rally").forGetter(UnionState::rally),
-		Codec.LONG.optionalFieldOf("next_rally_day", 0L).forGetter(UnionState::nextRallyDay)
-	).apply(i, (format, day, grievances, rally, nextRallyDay) -> new UnionState(day, grievances, rally, nextRallyDay)));
+		Codec.LONG.optionalFieldOf("next_rally_day", 0L).forGetter(UnionState::nextRallyDay),
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, Patron.CODEC).optionalFieldOf("patrons", Map.of()).forGetter(UnionState::patrons),
+		Thanks.CODEC.optionalFieldOf("thanks").forGetter(UnionState::thanks),
+		Codec.LONG.optionalFieldOf("next_thanks_day", 0L).forGetter(UnionState::nextThanksDay)
+	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay) -> new UnionState(day, grievances, rally, nextRallyDay,
+		patrons, thanks, nextThanksDay)));
 
 	public UnionState {
 		// Kept in the order players gave offence, so equal grievances go to whoever started first.
 		grievances = Collections.unmodifiableMap(new LinkedHashMap<>(grievances));
+		// Kept in the order players first traded, so equal patrons go to whoever started first.
+		patrons = Collections.unmodifiableMap(new LinkedHashMap<>(patrons));
+	}
+
+	/** Without the good side: nobody counted, no thanks. */
+	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay) {
+		this(day, grievances, rally, nextRallyDay, Map.of(), Optional.empty(), 0L);
 	}
 
 	public Grievance grievance(UUID player) {
@@ -47,7 +63,12 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	}
 
 	public boolean isEmpty() {
-		return this.grievances.isEmpty() && this.rally.isEmpty();
+		return this.grievances.isEmpty() && this.rally.isEmpty() && this.patrons.isEmpty() && this.thanks.isEmpty() && this.nextThanksDay <= 0L;
+	}
+
+	public Patron patron(UUID player) {
+		Patron patron = this.patrons.get(player);
+		return patron != null ? patron : Patron.NONE;
 	}
 
 	/** The rally going on now, if any. */
@@ -63,11 +84,24 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			grievances.put(player, grievance);
 		}
 
-		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay);
+		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay);
 	}
 
 	public UnionState withRally(Optional<Rally> rally) {
-		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay);
+		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay);
+	}
+
+	/** The same, brought to another day, with these grievances and the break before the next rally. */
+	public UnionState withDay(long day, Map<UUID, Grievance> grievances, long nextRallyDay) {
+		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay);
+	}
+
+	public UnionState withPatrons(Map<UUID, Patron> patrons) {
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, patrons, this.thanks, this.nextThanksDay);
+	}
+
+	public UnionState withThanks(Optional<Thanks> thanks, long nextThanksDay) {
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, thanks, nextThanksDay);
 	}
 
 	/** What the villagers hold against a player. */
@@ -228,5 +262,37 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 				return this.key;
 			}
 		}
+	}
+
+	/**
+	 * How much a player trades with the village.
+	 *
+	 * @param name    the player's name when they last traded, for display while they are offline
+	 * @param trades  trades with the villagers of the village since its last thanks
+	 */
+	public record Patron(String name, int trades) {
+		public static final Patron NONE = new Patron("", 0);
+
+		public static final Codec<Patron> CODEC = RecordCodecBuilder.create(i -> i.group(
+			Codec.STRING.optionalFieldOf("name", "").forGetter(Patron::name),
+			Codec.INT.optionalFieldOf("trades", 0).forGetter(Patron::trades)
+		).apply(i, Patron::new));
+	}
+
+	/**
+	 * The villagers gathered at the bell to thank the player who trades with them most, with a small gift.
+	 *
+	 * @param player  whom they thank
+	 * @param name    their name, for display while they are offline
+	 * @param day     the day they gathered
+	 * @param until   the game time they go back to work if the player hasn't come to the bell by then
+	 */
+	public record Thanks(UUID player, String name, long day, long until) {
+		public static final Codec<Thanks> CODEC = RecordCodecBuilder.create(i -> i.group(
+			UUIDUtil.STRING_CODEC.fieldOf("player").forGetter(Thanks::player),
+			Codec.STRING.optionalFieldOf("name", "").forGetter(Thanks::name),
+			Codec.LONG.fieldOf("day").forGetter(Thanks::day),
+			Codec.LONG.optionalFieldOf("until", 0L).forGetter(Thanks::until)
+		).apply(i, Thanks::new));
 	}
 }

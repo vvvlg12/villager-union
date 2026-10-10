@@ -102,6 +102,10 @@ public final class TradeController {
 	 */
 	public static void onTradeCompleted(AbstractVillager trader, MerchantOffer offer) {
 		ServerPlayer player = trader.getTradingPlayer() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
+		if (trader instanceof Villager villager && villager.level() instanceof ServerLevel level && player != null) {
+			Union.onTradeCompleted(villager, level, player);
+		}
+
 		if (trader instanceof Villager villager && Orders.onTrade(villager, player, offer)) {
 			return;
 		}

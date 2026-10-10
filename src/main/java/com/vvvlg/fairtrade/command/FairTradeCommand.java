@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
  * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;,
- * rally [bell] [start &lt;player&gt;|stop|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
+ * rally [bell] [start &lt;player&gt;|stop|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
  * debug village [radius], debug perf [seconds].
  */
 public final class FairTradeCommand {
@@ -88,6 +88,9 @@ public final class FairTradeCommand {
 				.then(Commands.literal("petition")
 					.then(Commands.argument("player", EntityArgument.player())
 						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyPetition(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
+				.then(Commands.literal("thanks")
+					.then(Commands.argument("player", EntityArgument.player())
+						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyThanks(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
 				.then(Commands.literal("stop")
 					.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStop(ctx.getSource(), bell))))
 				.then(Commands.literal("forgive")
@@ -101,6 +104,9 @@ public final class FairTradeCommand {
 					.then(Commands.literal("petition")
 						.then(Commands.argument("player", EntityArgument.player())
 							.executes(ctx -> rallyPetition(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
+					.then(Commands.literal("thanks")
+						.then(Commands.argument("player", EntityArgument.player())
+							.executes(ctx -> rallyThanks(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
 					.then(Commands.literal("stop")
 						.executes(ctx -> rallyStop(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"))))
 					.then(Commands.literal("forgive")
@@ -335,6 +341,15 @@ public final class FairTradeCommand {
 		}
 
 		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.petition.handed", player.getDisplayName()), true);
+		return 1;
+	}
+
+	private static int rallyThanks(CommandSourceStack source, BlockPos bell, ServerPlayer player) {
+		if (!isBell(source, bell) || !Union.startThanks(source.getLevel(), bell, player)) {
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.thanks", player.getDisplayName()), true);
 		return 1;
 	}
 

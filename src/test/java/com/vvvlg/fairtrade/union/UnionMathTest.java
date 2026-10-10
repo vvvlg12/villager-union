@@ -298,4 +298,146 @@ class UnionMathTest {
 		assertEquals(signed, reloaded);
 		assertEquals(new UnionState.Petition(PETITION, UnionState.Petition.Status.SIGNED, 7L), reloaded.rally().orElseThrow().petition().orElseThrow());
 	}
+
+	private static UnionState traded(UnionState state, UUID player, int times) {
+		for (int i = 0; i < times; i++) {
+			state = UnionMath.traded(state, player, player == ALEX ? "Alex" : "Steve");
+		}
+
+		return state;
+	}
+
+	@Test
+	void theVillageThanksWhoTradesWithItMost() {
+		int enough = CONFIG.thanksMinTrades;
+		UnionState state = traded(UnionState.EMPTY, STEVE, enough - 1);
+		assertEquals(enough - 1, state.patron(STEVE).trades());
+		assertEquals("Steve", state.patron(STEVE).name());
+		// Not enough trades yet.
+		assertEquals(Optional.empty(), UnionMath.patron(state, 1L, CONFIG));
+
+		state = traded(state, ALEX, enough);
+		assertEquals(Optional.of(ALEX), UnionMath.patron(state, 1L, CONFIG));
+		state = traded(state, STEVE, 2);
+		assertEquals(Optional.of(STEVE), UnionMath.patron(state, 1L, CONFIG));
+		// Equal: whoever traded first.
+		state = traded(state, ALEX, 1);
+		assertEquals(Optional.of(STEVE), UnionMath.patron(state, 1L, CONFIG));
+
+		FairTradeConfig.Rallies off = new FairTradeConfig.Rallies();
+		off.thanks = false;
+		assertEquals(Optional.empty(), UnionMath.patron(state, 1L, off));
+	}
+
+	@Test
+	void noThanksWhileTheVillageHoldsAnythingAgainstAnybody() {
+		UnionState state = traded(UnionState.EMPTY, ALEX, CONFIG.thanksMinTrades);
+		assertTrue(UnionMath.patron(state, 1L, CONFIG).isPresent());
+
+		// Even a little against somebody else.
+		assertEquals(Optional.empty(), UnionMath.patron(offend(state, STEVE, UnionState.Reason.PRISONERS, 1, 1L), 1L, CONFIG));
+		// A rally planned.
+		UnionState rally = UnionMath.plan(offend(state, STEVE, UnionState.Reason.KILLING, 10, 1L), STEVE, 1L);
+		assertEquals(Optional.empty(), UnionMath.patron(rally.withGrievance(STEVE, UnionState.Grievance.NONE), 1L, CONFIG));
+		// Rallies ignored, with the points faded.
+		UnionState ignored = state.withGrievance(STEVE, new UnionState.Grievance("Steve", 0, Set.of(), 1L, 1, 0L));
+		assertEquals(Optional.empty(), UnionMath.patron(ignored, 1L, CONFIG));
+		// Thanking somebody already, or before next_thanks_day.
+		assertEquals(Optional.empty(), UnionMath.patron(UnionMath.thank(state, ALEX, "Alex", 1L, 100L), 1L, CONFIG));
+		assertEquals(Optional.empty(), UnionMath.patron(state.withThanks(Optional.empty(), 3L), 2L, CONFIG));
+		assertEquals(Optional.of(ALEX), UnionMath.patron(state.withThanks(Optional.empty(), 3L), 3L, CONFIG));
+	}
+
+	@Test
+	void aDayOfThanksComesNowAndThen() {
+		long seed = 0x1234_5678_9ABCL;
+		int days = 0;
+		for (long day = 0; day < 2000; day++) {
+			assertFalse(UnionMath.thanksDay(seed, day, 0));
+			assertTrue(UnionMath.thanksDay(seed, day, 100));
+			// The same all day long.
+			assertEquals(UnionMath.thanksDay(seed, day, 20), UnionMath.thanksDay(seed, day, 20));
+			if (UnionMath.thanksDay(seed, day, 20)) {
+				days++;
+			}
+		}
+
+		assertTrue(days > 300 && days < 500, "days of thanks in 2000 at 20%: " + days);
+
+		// Villages don't all pick the same days.
+		int same = 0;
+		for (long day = 0; day < 200; day++) {
+			if (UnionMath.thanksDay(seed, day, 50) == UnionMath.thanksDay(seed + 1, day, 50)) {
+				same++;
+			}
+		}
+
+		assertTrue(same < 150, "days alike for two villages: " + same);
+	}
+
+	@Test
+	void theGiftStartsTheCountAnew() {
+		UnionState state = traded(traded(UnionState.EMPTY, ALEX, CONFIG.thanksMinTrades), STEVE, 3);
+		state = UnionMath.thank(state, ALEX, "Alex", 5L, 1000L);
+		assertEquals(new UnionState.Thanks(ALEX, "Alex", 5L, 1000L), state.thanks().orElseThrow());
+		assertFalse(state.isEmpty());
+
+		UnionState given = UnionMath.endThanks(state, true, 5L, CONFIG);
+		assertTrue(given.thanks().isEmpty());
+		assertTrue(given.patrons().isEmpty());
+		assertEquals(5L + CONFIG.thanksCooldownDays, given.nextThanksDay());
+
+		// The player didn't come: the trades stay, maybe tomorrow.
+		UnionState missed = UnionMath.endThanks(state, false, 5L, CONFIG);
+		assertTrue(missed.thanks().isEmpty());
+		assertEquals(CONFIG.thanksMinTrades, missed.patron(ALEX).trades());
+		assertEquals(6L, missed.nextThanksDay());
+		// Nothing to end.
+		assertEquals(missed, UnionMath.endThanks(missed, true, 5L, CONFIG));
+	}
+
+	@Test
+	void anOffenceCallsTheThanksOff() {
+		UnionState state = UnionMath.thank(traded(UnionState.EMPTY, ALEX, CONFIG.thanksMinTrades), ALEX, "Alex", 5L, 1000L);
+		UnionState offended = offend(state, STEVE, UnionState.Reason.PRISONERS, 3, 5L);
+		assertTrue(offended.thanks().isEmpty());
+		assertEquals(6L, offended.nextThanksDay());
+		assertEquals(CONFIG.thanksMinTrades, offended.patron(ALEX).trades());
+	}
+
+	@Test
+	void theGoodSideSurvivesTheDaysAndTheRallies() {
+		UnionState state = UnionMath.thank(traded(new UnionState(1L, Map.of(), Optional.empty(), 0L), ALEX, 5), ALEX, "Alex", 1L, 1000L);
+		UnionState later = UnionMath.newDay(state, 3L, CONFIG);
+		assertEquals(3L, later.day());
+		assertEquals(state.patrons(), later.patrons());
+		assertEquals(state.thanks(), later.thanks());
+
+		UnionState rally = UnionMath.plan(offend(traded(UnionState.EMPTY, ALEX, 5), STEVE, UnionState.Reason.KILLING, 12, 1L), STEVE, 1L);
+		assertEquals(5, UnionMath.end(rally, UnionMath.Outcome.PAID, 2L, CONFIG).patron(ALEX).trades());
+	}
+
+	@Test
+	void tradesAreCapped() {
+		UnionState state = UnionState.EMPTY.withPatrons(Map.of(ALEX, new UnionState.Patron("Alex", UnionMath.MAX_TRADES)));
+		assertEquals(UnionMath.MAX_TRADES, UnionMath.traded(state, ALEX, "Alex").patron(ALEX).trades());
+	}
+
+	@Test
+	void thanksSavedAndLoaded() {
+		UnionState state = UnionMath.thank(traded(traded(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, 30), STEVE, 2), ALEX, "Alex", 4L,
+			12_345L).withThanks(Optional.of(new UnionState.Thanks(ALEX, "Alex", 4L, 12_345L)), 2L);
+		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow()).getOrThrow();
+		assertEquals(state, loaded);
+		assertEquals(30, loaded.patron(ALEX).trades());
+
+		// Saved before thanks existed: nobody counted.
+		var old = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, new UnionState(4L, Map.of(), Optional.empty(), 7L)).getOrThrow().getAsJsonObject();
+		old.remove("patrons");
+		old.remove("next_thanks_day");
+		UnionState read = UnionState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+		assertTrue(read.patrons().isEmpty());
+		assertTrue(read.thanks().isEmpty());
+		assertEquals(7L, read.nextRallyDay());
+	}
 }

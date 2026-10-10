@@ -13,7 +13,8 @@ import java.util.UUID;
 
 /**
  * How a village's union changes, without the world: grievances add up and fade, a rally is planned against the player
- * the village holds most against, and it ends one of three ways. Rallies ignored often enough end in a boycott.
+ * the village holds most against, and it ends one of three ways. Rallies ignored often enough end in a boycott. A village
+ * with nothing to hold against anybody now and then thanks the player who trades with it most.
  */
 public final class UnionMath {
 	/** Grievance points are capped, so a player who did a lot can still make up for it. */
@@ -22,6 +23,8 @@ public final class UnionMath {
 	public static final String CULPRIT_PICTURE = "culprit";
 	/** Placard pictures that go with any rally: an emerald going down (against the markups) and a fist. */
 	public static final List<String> SLOGANS = List.of("emerald", "fist");
+	/** Trades are counted up to this, so the count can't run over. */
+	public static final int MAX_TRADES = 100_000;
 	/** About how many rallying villagers carry the culprit's face. */
 	private static final int FACE_PERCENT = 20;
 	/** ...and how many when the culprit signed the petition and broke their word. */
@@ -46,7 +49,7 @@ public final class UnionMath {
 
 	/**
 	 * The player gave the village offence today. One who signed the village's petition broke their word with it: the
-	 * rally doesn't wait for the deadline.
+	 * rally doesn't wait for the deadline. A thanks going on is off.
 	 */
 	public static UnionState offend(UnionState state, UUID player, String name, UnionState.Reason reason, int points, long today) {
 		if (points <= 0) {
@@ -58,6 +61,10 @@ public final class UnionMath {
 		reasons.addAll(old.reasons());
 		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, Math.min(MAX_POINTS, old.points() + points), reasons, today,
 			old.ignored(), old.boycottUntil()));
+		if (offended.thanks().isPresent()) {
+			offended = offended.withThanks(Optional.empty(), today + 1);
+		}
+
 		Optional<UnionState.Rally> signed = state.rally().filter(r -> r.culprit().equals(player) && !r.active() && r.signed());
 		if (signed.isEmpty()) {
 			return offended;
@@ -101,7 +108,7 @@ public final class UnionMath {
 		// A planned rally against a player the village no longer holds enough against is off; a promise signed holds.
 		Optional<UnionState.Rally> rally = state.rally()
 			.filter(r -> r.active() || r.promised() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() >= config.threshold);
-		return new UnionState(today, grievances, rally, state.nextRallyDay());
+		return state.withRally(rally).withDay(today, grievances, state.nextRallyDay());
 	}
 
 	/**
@@ -211,7 +218,7 @@ public final class UnionMath {
 		};
 
 		UnionState ended = state.withGrievance(culprit, after).withRally(Optional.empty());
-		return new UnionState(ended.day(), ended.grievances(), Optional.empty(), today + Math.max(1, config.cooldownDays));
+		return ended.withDay(ended.day(), ended.grievances(), today + Math.max(1, config.cooldownDays));
 	}
 
 	/**
@@ -222,6 +229,69 @@ public final class UnionMath {
 		UnionState.Grievance g = state.grievance(player);
 		UnionState forgiven = state.withGrievance(player, new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L));
 		return forgiven.rally().filter(r -> r.culprit().equals(player) && !r.active()).isPresent() ? forgiven.withRally(Optional.empty()) : forgiven;
+	}
+
+	// ---- Thanks ------------------------------------------------------------------------------------------------------
+
+	/** The player traded with a villager of the village. */
+	public static UnionState traded(UnionState state, UUID player, String name) {
+		Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>(state.patrons());
+		patrons.put(player, new UnionState.Patron(name, Math.min(MAX_TRADES, state.patron(player).trades() + 1)));
+		return state.withPatrons(patrons);
+	}
+
+	/**
+	 * The player the village would thank now, if any: the one who traded with it most since its last thanks, at least
+	 * thanks_min_trades times. None while the village holds anything against anybody (a grievance, rallies ignored or a
+	 * boycott), while a rally is planned or on, while it thanks somebody already, or before next_thanks_day.
+	 */
+	public static Optional<UUID> patron(UnionState state, long today, FairTradeConfig.Rallies config) {
+		if (!config.thanks || !state.grievances().isEmpty() || state.rally().isPresent() || state.thanks().isPresent() || today < state.nextThanksDay()) {
+			return Optional.empty();
+		}
+
+		UUID best = null;
+		int most = Math.max(1, config.thanksMinTrades) - 1;
+		for (Map.Entry<UUID, UnionState.Patron> entry : state.patrons().entrySet()) {
+			if (entry.getValue().trades() > most) {
+				best = entry.getKey();
+				most = entry.getValue().trades();
+			}
+		}
+
+		return Optional.ofNullable(best);
+	}
+
+	/**
+	 * Whether the village may thank somebody today: about thanks_chance days in a hundred, the same all day long. Seed:
+	 * a number of the village's own (from its bell), so villages don't all pick the same days.
+	 */
+	public static boolean thanksDay(long seed, long day, int chance) {
+		// SplitMix64's finaliser: days next to each other come out unalike.
+		long z = seed + day * 0x9E3779B97F4A7C15L;
+		z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+		z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+		z ^= z >>> 31;
+		return Math.floorMod(z, 100L) < chance;
+	}
+
+	/** The villagers gather to thank the player, till the game time until (they go back to work then if the player hasn't come). */
+	public static UnionState thank(UnionState state, UUID player, String name, long today, long until) {
+		return state.withThanks(Optional.of(new UnionState.Thanks(player, name, today, until)), state.nextThanksDay());
+	}
+
+	/**
+	 * The thanks is over. Given: the player got the gift, the count of trades starts again and the next thanks waits
+	 * thanks_cooldown_days. Else (the player didn't come, or the village found something to complain about): maybe
+	 * tomorrow.
+	 */
+	public static UnionState endThanks(UnionState state, boolean given, long today, FairTradeConfig.Rallies config) {
+		if (state.thanks().isEmpty()) {
+			return state;
+		}
+
+		return given ? state.withPatrons(Map.of()).withThanks(Optional.empty(), today + Math.max(1, config.thanksCooldownDays))
+			: state.withThanks(Optional.empty(), today + 1);
 	}
 
 	/** Days of boycott left for the player, counting today; 0 without one. */

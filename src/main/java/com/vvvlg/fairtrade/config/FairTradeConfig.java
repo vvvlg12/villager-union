@@ -305,6 +305,19 @@ public final class FairTradeConfig {
 		public boolean petitions = true;
 		/** Days a signed petition gives the player to put things right. */
 		public int petitionDays = 2;
+		/**
+		 * A village with nothing to complain about (nobody locked up or overworked, nothing held against anybody) now and
+		 * then gathers at the bell to thank the player who trades with it most, with a small gift.
+		 */
+		public boolean thanks = true;
+		/** Chance in a hundred that a day is a day of thanks, while all is well. */
+		public int thanksChance = 20;
+		/** Trades with the village a player needs since its last thanks to be thanked. */
+		public int thanksMinTrades = 24;
+		/** Days after a thanks before the next one. */
+		public int thanksCooldownDays = 7;
+		/** Emeralds in the gift. */
+		public int thanksGift = 3;
 	}
 
 	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
@@ -555,6 +568,10 @@ public final class FairTradeConfig {
 		u.boycottDays = Math.clamp(u.boycottDays, 0, 30);
 		u.fairWorkHours = Math.clamp(u.fairWorkHours, 1, 24);
 		u.petitionDays = Math.clamp(u.petitionDays, 1, 14);
+		u.thanksChance = Math.clamp(u.thanksChance, 0, 100);
+		u.thanksMinTrades = Math.clamp(u.thanksMinTrades, 1, 1000);
+		u.thanksCooldownDays = Math.clamp(u.thanksCooldownDays, 1, 60);
+		u.thanksGift = Math.clamp(u.thanksGift, 0, 64);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();

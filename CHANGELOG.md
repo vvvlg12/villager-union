@@ -25,11 +25,20 @@
   missed, or new offence given) brings the rally at once and angrier: the payoff costs twice as much, ignoring it
   counts as two ignored rallies, the villagers chant about the broken word and hold up the player's face more often.
   The signed sheet keeps the signature. `rallies.petitions`, `petition_days`.
+- Thanks: the other kind of gathering. While all is well in a village (nobody locked up or in a boat, children
+  included, nobody working a longer day than `fair_work_hours`, nothing held against anybody), now and then (about one
+  day in five) the villagers gather at the bell to thank the player who trades with them most (at least 24 trades
+  since the last thanks), when that player is about the village. They stand round the bell waving little flags, look
+  at the player and cheer; come to the bell, and one of them gives you a small gift (3 emeralds and a poppy), and the
+  villagers think a little better of you. Not a festival: work stops only for a few minutes. Any offence calls it off;
+  the next thanks waits a week. `rallies.thanks`, `thanks_chance`, `thanks_min_trades`, `thanks_cooldown_days`,
+  `thanks_gift`.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
   The village page also says why no rally comes yet: waiting for working hours or for the player, a break after the
   last rally, how many ignored rallies are left before a boycott, or no villagers left at the bell.
-- Operators: `/fairtrade rally [<bell>] [start <player> | petition <player> | stop | forgive <player>]`; without a
-  position, the nearest bell. `petition` plans a rally for tomorrow and hands the player its petition at once. `/fairtrade rally demo [force]` builds a rally to look at next to you: every placard picture,
+- Operators: `/fairtrade rally [<bell>] [start <player> | petition <player> | thanks <player> | stop | forgive <player>]`;
+  without a position, the nearest bell. `petition` plans a rally for tomorrow and hands the player its petition at
+  once; `thanks` gathers the villagers to thank the player now, out of working hours too. `/fairtrade rally demo [force]` builds a rally to look at next to you: every placard picture,
   children with flags, a grown-up and a child in cells; it rallies against you at once and goes on till stopped.
 
 ## 0.2.1

@@ -17,10 +17,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,6 +40,9 @@ import org.jspecify.annotations.Nullable;
  * Part of the villager's idle activity, which the schedule gives a rallying villager (see {@code Laws}): it walks to a
  * place in a ring round the bell or the prisoner's cell, stands there facing the middle with a placard up, now and then
  * angry and shaking it. A raid or a zombie takes the villager out of the idle activity, and so out of the rally.
+ *
+ * <p>Gathered to thank a player, the villagers stand in the same ring round the bell with little flags, look at the
+ * player while they are near, wave and cheer.
  */
 public final class RallyBehavior extends Behavior<Villager> {
 	/** Priority in the idle package: before vanilla's strolls and chats (2). */
@@ -129,9 +135,15 @@ public final class RallyBehavior extends Behavior<Villager> {
 		return stack;
 	}
 
-	/** What the villager holds up at the rally: a placard, or a child's flag. */
+	/** What the villager holds up at the rally: a placard, or a child's flag; a flag for everybody at a thanks. */
 	public static ItemStack rallyItem(Villager villager, ServerLevel level, Union.Rallying rallying) {
-		return rallying.child() ? flag() : placard(villager, level, rallying.rally());
+		if (rallying.thanks()) {
+			// With the mod's content off, a poppy.
+			ItemStack flag = flag();
+			return flag.isEmpty() ? marked(new ItemStack(Items.POPPY)) : flag;
+		}
+
+		return rallying.child() || rallying.rally() == null ? flag() : placard(villager, level, rallying.rally());
 	}
 
 	/** Whether the stack is a placard a villager took up for a rally. */
@@ -204,7 +216,9 @@ public final class RallyBehavior extends Behavior<Villager> {
 			}
 		}
 
-		villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.center.above()));
+		Player thanked = Union.thanked(level, rallying);
+		PositionTracker look = thanked != null ? new EntityTracker(thanked, true) : new BlockPosTracker(this.center.above());
+		villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, look);
 		if (!isPlacard(villager.getMainHandItem()) && villager.getTradingPlayer() == null) {
 			villager.setItemSlot(EquipmentSlot.MAINHAND, rallyItem(villager, level, rallying));
 		}
@@ -212,9 +226,16 @@ public final class RallyBehavior extends Behavior<Villager> {
 		if (this.arrived && timestamp >= this.nextShout) {
 			this.nextShout = timestamp + 60 + villager.getRandom().nextInt(100);
 			WorkAnimation.swing(level, villager);
-			level.sendParticles(ParticleTypes.ANGRY_VILLAGER, villager.getX(), villager.getEyeY() + 0.4, villager.getZ(), 1, 0.2, 0.1, 0.2, 0.0);
-			if (villager.getRandom().nextInt(3) == 0) {
-				villager.playSound(SoundEvents.VILLAGER_NO, 0.6F, 0.8F + villager.getRandom().nextFloat() * 0.3F);
+			if (rallying.thanks()) {
+				level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getEyeY() + 0.4, villager.getZ(), 2, 0.2, 0.1, 0.2, 0.0);
+				if (villager.getRandom().nextInt(3) == 0) {
+					villager.playSound(SoundEvents.VILLAGER_CELEBRATE, 0.6F, 0.9F + villager.getRandom().nextFloat() * 0.3F);
+				}
+			} else {
+				level.sendParticles(ParticleTypes.ANGRY_VILLAGER, villager.getX(), villager.getEyeY() + 0.4, villager.getZ(), 1, 0.2, 0.1, 0.2, 0.0);
+				if (villager.getRandom().nextInt(3) == 0) {
+					villager.playSound(SoundEvents.VILLAGER_NO, 0.6F, 0.8F + villager.getRandom().nextFloat() * 0.3F);
+				}
 			}
 		}
 	}
@@ -272,7 +293,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 
 		child.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(this.place, CHILD_SPEED, 0));
 		if (!isPlacard(child.getMainHandItem())) {
-			ItemStack flag = flag();
+			ItemStack flag = rallyItem(child, level, rallying);
 			if (!flag.isEmpty()) {
 				child.setItemSlot(EquipmentSlot.MAINHAND, flag);
 			}
