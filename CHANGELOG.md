@@ -30,8 +30,10 @@
   day in five) the villagers gather at the bell to thank the player who trades with them most (at least 24 trades
   since the last thanks), when that player is about the village. They stand round the bell waving little flags, look
   at the player and cheer; once they have gathered, come to the bell, and the one nearest to you walks up, makes a
-  short speech, takes out a gift and hands it to you: a red bundle, tied up, that a right-click unwraps into 3 emeralds
-  and a poppy. The villagers think a little better of you after it. Not a festival: work stops only for a few minutes. Any offence calls it off;
+  short speech, takes out a gift and hands it to you: a red bundle, tied up, that a right-click unwraps. Inside: 3
+  emeralds, a flower and something more by luck (bread, pie, cookies, a cake, a lantern, golden carrots, a name tag,
+  a spyglass...; now and then something rare: a golden apple, a diamond, a music disc). A gift with something rare in
+  it feels heavier than it looks. The villagers think a little better of you after it. Not a festival: work stops only for a few minutes. Any offence calls it off;
   the next thanks waits a week. `rallies.thanks`, `thanks_chance`, `thanks_min_trades`, `thanks_cooldown_days`,
   `thanks_gift`.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.

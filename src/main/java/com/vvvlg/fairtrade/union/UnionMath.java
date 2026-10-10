@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 /**
  * How a village's union changes, without the world: grievances add up and fade, a rally is planned against the player
@@ -292,6 +293,149 @@ public final class UnionMath {
 
 		return given ? state.withPatrons(Map.of()).withThanks(Optional.empty(), today + Math.max(1, config.thanksCooldownDays))
 			: state.withThanks(Optional.empty(), today + 1);
+	}
+
+	// ---- The gift ----------------------------------------------------------------------------------------------------
+
+	/** How likely a thing from the pool is to go into a gift, in a hundred picks. */
+	public enum Rarity {
+		COMMON(60),
+		UNCOMMON(30),
+		RARE(10);
+
+		private final int weight;
+
+		Rarity(int weight) {
+			this.weight = weight;
+		}
+
+		public int weight() {
+			return this.weight;
+		}
+	}
+
+	/**
+	 * Something in a gift: an item by its id, and how many.
+	 *
+	 * @param rarity  how likely it was; RARE ones make the gift feel heavier
+	 */
+	public record GiftItem(String id, int count, Rarity rarity) {
+	}
+
+	/** Every gift has a flower in it, one of these. */
+	public static final List<String> FLOWERS = List.of("minecraft:poppy", "minecraft:dandelion", "minecraft:cornflower", "minecraft:oxeye_daisy",
+		"minecraft:allium", "minecraft:azure_bluet", "minecraft:blue_orchid", "minecraft:lily_of_the_valley", "minecraft:red_tulip",
+		"minecraft:orange_tulip", "minecraft:pink_tulip");
+
+	/** What else a gift may hold: things a village has about it, a few of them rare. */
+	public static final List<GiftItem> GIFT_POOL = List.of(
+		new GiftItem("minecraft:bread", 3, Rarity.COMMON),
+		new GiftItem("minecraft:pumpkin_pie", 2, Rarity.COMMON),
+		new GiftItem("minecraft:cookie", 6, Rarity.COMMON),
+		new GiftItem("minecraft:apple", 4, Rarity.COMMON),
+		new GiftItem("minecraft:cooked_cod", 3, Rarity.COMMON),
+		new GiftItem("minecraft:baked_potato", 4, Rarity.COMMON),
+		new GiftItem("minecraft:honey_bottle", 2, Rarity.COMMON),
+		new GiftItem("minecraft:sweet_berries", 8, Rarity.COMMON),
+		new GiftItem("minecraft:cake", 1, Rarity.COMMON),
+		new GiftItem("minecraft:lantern", 2, Rarity.COMMON),
+		new GiftItem("minecraft:golden_carrot", 3, Rarity.UNCOMMON),
+		new GiftItem("minecraft:name_tag", 1, Rarity.UNCOMMON),
+		new GiftItem("minecraft:experience_bottle", 4, Rarity.UNCOMMON),
+		new GiftItem("minecraft:spyglass", 1, Rarity.UNCOMMON),
+		new GiftItem("minecraft:lead", 2, Rarity.UNCOMMON),
+		new GiftItem("minecraft:honeycomb", 3, Rarity.UNCOMMON),
+		new GiftItem("minecraft:golden_apple", 1, Rarity.RARE),
+		new GiftItem("minecraft:diamond", 1, Rarity.RARE),
+		new GiftItem("minecraft:music_disc_cat", 1, Rarity.RARE)
+	);
+	/** One gift in this many has a second thing from the pool in it. */
+	private static final int SECOND_ITEM_ONE_IN = 3;
+
+	/**
+	 * What goes into a gift: the emeralds (if any), a flower, and one thing from the pool (now and then two different
+	 * ones), each by its rarity. Random: a number from 0 up to (not including) the one it is given.
+	 */
+	public static List<GiftItem> gift(int emeralds, IntUnaryOperator random) {
+		List<GiftItem> gift = new ArrayList<>();
+		if (emeralds > 0) {
+			gift.add(new GiftItem("minecraft:emerald", emeralds, Rarity.COMMON));
+		}
+
+		gift.add(new GiftItem(FLOWERS.get(random.applyAsInt(FLOWERS.size())), 1, Rarity.COMMON));
+		GiftItem first = pick(random, null);
+		gift.add(first);
+		if (random.applyAsInt(SECOND_ITEM_ONE_IN) == 0) {
+			gift.add(pick(random, first));
+		}
+
+		return gift;
+	}
+
+	/** One thing from the pool: a rarity by its weight, then one of that rarity (not the one already in the gift). */
+	private static GiftItem pick(IntUnaryOperator random, GiftItem not) {
+		int total = 0;
+		for (Rarity rarity : Rarity.values()) {
+			total += rarity.weight();
+		}
+
+		int roll = random.applyAsInt(total);
+		Rarity rarity = Rarity.COMMON;
+		for (Rarity candidate : Rarity.values()) {
+			if (roll < candidate.weight()) {
+				rarity = candidate;
+				break;
+			}
+
+			roll -= candidate.weight();
+		}
+
+		List<GiftItem> choice = new ArrayList<>();
+		for (GiftItem item : GIFT_POOL) {
+			if (item.rarity() == rarity && !item.equals(not)) {
+				choice.add(item);
+			}
+		}
+
+		return choice.get(random.applyAsInt(choice.size()));
+	}
+
+	/** The gift's things written down, to keep on the gift item: "minecraft:bread*3;minecraft:diamond*1!" (! for rare). */
+	public static String writeGift(List<GiftItem> gift) {
+		StringBuilder text = new StringBuilder();
+		for (GiftItem item : gift) {
+			if (!text.isEmpty()) {
+				text.append(';');
+			}
+
+			text.append(item.id()).append('*').append(item.count()).append(item.rarity() == Rarity.RARE ? "!" : "");
+		}
+
+		return text.toString();
+	}
+
+	/** The gift's things read back; anything that doesn't read is left out. */
+	public static List<GiftItem> readGift(String text) {
+		List<GiftItem> gift = new ArrayList<>();
+		for (String part : text.split(";")) {
+			boolean rare = part.endsWith("!");
+			String entry = rare ? part.substring(0, part.length() - 1) : part;
+			int star = entry.lastIndexOf('*');
+			if (star <= 0) {
+				continue;
+			}
+
+			try {
+				int count = Integer.parseInt(entry.substring(star + 1));
+				if (count > 0) {
+					gift.add(new GiftItem(entry.substring(0, star), count, rare ? Rarity.RARE : Rarity.COMMON));
+				}
+			} catch (NumberFormatException e) {
+				// Left out.
+			}
+		}
+
+		return gift;
 	}
 
 	/** Days of boycott left for the player, counting today; 0 without one. */

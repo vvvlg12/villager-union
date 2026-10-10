@@ -997,11 +997,12 @@ public final class Union {
 	}
 
 	/**
-	 * The gift, wrapped: thanks_gift emeralds and a poppy inside, into the player's inventory (at their feet if it is
-	 * full).
+	 * The gift, wrapped: thanks_gift emeralds, a flower and something more by luck inside (see {@link UnionMath#gift}),
+	 * into the player's inventory (at their feet if it is full).
 	 */
 	private static void gift(ServerLevel level, BlockPos bell, Villager giver, ServerPlayer player) {
-		ThanksGift.give(level, player, ThanksGift.item(giver.getDisplayName(), bell, ConfigManager.get().rallies.thanksGift));
+		List<UnionMath.GiftItem> gift = UnionMath.gift(ConfigManager.get().rallies.thanksGift, level.getRandom()::nextInt);
+		ThanksGift.give(level, player, ThanksGift.item(giver.getDisplayName(), bell, gift));
 		giver.getLookControl().setLookAt(player);
 		WorkAnimation.swing(level, giver);
 		giver.playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);

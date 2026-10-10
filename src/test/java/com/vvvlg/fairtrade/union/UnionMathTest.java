@@ -8,6 +8,7 @@ import com.mojang.serialization.JsonOps;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -439,5 +440,51 @@ class UnionMathTest {
 		assertTrue(read.patrons().isEmpty());
 		assertTrue(read.thanks().isEmpty());
 		assertEquals(7L, read.nextRallyDay());
+	}
+
+	@Test
+	void aGiftHoldsTheEmeraldsAFlowerAndSomethingByLuck() {
+		Random random = new Random(42L);
+		Map<UnionMath.Rarity, Integer> picked = new HashMap<>();
+		int seconds = 0;
+		for (int i = 0; i < 3000; i++) {
+			List<UnionMath.GiftItem> gift = UnionMath.gift(3, random::nextInt);
+			assertEquals(new UnionMath.GiftItem("minecraft:emerald", 3, UnionMath.Rarity.COMMON), gift.get(0));
+			assertTrue(UnionMath.FLOWERS.contains(gift.get(1).id()));
+			assertTrue(gift.size() == 3 || gift.size() == 4, "gift: " + gift);
+			if (gift.size() == 4) {
+				seconds++;
+				// Two different things.
+				assertFalse(gift.get(2).equals(gift.get(3)));
+			}
+
+			for (UnionMath.GiftItem item : gift.subList(2, gift.size())) {
+				assertTrue(UnionMath.GIFT_POOL.contains(item));
+				picked.merge(item.rarity(), 1, Integer::sum);
+			}
+		}
+
+		// About one in three has a second thing; rare things are rare.
+		assertTrue(seconds > 800 && seconds < 1200, "gifts with two things: " + seconds);
+		int all = picked.values().stream().mapToInt(Integer::intValue).sum();
+		int rare = picked.getOrDefault(UnionMath.Rarity.RARE, 0);
+		assertTrue(rare > all * 6 / 100 && rare < all * 14 / 100, "rare: " + rare + " of " + all);
+		assertTrue(picked.getOrDefault(UnionMath.Rarity.COMMON, 0) > picked.getOrDefault(UnionMath.Rarity.UNCOMMON, 0));
+
+		// Without emeralds: a flower and the rest.
+		assertTrue(UnionMath.FLOWERS.contains(UnionMath.gift(0, random::nextInt).get(0).id()));
+	}
+
+	@Test
+	void aGiftIsWrittenDownAndReadBack() {
+		List<UnionMath.GiftItem> gift = List.of(new UnionMath.GiftItem("minecraft:emerald", 3, UnionMath.Rarity.COMMON),
+			new UnionMath.GiftItem("minecraft:cornflower", 1, UnionMath.Rarity.COMMON),
+			new UnionMath.GiftItem("minecraft:diamond", 1, UnionMath.Rarity.RARE));
+		String text = UnionMath.writeGift(gift);
+		assertEquals("minecraft:emerald*3;minecraft:cornflower*1;minecraft:diamond*1!", text);
+		assertEquals(gift, UnionMath.readGift(text));
+		// What doesn't read is left out.
+		assertEquals(List.of(new UnionMath.GiftItem("minecraft:bread", 2, UnionMath.Rarity.COMMON)),
+			UnionMath.readGift("minecraft:bread*2;nonsense;minecraft:apple*x;*3;minecraft:cake*0"));
 	}
 }
