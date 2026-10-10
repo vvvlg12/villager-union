@@ -1,6 +1,48 @@
 {
 	"model": {
-		"type": "minecraft:model",
-		"model": "fairtrade:item/placard"
+		"type": "minecraft:select",
+		"property": "minecraft:display_context",
+		"cases": [
+			{
+				"when": "gui",
+				"model": {
+					"type": "minecraft:model",
+					"model": "fairtrade:item/placard"
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:select",
+			"property": "minecraft:custom_model_data",
+			"index": 0,
+			"cases": [
+				{"when": "prisoners", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/prisoners"}},
+				{"when": "overwork", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/overwork"}},
+				{"when": "killing", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/killing"}},
+				{"when": "emerald", "model": {"type": "minecraft:model", "model": "fairtrade:item/placard/emerald"}},
+				{
+					"when": "culprit",
+					"model": {
+						"type": "minecraft:composite",
+						"models": [
+							{"type": "minecraft:model", "model": "fairtrade:item/placard/culprit"},
+							{
+								"type": "minecraft:special",
+								"base": "fairtrade:item/placard/culprit",
+								"model": {"type": "minecraft:player_head"},
+								"transformation": {
+									"translation": [0.5, 1.21875, 0.6125],
+									"left_rotation": [1.0, 0.0, 0.0, 0.0],
+									"scale": [1.0, 1.0, 0.05],
+									"right_rotation": [0.0, 0.0, 0.0, 1.0]
+								}
+							},
+							{"type": "minecraft:model", "model": "fairtrade:item/placard/no_sign"}
+						]
+					}
+				}
+			],
+			"fallback": {"type": "minecraft:model", "model": "fairtrade:item/placard/fist"}
+		}
 	}
 }

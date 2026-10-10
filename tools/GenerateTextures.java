@@ -6,14 +6,22 @@ import java.util.List;
 import javax.imageio.ImageIO;
 
 /**
- * Generates the 16x16 placeholder textures. Run from the project root:
+ * Generates the placeholder textures. Run from the project root:
  *   java tools/GenerateTextures.java [name...]
  * Without names it writes the labor contract and the placard. The ledger was finished by hand in Aseprite: it is
- * written only when named ("ledger"), which overwrites the drawn one. The shop sign and the market board have drawn
- * textures and are not generated.
+ * written only when named ("ledger"), which overwrites the drawn one. The pictures on rally placards' boards are
+ * written only when named ("boards"), so drawn ones put in their place stay. The shop sign and the market board have
+ * drawn textures and are not generated.
  */
 public class GenerateTextures {
 	private static final String ROOT = "src/main/resources/assets/fairtrade/textures/";
+
+	private static final int PAPER = 0xFFF1EAD6;
+	private static final int FRAME = 0xFF7A5230;
+	private static final int INK = 0xFF3A3A3A;
+	private static final int RED = 0xFFC0392B;
+	private static final int SKIN = 0xFFBD8B72;
+	private static final int SKIN_DARK = 0xFF9C6B57;
 
 	public static void main(String[] args) throws IOException {
 		List<String> names = args.length > 0 ? List.of(args) : List.of("labor_contract", "placard");
@@ -22,9 +30,153 @@ public class GenerateTextures {
 				case "ledger" -> write(ledger(), "item/ledger.png");
 				case "labor_contract" -> write(laborContract(), "item/labor_contract.png");
 				case "placard" -> write(placard(), "item/placard.png");
+				case "boards" -> {
+					write(prisonersBoard(), "block/placard/prisoners.png");
+					write(overworkBoard(), "block/placard/overwork.png");
+					write(killingBoard(), "block/placard/killing.png");
+					write(emeraldBoard(), "block/placard/emerald.png");
+					write(fistBoard(), "block/placard/fist.png");
+					write(board(PAPER), "block/placard/culprit.png");
+					write(noSign(), "block/placard/no_sign.png");
+				}
 				default -> System.out.println("unknown texture " + name);
 			}
 		}
+	}
+
+	/**
+	 * A placard's board: 18x11 in the top left of a 32x16 image (sizes the texture atlas takes without losing its
+	 * mipmaps), a frame round a plain field.
+	 */
+	private static BufferedImage board(int field) {
+		BufferedImage image = new BufferedImage(32, 16, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y <= 10; y++) {
+			for (int x = 0; x <= 17; x++) {
+				boolean frame = x == 0 || x == 17 || y == 0 || y == 10;
+				image.setRGB(x, y, frame ? FRAME : field);
+			}
+		}
+
+		return image;
+	}
+
+	private static void paint(BufferedImage image, int color, int[][] pixels) {
+		for (int[] p : pixels) {
+			image.setRGB(p[0], p[1], color);
+		}
+	}
+
+	private static void fill(BufferedImage image, int color, int x0, int y0, int x1, int y1) {
+		for (int y = y0; y <= y1; y++) {
+			for (int x = x0; x <= x1; x++) {
+				image.setRGB(x, y, color);
+			}
+		}
+	}
+
+	/** A villager's face between the bars of a cell. */
+	private static BufferedImage prisonersBoard() {
+		BufferedImage image = board(PAPER);
+		fill(image, SKIN, 6, 2, 11, 9);
+		fill(image, 0xFF4A3426, 6, 3, 11, 3);
+		paint(image, 0xFFFFFFFF, new int[][] {{6, 4}, {11, 4}});
+		paint(image, 0xFF2E7D32, new int[][] {{7, 4}, {10, 4}});
+		fill(image, SKIN_DARK, 8, 4, 9, 7);
+		fill(image, 0xFF7A4E3E, 7, 9, 10, 9);
+		for (int x : new int[] {2, 5, 12, 15}) {
+			fill(image, INK, x, 1, x, 9);
+		}
+
+		fill(image, INK, 1, 1, 16, 1);
+		return image;
+	}
+
+	/** A clock and a red exclamation mark: too many hours. */
+	private static BufferedImage overworkBoard() {
+		BufferedImage image = board(PAPER);
+		fill(image, 0xFFFFFFFF, 3, 2, 9, 8);
+		fill(image, INK, 4, 1, 8, 1);
+		fill(image, INK, 4, 9, 8, 9);
+		fill(image, INK, 2, 3, 2, 7);
+		fill(image, INK, 10, 3, 10, 7);
+		paint(image, INK, new int[][] {{3, 2}, {9, 2}, {3, 8}, {9, 8}});
+		// The hands, at three.
+		fill(image, INK, 6, 3, 6, 5);
+		fill(image, INK, 7, 5, 8, 5);
+		fill(image, RED, 13, 1, 14, 6);
+		fill(image, RED, 13, 8, 14, 9);
+		return image;
+	}
+
+	/** A gravestone on the grass. */
+	private static BufferedImage killingBoard() {
+		BufferedImage image = board(PAPER);
+		fill(image, 0xFF8A8A8A, 7, 2, 9, 2);
+		fill(image, 0xFF8A8A8A, 6, 3, 10, 8);
+		fill(image, 0xFF5E5E5E, 10, 3, 10, 8);
+		fill(image, INK, 8, 4, 8, 7);
+		fill(image, INK, 7, 5, 9, 5);
+		fill(image, 0xFF5DA03A, 1, 9, 16, 9);
+		paint(image, RED, new int[][] {{4, 8}, {13, 8}});
+		return image;
+	}
+
+	/** An emerald and a red arrow down: lower the prices. */
+	private static BufferedImage emeraldBoard() {
+		BufferedImage image = board(PAPER);
+		fill(image, 0xFF17DD62, 4, 2, 5, 2);
+		fill(image, 0xFF17DD62, 3, 3, 6, 6);
+		fill(image, 0xFF17DD62, 4, 7, 5, 7);
+		paint(image, 0xFFB4FFD0, new int[][] {{4, 3}});
+		paint(image, 0xFF0B8A3A, new int[][] {{6, 6}, {5, 7}});
+		fill(image, RED, 11, 2, 12, 5);
+		fill(image, RED, 9, 6, 14, 6);
+		fill(image, RED, 10, 7, 13, 7);
+		fill(image, RED, 11, 8, 12, 8);
+		return image;
+	}
+
+	/** A raised fist on red. */
+	private static BufferedImage fistBoard() {
+		BufferedImage image = board(RED);
+		fill(image, SKIN, 7, 6, 10, 9);
+		fill(image, SKIN, 6, 2, 11, 5);
+		// Where the fingers part, and the thumb across them.
+		paint(image, SKIN_DARK, new int[][] {{8, 2}, {8, 3}, {10, 2}, {10, 3}, {6, 4}, {7, 4}, {8, 4}, {9, 4}});
+		// Outlined, to stand out from the red.
+		for (int y = 1; y <= 9; y++) {
+			for (int x = 1; x <= 16; x++) {
+				if (image.getRGB(x, y) == RED && (isSkin(image, x - 1, y) || isSkin(image, x + 1, y) || isSkin(image, x, y - 1))) {
+					image.setRGB(x, y, INK);
+				}
+			}
+		}
+
+		return image;
+	}
+
+	private static boolean isSkin(BufferedImage image, int x, int y) {
+		int color = image.getRGB(x, y);
+		return color == SKIN || color == SKIN_DARK;
+	}
+
+	/** A red ring with a stroke across, laid over the culprit's face. */
+	private static BufferedImage noSign() {
+		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 16; y++) {
+			for (int x = 0; x < 16; x++) {
+				double dx = x - 7.5;
+				double dy = y - 7.5;
+				double r = Math.sqrt(dx * dx + dy * dy);
+				boolean ring = r >= 6.0 && r <= 7.9;
+				boolean stroke = r < 6.0 && Math.abs(dx - dy) <= 1.0;
+				if (ring || stroke) {
+					image.setRGB(x, y, RED);
+				}
+			}
+		}
+
+		return image;
 	}
 
 	/** A union placard on a stick: a light board in a wooden frame with a red slogan. */

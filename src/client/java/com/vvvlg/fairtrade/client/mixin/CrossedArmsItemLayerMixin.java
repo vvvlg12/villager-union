@@ -14,13 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CrossedArmsItemLayer.class)
 public abstract class CrossedArmsItemLayerMixin {
 	/**
-	 * Where the placard goes, in blocks from the model's origin at the neck (its y grows downwards, -z is forward): big
-	 * enough that the stick starts at the raised hands, about the eyes, and the board is all above the head; in front of the
-	 * face, so the stick doesn't go through it.
+	 * Where the placard goes, in blocks from the model's origin at the neck (its y grows downwards, -z is forward), on top
+	 * of the model's ground transform (half size): the stick from the chest up past the raised hands, about the eyes, the
+	 * board just above the head; in front of the face, so the stick doesn't go through it.
 	 */
-	private static final float PLACARD_Y = -0.53F;
+	private static final float PLACARD_Y = -0.275F;
 	private static final float PLACARD_Z = -0.3F;
-	private static final float PLACARD_SCALE = 1.7F;
+	private static final float PLACARD_SCALE = 1.36F;
 
 	// A rallying villager holds its placard up over its head rather than in front of its crossed arms: upright, facing
 	// the way the villager looks, bobbing up with each shake.

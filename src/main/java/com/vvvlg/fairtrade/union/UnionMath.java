@@ -2,8 +2,10 @@ package com.vvvlg.fairtrade.union;
 
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +18,12 @@ import java.util.UUID;
 public final class UnionMath {
 	/** Grievance points are capped, so a player who did a lot can still make up for it. */
 	public static final int MAX_POINTS = 100;
+	/** The placard picture with the culprit's face on it. */
+	public static final String CULPRIT_PICTURE = "culprit";
+	/** Placard pictures that go with any rally: an emerald going down (against the markups) and a fist. */
+	public static final List<String> SLOGANS = List.of("emerald", "fist");
+	/** About how many rallying villagers carry the culprit's face. */
+	private static final int FACE_PERCENT = 20;
 
 	private UnionMath() {
 	}
@@ -151,5 +159,31 @@ public final class UnionMath {
 	public static long boycottDaysLeft(UnionState state, UUID player, long today) {
 		long until = state.grievance(player).boycottUntil();
 		return until > today ? until - today : 0L;
+	}
+
+	/**
+	 * What a rallying villager's placard shows, the same for the villager all rally long: about one in five carries the
+	 * culprit's face (when it can be shown), the rest one of the demands or a general slogan. The item model picks the
+	 * board's picture by this name.
+	 */
+	public static String placardPicture(UUID villager, Set<UnionState.Reason> demands, boolean face) {
+		// Mixed, so villagers with ids close together don't all pick alike.
+		long bits = villager.getMostSignificantBits() * 0x9E3779B97F4A7C15L ^ villager.getLeastSignificantBits();
+		int roll = (int) ((bits >>> 33) % 100);
+		if (face && roll < FACE_PERCENT) {
+			return CULPRIT_PICTURE;
+		}
+
+		List<String> pictures = new ArrayList<>();
+		for (UnionState.Reason reason : UnionState.Reason.values()) {
+			if (demands.contains(reason)) {
+				// The demands twice, so they are on most placards.
+				pictures.add(reason.getSerializedName());
+				pictures.add(reason.getSerializedName());
+			}
+		}
+
+		pictures.addAll(SLOGANS);
+		return pictures.get((int) ((bits >>> 7) & 0xFFFF) % pictures.size());
 	}
 }

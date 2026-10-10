@@ -1,0 +1,6 @@
+{
+	"parent": "fairtrade:item/placard/base",
+	"textures": {
+		"picture": "fairtrade:block/placard/culprit"
+	}
+}

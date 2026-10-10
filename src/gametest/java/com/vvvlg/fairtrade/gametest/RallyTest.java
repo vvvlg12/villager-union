@@ -12,8 +12,11 @@ import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.union.RallyBehavior;
 import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionMath;
 import com.vvvlg.fairtrade.union.UnionState;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -30,6 +33,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -37,6 +41,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
@@ -46,6 +53,8 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -119,6 +128,49 @@ public class RallyTest implements FabricClientGameTest {
 		return villager.getUUID();
 	}
 
+	/**
+	 * Every placard picture, each up in a still villager's hands in a row, for a screenshot: they rally too (the rally
+	 * going on keeps their placards in hand), but without a brain they stay put. The face is the test player's.
+	 */
+	private void placardsInARow(ClientGameTestContext context, TestServerContext server) {
+		List<String> pictures = new ArrayList<>(List.of("prisoners", "overwork", "killing"));
+		pictures.addAll(UnionMath.SLOGANS);
+		pictures.add(UnionMath.CULPRIT_PICTURE);
+		List<UUID> row = new ArrayList<>();
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			UnionState.Rally rally = this.state(s).activeRally().orElseThrow();
+			for (int i = 0; i < pictures.size(); i++) {
+				Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+				require(villager != null, "villager not created");
+				villager.snapTo(CENTER.getX() - 5.5 + i * 2.2, CENTER.getY(), CENTER.getZ() - 8.5, 0.0F, 0.0F);
+				villager.setYHeadRot(0.0F);
+				villager.setYBodyRot(0.0F);
+				villager.setNoAi(true);
+				level.addFreshEntity(villager);
+				villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+				ItemStack placard = RallyBehavior.placard(villager, level, rally);
+				placard.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(pictures.get(i)), List.of()));
+				placard.set(DataComponents.PROFILE, ResolvableProfile.createResolved(player(s).getGameProfile()));
+				villager.setItemSlot(EquipmentSlot.MAINHAND, placard);
+				row.add(villager.getUUID());
+			}
+
+			ServerPlayer player = player(s);
+			player.teleportTo(CENTER.getX() + 0.5, CENTER.getY(), CENTER.getZ() - 3.0);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(CENTER.getX() + 0.5, CENTER.getY() + 2.0, CENTER.getZ() - 8.5));
+		});
+		// The rally's messages would cover the row.
+		context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
+		context.waitTicks(40);
+		context.takeScreenshot("fairtrade_rally_placards");
+		server.runOnServer(s -> {
+			for (UUID id : row) {
+				Arena.villager(s, id).discard();
+			}
+		});
+	}
+
 	/** A 1x1 glass cell round the prisoner, the grindstone its fourth wall; or none. */
 	private static void setCell(ServerLevel level, boolean locked) {
 		var state = locked ? Blocks.GLASS.defaultBlockState() : Blocks.AIR.defaultBlockState();
@@ -187,6 +239,7 @@ public class RallyTest implements FabricClientGameTest {
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("fairtrade_rally_picket_back");
+		this.placardsInARow(context, server);
 
 		// On strike: nobody trades.
 		server.runOnServer(s -> {

@@ -4,11 +4,14 @@ import com.google.common.collect.ImmutableMap;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.crafting.WorkAnimation;
 
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,6 +25,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
@@ -59,13 +64,28 @@ public final class RallyBehavior extends Behavior<Villager> {
 		), 20 * 60 * 60);
 	}
 
-	/** The placard rallying villagers hold up, or a sign with the mod's content off. */
-	public static ItemStack placard() {
+	/**
+	 * The placard the villager holds up, or a sign with the mod's content off. Its board shows one of the demands, a
+	 * slogan or the culprit's face (only while the culprit is online, so their skin is at hand): see
+	 * {@link UnionMath#placardPicture}.
+	 */
+	public static ItemStack placard(Villager villager, ServerLevel level, UnionState.Rally rally) {
 		Item item = FairTradeContent.placard();
 		ItemStack stack = new ItemStack(item != null ? item : Items.OAK_SIGN);
 		CompoundTag tag = new CompoundTag();
 		tag.putBoolean(MARK, true);
 		stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		if (item == null) {
+			return stack;
+		}
+
+		ServerPlayer culprit = level.getServer().getPlayerList().getPlayer(rally.culprit());
+		String picture = UnionMath.placardPicture(villager.getUUID(), rally.demands(), culprit != null);
+		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(picture), List.of()));
+		if (culprit != null && picture.equals(UnionMath.CULPRIT_PICTURE)) {
+			stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(culprit.getGameProfile()));
+		}
+
 		return stack;
 	}
 
@@ -90,9 +110,8 @@ public final class RallyBehavior extends Behavior<Villager> {
 		this.center = null;
 		this.place = null;
 		this.nextShout = timestamp + 20 + villager.getRandom().nextInt(60);
-		// Its placard stays with it if it dies.
+		// Its placard stays with it if it dies; tick hands it one.
 		villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-		villager.setItemSlot(EquipmentSlot.MAINHAND, placard());
 	}
 
 	@Override
@@ -133,7 +152,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 
 		villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.center.above()));
 		if (!isPlacard(villager.getMainHandItem()) && villager.getTradingPlayer() == null) {
-			villager.setItemSlot(EquipmentSlot.MAINHAND, placard());
+			villager.setItemSlot(EquipmentSlot.MAINHAND, placard(villager, level, rallying.rally()));
 		}
 
 		if (this.arrived && timestamp >= this.nextShout) {

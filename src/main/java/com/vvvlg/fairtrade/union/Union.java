@@ -94,8 +94,9 @@ public final class Union {
 	 *
 	 * @param center  the bell, or the prisoner the rally pickets
 	 * @param picket  round a prisoner rather than at the bell
+	 * @param rally   the rally, for its culprit and demands
 	 */
-	public record Rallying(BlockPos bell, BlockPos center, boolean picket) {
+	public record Rallying(BlockPos bell, BlockPos center, boolean picket, UnionState.Rally rally) {
 	}
 
 	/** Loads the class, which registers the attachment types. */
@@ -312,10 +313,10 @@ public final class Union {
 
 		if (rally.prisoner().isPresent() && level.getEntity(rally.prisoner().get()) instanceof Villager prisoner && prisoner.isAlive()
 			&& prisoner.blockPosition().closerThan(bell, VILLAGE_RADIUS)) {
-			return new Rallying(bell, prisoner.blockPosition(), true);
+			return new Rallying(bell, prisoner.blockPosition(), true, rally);
 		}
 
-		return new Rallying(bell, bell, false);
+		return new Rallying(bell, bell, false, rally);
 	}
 
 	/** Brings the union at the bell up to date, once a second at most; null without a bell. */

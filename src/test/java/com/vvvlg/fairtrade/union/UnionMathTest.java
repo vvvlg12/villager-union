@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.serialization.JsonOps;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -151,6 +153,27 @@ class UnionMathTest {
 		state = UnionMath.forgive(state, ALEX);
 		assertFalse(state.grievance(ALEX).boycotted(5L));
 		assertTrue(state.grievances().isEmpty());
+	}
+
+	@Test
+	void placardsShowTheDemandsSlogansAndSometimesTheFace() {
+		Random random = new Random(42L);
+		Map<String, Integer> counts = new HashMap<>();
+		for (int i = 0; i < 2000; i++) {
+			UUID villager = new UUID(random.nextLong(), random.nextLong());
+			String picture = UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true);
+			// The same villager, the same placard.
+			assertEquals(picture, UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), true));
+			assertFalse(UnionMath.placardPicture(villager, Set.of(UnionState.Reason.PRISONERS), false).equals(UnionMath.CULPRIT_PICTURE));
+			counts.merge(picture, 1, Integer::sum);
+		}
+
+		assertEquals(Set.of("prisoners", "emerald", "fist", UnionMath.CULPRIT_PICTURE), counts.keySet());
+		// About one in five shows the face; the demand is on more placards than either slogan.
+		assertTrue(counts.get(UnionMath.CULPRIT_PICTURE) > 300 && counts.get(UnionMath.CULPRIT_PICTURE) < 500, counts.toString());
+		assertTrue(counts.get("prisoners") > counts.get("emerald") && counts.get("prisoners") > counts.get("fist"), counts.toString());
+		// No demands: slogans only.
+		assertTrue(UnionMath.SLOGANS.contains(UnionMath.placardPicture(ALEX, Set.of(), false)));
 	}
 
 	@Test
