@@ -315,6 +315,13 @@ public class RallyTest implements FabricClientGameTest {
 			int ignored = rally;
 			server.runOnServer(s -> require(this.state(s).grievance(player(s).getUUID()).ignored() == ignored,
 				"rallies ignored: " + this.state(s).grievance(player(s).getUUID()).ignored() + ", expected " + ignored));
+			if (rally == 1) {
+				// The report says why no rally comes now: the break, and the count towards a boycott.
+				server.runOnServer(s -> {
+					String report = Union.report(s.overworld(), BELL).stream().map(Component::getString).reduce("", String::concat);
+					require(report.contains("break") && report.contains("ignored: 1 of 3"), "the report doesn't explain the break: " + report);
+				});
+			}
 			server.runCommand("time add 17000");
 			context.waitTicks(2);
 		}
@@ -327,7 +334,8 @@ public class RallyTest implements FabricClientGameTest {
 			require(!Union.refuses(this.librarian(s), level, FakePlayer.get(level)), "the boycott hit another player too");
 		});
 
-		server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d forgive @p", BELL.getX(), BELL.getY(), BELL.getZ()));
+		// Without coordinates: the bell nearest the player.
+		server.runCommand("execute at @p run fairtrade rally forgive @p");
 		server.runOnServer(s -> require(!Union.refuses(this.librarian(s), s.overworld(), player(s)), "forgiving didn't end the boycott"));
 	}
 

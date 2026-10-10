@@ -632,14 +632,30 @@ public final class Union {
 
 		state.rally().ifPresent(r -> lines.add(ServerText.tr(r.active() ? "fairtrade.union.report.rallying" : "fairtrade.union.report.planned",
 			r.culpritName(), demands(r.demands())).withStyle(r.active() ? ChatFormatting.RED : ChatFormatting.GOLD)));
-		int threshold = ConfigManager.get().rallies.threshold;
+		state.rally().filter(r -> !r.active() && state.day() >= r.day()).ifPresent(r ->
+			lines.add(ServerText.tr("fairtrade.union.report.waiting", r.culpritName()).withStyle(ChatFormatting.GRAY)));
+		if (state.rally().isEmpty() && state.nextRallyDay() > state.day()) {
+			lines.add(ServerText.tr("fairtrade.union.report.break", state.nextRallyDay() - state.day()).withStyle(ChatFormatting.GRAY));
+		}
+
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
 		for (UnionState.Grievance g : state.grievances().values()) {
 			if (g.boycotted(state.day())) {
 				lines.add(ServerText.tr("fairtrade.union.report.boycott", g.name(), g.boycottUntil() - state.day()).withStyle(ChatFormatting.DARK_RED));
 			} else if (g.points() > 0) {
-				lines.add(ServerText.tr("fairtrade.union.report.grievance", g.name(), g.points(), threshold, demands(g.reasons()))
+				lines.add(ServerText.tr("fairtrade.union.report.grievance", g.name(), g.points(), config.threshold, demands(g.reasons()))
 					.withStyle(ChatFormatting.YELLOW));
 			}
+
+			if (g.ignored() > 0 && !g.boycotted(state.day())) {
+				lines.add(ServerText.tr("fairtrade.union.report.ignored", g.name(), g.ignored(), config.boycottAfter).withStyle(ChatFormatting.GRAY));
+			}
+		}
+
+		// The union goes on through its villagers: with none left, its days stand still.
+		if (!lines.isEmpty() && level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(VILLAGE_RADIUS),
+			villager -> bell.equals(Laws.bellOf(villager, level))).isEmpty()) {
+			lines.add(ServerText.tr("fairtrade.union.report.deserted").withStyle(ChatFormatting.GRAY));
 		}
 
 		return lines;

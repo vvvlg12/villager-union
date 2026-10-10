@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.blueprint.Blueprint;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
@@ -31,13 +32,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
- * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;, blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
+ * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;,
+ * rally [bell] [start &lt;player&gt;|stop|forgive &lt;player&gt;] (the nearest bell without one), blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
  * debug village [radius], debug perf [seconds].
  */
 public final class FairTradeCommand {
+	/** How far a rally command given without coordinates looks for a bell, in blocks. */
+	private static final int NEAR_BELL = 32;
+
 	private FairTradeCommand() {
 	}
 
@@ -68,6 +75,16 @@ public final class FairTradeCommand {
 						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), true)))))
 			.then(Commands.literal("rally")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				// Without coordinates: the nearest bell.
+				.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStatus(ctx.getSource(), bell)))
+				.then(Commands.literal("start")
+					.then(Commands.argument("player", EntityArgument.player())
+						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStart(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
+				.then(Commands.literal("stop")
+					.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStop(ctx.getSource(), bell))))
+				.then(Commands.literal("forgive")
+					.then(Commands.argument("player", EntityArgument.player())
+						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyForgive(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
 				.then(Commands.argument("bell", BlockPosArgument.blockPos())
 					.executes(ctx -> rallyStatus(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell")))
 					.then(Commands.literal("start")
@@ -220,6 +237,26 @@ public final class FairTradeCommand {
 
 		source.sendFailure(ServerText.tr("fairtrade.command.laws.no_bell", bell.getX(), bell.getY(), bell.getZ()));
 		return false;
+	}
+
+	/** A rally command, run on one bell. */
+	private interface BellCommand {
+		int run(BlockPos bell) throws CommandSyntaxException;
+	}
+
+	/** Runs the command on the bell nearest where it was given, saying which bell that is. */
+	private static int nearBell(CommandSourceStack source, BellCommand command) throws CommandSyntaxException {
+		BlockPos from = BlockPos.containing(source.getPosition());
+		Optional<BlockPos> bell = source.getLevel().getPoiManager()
+			.findClosest(type -> type.is(PoiTypes.MEETING), from, NEAR_BELL, PoiManager.Occupancy.ANY);
+		if (bell.isEmpty()) {
+			source.sendFailure(ServerText.tr("fairtrade.command.rally.no_bell_near", NEAR_BELL));
+			return 0;
+		}
+
+		BlockPos pos = bell.get();
+		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.bell", pos.getX(), pos.getY(), pos.getZ()), false);
+		return command.run(pos);
 	}
 
 	private static int rallyStatus(CommandSourceStack source, BlockPos bell) {
