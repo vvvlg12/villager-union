@@ -72,6 +72,8 @@ public final class Union {
 	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), null);
 	/** On a child of a village (not saved): what the union saw of it, see {@link #watchChildren}. */
 	private static final Attachment<ChildWatch> CHILD_WATCH = Platform.INSTANCE.attachment(FairTrade.id("child_watch"), null);
+	/** On a villager of the rally demo (not saved): the picture its placard shows, whatever its id would pick. */
+	public static final Attachment<String> PLACARD_PICTURE = Platform.INSTANCE.attachment(FairTrade.id("placard_picture"), null);
 
 	/** Villagers this far from their bell still count as its village's (as for the village market). */
 	public static final double VILLAGE_RADIUS = 128.0;
@@ -96,6 +98,8 @@ public final class Union {
 	private static final Map<GlobalPos, Long> UPDATED = new HashMap<>();
 	/** The day each player was last told of a rally planned against them. */
 	private static final Map<UUID, Long> WARNED = new HashMap<>();
+	/** Bells whose rally is the demo's (not saved): it goes on outside working hours too, till stopped or the day ends. */
+	private static final Set<GlobalPos> DEMOS = new HashSet<>();
 
 	private Union() {
 	}
@@ -127,6 +131,7 @@ public final class Union {
 	public static void clear() {
 		UPDATED.clear();
 		WARNED.clear();
+		DEMOS.clear();
 	}
 
 	public static boolean enabled() {
@@ -374,7 +379,7 @@ public final class Union {
 		Optional<UnionState.Rally> rally = state.rally();
 		if (rally.isPresent() && rally.get().active()) {
 			UnionState.Rally r = rally.get();
-			if (r.day() != today || !workHours) {
+			if (r.day() != today || !workHours && !DEMOS.contains(GlobalPos.of(level.dimension(), bell))) {
 				return finish(level, bell, state, UnionMath.Outcome.IGNORED, null);
 			}
 
@@ -389,6 +394,8 @@ public final class Union {
 			return state;
 		}
 
+		// The demo's rally is over.
+		DEMOS.remove(GlobalPos.of(level.dimension(), bell));
 		if (rally.isPresent()) {
 			UnionState.Rally r = rally.get();
 			ServerPlayer culprit = level.getServer().getPlayerList().getPlayer(r.culprit());
@@ -783,6 +790,25 @@ public final class Union {
 		tell(level, bell, culprit.getUUID(), ServerText.tr("fairtrade.union.started", bell.getX(), bell.getZ(), rally.culpritName(), demands(demands),
 			ConfigManager.get().rallies.payoff).withStyle(ChatFormatting.GOLD));
 		return true;
+	}
+
+	/**
+	 * The rally demo: the village holds every kind of grievance against the player (a point each) and rallies against
+	 * them now, demanding it all put right; out of working hours too, till stopped or the day ends.
+	 */
+	public static boolean startDemo(ServerLevel level, BlockPos bell, ServerPlayer culprit) {
+		UnionState state = at(level, bell);
+		if (state == null) {
+			return false;
+		}
+
+		for (UnionState.Reason reason : UnionState.Reason.values()) {
+			state = UnionMath.offend(state, culprit.getUUID(), culprit.getScoreboardName(), reason, 1, state.day());
+		}
+
+		save(level, bell, state);
+		DEMOS.add(GlobalPos.of(level.dimension(), bell));
+		return start(level, bell, culprit);
 	}
 
 	/** Calls off the rally at the bell, planned or going on; false if there is none. */

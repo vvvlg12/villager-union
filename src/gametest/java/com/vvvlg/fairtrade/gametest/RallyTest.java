@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.union.UnionMath;
 import com.vvvlg.fairtrade.union.UnionState;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -57,6 +58,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -102,6 +104,7 @@ public class RallyTest implements FabricClientGameTest {
 			this.ignoredRalliesEndInABoycott(context, server);
 			this.overworkIsHeldAgainstTheAuthor(server);
 			this.childrenLockedUp(context, server);
+			this.demoShowsEverything(context, server);
 		} finally {
 			config.prisonerPoints = prisonerPoints;
 		}
@@ -203,6 +206,49 @@ public class RallyTest implements FabricClientGameTest {
 			cage(s.overworld(), CHILD_CELL, false);
 		});
 		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "letting the children out didn't end the rally");
+	}
+
+	/** /fairtrade rally demo: a rally at once, every placard picture up, children running round with flags. */
+	private void demoShowsEverything(ClientGameTestContext context, TestServerContext server) {
+		BlockPos stand = new BlockPos(0, 200, 1500);
+		server.runOnServer(s -> {
+			// Something to stand on till the demo puts its floor in.
+			s.overworld().setBlockAndUpdate(stand.below(), Blocks.STONE.defaultBlockState());
+			player(s).teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+		});
+		context.waitTicks(5);
+		server.runCommand("execute as @p at @p run fairtrade rally demo force");
+		BlockPos bell = stand.north(6);
+		this.waitFor(context, server, 400, s -> {
+			AABB area = new AABB(bell).inflate(12.0);
+			List<Villager> villagers = s.overworld().getEntitiesOfClass(Villager.class, area, Villager::isAlive);
+			Set<String> pictures = new HashSet<>();
+			int flags = 0;
+			for (Villager villager : villagers) {
+				ItemStack held = villager.getMainHandItem();
+				CustomModelData data = held.get(DataComponents.CUSTOM_MODEL_DATA);
+				if (RallyBehavior.isPlacard(held) && data != null && !data.strings().isEmpty()) {
+					if (villager.isBaby()) {
+						flags++;
+					} else {
+						pictures.add(data.strings().getFirst());
+					}
+				}
+			}
+
+			return pictures.size() == 7 && flags == 3;
+		}, "the demo doesn't show every placard picture and three flags");
+		server.runOnServer(s -> {
+			UnionState state = Union.at(s.overworld(), bell);
+			require(state != null && state.activeRally().map(r -> r.demands().size()).orElse(0) == UnionState.Reason.values().length,
+				"the demo rally doesn't demand everything");
+			ServerPlayer player = player(s);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(bell.north(2)));
+		});
+		context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
+		context.waitTicks(160);
+		context.takeScreenshot("fairtrade_rally_demo");
+		server.runOnServer(s -> Union.stop(s.overworld(), bell));
 	}
 
 	/**
@@ -322,15 +368,24 @@ public class RallyTest implements FabricClientGameTest {
 			Union.Rallying rallying = Union.rallying(this.child(s));
 			return rallying != null && rallying.child() && RallyBehavior.isPlacard(this.child(s).getMainHandItem());
 		}, "the child doesn't run round the rally with a flag");
+		// How far it gets from where it was, over ten seconds: grown-ups in the way may hold it up for a while.
 		Vec3[] seen = new Vec3[1];
+		double[] farthest = new double[1];
 		server.runOnServer(s -> seen[0] = this.child(s).position());
-		context.waitTicks(100);
+		for (int i = 0; i < 20; i++) {
+			context.waitTicks(10);
+			server.runOnServer(s -> farthest[0] = Math.max(farthest[0], this.child(s).position().distanceTo(seen[0])));
+		}
+
 		server.runOnServer(s -> {
 			Villager child = this.child(s);
-			require(child.position().distanceTo(seen[0]) > 1.5, "the child stands still at the rally: at " + child.position() + ", walking to "
+			require(farthest[0] > 2.0, "the child stands still at the rally: at " + child.position() + ", walking to "
 				+ child.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(t -> t.getTarget().currentBlockPosition()) + ", path "
 				+ child.getBrain().getMemory(MemoryModuleType.PATH).map(p -> p.getTarget() + " done " + p.isDone()) + ", doing "
-				+ child.getBrain().getActiveActivities() + ", running " + child.getBrain().getRunningBehaviors());
+				+ child.getBrain().getActiveActivities() + ", running " + child.getBrain().getRunningBehaviors() + ", on ground "
+				+ child.onGround() + ", can't reach since " + child.getBrain().getMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
+				+ ", a path there " + child.getBrain().getMemory(MemoryModuleType.WALK_TARGET)
+					.map(t -> child.getNavigation().createPath(t.getTarget().currentBlockPosition(), 0)));
 			require(child.position().distanceTo(Vec3.atBottomCenterOf(CELL)) < 9.0, "the child runs off from the rally: " + child.position());
 			ServerPlayer player = player(s);
 			player.teleportTo(child.getX() + 2.5, child.getY(), child.getZ() + 1.0);

@@ -54,7 +54,9 @@ public final class RallyBehavior extends Behavior<Villager> {
 	private static final int CHILD_STEPS = 8;
 	private static final float CHILD_SPEED = 0.7F;
 	/** Ticks a child runs for a place before it makes for the next one. */
-	private static final int CHILD_RUN_TICKS = 20 * 6;
+	private static final int CHILD_RUN_TICKS = 20 * 3;
+	/** Close enough to its place: a grown-up may stand in it, and the child would push against them. */
+	private static final double CHILD_ARRIVED = 1.5;
 	/** A child that has hardly moved (blocks a tick) for this many ticks is stuck: it makes for the next place. */
 	private static final double STILL_DISTANCE = 0.03;
 	private static final int CHILD_STILL_TICKS = 20;
@@ -98,7 +100,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 		}
 
 		ServerPlayer culprit = level.getServer().getPlayerList().getPlayer(rally.culprit());
-		String picture = UnionMath.placardPicture(villager.getUUID(), rally.demands(), culprit != null);
+		String picture = Union.PLACARD_PICTURE.getOrElse(villager, UnionMath.placardPicture(villager.getUUID(), rally.demands(), culprit != null));
 		ItemStack stack = picture(item, picture);
 		if (culprit != null && picture.equals(UnionMath.CULPRIT_PICTURE)) {
 			stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(culprit.getGameProfile()));
@@ -235,7 +237,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 	private void runAround(ServerLevel level, Villager child, Union.Rallying rallying, long timestamp) {
 		this.still = this.lastPosition != null && child.position().distanceToSqr(this.lastPosition) < STILL_DISTANCE * STILL_DISTANCE ? this.still + 1 : 0;
 		this.lastPosition = child.position();
-		if (this.place == null || !rallying.center().equals(this.center) || near(child, this.place, 1.0) || ++this.ticks > CHILD_RUN_TICKS
+		if (this.place == null || !rallying.center().equals(this.center) || near(child, this.place, CHILD_ARRIVED) || ++this.ticks > CHILD_RUN_TICKS
 			|| this.still > CHILD_STILL_TICKS) {
 			if (this.place != null) {
 				if (child.getRandom().nextInt(5) == 0) {
@@ -253,7 +255,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 			// On round the ring to a place it isn't at already; a wall in the way (every place on that side is the same
 			// one, the nearest it can stand in) turns it back.
 			BlockPos next = null;
-			for (int i = 0; i < 2 * CHILD_STEPS && (next == null || near(child, next, 1.5)); i++) {
+			for (int i = 0; i < 2 * CHILD_STEPS && (next == null || near(child, next, CHILD_ARRIVED)); i++) {
 				if (i == CHILD_STEPS) {
 					this.direction = -this.direction;
 				}

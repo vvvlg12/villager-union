@@ -22,7 +22,8 @@
   The village page also says why no rally comes yet: waiting for working hours or for the player, a break after the
   last rally, how many ignored rallies are left before a boycott, or no villagers left at the bell.
 - Operators: `/fairtrade rally [<bell>] [start <player> | stop | forgive <player>]`; without a position, the
-  nearest bell.
+  nearest bell. `/fairtrade rally demo [force]` builds a rally to look at next to you: every placard picture,
+  children with flags, a grown-up and a child in cells; it rallies against you at once and goes on till stopped.
 
 ## 0.2.1
 

@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
  * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;,
- * rally [bell] [start &lt;player&gt;|stop|forgive &lt;player&gt;] (the nearest bell without one), blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
+ * rally [bell] [start &lt;player&gt;|stop|forgive &lt;player&gt;] (the nearest bell without one), rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
  * debug village [radius], debug perf [seconds].
  */
 public final class FairTradeCommand {
@@ -77,6 +77,10 @@ public final class FairTradeCommand {
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				// Without coordinates: the nearest bell.
 				.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStatus(ctx.getSource(), bell)))
+				.then(Commands.literal("demo")
+					.executes(ctx -> rallyDemo(ctx.getSource(), false))
+					.then(Commands.literal("force")
+						.executes(ctx -> rallyDemo(ctx.getSource(), true))))
 				.then(Commands.literal("start")
 					.then(Commands.argument("player", EntityArgument.player())
 						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStart(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
@@ -257,6 +261,32 @@ public final class FairTradeCommand {
 		BlockPos pos = bell.get();
 		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.bell", pos.getX(), pos.getY(), pos.getZ()), false);
 		return command.run(pos);
+	}
+
+	/**
+	 * Builds a rally to look at 6 blocks north of the player, every placard picture and children with flags in it, and
+	 * starts it against the player. Refuses when something would be destroyed, unless forced.
+	 */
+	private static int rallyDemo(CommandSourceStack source, boolean force) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		if (!FairTradeContent.isRegistered() || !Union.enabled()) {
+			source.sendFailure(ServerText.tr("fairtrade.command.rally.demo.off"));
+			return 0;
+		}
+
+		BlockPos origin = player.blockPosition().north(6);
+		int obstructions = RallyDemo.obstructions(source.getLevel(), origin);
+		if (obstructions > 0 && !force) {
+			source.sendFailure(ServerText.tr("fairtrade.command.rally.demo.occupied", obstructions, RallyDemo.RADIUS * 2 + 1));
+			return 0;
+		}
+
+		if (!RallyDemo.build(source.getLevel(), origin, player)) {
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.command.rally.demo.built"), true);
+		return 1;
 	}
 
 	private static int rallyStatus(CommandSourceStack source, BlockPos bell) {
