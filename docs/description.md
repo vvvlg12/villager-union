@@ -3,7 +3,8 @@
 **Villagers have rights now. No boxes, no boats, no basements.**
 
 Villagers trade fairly when they are *at work*: at their own workstation, in a real shop, during work hours. Lock one
-in a 1x1 cell or a boat and the union steps in: it overcharges, or won't trade at all. Build it a proper shop instead,
+in a 1x1 cell or a boat and the union steps in: it overcharges, or won't trade at all, and keep at it, and the whole
+village rallies against you at the bell. Build it a proper shop instead,
 and it trades cheaper, levels up faster, makes what sells out right in front of you and, once a master, takes special
 orders for gear no trade gives.
 
@@ -17,7 +18,9 @@ fixes the reason those basements exist: finding the librarian with the right boo
 **Fair prices.** The price follows how the villager is doing: at its shop (normal, or cheaper at a good one), away
 from it (+25%), after hours (+50%), without a shop (+50%), locked in (+100%), in a boat (refuses). Vanilla discounts
 still apply on top, and nothing is baked into the offers. A colored line over the trading screen tells you why, and
-a small number under each offer shows how many are left.
+a small number under each offer shows how many are left. Discounts stack, but no price drops below 30% of the base
+one (55% for a villager in a cell or overworked): a cured villager in a box doesn't sell for nothing. Hover over an
+offer to see how its price comes about.
 
 **Stall, Shop, Store.** A workstation near the village bell is a stall. A roof, light, a sign, a chest and the
 trade's own things make it a shop; a real building with walls, windows, a door, a counter and every station of the
@@ -35,10 +38,18 @@ sword comes out dull, with less durability and a red line saying why.
 **Restocks twice a day.** A morning and an afternoon delivery, not every ten minutes as in vanilla. Sold out means
 sold out for a while.
 
-**Special orders.** A master in a store takes an order for half the price and a ticket, then works on it for three
-days and sells nothing meanwhile. Bring the ticket back for diamond gear with three to five enchantments, a book at
-the highest levels, maps to a mansion or a monument... Good, excellent or a masterwork, and you only see which when
-you collect it. A tired master makes fewer masterworks.
+**Special orders.** A villager that becomes a master says so, and its trading screen gets a Special order button.
+The master names its price in its own words, you accept, and it works on the order for three days, trading only its
+simplest goods on its breaks. Bring the ticket back and the master holds up what it made, with enchanting sparkles,
+before it hands it over: diamond gear with three to five enchantments, a book at the highest levels, maps to a
+mansion or a monument... Good, excellent or a masterwork, and you only see which when you collect it.
+
+**The villagers' union.** Trade with villagers kept in boxes, kill them or overwork them, and their village rallies:
+at the bell or round the prisoner's cell, placards up (sometimes with your face on them), children running round
+with little flags, and nobody in the village trades. A villager hands you a petition to sign with the mouse first.
+Ignore the rallies and it gets worse: the picketers break the cell open themselves, the village boycotts you, and its
+iron golem comes to give you a warning. Treat the village well instead, and one day the villagers gather at the bell
+to thank you, with a speech and a wrapped gift.
 
 **Merchant's Ledger.** Right-click a villager or a workstation to see what the shop has and what it lacks.
 Right-click the air for an album: a page for every profession with its trades and what its shop needs, your village
@@ -78,15 +89,16 @@ The humane way to move villagers.
 
 The code was written with an AI assistant (Claude) following my design: I came up with the features, made the
 decisions and tested them in game. The icon is mine. The ledger texture started as the assistant's draft and I
-finished it in Aseprite. The market board and shop sign models are by martyr_1. The other textures are the
-assistant's placeholders.
+finished it in Aseprite. The market board, shop sign and placard models are by martyr_1, with thanks. The other
+textures are the assistant's placeholders.
 
 ## Differences from similar mods
 
 - *Find My Villager* remembers villagers you have already opened; the market board here lists every trader around
   it without visiting them, and shows whether their shop is open.
 - *Villager Rebalance* fights reroll and curing exploits; Villager Union changes prices by where and how the
-  villager works, and adds shops, crafting, orders, the board, contracts and laws.
+  villager works, keeps a floor under every discount, and adds shops, crafting, orders, the board, contracts, laws
+  and the villagers' union.
 
 ---
 
@@ -99,12 +111,20 @@ assistant's placeholders.
 постройка, тем дешевле товар и быстрее растёт мастер, а дома, с которыми деревня появилась, уже лавки. Раскупленное
 житель делает заново у тебя на глазах: кузнец греет слиток в лаве, куёт на наковальне, закаляет и точит. Без
 станций товара нет или он выходит хуже. Пополнения дважды в день, утром и после обеда. Мастер в магазине
-принимает особые заказы, и что выйдет, видно только при получении.
+принимает особые заказы по кнопке в окне торговли, и что выйдет, видно только при получении. Скидки складываются, но
+цена не падает ниже порога: вылеченный житель в клетке больше не торгует даром.
+
+Профсоюз жителей помнит, кто держит их в клетках, убивает или заставляет работать без отдыха. Тогда деревня
+выходит на митинг с табличками, дети бегают с флажками, а перед митингом житель вручает петицию, которую можно
+подписать мышкой. Проигнорируешь, и пикетчики сами сломают клетку, деревня объявит бойкот, а железный голем придёт с
+предупреждением. Если же в деревне всё хорошо, жители соберутся у колокола поблагодарить лучшего партнёра и вручат
+подарок.
 
 Ещё в моде: гроссбух с альбомом профессий, чертежи 13 мастерских с призраком постройки, который можно показать
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,
 законы с рабочим днём, усталостью и больничным, трудовой договор. Всё настраивается: `/fairtrade config` или
-Mod Menu.
+Mod Menu. Код написан с помощью ИИ-ассистента (Claude) по моему замыслу; модели доски, вывески и таблички
+сделал martyr_1, спасибо.
 
 ---
 
