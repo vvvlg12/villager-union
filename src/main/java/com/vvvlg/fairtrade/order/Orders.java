@@ -5,14 +5,19 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.crafting.Crafting;
+import com.vvvlg.fairtrade.crafting.WorkAnimation;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.crafting.WorkSteps;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.network.OrderAnswerPayload;
+import com.vvvlg.fairtrade.network.OrderQuotePayload;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trader.VanillaDiscounts;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -35,6 +40,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Inventory;
@@ -52,12 +59,17 @@ import net.minecraft.world.phys.EntityHitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Special orders. A master (level 5) of a craft (a smith, a librarian, a cartographer, a fletcher, a mason) whose shop
- * is a store, with the key stations of its trade, offers an order as its last trade: the player pays half the price
- * and gets a ticket. The villager works on it for days of its work hours at its shop, going round its stations, and
- * sells nothing meanwhile. Once it is done, whoever brings the ticket and the rest of the price gets it, and only then
- * finds out what it is ({@link OrderGoods}): how well it came out depends on luck, on how tired or gloomy the villager
- * was over the work, and on the stations it had.
+ * Special orders. A master (level 5) of a craft (a smith, a librarian, a cartographer, a fletcher, a mason) says so
+ * when it gets there, and from then on its trading screen has a Special order button: the master names its figures
+ * (half the price now, the rest later, so many days of work) and the player accepts or declines. A player without the
+ * mod on their client gets the order as the last trade instead. The price is the configured one with the same
+ * discounts and floor as any offer (see {@link OrderMath#quote}). It takes orders in a store with the key stations of
+ * its trade. Accepted, the player gets a ticket, and the villager works on the order for days of its work hours at its
+ * shop, going round its stations, with a break after each round. It trades only on its breaks (and out of its work
+ * hours), and then only its first level's offers. Once it is done, whoever brings the ticket and the rest of the price
+ * gets it: the master holds it up for everybody to see, then hands it over, and only then does the player find out
+ * what it is ({@link OrderGoods}). How well it came out depends on luck, on how tired or gloomy the villager was over
+ * the work, and on the stations it had.
  */
 public final class Orders {
 	public static final Attachment<OrderState> STATE = Platform.INSTANCE.attachment(FairTrade.id("order"), OrderState.CODEC);
@@ -71,6 +83,26 @@ public final class Orders {
 	private static final int WORK_HOUR = 1000;
 	/** How often a villager working on an order looks whether it still has the key stations. */
 	private static final int STATION_CHECK_TICKS = 20 * 60;
+	/** Not saved: the order the villager offered the player in the trade just opened, to accept from its screen. */
+	private static final Attachment<Quote> QUOTE = Platform.INSTANCE.attachment(FairTrade.id("order_quote"), null);
+	/** Not saved: the villager's level when last looked at, to see it become a master. */
+	private static final Attachment<Integer> SEEN_LEVEL = Platform.INSTANCE.attachment(FairTrade.id("seen_level"), null);
+	/** Not saved: the master handing an order over. Nothing is paid or given before the end of it. */
+	private static final Attachment<Ceremony> CEREMONY = Platform.INSTANCE.attachment(FairTrade.id("order_ceremony"), null);
+	/** Marks the copy of the order a master holds up before handing it over: only to look at. */
+	private static final String SHOWN = "fairtrade_order_shown";
+	/** An offer stands this long (ticks) after the trade it was made in. */
+	private static final int QUOTE_TICKS = 20 * 60 * 5;
+	/** Accepting needs the player this close to the master. */
+	private static final double REACH = 8.0;
+	/** Players this close see a villager become a master. */
+	private static final double NEWS_RADIUS = 16.0;
+	/** Ticks the master holds the order up before handing it over. */
+	private static final int CEREMONY_TICKS = 40;
+	/** Villagers this close turn to look at an order handed over. */
+	private static final double WATCH_RADIUS = 12.0;
+	/** Ticks they keep looking, renewed each second of it. */
+	private static final long WATCH_TICKS = 60L;
 
 	private Orders() {
 	}
@@ -91,23 +123,117 @@ public final class Orders {
 	private record Ticket(int id, UUID villager) {
 	}
 
-	// ---- Taking an order ---------------------------------------------------------------------------------------------
+	/**
+	 * The order a master offered a player.
+	 *
+	 * @param player    whom
+	 * @param price     what it costs them
+	 * @param duration  ticks of work it takes
+	 * @param reason    why it can't take one now (no store, a key station missing); null if it can
+	 * @param until     the game time the offer stands till
+	 */
+	private record Quote(UUID player, OrderMath.Quote price, int duration, @Nullable Component reason, long until) {
+	}
 
 	/**
-	 * At the start of a trade the villager doesn't refuse: if it takes an order now, the order goes last among its
-	 * offers, for this trade only. A master of a craft in a store, with no order on hand and the key stations of its
-	 * trade.
+	 * The master holding an order up before handing it over.
+	 *
+	 * @param player   to whom
+	 * @param id       the order's number
+	 * @param goods    what it made
+	 * @param quality  how it came out
+	 * @param until    the game time it hands it over
 	 */
-	public static void offer(Villager villager, ServerLevel level, int tier) {
+	private record Ceremony(UUID player, int id, List<ItemStack> goods, Quality quality, long until) {
+	}
+
+	// ---- Taking an order ---------------------------------------------------------------------------------------------
+
+	/** A master of a craft that takes orders, with none on hand: it has the Special order button. */
+	private static boolean takesOrders(Villager villager) {
+		return enabled() && villager.getVillagerData().level() >= OrderMath.MASTER && OrderGoods.takesOrders(WorkRoutine.professionOf(villager))
+			&& !STATE.has(villager);
+	}
+
+	/**
+	 * At the start of a trade the villager doesn't refuse: what an order would cost this player, at the prices of this
+	 * trade (the mod's multiplier, the floor), for the trading screen's Special order button. A player without the mod
+	 * on their client gets it as the last offer, for this trade only. Tier: the shop's, 0 away from it.
+	 */
+	public static void quote(Villager villager, ServerLevel level, ServerPlayer player, int tier, double multiplier, double floor) {
 		removeOffers(villager);
-		if (!enabled() || tier < 3 || villager.getVillagerData().level() < 5 || !OrderGoods.takesOrders(WorkRoutine.professionOf(villager))
-			|| STATE.has(villager) || lacks(level, villager).key() != null) {
+		QUOTE.remove(villager);
+		if (!takesOrders(villager)) {
 			return;
 		}
 
 		FairTradeConfig.Orders config = ConfigManager.get().orders;
+		WorkSteps.Step missing = tier >= 3 ? lacks(level, villager).key() : null;
+		Component reason = tier < 3 ? ServerText.tr("fairtrade.order.needs_store")
+			: missing != null ? ServerText.tr("fairtrade.order.needs_station", Crafting.need(missing)) : null;
+		VanillaDiscounts discounts = VanillaDiscounts.of(villager, player);
+		OrderMath.Quote price = OrderMath.quote(config.price, discounts.reputation(), discounts.cured(), discounts.heroAmplifier(), multiplier, floor);
+		int duration = (int) Math.round(Math.max(0.01, config.workDays) * WORK_DAY);
+		QUOTE.set(villager, new Quote(player.getUUID(), price, duration, reason, level.getGameTime() + QUOTE_TICKS));
+		if (reason == null && !Platform.INSTANCE.canSend(player, OrderQuotePayload.TYPE)) {
+			int id = 1 + villager.getRandom().nextInt(Integer.MAX_VALUE - 1);
+			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, price.deposit()), ticket(villager, id, price.remainder()), 1, 0, 0.0F));
+		}
+	}
+
+	/** Once the trading screen is open: the Special order button for a player with the mod, if the master offered one. */
+	public static void sendQuote(Villager villager, ServerPlayer player, int containerId) {
+		Quote quote = QUOTE.get(villager);
+		if (quote == null || !quote.player().equals(player.getUUID()) || !Platform.INSTANCE.canSend(player, OrderQuotePayload.TYPE)) {
+			return;
+		}
+
+		OrderMath.Quote price = quote.price();
+		Platform.INSTANCE.send(player, OrderQuotePayload.of(containerId, villager.getId(), quote.reason() != null ? quote.reason() : Component.empty(),
+			price.deposit(), price.remainder(), OrderMath.days(quote.duration() / (double) WORK_DAY), price.breakdown()));
+	}
+
+	/** The player accepted the order on the master's screen. */
+	public static void answer(ServerPlayer player, OrderAnswerPayload payload) {
+		if (player.level().getEntity(payload.villager()) instanceof Villager villager) {
+			accept(player, villager);
+		}
+	}
+
+	/**
+	 * The player accepts the order the master offered them: they pay the deposit and get the ticket, and it starts on
+	 * it. Not if the offer is gone (another trade since, too long ago, too far away) or they can't pay.
+	 */
+	public static void accept(ServerPlayer player, Villager villager) {
+		Quote quote = QUOTE.get(villager);
+		if (!(villager.level() instanceof ServerLevel level) || quote == null || !quote.player().equals(player.getUUID()) || quote.reason() != null
+			|| level.getGameTime() > quote.until() || !takesOrders(villager) || !villager.isAlive() || player.distanceTo(villager) > REACH) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.order.offer_gone").withStyle(ChatFormatting.RED));
+			return;
+		}
+
+		// Paid in creative mode too, as any trade.
+		int deposit = quote.price().deposit();
+		if (emeralds(player.getInventory()) < deposit) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.order.pay_deposit", deposit).withStyle(ChatFormatting.RED));
+			villager.makeSound(SoundEvents.VILLAGER_NO);
+			return;
+		}
+
+		takeEmeralds(player.getInventory(), deposit);
+
+		QUOTE.remove(villager);
 		int id = 1 + villager.getRandom().nextInt(Integer.MAX_VALUE - 1);
-		villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, config.deposit()), ticket(villager, id, config.remainder()), 1, 0, 0.0F));
+		give(player, level, ticket(villager, id, quote.price().remainder()));
+		start(villager, player, id, deposit, quote.price().remainder(), quote.duration());
+		villager.makeSound(SoundEvents.VILLAGER_YES);
+	}
+
+	private static void start(Villager villager, @Nullable ServerPlayer player, int id, int deposit, int remainder, int duration) {
+		STATE.set(villager, OrderState.taken(id, player == null ? new UUID(0, 0) : player.getUUID(), deposit, remainder, duration));
+		if (player != null) {
+			player.sendSystemMessage(ServerText.tr("fairtrade.order.taken", villager.getDisplayName(), timeLeft(duration), remainder));
+		}
 	}
 
 	/** The ticket a player gets for an order: says who makes it and what is left to pay. */
@@ -169,13 +295,12 @@ public final class Orders {
 		}
 
 		if (!STATE.has(villager)) {
+			// Bought as the last offer, by a player without the mod on their client.
 			FairTradeConfig.Orders config = ConfigManager.get().orders;
-			int duration = (int) Math.round(Math.max(0.01, config.workDays) * WORK_DAY);
-			STATE.set(villager, OrderState.taken(ticket.id(), player == null ? new UUID(0, 0) : player.getUUID(), offer.getCostA().getCount(),
-				config.remainder(), duration));
-			if (player != null) {
-				player.sendSystemMessage(ServerText.tr("fairtrade.order.taken", villager.getDisplayName(), timeLeft(duration), config.remainder()));
-			}
+			Quote quote = QUOTE.get(villager);
+			QUOTE.remove(villager);
+			start(villager, player, ticket.id(), offer.getCostA().getCount(), quote != null ? quote.price().remainder() : config.remainder(),
+				quote != null ? quote.duration() : (int) Math.round(Math.max(0.01, config.workDays) * WORK_DAY));
 		}
 
 		return true;
@@ -184,12 +309,12 @@ public final class Orders {
 	// ---- Working on it -------------------------------------------------------------------------------------------------
 
 	/**
-	 * At the start of a trade: a villager working on an order sells nothing till it is done. True if it refuses; a
-	 * finished order waiting to be collected doesn't keep it from trading.
+	 * At the start of a trade: a villager working on an order sells nothing till it is done, but on its breaks. True if
+	 * it refuses; a finished order waiting to be collected doesn't keep it from trading.
 	 */
 	public static boolean busy(Villager villager, ServerPlayer player) {
 		OrderState order = inProgress(villager);
-		if (order == null) {
+		if (order == null || onBreak(villager, order)) {
 			return false;
 		}
 
@@ -203,6 +328,35 @@ public final class Orders {
 	public static @Nullable OrderState inProgress(Villager villager) {
 		OrderState order = STATE.get(villager);
 		return order != null && !order.ready() && enabled() ? order : null;
+	}
+
+	/** The order the villager works at now: in progress and not on a break; null if none. */
+	public static @Nullable OrderState working(Villager villager) {
+		OrderState order = inProgress(villager);
+		return order != null && !onBreak(villager, order) ? order : null;
+	}
+
+	/** A villager working on an order is on a break: after a round of the work, or out of its work hours (see {@link OrderMath#onBreak}). */
+	private static boolean onBreak(Villager villager, OrderState order) {
+		if (!(villager.level() instanceof ServerLevel level)) {
+			return false;
+		}
+
+		WorkSchedule.Slot slot = Laws.governing(villager, level).schedule().slotAt(level.getOverworldClockTime());
+		return OrderMath.onBreak(level.getGameTime(), order.breakUntil(), slot);
+	}
+
+	/**
+	 * How many of its offers (the first ones) the villager sells in a trade now: all of them, or on a break from an
+	 * order only its first level's.
+	 */
+	public static int offersOnSale(Villager villager) {
+		return inProgress(villager) != null ? OrderMath.offersOnBreak(villager.getOffers().size()) : Integer.MAX_VALUE;
+	}
+
+	/** Ticks of a break after each round of work on an order. */
+	private static int breakTicks() {
+		return (int) Math.round(Math.max(0.0, ConfigManager.get().orders.breakMinutes) * 20 * 60);
 	}
 
 	/** Ticks of work on an order the villager's round of stations takes: as long as making something again in a store. */
@@ -219,6 +373,18 @@ public final class Orders {
 		// The order offer is for the trade it was put in; gone afterwards, also if the game was saved meanwhile.
 		if (villager.getTradingPlayer() == null && villager.getOffers().stream().anyMatch(Orders::isOrderOffer)) {
 			removeOffers(villager);
+		}
+
+		watchLevel(villager, level);
+		Ceremony ceremony = CEREMONY.get(villager);
+		if (ceremony != null) {
+			ceremony(villager, level, ceremony);
+			return;
+		}
+
+		// A copy left in its hand by a handing over the game stopped in.
+		if (isShown(villager.getMainHandItem())) {
+			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
 
 		OrderState order = STATE.get(villager);
@@ -240,16 +406,23 @@ public final class Orders {
 			return;
 		}
 
-		// The trade the order was taken in ends: it sells nothing more till the order is done.
-		if (villager.getTradingPlayer() instanceof ServerPlayer player) {
+		// Back to work: the trade on its break ends, it sells nothing more till the next one.
+		boolean onBreak = onBreak(villager, order);
+		if (!onBreak && villager.getTradingPlayer() instanceof ServerPlayer player) {
 			player.closeContainer();
+			player.sendOverlayMessage(ServerText.tr("fairtrade.order.break_over", villager.getDisplayName()));
 		}
 
-		if (!Crafting.working(villager, level) || missingStation(villager, level) != null) {
+		if (onBreak || !Crafting.working(villager, level) || missingStation(villager, level) != null) {
 			return;
 		}
 
+		int before = order.progress();
 		order = order.worked(UPDATE_INTERVAL, strain(villager));
+		if (OrderMath.breakAfter(before, order.progress(), roundTicks(), order.duration()) && breakTicks() > 0) {
+			order = order.breakTill(level.getGameTime() + breakTicks());
+		}
+
 		if (order.ticksLeft() <= 0 && villager.onGround()) {
 			Crafting.Lacks lacks = lacks(level, villager);
 			if (lacks.key() == null) {
@@ -316,6 +489,32 @@ public final class Orders {
 		return new Crafting.Lacks(key, flaws);
 	}
 
+	/** The villager became a master of a craft that takes orders: it says so over the hotbar of the players near it. */
+	private static void watchLevel(Villager villager, ServerLevel level) {
+		int now = villager.getVillagerData().level();
+		Integer seen = SEEN_LEVEL.get(villager);
+		if (seen != null && seen == now) {
+			return;
+		}
+
+		SEEN_LEVEL.set(villager, now);
+		if (seen == null || !OrderMath.mastered(seen, now) || !enabled() || !OrderGoods.takesOrders(WorkRoutine.professionOf(villager))) {
+			return;
+		}
+
+		Component line = ServerText.tr("fairtrade.order.mastered", villager.getDisplayName()).withStyle(ChatFormatting.GOLD);
+		for (ServerPlayer player : level.players()) {
+			if (player.distanceTo(villager) <= NEWS_RADIUS) {
+				player.sendOverlayMessage(line);
+			}
+		}
+
+		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.8, villager.getZ(), 16, 0.5, 0.5, 0.5, 0.0);
+		level.sendParticles(ParticleTypes.ENCHANT, villager.getX(), villager.getY() + 1.4, villager.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
+		level.playSound(null, villager.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.8F, 1.2F);
+		villager.makeSound(SoundEvents.VILLAGER_CELEBRATE);
+	}
+
 	/** Done: a cheer, and the one who ordered it hears of it. */
 	private static void finished(Villager villager, ServerLevel level, OrderState order) {
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.8, villager.getZ(), 12, 0.4, 0.4, 0.4, 0.0);
@@ -365,23 +564,122 @@ public final class Orders {
 			return;
 		}
 
+		if (CEREMONY.has(villager)) {
+			return;
+		}
+
 		Quality quality = order.qualityOf();
 		List<ItemStack> goods = OrderGoods.make(level, villager.blockPosition(), WorkRoutine.professionOf(villager), quality, order.flaws(), order.seed(),
 			maker(villager));
-		held.shrink(1);
-		STATE.remove(villager);
 		if (goods.isEmpty()) {
 			// Nothing could be made of it (a cartographer found nothing to draw a map to): the deposit comes back.
+			held.shrink(1);
+			STATE.remove(villager);
 			give(player, level, new ItemStack(Items.EMERALD, order.deposit()));
 			player.sendSystemMessage(ServerText.tr("fairtrade.order.nothing", villager.getDisplayName()));
 			return;
 		}
 
-		takeEmeralds(player.getInventory(), order.remainder());
-		for (ItemStack stack : goods) {
-			give(player, level, stack);
+		// It holds the order up for everybody to see, and hands it over a moment later (see ceremony).
+		CEREMONY.set(villager, new Ceremony(player.getUUID(), order.id(), List.copyOf(goods), quality, level.getGameTime() + CEREMONY_TICKS));
+		villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+		villager.setItemSlot(EquipmentSlot.MAINHAND, shown(goods.getFirst()));
+		villager.getNavigation().stop();
+		villager.getLookControl().setLookAt(player);
+		WorkAnimation.swing(level, villager);
+		level.playSound(null, villager.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.NEUTRAL, 1.0F, 1.0F);
+		level.sendParticles(ParticleTypes.ENCHANT, villager.getX(), villager.getY() + 1.6, villager.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
+		player.sendOverlayMessage(ServerText.tr("fairtrade.order.presenting", villager.getDisplayName(), goods.getFirst().getHoverName())
+			.withStyle(ChatFormatting.GOLD));
+		watch(level, villager);
+	}
+
+	/** The copy of the order the master holds up. */
+	private static ItemStack shown(ItemStack goods) {
+		ItemStack shown = goods.copyWithCount(1);
+		CompoundTag tag = new CompoundTag();
+		tag.putBoolean(SHOWN, true);
+		shown.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		return shown;
+	}
+
+	private static boolean isShown(ItemStack stack) {
+		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+		return data != null && data.copyTag().contains(SHOWN);
+	}
+
+	/** The villagers about turn to look at the master. */
+	private static void watch(ServerLevel level, Villager master) {
+		for (Villager villager : level.getEntitiesOfClass(Villager.class, master.getBoundingBox().inflate(WATCH_RADIUS),
+			other -> other != master && other.isAlive() && !other.isSleeping())) {
+			villager.getBrain().setMemoryWithExpiry(MemoryModuleType.LOOK_TARGET, new EntityTracker(master, true), WATCH_TICKS);
+			villager.getLookControl().setLookAt(master);
+		}
+	}
+
+	/**
+	 * The handing over, a second at a time: the master holds the order up, and at the end gives it to the player, if
+	 * they are still there with the ticket and the rest of the price. Else it lowers it again, and the order waits.
+	 */
+	private static void ceremony(Villager villager, ServerLevel level, Ceremony ceremony) {
+		ServerPlayer player = level.getServer().getPlayerList().getPlayer(ceremony.player());
+		if (level.getGameTime() < ceremony.until() && player != null && player.level() == level) {
+			villager.getLookControl().setLookAt(player);
+			level.sendParticles(ParticleTypes.ENCHANT, villager.getX(), villager.getY() + 1.6, villager.getZ(), 20, 0.5, 0.5, 0.5, 0.6);
+			watch(level, villager);
+			return;
 		}
 
+		CEREMONY.remove(villager);
+		if (isShown(villager.getMainHandItem())) {
+			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		}
+
+		OrderState order = STATE.get(villager);
+		if (player == null || player.level() != level || player.distanceTo(villager) > REACH || order == null || order.id() != ceremony.id()) {
+			return;
+		}
+
+		if (emeralds(player.getInventory()) < order.remainder()) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.order.pay", order.remainder()).withStyle(ChatFormatting.RED));
+			villager.makeSound(SoundEvents.VILLAGER_NO);
+			return;
+		}
+
+		if (!takeTicket(player.getInventory(), ceremony.id(), villager.getUUID())) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.order.no_ticket").withStyle(ChatFormatting.RED));
+			villager.makeSound(SoundEvents.VILLAGER_NO);
+			return;
+		}
+
+		STATE.remove(villager);
+		takeEmeralds(player.getInventory(), order.remainder());
+		for (ItemStack stack : ceremony.goods()) {
+			give(player, level, stack.copy());
+		}
+
+		handedOver(villager, level, player, ceremony.goods(), ceremony.quality());
+	}
+
+	/** The ticket for this order taken from the inventory; false if it isn't there. */
+	private static boolean takeTicket(Inventory inventory, int id, UUID villager) {
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			ItemStack stack = inventory.getItem(slot);
+			Ticket ticket = ticket(stack);
+			if (ticket != null && ticket.id() == id && ticket.villager().equals(villager)) {
+				stack.shrink(1);
+				inventory.setChanged();
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** The order given: a cheer, and the news. */
+	private static void handedOver(Villager villager, ServerLevel level, ServerPlayer player, List<ItemStack> goods, Quality quality) {
+		WorkAnimation.swing(level, villager);
+		watch(level, villager);
 		villager.makeSound(SoundEvents.VILLAGER_YES);
 		level.playSound(null, villager.blockPosition(), quality == Quality.MASTERWORK ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.PLAYER_LEVELUP,
 			SoundSource.PLAYERS, 0.8F, 1.0F);

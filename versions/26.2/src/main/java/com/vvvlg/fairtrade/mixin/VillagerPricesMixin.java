@@ -31,6 +31,6 @@ public abstract class VillagerPricesMixin {
 	// After the reputation and hero discounts.
 	@Inject(method = "updateSpecialPrices", at = @At("TAIL"))
 	private void fairtrade$applyTraderState(Player player, CallbackInfo ci) {
-		TradeController.applySession((Villager) (Object) this);
+		TradeController.applySession((Villager) (Object) this, player);
 	}
 }

@@ -231,7 +231,8 @@ public final class WorkRoutine extends Behavior<Villager> {
 			return new Making(job.offer(), item, job.progress() / (double) job.duration());
 		}
 
-		OrderState order = Orders.inProgress(villager);
+		// On a break from the order, it doesn't work at it.
+		OrderState order = Orders.working(villager);
 		if (order == null) {
 			return null;
 		}

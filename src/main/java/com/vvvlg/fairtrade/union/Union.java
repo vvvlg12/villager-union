@@ -586,7 +586,7 @@ public final class Union {
 	}
 
 	/** Works a longer day than fair_work_hours, by the laws that govern it. */
-	static boolean overworked(Villager villager, ServerLevel level, FairTradeConfig config) {
+	public static boolean overworked(Villager villager, ServerLevel level, FairTradeConfig config) {
 		return Laws.appliesTo(villager) && Laws.governing(villager, level).schedule().workHours() > config.rallies.fairWorkHours;
 	}
 

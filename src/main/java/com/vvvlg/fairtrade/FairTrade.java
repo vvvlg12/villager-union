@@ -13,6 +13,7 @@ import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.resources.Identifier;
@@ -43,6 +44,7 @@ public final class FairTrade {
 		Leisure.init();
 		Crafting.init();
 		Orders.init();
+		TradeController.init();
 		Markets.init();
 		Union.init();
 		Counter.init();

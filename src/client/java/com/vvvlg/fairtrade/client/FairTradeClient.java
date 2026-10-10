@@ -13,7 +13,9 @@ import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.network.OrderQuotePayload;
 import com.vvvlg.fairtrade.network.PetitionScreenPayload;
+import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
@@ -45,7 +47,9 @@ public final class FairTradeClient {
 			}
 		}),
 		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive),
-		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new PetitionScreen(payload)))
+		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new PetitionScreen(payload))),
+		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
+		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive)
 	);
 
 	private FairTradeClient() {

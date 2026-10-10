@@ -46,9 +46,10 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.AABB;
 
 /**
- * A special order from a master weaponsmith in the demo's weaponsmith workshop: offered as its last trade, taken for a
- * ticket, the villager sells nothing while it works on it (going round its stations), and the ticket with the rest of
- * the price gets an enchanted diamond weapon better than any trade. Then a second weaponsmith shares the forge: the two
+ * A special order from a master weaponsmith in the demo's weaponsmith workshop: quoted when a trade opens (the trading
+ * screen's Special order button), accepted for a ticket, the villager sells nothing while it works on it (going round
+ * its stations), and the ticket with the rest of the price gets an enchanted diamond weapon better than any trade, held
+ * up for a moment first. Then a second weaponsmith shares the forge: the two
  * never work at the same station at once. Last, a villager that dies with an order drops the deposit.
  */
 public class OrdersTest implements FabricClientGameTest {
@@ -101,22 +102,34 @@ public class OrdersTest implements FabricClientGameTest {
 		return villager;
 	}
 
-	/** The order offer comes last in a trade with the master; bought, the master works on it and won't trade. */
+	/**
+	 * A trade with the master quotes an order (the button, not an offer row, for a client with the mod); accepted, the
+	 * player gets the ticket, the master works on it and won't trade.
+	 */
 	private ItemStack order(TestServerContext server) {
 		ItemStack ticket = server.computeOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			ServerPlayer player = Arena.player(s);
 			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade");
-			MerchantOffer offer = villager.getOffers().getLast();
-			require(Orders.isOrderOffer(offer), "the master offers no special order: " + villager.getOffers().size() + " offers");
-			villager.setTradingPlayer(player);
-			ItemStack bought = offer.getResult().copy();
-			villager.notifyTrade(offer);
-			villager.setTradingPlayer(null);
+			require(villager.getOffers().stream().noneMatch(Orders::isOrderOffer), "the order is an offer row for a client with the mod");
+			player.getInventory().clearContent();
+			Orders.accept(player, villager);
+			require(Orders.STATE.get(villager) == null, "the order was taken without the deposit");
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			Orders.accept(player, villager);
 			require(Orders.inProgress(villager) != null, "the order was not taken");
-			require(Crafting.jobs(villager).isEmpty(), "the order offer was taken for something to make again");
+			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == 64 - Orders.STATE.get(villager).deposit(), "the deposit was not taken right");
+			require(Crafting.jobs(villager).isEmpty(), "the order was taken for something to make again");
+			ItemStack taken = ItemStack.EMPTY;
+			for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+				if (player.getInventory().getItem(slot).is(Items.PAPER)) {
+					taken = player.getInventory().getItem(slot).copy();
+				}
+			}
+
+			require(!taken.isEmpty(), "no ticket for the order");
 			require(TradeController.onVillagerTradeStart(villager, player), "the master trades while working on the order");
-			return bought;
+			return taken;
 		});
 		return ticket;
 	}
@@ -130,7 +143,7 @@ public class OrdersTest implements FabricClientGameTest {
 			Villager villager = Arena.villager(s, this.master);
 			OrderState order = Orders.STATE.get(villager);
 			Orders.STATE.set(villager, new OrderState(order.id(), order.orderer(), order.deposit(), order.remainder(), order.duration() - 600,
-				order.duration(), 0, 0, 0, List.of(), 0L, -1L));
+				order.duration(), 0, 0, 0, List.of(), 0L, -1L, 0L));
 		});
 
 		boolean atWork = false;
@@ -149,7 +162,7 @@ public class OrdersTest implements FabricClientGameTest {
 		require(ready, "the order is not ready: " + server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master))));
 		require(atWork, "the master didn't go round its stations while working on the order");
 
-		int remainder = ConfigManager.get().orders.remainder();
+		int remainder = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).remainder());
 		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			ServerPlayer player = Arena.player(s);
@@ -161,6 +174,15 @@ public class OrdersTest implements FabricClientGameTest {
 
 			player.getInventory().add(new ItemStack(Items.EMERALD, remainder + 6));
 			Orders.onUseEntity(player, level, InteractionHand.MAIN_HAND, villager, null);
+			// Held up for everybody to see first: nothing paid or given yet.
+			require(!villager.getMainHandItem().isEmpty(), "the master doesn't hold the order up");
+			require(Orders.STATE.get(villager) != null, "the order was given out at once");
+		});
+		context.waitTicks(70);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			require(villager.getMainHandItem().isEmpty(), "the master still holds the order up");
 			require(Orders.STATE.get(villager) == null, "the order was not given out");
 			require(count(player.getInventory(), new ItemStack(Items.PAPER)) == 0, "the ticket was not taken");
 			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == 6, "the rest of the price was not taken right");
@@ -260,9 +282,9 @@ public class OrdersTest implements FabricClientGameTest {
 			Crafting.STATE.remove(villager);
 			ServerPlayer player = Arena.player(s);
 			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade");
-			MerchantOffer offer = villager.getOffers().getLast();
-			require(Orders.isOrderOffer(offer), "the master offers no second order");
-			villager.notifyTrade(offer);
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			Orders.accept(player, villager);
+			require(Orders.STATE.get(villager) != null, "the master took no second order");
 		});
 		int deposit = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).deposit());
 		server.runOnServer(s -> Arena.villager(s, this.master).kill(s.overworld()));

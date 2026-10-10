@@ -59,6 +59,13 @@ public final class FairTradeConfig {
 		/** Bounds of the final price change, all causes together (state, shop tier, fatigue): x0.5 to x4 by default. */
 		public double minMultiplier = 0.5;
 		public double maxMultiplier = 4.0;
+		/**
+		 * Share of an offer's base price it never drops below, all discounts together (curing, reputation, the hero, the
+		 * mod's own); 0 leaves it to vanilla.
+		 */
+		public double priceFloor = 0.3;
+		/** The same for a villager kept locked up or in a boat, or overworked: curing it doesn't make a cell pay. */
+		public double priceFloorMistreated = 0.55;
 	}
 
 	public static final class Multipliers {
@@ -250,6 +257,8 @@ public final class FairTradeConfig {
 		public int price = 48;
 		/** Days a finished order waits to be collected before the villager gives it up, and the deposit with it. */
 		public int keepDays = 10;
+		/** Minutes of a break after each round of work on an order: it trades its first level's offers then. */
+		public double breakMinutes = 1.0;
 
 		public int deposit() {
 			return Math.clamp(this.price / 2, 1, 64);
@@ -590,6 +599,12 @@ public final class FairTradeConfig {
 		u.jailbreakAfter = Math.clamp(u.jailbreakAfter, 1, 10);
 		u.golemAfter = Math.clamp(u.golemAfter, 1, 10);
 
+		if (this.orders == null) {
+			this.orders = new Orders();
+		}
+
+		this.orders.breakMinutes = clamp(this.orders.breakMinutes, 0.0, 30.0);
+
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();
 		}
@@ -636,6 +651,8 @@ public final class FairTradeConfig {
 		p.multiplyCap = clamp(p.multiplyCap, 1.0, 64.0);
 		p.minMultiplier = clamp(p.minMultiplier, 0.01, 1.0);
 		p.maxMultiplier = clamp(p.maxMultiplier, 1.0, 64.0);
+		p.priceFloor = clamp(p.priceFloor, 0.0, 1.0);
+		p.priceFloorMistreated = clamp(p.priceFloorMistreated, 0.0, 1.0);
 		Multipliers m = p.multipliers;
 		m.inVehicle = clamp(m.inVehicle, 0.01, 64.0);
 		m.confined = clamp(m.confined, 0.01, 64.0);

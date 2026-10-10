@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.PriceFloor;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
@@ -18,8 +19,10 @@ import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.market.MarketTrade;
 import com.vvvlg.fairtrade.market.Markets;
+import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.order.Orders;
+import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.union.Union;
@@ -35,13 +38,21 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 /** Entry points called from the trading mixins; keeps the mixins themselves trivial. */
 public final class TradeController {
+	/** Not saved: how the price of each offer of the open trade came about, for the tooltip on the trading screen. */
+	private static final Attachment<List<PriceFloor.Breakdown>> PRICES = Platform.INSTANCE.attachment(FairTrade.id("prices"), null);
+
 	private TradeController() {
+	}
+
+	/** Loads the class, which registers the attachment types. */
+	public static void init() {
 	}
 
 	/**
@@ -90,9 +101,10 @@ public final class TradeController {
 			return true;
 		}
 
-		// Before the session: its prices go over every offer, the order's too.
-		Orders.offer(villager, level, assessment.atShop() ? assessment.shopTier() : 0);
-		merchant.fairtrade$setSession(wellbeingSession(villager, level, player, assessment, config));
+		TradeSession session = wellbeingSession(villager, level, player, assessment, config);
+		merchant.fairtrade$setSession(session);
+		// What a special order would cost at this trade's prices: the trading screen's button.
+		Orders.quote(villager, level, player, assessment.atShop() ? assessment.shopTier() : 0, session.multiplier(), floor(villager, level, session, config));
 		return false;
 	}
 
@@ -132,6 +144,10 @@ public final class TradeController {
 	public static void afterTradeOpened(AbstractVillager trader, ServerPlayer player) {
 		if (trader instanceof Villager villager) {
 			Crafting.onTradeOpened(villager, player);
+			if (player.containerMenu instanceof MerchantMenu menu) {
+				sendPrices(villager, player, menu.containerId);
+				Orders.sendQuote(villager, player, menu.containerId);
+			}
 		}
 
 		TradeSession session = ((FairTradeMerchant) trader).fairtrade$getSession();
@@ -146,13 +162,56 @@ public final class TradeController {
 
 	/**
 	 * Called from Villager#updateSpecialPrices after vanilla's reputation and hero discounts, each time
-	 * vanilla recomputes prices during an open trade.
+	 * vanilla recomputes prices during an open trade: the mod's change on top of vanilla's, then the floor (see
+	 * {@link PriceFloor}). How each price came about goes to the player's tooltip.
 	 */
-	public static void applySession(Villager villager) {
+	public static void applySession(Villager villager, Player player) {
 		TradeSession session = ((FairTradeMerchant) villager).fairtrade$getSession();
-		if (session != null) {
-			FairTradeConfig.Pricing pricing = ConfigManager.get().pricing;
-			PriceApplier.apply(villager.getOffers(), index -> offerMultiplier(session, index, pricing));
+		if (session == null || !(villager.level() instanceof ServerLevel level)) {
+			return;
+		}
+
+		FairTradeConfig config = ConfigManager.get();
+		double floor = floor(villager, level, session, config);
+		VanillaDiscounts discounts = VanillaDiscounts.of(villager, player);
+		MerchantOffers offers = villager.getOffers();
+		List<PriceFloor.Breakdown> prices = new ArrayList<>(offers.size());
+		for (int i = 0; i < offers.size(); i++) {
+			MerchantOffer offer = offers.get(i);
+			int base = offer.getBaseCostA().getCount();
+			// The order's price is worked out already, discounts, floor and all.
+			int markup = Orders.isOrderOffer(offer) ? 0 : PriceMath.delta(base, offerMultiplier(session, i, config.pricing));
+			PriceFloor.Breakdown price = PriceFloor.breakdown(base, offer.getSpecialPriceDiff(), discounts.cured(), offer.getPriceMultiplier(),
+				discounts.heroAmplifier(), markup, Orders.isOrderOffer(offer) ? 0.0 : floor);
+			int change = price.markup() + price.raised();
+			if (change != 0) {
+				offer.addToSpecialPriceDiff(change);
+			}
+
+			prices.add(price);
+		}
+
+		PRICES.set(villager, List.copyOf(prices));
+		// During a trade (a restock, new gossip): the open screen's tooltips follow.
+		if (player instanceof ServerPlayer serverPlayer && serverPlayer.containerMenu instanceof MerchantMenu menu && villager.getTradingPlayer() == player) {
+			sendPrices(villager, serverPlayer, menu.containerId);
+		}
+	}
+
+	/**
+	 * The price floor for the villager's trade: the higher one if it is kept locked up or in a boat, or overworked
+	 * (tired or exhausted, or under a longer working day than fair_work_hours).
+	 */
+	public static double floor(Villager villager, ServerLevel level, TradeSession session, FairTradeConfig config) {
+		boolean mistreated = session.assessment().penalties().contains(TraderState.CONFINED) || session.assessment().penalties().contains(TraderState.IN_VEHICLE)
+			|| session.fatigue() == FatigueMath.Level.TIRED || session.fatigue() == FatigueMath.Level.EXHAUSTED || Union.overworked(villager, level, config);
+		return PriceFloor.floor(mistreated, config.pricing.priceFloor, config.pricing.priceFloorMistreated);
+	}
+
+	private static void sendPrices(Villager villager, ServerPlayer player, int containerId) {
+		List<PriceFloor.Breakdown> prices = PRICES.get(villager);
+		if (prices != null && ConfigManager.get().features.statusBadge && Platform.INSTANCE.canSend(player, PriceBreakdownPayload.TYPE)) {
+			Platform.INSTANCE.send(player, PriceBreakdownPayload.of(containerId, prices));
 		}
 	}
 
@@ -231,6 +290,7 @@ public final class TradeController {
 		if (!trader.level().isClientSide()) {
 			if (trader instanceof Villager villager) {
 				Laws.restoreConfused(villager);
+				PRICES.remove(villager);
 			}
 
 			PriceApplier.reset(trader.getOffers());
@@ -273,14 +333,14 @@ public final class TradeController {
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
 		List<TradeSession.Confusion> confused = new ArrayList<>();
-		if (fatigue == FatigueMath.Level.EXHAUSTED) {
-			MerchantOffers offers = villager.getOffers();
-			for (int i = 0; i < offers.size(); i++) {
-				MerchantOffer offer = offers.get(i);
-				if (!offer.isOutOfStock() && villager.getRandom().nextDouble() < laws.confusedOfferChance) {
-					confused.add(new TradeSession.Confusion(i, offer.getUses()));
-					offer.setToOutOfStock();
-				}
+		// On a break from a special order it sells only its first level's offers: the rest show as sold out.
+		int onSale = Orders.offersOnSale(villager);
+		MerchantOffers offers = villager.getOffers();
+		for (int i = 0; i < offers.size(); i++) {
+			MerchantOffer offer = offers.get(i);
+			if (!offer.isOutOfStock() && (i >= onSale || fatigue == FatigueMath.Level.EXHAUSTED && villager.getRandom().nextDouble() < laws.confusedOfferChance)) {
+				confused.add(new TradeSession.Confusion(i, offer.getUses()));
+				offer.setToOutOfStock();
 			}
 		}
 
@@ -291,7 +351,9 @@ public final class TradeController {
 			// One line over the hotbar: fatigue if any, it matters more, then a full warehouse; the ledger tells the rest.
 			Component message = null;
 			Component full = market != null ? Markets.fullMessage(villager, level, market) : null;
-			if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
+			if (onSale < offers.size()) {
+				message = ServerText.tr("fairtrade.order.on_break", villager.getDisplayName());
+			} else if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
 				message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
 			} else if (full != null) {
 				message = full;

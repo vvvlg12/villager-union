@@ -157,12 +157,24 @@ Built for Minecraft **26.2** and **26.3**, on Fabric and NeoForge: one jar per g
   worse.
 - Villagers share stations: a smith that finds the forge in use takes another lava cauldron or waits its turn, so two
   never work at one anvil.
-- Special orders: a master (level 5) smith, librarian, cartographer, fletcher or mason in a store offers an order as
-  its last trade, half the price for a ticket. It works on it for 3 days of its work hours, selling nothing meanwhile;
-  the ticket and the rest of the price get something better than any trade (3 to 5 enchantments on diamond gear,
-  books at the highest levels, maps to mansions and monuments, strong arrows, fine stone), good, excellent or a
-  masterwork, and what it is shows only then. A tired or gloomy master makes fewer masterworks; a missing station
-  makes it a step worse. `orders.*`.
+- Special orders: a smith, librarian, cartographer, fletcher or mason that becomes a master (level 5) says so over the
+  hotbar, with sparkles, and from then on its trading screen has a Special order button. The master names its terms
+  in its own words ("Sure? I take 24 now and 24 later, and I'll be busy with it for 3 days"), with how the price comes
+  about, and you accept or decline. It takes orders in a store with the key stations of its trade (else the button
+  is greyed out and says what is missing); players without the mod on their client get the order as its last trade,
+  as before. Accepted, it works on the order for 3 days of its work hours, with a short break after each round of the
+  work. It trades only on its breaks and out of its work hours, and then only its first level's offers; else it says
+  it is busy and to come at a break. The ticket and the rest of the price get something better than any trade (3 to 5
+  enchantments on diamond gear, books at the highest levels, maps to mansions and monuments, strong arrows, fine
+  stone), good, excellent or a masterwork: the master holds it up with enchanting sparkles and sound, the villagers
+  about turn to look, and a moment later it hands it over, and only then do you see what it is. A tired or gloomy
+  master makes fewer masterworks; a missing station makes it a step worse. `orders.*`, `orders.break_minutes`.
+- A price floor. Vanilla's discounts (curing a zombie villager, reputation, Hero of the Village) and the mod's own
+  (a good shop, a content villager) all add up and show, but no price drops below 30% of its base price; for a
+  villager kept locked up or in a boat, or overworked, not below 55%, so curing a villager and keeping it in a cell no
+  longer buys things for nothing. The order's price has the same discounts and floor. Hover over an offer (away from
+  its items) for how its price comes about: the base price, each discount and markup, demand, the floor and the price
+  now. `pricing.price_floor`, `pricing.price_floor_mistreated` (0% for vanilla's prices).
 - Villagers don't climb onto workstations, anvils, cauldrons, chests, bells and the like any more: their paths go
   round them.
 - Blueprints in the ledger book: buildings for shops with a plan to go through layer by layer and the materials they

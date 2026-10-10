@@ -5,7 +5,9 @@
 	"client": [
 		"AbstractContainerScreenAccessor",
 		"CrossedArmsItemLayerMixin",
+		"MerchantScreenAccessor",
 		"MerchantScreenMixin",
+		"ScreenAccessor",
 		"VillagerBlowMixin",
 		"VillagerModelMixin",
 		"VillagerRenderStateMixin",
