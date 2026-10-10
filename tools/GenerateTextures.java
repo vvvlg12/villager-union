@@ -36,6 +36,7 @@ public class GenerateTextures {
 				case "placard" -> write(placard(), "item/placard.png");
 				case "petition" -> write(petition(), "item/petition.png");
 				case "union_tablet" -> write(unionTablet(), "item/union_tablet.png");
+				case "work_schedule" -> write(workSchedule(), "item/work_schedule.png");
 				case "boards" -> {
 					write(prisonersBoard(), "block/placard/prisoners.png");
 					write(overworkBoard(), "block/placard/overwork.png");
@@ -297,36 +298,81 @@ public class GenerateTextures {
 		return image;
 	}
 
-	/** A sheet of paper with writing, a signature and an emerald seal. */
-	private static BufferedImage laborContract() {
+	/**
+	 * Draws a picture from rows of characters: each character is looked up in the palette ('.' is transparent).
+	 * The palette is pairs of a character and a colour.
+	 */
+	private static BufferedImage art(String[] rows, Object... palette) {
+		java.util.Map<Character, Integer> colors = new java.util.HashMap<>();
+		for (int i = 0; i < palette.length; i += 2) {
+			colors.put((Character) palette[i], (Integer) palette[i + 1]);
+		}
+
 		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		for (int y = 1; y <= 14; y++) {
-			for (int x = 3; x <= 12; x++) {
-				boolean edge = x == 3 || x == 12 || y == 1 || y == 14;
-				image.setRGB(x, y, edge ? 0xFFB8AE92 : 0xFFEDE6D2);
+		for (int y = 0; y < rows.length; y++) {
+			if (rows[y].length() != 16) {
+				throw new IllegalArgumentException("row " + y + " is " + rows[y].length() + " wide");
+			}
+
+			for (int x = 0; x < 16; x++) {
+				char c = rows[y].charAt(x);
+				if (c != '.') {
+					image.setRGB(x, y, colors.get(c));
+				}
 			}
 		}
 
-		for (int y = 3; y <= 8; y += 2) {
-			for (int x = 5; x <= (y == 7 ? 8 : 10); x++) {
-				image.setRGB(x, y, 0xFF6F6A60);
-			}
-		}
-
-		// Signature.
-		int[][] ink = {{5, 11}, {6, 10}, {7, 11}, {8, 12}, {9, 11}};
-		for (int[] p : ink) {
-			image.setRGB(p[0], p[1], 0xFF1E1B2E);
-		}
-
-		// Emerald seal.
-		int[][] seal = {{10, 11}, {11, 11}, {10, 12}, {11, 12}};
-		for (int[] p : seal) {
-			image.setRGB(p[0], p[1], 0xFF17DD62);
-		}
-
-		image.setRGB(10, 11, 0xFFB4FFD0);
 		return image;
+	}
+
+	/** A signed contract: a sheet with a heading and lines, a signature in blue ink and an emerald wax seal on a red ribbon. */
+	private static BufferedImage laborContract() {
+		return art(new String[] {
+				"................",
+				"..oooooooooooo..",
+				"..oPPPPPPPPPPo..",
+				"..oPhhhhhhhPso..",
+				"..oPppppppppso..",
+				"..oPllllllppso..",
+				"..oPppppppppso..",
+				"..oPlllllllpso..",
+				"..oPppppppppso..",
+				"..oPllllpppeee..",
+				"..oPppppppeGGge.",
+				"..oPpippppeGgge.",
+				"..oPipiiipegggE.",
+				"..oPppppppsEEE..",
+				"..ooooooooobob..",
+				"...........b.b..",
+		},
+				'o', 0xFF5A4630, 'P', 0xFFFFF8E6, 'p', 0xFFF3E9CF, 's', 0xFFD9C9A3, 'h', 0xFF3B3226,
+				'l', 0xFF9A8A70, 'i', 0xFF27306B, 'G', 0xFF7DF0A4, 'g', 0xFF17B552, 'e', 0xFF0E7A36,
+				'E', 0xFF0A5527, 'b', 0xFFB8322A);
+	}
+
+	/** The work schedule: a calendar sheet on two rings with a red heading, crossed-out days and a gold clock. */
+	private static BufferedImage workSchedule() {
+		return art(new String[] {
+				".....m....m.....",
+				"..oooMooooMooo..",
+				"..oRRRRRRRRRRo..",
+				"..orrrrrrrrrro..",
+				"..oPppppppppso..",
+				"..oPxpxpxpppso..",
+				"..oPppppppppso..",
+				"..oPxpxpgpgpso..",
+				"..oPppppppppso..",
+				"..oPgpgpppyyyy..",
+				"..oPpppppywwkwY.",
+				"..oPgpgppywwkwY.",
+				"..oPpppppywwkkY.",
+				"..oPpppppywwwwY.",
+				"..ooooooooYYYY..",
+				"................",
+		},
+				'o', 0xFF4A3A2A, 'P', 0xFFFFF8E6, 'p', 0xFFF3E9CF, 's', 0xFFD9C9A3, 'R', 0xFFD9544A,
+				'r', 0xFFA82A22, 'x', 0xFF3B3226, 'g', 0xFFB9AA88, 'm', 0xFFC8C8C8, 'M', 0xFF6E6E6E,
+				'y', 0xFFF0C445, 'Y', 0xFF9C6E14, 'w', 0xFFFFF6DA, 'k', 0xFF2A2A2A);
 	}
 
 	/** The petition the villagers hand a player: a sheet rolled at the top, a red heading, lines and a blue signature. */
@@ -354,36 +400,31 @@ public class GenerateTextures {
 	}
 
 	/**
-	 * The union tablet: a slate in a wooden frame, its screen glowing green, with the village bell in gold at the top
-	 * and two lines of text under it, one of them red (a grievance).
+	 * The union tablet: a slate in a wooden frame with a glare on its dark screen, a bar chart rising green, yellow,
+	 * red (calm, murmur, rally) and a gold button under it.
 	 */
 	private static BufferedImage unionTablet() {
-		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		int wood = 0xFF6B4423;
-		int woodLight = 0xFF8E5F35;
-		int woodDark = 0xFF4A2E17;
-		int screen = 0xFF1E3B33;
-		int screenLight = 0xFF2E5E4E;
-		int gold = 0xFFE8B83A;
-		int goldDark = 0xFFB0802A;
-		int text = 0xFF9FE0BE;
-		fill(image, wood, 2, 1, 13, 14);
-		fill(image, woodLight, 2, 1, 13, 1);
-		fill(image, woodLight, 2, 1, 2, 14);
-		fill(image, woodDark, 2, 14, 13, 14);
-		fill(image, woodDark, 13, 1, 13, 14);
-		fill(image, screen, 4, 3, 11, 12);
-		fill(image, screenLight, 4, 3, 11, 3);
-		// The bell.
-		paint(image, gold, new int[][] {{7, 4}, {8, 4}, {6, 5}, {7, 5}, {8, 5}, {9, 5}, {6, 6}, {7, 6}, {8, 6}, {9, 6}});
-		paint(image, goldDark, new int[][] {{5, 7}, {6, 7}, {7, 7}, {8, 7}, {9, 7}, {10, 7}});
-		// Two lines of text, the second a grievance in red.
-		fill(image, text, 5, 9, 10, 9);
-		fill(image, RED, 5, 11, 8, 11);
-		// The button under the screen.
-		image.setRGB(7, 13, woodLight);
-		image.setRGB(8, 13, woodLight);
-		return image;
+		return art(new String[] {
+				"................",
+				"..oooooooooooo..",
+				"..oLLLLLLLLLWo..",
+				"..oLooooooooWo..",
+				"..oLossssssoWo..",
+				"..oLoSSSSRroWo..",
+				"..oLoSSSSRroWo..",
+				"..oLoSSSSRroWo..",
+				"..oLoSSYyRroWo..",
+				"..oLoGgYyRroWo..",
+				"..oLoGgYyRroWo..",
+				"..oLoaaaaaaoWo..",
+				"..oLooooooooWo..",
+				"..oWWWWbbWWWwo..",
+				"..oooooooooooo..",
+				"................",
+		},
+				'o', 0xFF2B1D12, 'L', 0xFFB07A48, 'W', 0xFF8E5F35, 'w', 0xFF6B4423, 'S', 0xFF1C2E2A,
+				's', 0xFF2C4A42, 'G', 0xFF5BD37E, 'g', 0xFF2E8A4A, 'Y', 0xFFF0CC48, 'y', 0xFFB08A1E,
+				'R', 0xFFE5554A, 'r', 0xFF9A2A22, 'a', 0xFF6FA894, 'b', 0xFFE8B83A);
 	}
 
 	private static void write(BufferedImage image, String path) throws IOException {
