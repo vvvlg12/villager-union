@@ -164,6 +164,17 @@ public class RallyTest implements FabricClientGameTest {
 		context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
 		context.waitTicks(40);
 		context.takeScreenshot("fairtrade_rally_placards");
+		// Side on, to see that the arms and the stick pass the nose.
+		server.runOnServer(s -> {
+			for (UUID id : row) {
+				Villager villager = Arena.villager(s, id);
+				villager.setYRot(90.0F);
+				villager.setYBodyRot(90.0F);
+				villager.setYHeadRot(90.0F);
+			}
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("fairtrade_rally_placards_side");
 		server.runOnServer(s -> {
 			for (UUID id : row) {
 				Arena.villager(s, id).discard();

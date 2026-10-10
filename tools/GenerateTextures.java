@@ -22,6 +22,10 @@ public class GenerateTextures {
 	private static final int RED = 0xFFC0392B;
 	private static final int SKIN = 0xFFBD8B72;
 	private static final int SKIN_DARK = 0xFF9C6B57;
+	private static final int NOSE_TIP = 0xFF7A4E3E;
+	private static final int BROW = 0xFF4A3426;
+	private static final int ROBE = 0xFF5C3A24;
+	private static final int IRON = 0xFF6B6B6B;
 
 	public static void main(String[] args) throws IOException {
 		List<String> names = args.length > 0 ? List.of(args) : List.of("labor_contract", "placard");
@@ -74,20 +78,21 @@ public class GenerateTextures {
 		}
 	}
 
-	/** A villager's face between the bars of a cell. */
+	/** A villager's face, unibrow and long nose, behind iron bars. */
 	private static BufferedImage prisonersBoard() {
 		BufferedImage image = board(PAPER);
-		fill(image, SKIN, 6, 2, 11, 9);
-		fill(image, 0xFF4A3426, 6, 3, 11, 3);
-		paint(image, 0xFFFFFFFF, new int[][] {{6, 4}, {11, 4}});
-		paint(image, 0xFF2E7D32, new int[][] {{7, 4}, {10, 4}});
+		fill(image, SKIN, 5, 2, 12, 8);
+		fill(image, ROBE, 4, 9, 13, 9);
+		fill(image, BROW, 5, 3, 12, 3);
+		paint(image, 0xFF2E7D32, new int[][] {{6, 4}, {11, 4}});
 		fill(image, SKIN_DARK, 8, 4, 9, 7);
-		fill(image, 0xFF7A4E3E, 7, 9, 10, 9);
-		for (int x : new int[] {2, 5, 12, 15}) {
-			fill(image, INK, x, 1, x, 9);
+		fill(image, NOSE_TIP, 8, 8, 9, 8);
+		// The bars in front of it, the two middle ones across the face.
+		for (int x : new int[] {1, 4, 7, 10, 13, 16}) {
+			fill(image, IRON, x, 1, x, 9);
 		}
 
-		fill(image, INK, 1, 1, 16, 1);
+		fill(image, IRON, 1, 1, 16, 1);
 		return image;
 	}
 
@@ -139,25 +144,36 @@ public class GenerateTextures {
 	/** A raised fist on red. */
 	private static BufferedImage fistBoard() {
 		BufferedImage image = board(RED);
-		fill(image, SKIN, 7, 6, 10, 9);
-		fill(image, SKIN, 6, 2, 11, 5);
-		// Where the fingers part, and the thumb across them.
-		paint(image, SKIN_DARK, new int[][] {{8, 2}, {8, 3}, {10, 2}, {10, 3}, {6, 4}, {7, 4}, {8, 4}, {9, 4}});
+		// Four fingers, two pixels each, the parts between them darker; the thumb across under them; the wrist and the
+		// sleeve below.
+		fill(image, SKIN, 6, 1, 11, 1);
+		fill(image, SKIN, 5, 2, 12, 6);
+		fill(image, SKIN_DARK, 7, 2, 7, 3);
+		fill(image, SKIN_DARK, 9, 2, 9, 3);
+		fill(image, SKIN_DARK, 11, 2, 11, 3);
+		fill(image, SKIN_DARK, 5, 4, 10, 4);
+		paint(image, SKIN_DARK, new int[][] {{10, 5}});
+		fill(image, SKIN_DARK, 6, 6, 11, 6);
+		fill(image, SKIN, 7, 7, 10, 7);
+		fill(image, ROBE, 6, 8, 11, 9);
 		// Outlined, to stand out from the red.
 		for (int y = 1; y <= 9; y++) {
 			for (int x = 1; x <= 16; x++) {
-				if (image.getRGB(x, y) == RED && (isSkin(image, x - 1, y) || isSkin(image, x + 1, y) || isSkin(image, x, y - 1))) {
+				if (image.getRGB(x, y) == RED && (isArm(image, x - 1, y) || isArm(image, x + 1, y) || isArm(image, x, y - 1)
+					|| isArm(image, x, y + 1))) {
 					image.setRGB(x, y, INK);
 				}
 			}
 		}
 
+		// Notches between the knuckles.
+		paint(image, INK, new int[][] {{7, 1}, {9, 1}, {11, 1}});
 		return image;
 	}
 
-	private static boolean isSkin(BufferedImage image, int x, int y) {
+	private static boolean isArm(BufferedImage image, int x, int y) {
 		int color = image.getRGB(x, y);
-		return color == SKIN || color == SKIN_DARK;
+		return color == SKIN || color == SKIN_DARK || color == ROBE;
 	}
 
 	/** A red ring with a stroke across, laid over the culprit's face. */

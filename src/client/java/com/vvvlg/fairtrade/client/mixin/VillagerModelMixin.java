@@ -28,9 +28,12 @@ public abstract class VillagerModelMixin {
 	private void fairtrade$blow(VillagerRenderState state, CallbackInfo ci) {
 		float lift = ((BlowPose) state).fairtrade$lift();
 		if (((BlowPose) state).fairtrade$placard()) {
-			// A placard up over its head (CrossedArmsItemLayerMixin puts it there): the arms reach up to it, and shake it.
-			this.arms.xRot = -2.6F + lift * 0.25F;
-			this.arms.y -= 1.0F + lift;
+			// A placard up over its head (CrossedArmsItemLayerMixin puts it there): the crossed arms stick out at the chest,
+			// gripping the foot of the stick in front of the nose, and push it up with each shake. Low and forward enough
+			// that they pass under the nose even at the top of a shake.
+			this.arms.xRot = -1.6F;
+			this.arms.y += 1.3F - lift * 1.2F;
+			this.arms.z -= 1.5F;
 		} else if (lift > 0.0F) {
 			this.arms.xRot -= lift * 0.9F;
 			this.arms.y -= lift * 1.5F;

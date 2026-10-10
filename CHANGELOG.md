@@ -10,8 +10,14 @@
   better of them), when somebody pays the union off at the bell (right-click it with 16 emeralds), or in the evening.
   Three rallies ignored, and the village boycotts that player for three days; other players trade as usual.
   Everything is in `rallies.*`, and it can be turned off.
+- Placards show what the rally is about: a villager behind bars, a clock with too many hours, a gravestone, or a
+  slogan (lower prices, a raised fist); now and then the culprit's own face, crossed out. The placard model is by
+  martyr_1.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
-- Operators: `/fairtrade rally <bell> [start <player> | stop | forgive <player>]`.
+  The village page also says why no rally comes yet: waiting for working hours or for the player, a break after the
+  last rally, how many ignored rallies are left before a boycott, or no villagers left at the bell.
+- Operators: `/fairtrade rally [<bell>] [start <player> | stop | forgive <player>]`; without a position, the
+  nearest bell.
 
 ## 0.2.1
 
