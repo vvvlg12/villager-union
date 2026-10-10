@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
  * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;,
- * rally [bell] [start &lt;player&gt;|stop|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
+ * rally [bell] [start &lt;player&gt;|stop|debug|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
  * debug village [radius], debug perf [seconds].
  */
 public final class FairTradeCommand {
@@ -93,6 +93,8 @@ public final class FairTradeCommand {
 						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyThanks(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
 				.then(Commands.literal("stop")
 					.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyStop(ctx.getSource(), bell))))
+				.then(Commands.literal("debug")
+					.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyDebug(ctx.getSource(), bell))))
 				.then(Commands.literal("forgive")
 					.then(Commands.argument("player", EntityArgument.player())
 						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyForgive(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
@@ -109,6 +111,8 @@ public final class FairTradeCommand {
 							.executes(ctx -> rallyThanks(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
 					.then(Commands.literal("stop")
 						.executes(ctx -> rallyStop(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"))))
+					.then(Commands.literal("debug")
+						.executes(ctx -> rallyDebug(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"))))
 					.then(Commands.literal("forgive")
 						.then(Commands.argument("player", EntityArgument.player())
 							.executes(ctx -> rallyForgive(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))))
@@ -314,6 +318,17 @@ public final class FairTradeCommand {
 			lines.forEach(line -> source.sendSuccess(() -> line, false));
 		}
 
+		return lines.size();
+	}
+
+	/** Why the breakout or the golem's warning doesn't happen, or what they do now. */
+	private static int rallyDebug(CommandSourceStack source, BlockPos bell) {
+		if (!isBell(source, bell)) {
+			return 0;
+		}
+
+		List<Component> lines = Union.debug(source.getLevel(), bell);
+		lines.forEach(line -> source.sendSuccess(() -> line, false));
 		return lines.size();
 	}
 

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -39,19 +41,26 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The picketers break the prisoner out, at a rally against a player who ignored rallies before (see
- * {@link UnionMath#breaksOut}): after a while round the cell, one of them goes up to its wall and breaks one soft block
- * of it (wood, glass, a fence, a door, a trapdoor; never stone), or the boat the prisoner is kept in. The block drops
- * as an item. The prisoner walks to the bell with the picket round it, and the rally is over.
+ * {@link UnionMath#breaksOut}): after a while round the cell, one of them goes up to its wall and breaks an opening in
+ * it (one soft block, or a soft wall two blocks high: wood, glass, a fence, a door, a trapdoor; never stone), or the
+ * boat the prisoner is kept in. The blocks drop as items, the boat too. The prisoner walks to the bell with the picket
+ * round it, and the rally is over.
  *
  * <p>Nothing here is saved: after a restart the picket starts its wait again.
  */
 final class Breakout {
 	/** Ticks the picket stands round the cell before the villagers set about it. */
 	private static final int PICKET_TICKS = 20 * 30;
-	/** Seconds of blows the block takes to break. */
+	/** Seconds of blows the opening takes to break. */
 	private static final int BREAK_SECONDS = 6;
 	/** The breaker hits the block from this close. */
 	private static final double REACH = 2.5;
+	/**
+	 * Ticks the breaker has to get that close; after that it hits from where it got to, if that is this close (a cell
+	 * in a crowded hall, a boat out on the water).
+	 */
+	private static final int APPROACH_TICKS = 20 * 20;
+	private static final double FAR_REACH = 8.0;
 	/** Ticks the freed villager has to get to the bell; the rally is over then wherever it is. */
 	private static final int WALK_TICKS = 20 * 30;
 	/** The freed villager is at the bell this close to it. */
@@ -70,15 +79,41 @@ final class Breakout {
 	/**
 	 * @param prisoner  whom they break out
 	 * @param since     the game time the picket started round it
-	 * @param target    the block they break; null before they pick it, or while the prisoner is in a boat
+	 * @param targets   the blocks of the opening (one, or two one above the other); empty before they pick it, or while
+	 *                  the prisoner is in a boat
 	 * @param breaker   the villager breaking it; null before one goes
+	 * @param sent      the game time the breaker set off
 	 * @param blows     seconds of blows so far
 	 * @param freedAt   the game time the prisoner got out; 0 before
-	 * @param gaveUp    no one block would let the prisoner out: the picket only pickets
+	 * @param gaveUp    no opening would let the prisoner out: the picket only pickets
 	 */
-	private record Job(UUID prisoner, long since, @Nullable BlockPos target, @Nullable UUID breaker, int blows, long freedAt, boolean gaveUp) {
-		Job with(@Nullable BlockPos target, @Nullable UUID breaker, int blows) {
-			return new Job(this.prisoner, this.since, target, breaker, blows, this.freedAt, this.gaveUp);
+	private record Job(UUID prisoner, long since, List<BlockPos> targets, @Nullable UUID breaker, long sent, int blows, long freedAt, boolean gaveUp) {
+		Job {
+			targets = List.copyOf(targets);
+		}
+
+		static Job start(UUID prisoner, long since) {
+			return new Job(prisoner, since, List.of(), null, 0L, 0, 0L, false);
+		}
+
+		Job aiming(List<BlockPos> targets) {
+			return new Job(this.prisoner, this.since, targets, null, 0L, 0, 0L, false);
+		}
+
+		Job sending(UUID breaker, long now) {
+			return new Job(this.prisoner, this.since, this.targets, breaker, now, 0, 0L, false);
+		}
+
+		Job hit(int blows) {
+			return new Job(this.prisoner, this.since, this.targets, this.breaker, this.sent, blows, 0L, false);
+		}
+
+		Job givenUp() {
+			return new Job(this.prisoner, this.since, List.of(), null, 0L, 0, 0L, true);
+		}
+
+		Job freed(long now) {
+			return new Job(this.prisoner, this.since, List.of(), null, 0L, 0, now, false);
 		}
 	}
 
@@ -89,9 +124,20 @@ final class Breakout {
 	/** The breakout at the bell is over (with its rally): the cracks go. */
 	static void end(ServerLevel level, BlockPos bell) {
 		Job job = JOBS.remove(GlobalPos.of(level.dimension(), bell));
-		if (job != null && job.target() != null && job.breaker() != null && level.getEntity(job.breaker()) instanceof Villager breaker) {
-			level.destroyBlockProgress(breaker.getId(), job.target(), -1);
+		if (job != null && job.breaker() != null && level.getEntity(job.breaker()) instanceof Villager breaker) {
+			uncrack(level, breaker, job.targets());
 		}
+	}
+
+	private static void uncrack(ServerLevel level, Villager breaker, List<BlockPos> targets) {
+		for (int i = 0; i < targets.size(); i++) {
+			level.destroyBlockProgress(crackId(breaker, i), targets.get(i), -1);
+		}
+	}
+
+	/** One breaker cracks up to two blocks at once: each needs its own id (the client keeps one crack per id). */
+	private static int crackId(Villager breaker, int index) {
+		return index == 0 ? breaker.getId() : -1 - breaker.getId();
 	}
 
 	/** The world lets mobs break blocks. */
@@ -123,11 +169,17 @@ final class Breakout {
 			return null;
 		}
 
-		if (job.target() != null) {
-			return job.target();
+		if (!job.targets().isEmpty()) {
+			return job.targets().getFirst();
 		}
 
 		return level.getEntity(job.prisoner()) instanceof Villager prisoner ? prisoner.blockPosition() : null;
+	}
+
+	/** The prisoner's boat or minecart, if it is kept in one (not a horse or another living mount). */
+	private static @Nullable Entity vehicle(Villager prisoner) {
+		Entity vehicle = prisoner.getVehicle();
+		return vehicle != null && !(vehicle instanceof LivingEntity) ? vehicle : null;
 	}
 
 	/**
@@ -141,7 +193,7 @@ final class Breakout {
 		Job job = JOBS.get(key);
 		if (job == null || !job.prisoner().equals(prisoner.getUUID())) {
 			end(level, bell);
-			JOBS.put(key, new Job(prisoner.getUUID(), now, null, null, 0, 0L, false));
+			JOBS.put(key, Job.start(prisoner.getUUID(), now));
 			return false;
 		}
 
@@ -153,25 +205,23 @@ final class Breakout {
 			return false;
 		}
 
-		Entity vehicle = prisoner.getVehicle();
-		boolean boat = vehicle != null && !(vehicle instanceof LivingEntity);
-		BlockPos target = job.target();
-		if (boat) {
-			target = null;
-		} else if (target == null || open(level, target)) {
-			// Picked anew if somebody broke or opened the block meanwhile.
+		Entity vehicle = vehicle(prisoner);
+		if (vehicle == null && (job.targets().isEmpty() || job.targets().stream().allMatch(target -> open(level, target)))) {
+			// Picked anew if somebody broke or opened the blocks meanwhile, or the boat is gone.
 			end(level, bell);
-			target = breach(level, bell, prisoner);
-			if (target == null) {
-				JOBS.put(key, new Job(job.prisoner(), job.since(), null, null, 0, 0L, true));
+			List<BlockPos> targets = breach(level, bell, prisoner);
+			job = targets.isEmpty() ? job.givenUp() : job.aiming(targets);
+			JOBS.put(key, job);
+			if (targets.isEmpty()) {
 				return false;
 			}
-
-			job = new Job(job.prisoner(), job.since(), target, null, 0, 0L, false);
+		} else if (vehicle != null && !job.targets().isEmpty()) {
+			end(level, bell);
+			job = job.aiming(List.of());
 			JOBS.put(key, job);
 		}
 
-		Vec3 at = boat ? vehicle.position() : Vec3.atCenterOf(target);
+		Vec3 at = vehicle != null ? vehicle.position() : Vec3.atCenterOf(job.targets().getFirst());
 		Villager breaker = job.breaker() != null && level.getEntity(job.breaker()) instanceof Villager known && picketers.contains(known) ? known : null;
 		if (breaker == null) {
 			for (Villager villager : picketers) {
@@ -188,51 +238,140 @@ final class Breakout {
 				Union.tell(level, bell, rally.culprit(), ServerText.tr("fairtrade.union.breaking", bell.getX(), bell.getZ()).withStyle(ChatFormatting.RED));
 			}
 
-			JOBS.put(key, job.with(target, breaker.getUUID(), 0));
+			JOBS.put(key, job.sending(breaker.getUUID(), now));
 			return false;
 		}
 
-		if (breaker.position().distanceTo(at) > REACH + 1.0) {
-			// On its way there.
-			JOBS.put(key, job.with(target, breaker.getUUID(), job.blows()));
+		// Close enough, or as close as it got (a crowded hall, a boat on the water).
+		double distance = breaker.position().distanceTo(at);
+		if (distance > REACH + 1.0 && (now - job.sent() < APPROACH_TICKS || distance > FAR_REACH)) {
 			return false;
 		}
 
 		int blows = job.blows() + 1;
 		breaker.getLookControl().setLookAt(at);
 		WorkAnimation.swing(level, breaker);
-		if (boat) {
+		if (vehicle != null) {
 			level.playSound(null, vehicle.blockPosition(), SoundEvents.WOOD_HIT, SoundSource.NEUTRAL, 1.0F, 0.8F);
 		} else {
-			SoundType sound = level.getBlockState(target).getSoundType();
-			level.playSound(null, target, sound.getHitSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch() * 0.8F);
-			level.destroyBlockProgress(breaker.getId(), target, UnionMath.cracks(blows, BREAK_SECONDS));
+			for (int i = 0; i < job.targets().size(); i++) {
+				BlockPos target = job.targets().get(i);
+				SoundType sound = level.getBlockState(target).getSoundType();
+				level.playSound(null, target, sound.getHitSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch() * 0.8F);
+				level.destroyBlockProgress(crackId(breaker, i), target, UnionMath.cracks(blows, BREAK_SECONDS));
+			}
 		}
 
 		if (blows < BREAK_SECONDS) {
-			JOBS.put(key, job.with(target, breaker.getUUID(), blows));
+			JOBS.put(key, job.hit(blows));
 			return false;
 		}
 
-		if (boat) {
-			// Breaks like a boat a player breaks: it drops as an item (a chest boat its chest's things too).
-			vehicle.hurtServer(level, level.damageSources().mobAttack(breaker), VEHICLE_BLOW);
-			if (prisoner.isPassenger()) {
-				prisoner.stopRiding();
-			}
+		if (vehicle != null) {
+			breakVehicle(level, vehicle, prisoner, breaker);
 		} else {
-			// The block itself drops, glass too (a player would need silk touch for it).
-			ItemStack drop = new ItemStack(level.getBlockState(target).getBlock());
-			level.destroyBlockProgress(breaker.getId(), target, -1);
-			level.destroyBlock(target, false, breaker);
-			if (!drop.isEmpty()) {
-				Block.popResource(level, target, drop);
+			uncrack(level, breaker, job.targets());
+			for (BlockPos target : job.targets()) {
+				// The block itself drops, glass too (a player would need silk touch for it).
+				BlockState state = level.getBlockState(target);
+				ItemStack drop = new ItemStack(state.getBlock());
+				if (level.destroyBlock(target, false, breaker) && !drop.isEmpty()) {
+					Block.popResource(level, target, drop);
+				}
 			}
 		}
 
 		breaker.playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
-		JOBS.put(key, new Job(job.prisoner(), job.since(), null, null, blows, now, false));
+		FairTradeConfig.Detection detection = ConfigManager.get().detection;
+		if (vehicle(prisoner) == null && ConfinementCheck.isConfined(prisoner, detection.minFreeArea, detection.floodFillLimit)) {
+			// Out of the boat but still in a cell, or a cell inside a cell: the next opening at once.
+			JOBS.put(key, Job.start(prisoner.getUUID(), now - PICKET_TICKS));
+			return false;
+		}
+
+		JOBS.put(key, job.freed(now));
 		return false;
+	}
+
+	/**
+	 * Breaks the boat (or minecart) the prisoner is kept in, as a player's blows would: it drops as an item, a chest
+	 * boat its chest's things too. If it doesn't break (a vehicle that takes no damage from a villager), it is taken
+	 * apart anyway and drops as its item.
+	 */
+	private static void breakVehicle(ServerLevel level, Entity vehicle, Villager prisoner, Villager breaker) {
+		vehicle.hurtServer(level, level.damageSources().mobAttack(breaker), VEHICLE_BLOW);
+		if (vehicle.isAlive()) {
+			ItemStack drop = vehicle.getPickResult();
+			prisoner.stopRiding();
+			if (drop != null && !drop.isEmpty()) {
+				vehicle.spawnAtLocation(level, drop);
+			}
+
+			vehicle.discard();
+		}
+
+		if (prisoner.isPassenger()) {
+			prisoner.stopRiding();
+		}
+	}
+
+	/**
+	 * What the breakout at the bell is up to, for /fairtrade rally debug: why it doesn't start, or what is broken now.
+	 */
+	static Component status(ServerLevel level, BlockPos bell, UnionState state) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		UnionMath.BreakoutBlock block = UnionMath.breakoutBlock(state, config, freeing(level, bell) || mobGriefing(level));
+		String key = "fairtrade.union.debug.breakout.";
+		if (block == UnionMath.BreakoutBlock.TOO_FEW_IGNORED) {
+			UnionState.Rally rally = state.activeRally().orElseThrow();
+			return ServerText.tr(key + "too_few_ignored", rally.culpritName(), state.grievance(rally.culprit()).ignored(), Math.max(1, config.jailbreakAfter));
+		}
+
+		if (block != UnionMath.BreakoutBlock.READY) {
+			return ServerText.tr(key + block.name().toLowerCase(Locale.ROOT));
+		}
+
+		UUID prisonerId = state.activeRally().orElseThrow().prisoner().orElseThrow();
+		Job job = JOBS.get(GlobalPos.of(level.dimension(), bell));
+		if (!(level.getEntity(prisonerId) instanceof Villager prisoner) || !prisoner.isAlive()) {
+			return ServerText.tr(key + "prisoner_gone");
+		}
+
+		if (job == null || !job.prisoner().equals(prisonerId)) {
+			return ServerText.tr(key + "starting");
+		}
+
+		long now = level.getGameTime();
+		if (job.freedAt() > 0L) {
+			return ServerText.tr(key + "freed", prisoner.getDisplayName());
+		}
+
+		if (job.gaveUp()) {
+			return ServerText.tr(key + "gave_up", prisoner.getDisplayName());
+		}
+
+		if (now - job.since() < PICKET_TICKS) {
+			return ServerText.tr(key + "waiting", (PICKET_TICKS - (now - job.since()) + 19) / 20);
+		}
+
+		Villager breaker = job.breaker() != null && level.getEntity(job.breaker()) instanceof Villager known ? known : null;
+		Entity vehicle = vehicle(prisoner);
+		if (breaker == null) {
+			return ServerText.tr(key + "no_breaker");
+		}
+
+		Vec3 at = vehicle != null ? vehicle.position() : job.targets().isEmpty() ? prisoner.position() : Vec3.atCenterOf(job.targets().getFirst());
+		if (job.blows() == 0) {
+			return ServerText.tr(key + "walking", breaker.getDisplayName(), String.format(Locale.ROOT, "%.1f", breaker.position().distanceTo(at)));
+		}
+
+		if (vehicle != null) {
+			return ServerText.tr(key + "breaking_boat", breaker.getDisplayName(), job.blows(), BREAK_SECONDS);
+		}
+
+		BlockPos first = job.targets().getFirst();
+		return ServerText.tr(key + "breaking", breaker.getDisplayName(), level.getBlockState(first).getBlock().getName(), first.getX(), first.getY(),
+			first.getZ(), job.targets().size(), job.blows(), BREAK_SECONDS);
 	}
 
 	/** Nothing to break there any more: the block is gone or open. */
@@ -241,10 +380,10 @@ final class Breakout {
 	}
 
 	/**
-	 * The one block of the prisoner's cell whose breaking lets it out, the side nearest the bell first; null if one
-	 * block won't do (a stone wall, a wall two blocks thick).
+	 * The opening of the prisoner's cell that lets it out, the side nearest the bell first: its one or two blocks;
+	 * empty if no opening will do (a stone wall, a wall two blocks thick).
 	 */
-	private static @Nullable BlockPos breach(ServerLevel level, BlockPos bell, Villager prisoner) {
+	private static List<BlockPos> breach(ServerLevel level, BlockPos bell, Villager prisoner) {
 		FairTradeConfig.Detection detection = ConfigManager.get().detection;
 		LongSet cells = ConfinementCheck.standableCells(prisoner, CELL_LIMIT, detection.floodFillLimit);
 		List<BlockPos[]> walls = new ArrayList<>();
@@ -267,7 +406,21 @@ final class Breakout {
 		}
 
 		Optional<UnionMath.Breach> breach = UnionMath.breach(sides);
-		return breach.map(b -> b.head() ? walls.get(b.side())[0].above() : walls.get(b.side())[0]).orElse(null);
+		if (breach.isEmpty()) {
+			return List.of();
+		}
+
+		BlockPos feet = walls.get(breach.get().side())[0];
+		List<BlockPos> targets = new ArrayList<>();
+		if (breach.get().feet()) {
+			targets.add(feet);
+		}
+
+		if (breach.get().head()) {
+			targets.add(feet.above());
+		}
+
+		return targets;
 	}
 
 	/** What the block is, for breaking out. */

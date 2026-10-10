@@ -22,8 +22,9 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   anybody), now and then the villagers gather at the bell to thank the player who trades with them most. Come to the
   bell: one of them makes a short speech and hands you a wrapped gift. Unwrap it for emeralds, a flower and
   something by luck, now and then something rare.
-- **Breaking out.** Ignore a rally for a prisoner, and at the next one the picketers break one soft block of the cell
-  (wood, glass, a fence, a door, a trapdoor, never stone or obsidian) or the boat. The prisoner walks to the bell and
+- **Breaking out.** Ignore a rally for a prisoner, and at the next one the picketers break an opening in the cell:
+  one soft block, or both blocks of a soft wall two blocks high (wood, glass, a fence, a door, a trapdoor, never stone
+  or obsidian), or the boat the prisoner sits in. Blocks and boat drop as items. The prisoner walks to the bell and
   the rally is over. Only with the `mobGriefing` game rule on.
 - **The iron golem's warning.** During a boycott, or after two ignored rallies, the village's iron golem walks up to
   you once a day and hits you once: about three hearts, never below four. Not in creative or spectator mode, not on
@@ -37,15 +38,34 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   works on the order it takes a short break after each round of work and trades its simplest goods then. Collecting
   is a little scene: the master holds the thing up with enchanting sparkles, the villagers about turn to look, and it
   hands it over. Players without the mod on their client still get the order as the last trade.
+- **The union tablet.** A cartographer of level 2 sells it for about 8 emeralds. Right-click it for two pages: "My
+  affairs" (what the village at the nearest bell holds against you, by cause: cells, boats, overwork, killings,
+  children; how far off grumbling and a rally are; the petition, ignored rallies, a boycott) and "Villagers" (each
+  villager's job, how tired it is, locked up or in a boat, on sick leave). In survival it speaks in words ("grumbling
+  a little", "a rally soon", "very tired"); in creative it shows the numbers.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances, boycotts and
   thanks, and the village page says why no rally comes yet.
-- Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, and
+- Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug` (why
+  the picketers don't break the cell open or the golem doesn't come, or what they are doing now), and
   `/fairtrade rally demo` to see a rally next to you.
 
 ### Changed
 - Special orders are no longer the master's last trade (for players with the mod) but the button, and a master
   working on one trades on its breaks instead of not at all.
 - The price of a special order has the same discounts and floor as any trade.
+
+### Fixed (found while playing the 0.3.0 builds)
+- A villager walled in only at face height (glass panes, iron bars or chains round its head, nothing at its feet)
+  didn't count as locked up. Now the villager's body has to fit through, so it does; one that can really walk out
+  still doesn't.
+- The picketers didn't break the most common cell, a 1x1 of glass or planks two blocks high: one block was no way
+  out, so they gave up. They now break both blocks of one side. A picketer that can't get right up to the cell (a
+  crowded hall, a boat on the water) works from where it got to.
+- Villagers in boats were never let out.
+- The iron golem's warning: the day was spent the moment a golem set off, so a golem held up on the way (a path
+  round a wall, its own wandering) never came back that day; and only golems the village spawned itself counted.
+  Now the day counts once it has hit, a walk that came to nothing is tried again a couple of minutes later, the path
+  is made anew every second, and a golem a player built near the village goes when the village has none of its own.
 
 ### Settings
 New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
@@ -57,6 +77,7 @@ New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
   `golem_warning`, `golem_after` 2.
 - `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55%; 0% leaves the prices to vanilla.
 - `orders.break_minutes` 1: the master's break after each round of work on an order.
+- `rallies.tablet` (on) and `rallies.tablet_price` 8: the union tablet and what the cartographer asks for it.
 
 ## 0.2.1
 

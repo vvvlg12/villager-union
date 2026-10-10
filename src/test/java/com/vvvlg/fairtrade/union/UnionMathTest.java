@@ -525,16 +525,16 @@ class UnionMathTest {
 		UnionMath.Side door = new UnionMath.Side(UnionMath.Cell.DOOR, UnionMath.Cell.DOOR, true);
 		UnionMath.Side window = new UnionMath.Side(UnionMath.Cell.OPEN, UnionMath.Cell.SOFT, true);
 		UnionMath.Side stoneUnderGlass = new UnionMath.Side(UnionMath.Cell.HARD, UnionMath.Cell.SOFT, true);
-		// Stone all round, or glass two blocks high: one block won't do.
+		// Stone all round, or glass over stone: no opening.
 		assertEquals(Optional.empty(), UnionMath.breach(List.of(stone, stone, stone, stone)));
-		assertEquals(Optional.empty(), UnionMath.breach(List.of(stone, glass, stoneUnderGlass)));
+		assertEquals(Optional.empty(), UnionMath.breach(List.of(stone, stoneUnderGlass)));
 		// A fence at the feet, a door (both halves go), a block at the head over an opening.
-		assertEquals(Optional.of(new UnionMath.Breach(1, false)), UnionMath.breach(List.of(stone, fence, door)));
-		assertEquals(Optional.of(new UnionMath.Breach(2, false)), UnionMath.breach(List.of(stone, glass, door)));
-		assertEquals(Optional.of(new UnionMath.Breach(0, true)), UnionMath.breach(List.of(window, fence)));
+		assertEquals(Optional.of(new UnionMath.Breach(1, true, false)), UnionMath.breach(List.of(stone, fence, door)));
+		assertEquals(Optional.of(new UnionMath.Breach(2, true, false)), UnionMath.breach(List.of(stone, glass, door)));
+		assertEquals(Optional.of(new UnionMath.Breach(0, false, true)), UnionMath.breach(List.of(window, fence)));
 		// No room past the wall (two blocks thick): the next side.
 		UnionMath.Side thick = new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.OPEN, false);
-		assertEquals(Optional.of(new UnionMath.Breach(1, false)), UnionMath.breach(List.of(thick, fence)));
+		assertEquals(Optional.of(new UnionMath.Breach(1, true, false)), UnionMath.breach(List.of(thick, fence)));
 		assertEquals(Optional.empty(), UnionMath.breach(List.of(thick)));
 	}
 
@@ -601,5 +601,67 @@ class UnionMathTest {
 		// On hard the hit comes out half as much again: as much as on normal after all.
 		assertEquals(6.0F, UnionMath.golemDamage(20.0F, 1.5F) * 1.5F, 1.0E-4F);
 		assertEquals(4.0F, UnionMath.golemDamage(12.0F, 1.5F) * 1.5F, 1.0E-4F);
+	}
+
+	/** The bug: a 1x1 cell of glass or planks two blocks high was never broken, one block being no way out. */
+	@Test
+	void aSoftWallTwoBlocksHighIsOpenedBothBlocks() {
+		UnionMath.Side stone = new UnionMath.Side(UnionMath.Cell.HARD, UnionMath.Cell.HARD, true);
+		UnionMath.Side glass = new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.SOFT, true);
+		UnionMath.Side fence = new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.OPEN, true);
+		UnionMath.Breach both = UnionMath.breach(List.of(stone, glass, glass, glass)).orElseThrow();
+		assertEquals(new UnionMath.Breach(1, true, true), both);
+		assertEquals(2, both.blocks());
+		// One block where one will do, even further from the bell.
+		assertEquals(new UnionMath.Breach(2, true, false), UnionMath.breach(List.of(stone, glass, fence)).orElseThrow());
+		// No room past it: nothing.
+		assertEquals(Optional.empty(), UnionMath.breach(List.of(new UnionMath.Side(UnionMath.Cell.SOFT, UnionMath.Cell.SOFT, false))));
+	}
+
+	@Test
+	void theDebugSaysWhyNoBreakout() {
+		assertEquals(UnionMath.BreakoutBlock.TOO_FEW_IGNORED, UnionMath.breakoutBlock(picket(0), CONFIG, true));
+		assertEquals(UnionMath.BreakoutBlock.NO_MOB_GRIEFING, UnionMath.breakoutBlock(picket(1), CONFIG, false));
+		assertEquals(UnionMath.BreakoutBlock.READY, UnionMath.breakoutBlock(picket(1), CONFIG, true));
+		assertEquals(UnionMath.BreakoutBlock.NO_RALLY, UnionMath.breakoutBlock(picket(1).withRally(Optional.empty()), CONFIG, true));
+		UnionState atBell = picket(1);
+		atBell = atBell.withRally(atBell.rally().map(r -> r.started(2L, Optional.empty())));
+		assertEquals(UnionMath.BreakoutBlock.NOT_A_PICKET, UnionMath.breakoutBlock(atBell, CONFIG, true));
+		FairTradeConfig.Rallies off = new FairTradeConfig.Rallies();
+		off.jailbreak = false;
+		assertEquals(UnionMath.BreakoutBlock.OFF, UnionMath.breakoutBlock(picket(1), off, true));
+	}
+
+	@Test
+	void theDebugSaysWhyNoGolem() {
+		assertEquals(UnionMath.GolemReason.NO_GRIEVANCE, UnionMath.golemReason(UnionState.EMPTY, ALEX, 3L, CONFIG));
+		UnionState once = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 1, 0L));
+		assertEquals(UnionMath.GolemReason.NOT_YET, UnionMath.golemReason(once, ALEX, 3L, CONFIG));
+		UnionState boycott = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 0, 6L));
+		assertEquals(UnionMath.GolemReason.DUE, UnionMath.golemReason(boycott, ALEX, 3L, CONFIG));
+		assertEquals(UnionMath.GolemReason.DONE_TODAY, UnionMath.golemReason(UnionMath.golemSent(boycott, ALEX, 3L), ALEX, 3L, CONFIG));
+		FairTradeConfig.Rallies off = new FairTradeConfig.Rallies();
+		off.golemWarning = false;
+		assertEquals(UnionMath.GolemReason.OFF, UnionMath.golemReason(boycott, ALEX, 3L, off));
+	}
+
+	@Test
+	void causesAreCountedAndFadeWithThePoints() {
+		UnionState state = UnionMath.offend(UnionState.EMPTY, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.BOATS, 6, 1L);
+		state = offend(state, ALEX, UnionState.Reason.PRISONERS, 3, 1L);
+		state = offend(state, ALEX, UnionState.Reason.KILLING, 5, 1L);
+		UnionState.Grievance g = state.grievance(ALEX);
+		assertEquals(Map.of(UnionState.Cause.BOATS, 6, UnionState.Cause.CELLS, 3, UnionState.Cause.KILLING, 5), g.causes());
+		assertEquals(g.causes(), UnionMath.causePoints(g));
+		// Half paid off: half of each.
+		UnionState.Grievance half = new UnionState.Grievance("Alex", 7, g.reasons(), 1L, 0, 0L, -1L, g.causes());
+		assertEquals(Map.of(UnionState.Cause.BOATS, 3, UnionState.Cause.CELLS, 2, UnionState.Cause.KILLING, 3), UnionMath.causePoints(half));
+		// Forgiven: nothing left.
+		assertEquals(Map.of(), UnionMath.forgive(state, ALEX).grievance(ALEX).causes());
+		// Saved and loaded with them.
+		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow()).getOrThrow();
+		assertEquals(state, loaded);
+		// Saved before causes: none, and the points stand on their own.
+		assertEquals(Map.of(), UnionMath.causePoints(new UnionState.Grievance("Alex", 9, Set.of(UnionState.Reason.PRISONERS), 1L, 0, 0L)));
 	}
 }

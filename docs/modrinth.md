@@ -56,11 +56,14 @@ four make the gallery's first row):
 9. **The breakout**: the cracks on the cell's glass or fence a moment before it breaks.
 10. **Thanks**: villagers with flags round the bell and the giver in front of you; then the chat line after
     unwrapping the gift.
-11. **The ledger album**: a profession page, and the village tab with the traders.
-12. **A blueprint ghost**: half built, the list of materials in the corner.
-13. **The market board**: a search for "Mending" with the librarian glowing.
-14. **The laws screen** at a bell, and the settings screen open at the rallies section.
-15. Optional: the iron golem walking up to you during a boycott.
+11. **The union tablet**, both pages: "My affairs" with a few causes and a petition in survival (words), and
+    "Villagers" of a busy village (one tired, one locked up). One more of "My affairs" in creative, with the numbers,
+    if you like.
+12. **The ledger album**: a profession page, and the village tab with the traders.
+13. **A blueprint ghost**: half built, the list of materials in the corner.
+14. **The market board**: a search for "Mending" with the librarian glowing.
+15. **The laws screen** at a bell, and the settings screen open at the rallies section.
+16. Optional: the iron golem walking up to you during a boycott, and the cartographer's trade with the tablet.
 
 The pictures in docs/screenshots are from automated tests with the placeholder textures: fine for the README, not
 for the gallery.

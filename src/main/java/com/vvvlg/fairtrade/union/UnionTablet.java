@@ -1,0 +1,264 @@
+package com.vvvlg.fairtrade.union;
+
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.laws.FatigueState;
+import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.network.UnionTabletPayload;
+import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.text.ServerText;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.Level;
+
+/**
+ * The union tablet (fairtrade:union_tablet): a cartographer of level 2 sells it, and a right-click shows the player the
+ * village at the nearest bell. "My affairs": what the village holds against them by cause, how far it is from
+ * grumbling openly and from a rally, the petition, rallies ignored and a boycott. "Villagers": each villager of the
+ * village, its profession, how tired it is, locked up or in a boat, on sick leave. In survival in words ({@link
+ * TabletWords}), in creative in numbers.
+ */
+public final class UnionTablet {
+	/** The level a cartographer sells the tablet from. */
+	private static final int SELLER_LEVEL = 2;
+	/** As a level-2 trade of vanilla's: twelve times before a restock, a little experience, a little dearer with demand. */
+	private static final int USES = 12;
+	private static final int XP = 5;
+	private static final float PRICE_MULTIPLIER = 0.05F;
+	/** The tablet is about the bell this close to the player. */
+	private static final int BELL_RADIUS = 64;
+
+	private UnionTablet() {
+	}
+
+	/** The tablet is there: registered (register_content), the union and the tablet on. */
+	public static boolean enabled() {
+		return FairTradeContent.unionTablet() != null && Union.enabled() && ConfigManager.get().rallies.tablet;
+	}
+
+	private static boolean isOffer(MerchantOffer offer) {
+		return FairTradeContent.isUnionTablet(offer.getResult());
+	}
+
+	/**
+	 * At the start of a trade: a cartographer of level 2 or more sells the tablet, as one of its own trades (saved with
+	 * them, restocked by vanilla). Gone again when the tablet is off; the price follows the config.
+	 */
+	public static void offer(Villager villager) {
+		Item tablet = FairTradeContent.unionTablet();
+		if (tablet == null) {
+			return;
+		}
+
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		MerchantOffers offers = villager.getOffers();
+		boolean sells = enabled() && villager.getVillagerData().profession().is(VillagerProfession.CARTOGRAPHER)
+			&& villager.getVillagerData().level() >= SELLER_LEVEL;
+		if (!sells) {
+			offers.removeIf(UnionTablet::isOffer);
+			return;
+		}
+
+		for (MerchantOffer offer : offers) {
+			if (isOffer(offer) && offer.getBaseCostA().getCount() == config.tabletPrice) {
+				return;
+			}
+		}
+
+		offers.removeIf(UnionTablet::isOffer);
+		offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, config.tabletPrice), new ItemStack(tablet), USES, XP, PRICE_MULTIPLIER));
+	}
+
+	/** A right-click with the tablet in hand opens it. */
+	public static InteractionResult onUseItem(Player player, Level level, InteractionHand hand) {
+		ItemStack stack = player.getItemInHand(hand);
+		if (!FairTradeContent.isUnionTablet(stack) || player.isSpectator()) {
+			return InteractionResult.PASS;
+		}
+
+		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+			open(serverPlayer, serverLevel);
+		}
+
+		return InteractionResult.SUCCESS;
+	}
+
+	/** Shows the player the tablet for the nearest bell: its screen with the mod on the client, else lines in the chat. */
+	public static void open(ServerPlayer player, ServerLevel level) {
+		if (!enabled()) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.tablet.off").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+
+		Optional<BlockPos> found = level.getPoiManager().findClosest(type -> type.is(PoiTypes.MEETING), player.blockPosition(), BELL_RADIUS,
+			PoiManager.Occupancy.ANY);
+		UnionState state = found.map(bell -> Union.at(level, bell)).orElse(null);
+		if (found.isEmpty() || state == null) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.tablet.no_bell", BELL_RADIUS).withStyle(ChatFormatting.GRAY));
+			return;
+		}
+
+		BlockPos bell = found.get();
+		boolean exact = player.isCreative();
+		Component village = ServerText.tr("fairtrade.tablet.village", bell.getX(), bell.getZ());
+		List<Component> affairs = affairs(state, player, exact);
+		List<Component> villagers = villagers(level, bell, exact);
+		if (Platform.INSTANCE.canSend(player, UnionTabletPayload.TYPE)) {
+			Platform.INSTANCE.send(player, new UnionTabletPayload(village, affairs, villagers, exact));
+			return;
+		}
+
+		player.sendSystemMessage(village.copy().withStyle(ChatFormatting.GOLD));
+		affairs.forEach(player::sendSystemMessage);
+		villagers.forEach(player::sendSystemMessage);
+	}
+
+	/** "My affairs": what the village holds against the player and what is coming. */
+	static List<Component> affairs(UnionState state, ServerPlayer player, boolean exact) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		UnionState.Grievance g = state.grievance(player.getUUID());
+		Optional<UnionState.Rally> rally = state.rally().filter(r -> r.culprit().equals(player.getUUID()));
+		long today = state.day();
+		boolean boycott = g.boycotted(today);
+		boolean active = rally.filter(UnionState.Rally::active).isPresent();
+		List<Component> lines = new ArrayList<>();
+		if (g.isEmpty() && rally.isEmpty()) {
+			lines.add(ServerText.tr("fairtrade.tablet.clean").withStyle(ChatFormatting.GREEN));
+			return lines;
+		}
+
+		TabletWords.Mood mood = TabletWords.mood(g.points(), config.threshold, rally.isPresent(), active, boycott);
+		lines.add(exact ? ServerText.tr("fairtrade.tablet.points", g.points(), config.threshold)
+			: ServerText.tr("fairtrade.tablet.mood", word(mood.key())).withStyle(mood == TabletWords.Mood.CALM ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+
+		// By cause; what was given before causes were counted, as "earlier".
+		Map<UnionState.Cause, Integer> causes = UnionMath.causePoints(g);
+		int counted = 0;
+		for (UnionState.Cause cause : UnionState.Cause.values()) {
+			int points = causes.getOrDefault(cause, 0);
+			counted += points;
+			if (points > 0) {
+				lines.add(cause(ServerText.tr("fairtrade.tablet.cause." + cause.key()), points, config.threshold, exact));
+			}
+		}
+
+		if (g.points() - counted > 0) {
+			lines.add(cause(ServerText.tr("fairtrade.tablet.cause.earlier"), g.points() - counted, config.threshold, exact));
+		}
+
+		if (rally.isEmpty() && !boycott) {
+			lines.add(exact ? ServerText.tr("fairtrade.tablet.left_exact", Math.max(0, config.threshold - g.points()),
+				TabletWords.offencesLeft(g.points(), config.threshold, config.prisonerPoints))
+				: ServerText.tr("fairtrade.tablet.left", word(TabletWords.left(g.points(), config.threshold, config.prisonerPoints).key())));
+		}
+
+		long day = rally.map(r -> r.signed() ? r.petition().orElseThrow().deadline() : r.day()).orElse(today);
+		TabletWords.When when = TabletWords.when(rally.isPresent(), active, today, day);
+		if (when != TabletWords.When.NOT_PLANNED || !boycott) {
+			lines.add(exact && rally.isPresent() && !active ? ServerText.tr("fairtrade.tablet.rally_exact", Math.max(0L, day - today))
+				: ServerText.tr("fairtrade.tablet.rally", word(when.key())).withStyle(active ? ChatFormatting.RED : ChatFormatting.WHITE));
+		}
+
+		rally.flatMap(UnionState.Rally::petition).ifPresent(petition -> lines.add(exact
+			? ServerText.tr("fairtrade.tablet.petition." + petition.status().key() + "_exact", Math.max(0L, petition.deadline() - today))
+			: ServerText.tr("fairtrade.tablet.petition." + petition.status().key())));
+
+		if (g.ignored() > 0 && !boycott) {
+			lines.add(exact ? ServerText.tr("fairtrade.tablet.ignored_exact", g.ignored(), config.boycottAfter)
+				: ServerText.tr(config.boycottAfter - g.ignored() <= 1 ? "fairtrade.tablet.ignored_last" : "fairtrade.tablet.ignored"));
+		}
+
+		if (boycott) {
+			long left = UnionMath.boycottDaysLeft(state, player.getUUID(), today);
+			lines.add((exact ? ServerText.tr("fairtrade.tablet.boycott_exact", left)
+				: ServerText.tr("fairtrade.tablet.boycott", word(TabletWords.days(left).key()))).withStyle(ChatFormatting.DARK_RED));
+		}
+
+		return lines;
+	}
+
+	/** A cause with its weight: points in creative, a word in survival (a lot from half the threshold). */
+	private static Component cause(Component name, int points, int threshold, boolean exact) {
+		return exact ? ServerText.tr("fairtrade.tablet.cause_exact", name, points)
+			: ServerText.tr("fairtrade.tablet.cause", name, word(points * 2 >= threshold ? "a_lot" : "a_little"));
+	}
+
+	/** "Villagers": the villagers of the village, nearest the bell first. */
+	static List<Component> villagers(ServerLevel level, BlockPos bell, boolean exact) {
+		FairTradeConfig config = ConfigManager.get();
+		List<Villager> villagers = new ArrayList<>(Union.villagersOf(level, bell));
+		villagers.sort(Comparator.comparingDouble(villager -> villager.blockPosition().distSqr(bell)));
+		List<Component> lines = new ArrayList<>();
+		for (Villager villager : villagers) {
+			if (lines.size() >= UnionTabletPayload.MAX_LINES) {
+				break;
+			}
+
+			MutableComponent who = villager.isBaby() ? ServerText.tr("fairtrade.tablet.child")
+				: villager.getVillagerData().profession().value().name().copy();
+			if (villager.hasCustomName()) {
+				who = ServerText.tr("fairtrade.tablet.named", villager.getDisplayName(), who);
+			}
+
+			List<Component> facts = new ArrayList<>();
+			FatigueState fatigue = Laws.fatigue(villager);
+			if (!villager.isBaby() && Laws.fatigueApplies(villager)) {
+				TabletWords.Tiredness tiredness = TabletWords.tiredness(fatigue.value(), config.laws.tiredAt, config.laws.exhaustedAt, fatigue.collapsed());
+				facts.add(exact && !fatigue.collapsed() ? ServerText.tr("fairtrade.tablet.fatigue_exact",
+					TabletWords.fatiguePercent(fatigue.value(), config.laws.exhaustedAt)) : word(tiredness.key()));
+			}
+
+			if (villager.isPassenger()) {
+				facts.add(ServerText.tr("fairtrade.tablet.in_boat").withStyle(ChatFormatting.RED));
+			} else if (Union.isPrisoner(villager, config) || Union.isLockedUpChild(villager, config)) {
+				facts.add(ServerText.tr("fairtrade.tablet.locked_up").withStyle(ChatFormatting.RED));
+			}
+
+			if (exact) {
+				facts.add(ServerText.tr("fairtrade.tablet.level", villager.getVillagerData().level()));
+			}
+
+			MutableComponent line = Component.empty().append(who.withStyle(ChatFormatting.WHITE));
+			for (Component fact : facts) {
+				line.append(Component.literal(", ").withStyle(ChatFormatting.GRAY)).append(fact);
+			}
+
+			lines.add(line);
+		}
+
+		if (lines.isEmpty()) {
+			lines.add(ServerText.tr("fairtrade.tablet.no_villagers").withStyle(ChatFormatting.GRAY));
+		}
+
+		return lines;
+	}
+
+	private static MutableComponent word(String key) {
+		return ServerText.tr("fairtrade.tablet.word." + key);
+	}
+}

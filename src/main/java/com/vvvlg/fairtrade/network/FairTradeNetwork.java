@@ -31,7 +31,8 @@ public final class FairTradeNetwork {
 		new ToClient<>(SharedGhostPayload.TYPE, SharedGhostPayload.CODEC),
 		new ToClient<>(PetitionScreenPayload.TYPE, PetitionScreenPayload.CODEC),
 		new ToClient<>(PriceBreakdownPayload.TYPE, PriceBreakdownPayload.CODEC),
-		new ToClient<>(OrderQuotePayload.TYPE, OrderQuotePayload.CODEC)
+		new ToClient<>(OrderQuotePayload.TYPE, OrderQuotePayload.CODEC),
+		new ToClient<>(UnionTabletPayload.TYPE, UnionTabletPayload.CODEC)
 	);
 	public static final List<ToServer<?>> TO_SERVER = List.of(
 		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),

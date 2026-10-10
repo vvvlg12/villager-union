@@ -342,6 +342,13 @@ public final class FairTradeConfig {
 		public boolean golemWarning = true;
 		/** Rallies the player ignored before the golem warns them, boycott or not. */
 		public int golemAfter = 2;
+		/**
+		 * The union tablet: a cartographer of level 2 sells it; it shows the player what the village at the nearest bell
+		 * holds against them, and how its villagers are doing. Needs register_content.
+		 */
+		public boolean tablet = true;
+		/** Emeralds the cartographer asks for the tablet. */
+		public int tabletPrice = 8;
 	}
 
 	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
@@ -598,6 +605,7 @@ public final class FairTradeConfig {
 		u.thanksGift = Math.clamp(u.thanksGift, 0, 64);
 		u.jailbreakAfter = Math.clamp(u.jailbreakAfter, 1, 10);
 		u.golemAfter = Math.clamp(u.golemAfter, 1, 10);
+		u.tabletPrice = Math.clamp(u.tabletPrice, 1, 64);
 
 		if (this.orders == null) {
 			this.orders = new Orders();

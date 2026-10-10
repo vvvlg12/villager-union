@@ -233,12 +233,17 @@ public final class Union {
 	// ---- Offences ----------------------------------------------------------------------------------------------------
 
 	private static void offend(ServerLevel level, BlockPos bell, UUID player, String name, UnionState.Reason reason, int points) {
+		offend(level, bell, player, name, reason, UnionState.Cause.of(reason), points);
+	}
+
+	private static void offend(ServerLevel level, BlockPos bell, UUID player, String name, UnionState.Reason reason, UnionState.Cause cause,
+		int points) {
 		UnionState state = at(level, bell);
 		if (state == null || points <= 0) {
 			return;
 		}
 
-		save(level, bell, UnionMath.offend(state, player, name, reason, points, state.day()));
+		save(level, bell, UnionMath.offend(state, player, name, reason, cause, points, state.day()));
 		FairTrade.debug("The village at {} holds {} against {} for {}", bell, points, name, reason.key());
 	}
 
@@ -264,7 +269,8 @@ public final class Union {
 
 		counted.put(player.getUUID(), today);
 		PRISONER_TRADES.set(villager, Map.copyOf(counted));
-		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.PRISONERS, ConfigManager.get().rallies.prisonerPoints);
+		UnionState.Cause cause = assessment.penalties().contains(TraderState.IN_VEHICLE) ? UnionState.Cause.BOATS : UnionState.Cause.CELLS;
+		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.PRISONERS, cause, ConfigManager.get().rallies.prisonerPoints);
 	}
 
 	/** A living entity died or turned into another: a villager killed by a player is held against them. */
@@ -1169,6 +1175,31 @@ public final class Union {
 		if (!lines.isEmpty() && level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(VILLAGE_RADIUS),
 			villager -> bell.equals(Laws.bellOf(villager, level))).isEmpty()) {
 			lines.add(ServerText.tr("fairtrade.union.report.deserted").withStyle(ChatFormatting.GRAY));
+		}
+
+		return lines;
+	}
+
+	/**
+	 * For /fairtrade rally debug: why the picketers don't break the prisoner out or what they break now, and what the
+	 * village's iron golem does about each player the union holds something against.
+	 */
+	public static List<Component> debug(ServerLevel level, BlockPos bell) {
+		List<Component> lines = new ArrayList<>();
+		UnionState state = enabled() ? at(level, bell) : null;
+		if (state == null) {
+			lines.add(ServerText.tr("fairtrade.union.debug.off").withStyle(ChatFormatting.GRAY));
+			return lines;
+		}
+
+		lines.add(ServerText.tr("fairtrade.union.debug.breakout", Breakout.status(level, bell, state)).withStyle(ChatFormatting.GOLD));
+		List<Component> golem = GolemWarning.status(level, bell, state);
+		if (golem.isEmpty()) {
+			lines.add(ServerText.tr("fairtrade.union.debug.golem", ServerText.tr("fairtrade.union.debug.golem.nobody")).withStyle(ChatFormatting.GOLD));
+		}
+
+		for (Component line : golem) {
+			lines.add(ServerText.tr("fairtrade.union.debug.golem", line).withStyle(ChatFormatting.GOLD));
 		}
 
 		return lines;

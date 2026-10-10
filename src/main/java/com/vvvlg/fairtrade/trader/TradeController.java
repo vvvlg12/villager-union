@@ -26,6 +26,7 @@ import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionTablet;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -88,6 +89,8 @@ public final class TradeController {
 			return true;
 		}
 
+		// A cartographer of level 2 sells the union tablet, before the prices are worked out.
+		UnionTablet.offer(villager);
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		FairTrade.debug("{} trades with {}: {} -> {}", player.getScoreboardName(), villager, inspection.facts(), assessment);

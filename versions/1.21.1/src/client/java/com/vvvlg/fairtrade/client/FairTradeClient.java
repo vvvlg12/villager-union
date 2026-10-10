@@ -10,6 +10,7 @@ import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.network.UnionTabletPayload;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -35,7 +36,8 @@ public final class FairTradeClient {
 		new Handler<>(SharedGhostPayload.TYPE, payload -> { }),
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> unavailable("The petition screen")),
 		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),
-		new Handler<>(OrderQuotePayload.TYPE, payload -> { })
+		new Handler<>(OrderQuotePayload.TYPE, payload -> { }),
+		new Handler<>(UnionTabletPayload.TYPE, FairTradeClient::tabletInChat)
 	);
 
 	private FairTradeClient() {
@@ -47,6 +49,14 @@ public final class FairTradeClient {
 
 	/** The player left the world or the server. */
 	public static void disconnected() {
+	}
+
+	/** The union tablet's screen isn't there yet: its lines go to the chat. */
+	private static void tabletInChat(UnionTabletPayload payload) {
+		var chat = Minecraft.getInstance().gui.getChat();
+		chat.addMessage(payload.village());
+		payload.affairs().forEach(chat::addMessage);
+		payload.villagers().forEach(chat::addMessage);
 	}
 
 	private static void unavailable(String what) {

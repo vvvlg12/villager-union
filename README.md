@@ -242,16 +242,22 @@ then the culprit's own face, crossed out (the placard model is by martyr_1).
 - **Ending it.** Put things right (the villagers like you better for it), or pay the union off at the bell (right-click
   it with 16 emeralds). A rally that lasts the working day is ignored; three ignored rallies and the village boycotts
   you for three days.
-- **Escalation.** At a picket against a player who ignored a rally before, the picketers break one soft block of the
-  cell (wood, glass, a fence, a door, a trapdoor; never stone) or the boat, and walk the prisoner to the bell (only
-  with `mobGriefing` on). During a boycott, or after two ignored rallies, the village's iron golem walks up to you
+- **Escalation.** At a picket against a player who ignored a rally before, the picketers break an opening in the
+  cell (one soft block, or both blocks of a soft wall two blocks high: wood, glass, a fence, a door, a trapdoor; never
+  stone) or the boat, and walk the prisoner to the bell (only with `mobGriefing` on). During a boycott, or after two ignored rallies, the village's iron golem walks up to you
   once a day and hits you once, never below four hearts (not in creative, not on peaceful).
 - **Thanks.** When all is well in a village, now and then the villagers gather at the bell to thank the player who
   trades with them most: one of them makes a short speech and hands over a wrapped gift with emeralds, a flower and
   something by luck.
 
+- **The union tablet.** A cartographer of level 2 sells it (8 emeralds). Right-click it: "My affairs" shows what the
+  village at the nearest bell holds against you, by cause (cells, boats, overwork, killings, children), how far off
+  grumbling and a rally are, the petition, ignored rallies and a boycott; "Villagers" shows each villager's job, how
+  tired it is, whether it is locked up, in a boat or on sick leave. In survival in words, in creative in numbers.
+
 Everything is in `rallies.*`, and `rallies.enabled: false` turns it off. `/fairtrade rally demo` builds a rally to
-look at next to you.
+look at next to you; `/fairtrade rally debug` says why the picketers don't break a cell open or the golem doesn't
+come, or what they are doing.
 
 ### Advancements
 Exploiter, Honest Business, Union Approves, Where's My Librarian?
@@ -272,6 +278,7 @@ boat. It takes 81 by 27 blocks and refuses to build over existing blocks unless 
 | `/fairtrade laws release\|clear <pos>` | operators | free a bell whose owner is gone / remove its laws |
 | `/fairtrade rally [<bell>] start\|petition\|thanks <player>` | operators | start a rally against a player, plan one with its petition, or gather the villagers to thank them |
 | `/fairtrade rally [<bell>] stop\|forgive <player>` | operators | call a rally or a thanks off / forget what the village holds against a player |
+| `/fairtrade rally [<bell>] debug` | operators | why the breakout or the golem's warning doesn't happen, or what they do now |
 | `/fairtrade rally demo [force]` | operators | build a rally to look at next to you |
 | `/fairtrade blueprint save <name> <from> <to>` | operators | save a building as a blueprint for the ledger book |
 | `/fairtrade debug perf [seconds]` | operators | how much of the server tick the mod takes |
@@ -301,7 +308,8 @@ and Strict price presets and a Reset all button. Highlights:
 - `crafting.*`: villagers making what sells out: the minutes it takes, the stations, the rounds. `orders.*`: special
   orders from masters: the days of work, the price, the breaks, how long a finished one waits.
 - `rallies.*`: the villagers' union: points for each offence and the threshold of a rally, the payoff, the boycott,
-  the petition, the thanks, the breakout (`jailbreak`) and the iron golem's warning (`golem_warning`).
+  the petition, the thanks, the breakout (`jailbreak`), the iron golem's warning (`golem_warning`) and the union
+  tablet (`tablet`, `tablet_price`).
 - `blueprints.enabled`, `blueprints.max_size`: the Blueprints tab of the ledger book, and the largest blueprint loaded
   (48 blocks each way by default).
 - `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, which fence gates villagers

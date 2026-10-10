@@ -49,7 +49,8 @@ at the bell or round the prisoner's cell, placards up (sometimes with your face 
 with little flags, and nobody in the village trades. A villager hands you a petition to sign with the mouse first.
 Ignore the rallies and it gets worse: the picketers break the cell open themselves, the village boycotts you, and its
 iron golem comes to give you a warning. Treat the village well instead, and one day the villagers gather at the bell
-to thank you, with a speech and a wrapped gift.
+to thank you, with a speech and a wrapped gift. Buy a union tablet from a cartographer to see where you stand: what
+the village holds against you and how its villagers are doing.
 
 **Merchant's Ledger.** Right-click a villager or a workstation to see what the shop has and what it lacks.
 Right-click the air for an album: a page for every profession with its trades and what its shop needs, your village
@@ -118,7 +119,7 @@ textures are the assistant's placeholders.
 выходит на митинг с табличками, дети бегают с флажками, а перед митингом житель вручает петицию, которую можно
 подписать мышкой. Проигнорируешь, и пикетчики сами сломают клетку, деревня объявит бойкот, а железный голем придёт с
 предупреждением. Если же в деревне всё хорошо, жители соберутся у колокола поблагодарить лучшего партнёра и вручат
-подарок.
+подарок. Планшет профсоюза у картографа покажет, что деревня имеет против тебя и как дела у её жителей.
 
 Ещё в моде: гроссбух с альбомом профессий, чертежи 13 мастерских с призраком постройки, который можно показать
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,

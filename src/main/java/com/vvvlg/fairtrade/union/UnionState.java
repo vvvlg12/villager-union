@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.core.DataFormat;
 
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -140,9 +141,12 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	 * @param lastDay        the day they last gave offence; the points go down on days without
 	 * @param ignored        rallies against them that ended with nothing done; enough of them start a boycott
 	 * @param boycottUntil   the village doesn't trade with them before this day (0: no boycott)
-	 * @param golemDay       the day the village's iron golem last went to warn them (-1: never)
+	 * @param golemDay       the day the village's iron golem last warned them (-1: never)
+	 * @param causes         the points given for each cause, as they came (they fade together: see
+	 *                       {@link UnionMath#causePoints})
 	 */
-	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay) {
+	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay,
+		Map<Cause, Integer> causes) {
 		public static final Grievance NONE = new Grievance("", 0, Set.of(), 0L, 0, 0L);
 
 		public static final Codec<Grievance> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -152,16 +156,23 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			Codec.LONG.optionalFieldOf("last_day", 0L).forGetter(Grievance::lastDay),
 			Codec.INT.optionalFieldOf("ignored", 0).forGetter(Grievance::ignored),
 			Codec.LONG.optionalFieldOf("boycott_until", 0L).forGetter(Grievance::boycottUntil),
-			Codec.LONG.optionalFieldOf("golem_day", -1L).forGetter(Grievance::golemDay)
+			Codec.LONG.optionalFieldOf("golem_day", -1L).forGetter(Grievance::golemDay),
+			Codec.unboundedMap(Cause.CODEC, Codec.INT).optionalFieldOf("causes", Map.of()).forGetter(Grievance::causes)
 		).apply(i, Grievance::new));
 
 		public Grievance {
 			reasons = reasons.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(reasons));
+			causes = causes.isEmpty() ? Map.of() : Collections.unmodifiableMap(new EnumMap<>(causes));
 		}
 
-		/** Never warned by the golem. */
+		/** Never warned by the golem, no causes counted. */
 		public Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil) {
-			this(name, points, reasons, lastDay, ignored, boycottUntil, -1L);
+			this(name, points, reasons, lastDay, ignored, boycottUntil, -1L, Map.of());
+		}
+
+		/** No causes counted (saved before they were). */
+		public Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay) {
+			this(name, points, reasons, lastDay, ignored, boycottUntil, golemDay, Map.of());
 		}
 
 		/** Nothing to remember: no points, no rallies ignored, no boycott. */
@@ -171,6 +182,50 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 
 		public boolean boycotted(long day) {
 			return day < this.boycottUntil;
+		}
+	}
+
+	/**
+	 * What exactly a grievance was given for, finer than {@link Reason}: the union planning a rally needs only the
+	 * reasons, the player's tablet shows the causes.
+	 */
+	public enum Cause implements StringRepresentable {
+		/** Trading with a villager locked up in a cell. */
+		CELLS("cells"),
+		/** Trading with a villager kept in a boat or a minecart. */
+		BOATS("boats"),
+		/** A schedule that worked a villager into sick leave. */
+		OVERWORK("overwork"),
+		/** A villager killed. */
+		KILLING("killing"),
+		/** Children locked up. */
+		CHILDREN("children");
+
+		public static final Codec<Cause> CODEC = StringRepresentable.fromEnum(Cause::values);
+
+		private final String key;
+
+		Cause(String key) {
+			this.key = key;
+		}
+
+		public String key() {
+			return this.key;
+		}
+
+		@Override
+		public String getSerializedName() {
+			return this.key;
+		}
+
+		/** The cause of an offence given only by its reason: a prisoner in a cell, say. */
+		public static Cause of(Reason reason) {
+			return switch (reason) {
+				case PRISONERS -> CELLS;
+				case KILLING -> KILLING;
+				case OVERWORK -> OVERWORK;
+				case CHILDREN -> CHILDREN;
+			};
 		}
 	}
 

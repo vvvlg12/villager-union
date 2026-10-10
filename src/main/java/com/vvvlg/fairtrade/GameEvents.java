@@ -19,6 +19,7 @@ import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
 import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionTablet;
 
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -94,7 +95,11 @@ public final class GameEvents {
 			result = Petitions.onUseItem(player, level, hand);
 		}
 
-		return result != InteractionResult.PASS ? result : ThanksGift.onUseItem(player, level, hand);
+		if (result == InteractionResult.PASS) {
+			result = ThanksGift.onUseItem(player, level, hand);
+		}
+
+		return result != InteractionResult.PASS ? result : UnionTablet.onUseItem(player, level, hand);
 	}
 
 	/** A player is about to break a block; false stops it. */

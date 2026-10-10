@@ -32,6 +32,8 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> MARKET_BOARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("market_board"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
 	public static final ResourceKey<Item> WORK_SCHEDULE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("work_schedule"));
+	/** The union tablet: a cartographer sells it; it shows what the village holds against the player. */
+	public static final ResourceKey<Item> UNION_TABLET_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("union_tablet"));
 	/** What rallying villagers hold up; not for players, so in no creative tab. */
 	public static final ResourceKey<Item> PLACARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("placard"));
 
@@ -43,6 +45,7 @@ public final class FairTradeContent {
 	private static @Nullable Item laborContract;
 	private static @Nullable Item workSchedule;
 	private static @Nullable Item placard;
+	private static @Nullable Item unionTablet;
 
 	private FairTradeContent() {
 	}
@@ -81,22 +84,24 @@ public final class FairTradeContent {
 		laborContract = new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16));
 		workSchedule = new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1));
 		placard = new Item(new Item.Properties().setId(PLACARD_ITEM).stacksTo(1));
+		unionTablet = new Item(new Item.Properties().setId(UNION_TABLET_ITEM).stacksTo(1));
 		registry.accept(SHOP_SIGN_ITEM, signItem);
 		registry.accept(LEDGER_ITEM, ledger);
 		registry.accept(MARKET_BOARD_ITEM, boardItem);
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
 		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
 		registry.accept(PLACARD_ITEM, placard);
+		registry.accept(UNION_TABLET_ITEM, unionTablet);
 	}
 
 	/** What the mod adds to a vanilla creative tab. */
 	public static List<ItemLike> creativeTab(ResourceKey<CreativeModeTab> tab) {
-		if (signItem == null || boardItem == null || ledger == null || laborContract == null || workSchedule == null) {
+		if (signItem == null || boardItem == null || ledger == null || laborContract == null || workSchedule == null || unionTablet == null) {
 			return List.of();
 		}
 
 		if (tab.equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-			return List.of(ledger, laborContract, workSchedule);
+			return List.of(ledger, laborContract, workSchedule, unionTablet);
 		}
 
 		if (tab.equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
@@ -128,6 +133,15 @@ public final class FairTradeContent {
 
 	public static boolean isLaborContract(ItemStack stack) {
 		return laborContract != null && stack.is(laborContract);
+	}
+
+	public static boolean isUnionTablet(ItemStack stack) {
+		return unionTablet != null && stack.is(unionTablet);
+	}
+
+	/** The union tablet, or null with the mod's content off. */
+	public static @Nullable Item unionTablet() {
+		return unionTablet;
 	}
 
 	/** The placard, or null with the mod's content off. */

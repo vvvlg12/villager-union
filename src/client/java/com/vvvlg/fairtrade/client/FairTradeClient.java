@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
+import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
@@ -18,6 +19,7 @@ import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.network.UnionTabletPayload;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -49,7 +51,8 @@ public final class FairTradeClient {
 		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive),
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new PetitionScreen(payload))),
 		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
-		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive)
+		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
+		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new UnionTabletScreen(payload)))
 	);
 
 	private FairTradeClient() {

@@ -8,7 +8,7 @@ import javax.imageio.ImageIO;
 /**
  * Generates the placeholder textures. Run from the project root:
  *   java tools/GenerateTextures.java [name...]
- * Without names it writes the labor contract and the placard. The ledger was finished by hand in Aseprite: it is
+ * Without names it writes the labor contract and the placard ("petition" and "union_tablet" only when named). The ledger was finished by hand in Aseprite: it is
  * written only when named ("ledger"), which overwrites the drawn one. The pictures on rally placards' boards are
  * written only when named ("boards"), so drawn ones put in their place stay. The shop sign and the market board have
  * drawn textures and are not generated.
@@ -35,6 +35,7 @@ public class GenerateTextures {
 				case "labor_contract" -> write(laborContract(), "item/labor_contract.png");
 				case "placard" -> write(placard(), "item/placard.png");
 				case "petition" -> write(petition(), "item/petition.png");
+				case "union_tablet" -> write(unionTablet(), "item/union_tablet.png");
 				case "boards" -> {
 					write(prisonersBoard(), "block/placard/prisoners.png");
 					write(overworkBoard(), "block/placard/overwork.png");
@@ -349,6 +350,39 @@ public class GenerateTextures {
 		fill(image, 0xFF6F6A60, 5, 8, 10, 8);
 		fill(image, 0xFF6F6A60, 5, 10, 8, 10);
 		paint(image, 0xFF1D2C78, new int[][] {{5, 13}, {6, 12}, {7, 13}, {8, 12}, {9, 12}, {10, 13}});
+		return image;
+	}
+
+	/**
+	 * The union tablet: a slate in a wooden frame, its screen glowing green, with the village bell in gold at the top
+	 * and two lines of text under it, one of them red (a grievance).
+	 */
+	private static BufferedImage unionTablet() {
+		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		int wood = 0xFF6B4423;
+		int woodLight = 0xFF8E5F35;
+		int woodDark = 0xFF4A2E17;
+		int screen = 0xFF1E3B33;
+		int screenLight = 0xFF2E5E4E;
+		int gold = 0xFFE8B83A;
+		int goldDark = 0xFFB0802A;
+		int text = 0xFF9FE0BE;
+		fill(image, wood, 2, 1, 13, 14);
+		fill(image, woodLight, 2, 1, 13, 1);
+		fill(image, woodLight, 2, 1, 2, 14);
+		fill(image, woodDark, 2, 14, 13, 14);
+		fill(image, woodDark, 13, 1, 13, 14);
+		fill(image, screen, 4, 3, 11, 12);
+		fill(image, screenLight, 4, 3, 11, 3);
+		// The bell.
+		paint(image, gold, new int[][] {{7, 4}, {8, 4}, {6, 5}, {7, 5}, {8, 5}, {9, 5}, {6, 6}, {7, 6}, {8, 6}, {9, 6}});
+		paint(image, goldDark, new int[][] {{5, 7}, {6, 7}, {7, 7}, {8, 7}, {9, 7}, {10, 7}});
+		// Two lines of text, the second a grievance in red.
+		fill(image, text, 5, 9, 10, 9);
+		fill(image, RED, 5, 11, 8, 11);
+		// The button under the screen.
+		image.setRGB(7, 13, woodLight);
+		image.setRGB(8, 13, woodLight);
 		return image;
 	}
 
