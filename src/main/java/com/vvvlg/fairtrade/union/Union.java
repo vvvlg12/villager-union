@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.crafting.WorkAnimation;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
@@ -103,8 +104,12 @@ public final class Union {
 	private static final double CHILD_BLAME_RADIUS = 48.0;
 	/** Ticks the villagers wait at the bell for the player they gathered to thank. */
 	private static final int THANKS_TICKS = 20 * 60 * 3;
-	/** The player they thank gets the gift this close to the bell. */
-	private static final double GIFT_RADIUS = 6.0;
+	/** Ticks the villagers take to gather before one of them goes to give the gift. */
+	private static final int GATHER_TICKS = 20 * 15;
+	/** Once the gathering has settled and the player they thank is this close to the bell, one of them takes them the gift. */
+	private static final double GIFT_RADIUS = 8.0;
+	/** The giver hands the gift over this close to the player. */
+	private static final double HAND_REACH = 2.5;
 	/** How much each villager at the thanks thinks better of the player who got the gift. */
 	private static final int THANKS_GOSSIP = 25;
 	/** Players this close to the bell see the villagers they thank look at them. */
@@ -114,6 +119,8 @@ public final class Union {
 	private static final Map<GlobalPos, Long> UPDATED = new HashMap<>();
 	/** The day each player was last told of a rally planned against them. */
 	private static final Map<UUID, Long> WARNED = new HashMap<>();
+	/** The villager taking the gift to the player, by bell (not saved: the next one to go is picked again). */
+	private static final Map<GlobalPos, UUID> GIVERS = new HashMap<>();
 	/**
 	 * Bells whose rally is the demo's, or whose thanks an operator started (not saved): it goes on outside working hours
 	 * too, till stopped or the day ends.
@@ -131,8 +138,10 @@ public final class Union {
 	 * @param rally    the rally, for its culprit and demands; null at a thanks
 	 * @param child    a child, running round the rally rather than standing in it
 	 * @param thanked  the player the village thanks; null at a rally
+	 * @param giver    at a thanks, the villager taking the player the gift: it goes to them rather than standing in the ring
 	 */
-	public record Rallying(BlockPos bell, BlockPos center, boolean picket, UnionState.@Nullable Rally rally, boolean child, @Nullable UUID thanked) {
+	public record Rallying(BlockPos bell, BlockPos center, boolean picket, UnionState.@Nullable Rally rally, boolean child, @Nullable UUID thanked,
+		boolean giver) {
 		/** Gathered to thank a player rather than to rally against one. */
 		public boolean thanks() {
 			return this.thanked != null;
@@ -156,6 +165,7 @@ public final class Union {
 		UPDATED.clear();
 		WARNED.clear();
 		DEMOS.clear();
+		GIVERS.clear();
 	}
 
 	public static boolean enabled() {
@@ -369,10 +379,11 @@ public final class Union {
 
 		if (rally != null && rally.prisoner().isPresent() && level.getEntity(rally.prisoner().get()) instanceof Villager prisoner && prisoner.isAlive()
 			&& prisoner.blockPosition().closerThan(bell, VILLAGE_RADIUS)) {
-			return new Rallying(bell, prisoner.blockPosition(), true, rally, child, null);
+			return new Rallying(bell, prisoner.blockPosition(), true, rally, child, null, false);
 		}
 
-		return new Rallying(bell, bell, false, rally, child, thanked);
+		boolean giver = thanked != null && villager.getUUID().equals(GIVERS.get(GlobalPos.of(level.dimension(), bell)));
+		return new Rallying(bell, bell, false, rally, child, thanked, giver);
 	}
 
 	/** Brings the union at the bell up to date, once a second at most; null without a bell. */
@@ -831,19 +842,32 @@ public final class Union {
 			return endThanks(level, bell, state, null, null);
 		}
 
+		// Once they have gathered and the player is at the bell, the villager nearest to them takes them the gift.
+		GlobalPos key = GlobalPos.of(level.dimension(), bell);
 		ServerPlayer player = level.getServer().getPlayerList().getPlayer(thanks.player());
-		if (player != null && player.level() == level && !player.isSpectator() && player.position().closerThan(Vec3.atCenterOf(bell), GIFT_RADIUS)) {
-			Villager giver = null;
-			for (Villager villager : villagersOf(level, bell)) {
-				Rallying rallying = RALLYING.get(villager);
-				if (rallying != null && rallying.thanks() && !villager.isBaby() && (giver == null || villager.distanceToSqr(player) < giver.distanceToSqr(player))) {
-					giver = villager;
+		boolean settled = level.getGameTime() >= thanks.until() - THANKS_TICKS + GATHER_TICKS;
+		if (settled && player != null && player.level() == level && !player.isSpectator()
+			&& player.position().closerThan(Vec3.atCenterOf(bell), GIFT_RADIUS)) {
+			UUID chosen = GIVERS.get(key);
+			Villager giver = chosen != null && level.getEntity(chosen) instanceof Villager known && gathered(known) ? known : null;
+			if (giver == null) {
+				for (Villager villager : villagersOf(level, bell)) {
+					if (gathered(villager) && (giver == null || villager.distanceToSqr(player) < giver.distanceToSqr(player))) {
+						giver = villager;
+					}
+				}
+
+				if (giver != null) {
+					GIVERS.put(key, giver.getUUID());
 				}
 			}
 
-			if (giver != null) {
+			if (giver != null && giver.distanceTo(player) <= HAND_REACH) {
 				return endThanks(level, bell, state, giver, player);
 			}
+		} else {
+			// The player went away: the giver goes back to its place.
+			GIVERS.remove(key);
 		}
 
 		if (ConfigManager.get().rallies.chants && second % CHANT_SECONDS == 0) {
@@ -853,6 +877,12 @@ public final class Union {
 		return state;
 	}
 
+	/** A grown-up gathered at the bell to thank a player. */
+	private static boolean gathered(Villager villager) {
+		Rallying rallying = RALLYING.get(villager);
+		return villager.isAlive() && !villager.isBaby() && rallying != null && rallying.thanks();
+	}
+
 	/** Ends the thanks: the giver hands the player the gift, or (without them) the villagers go back to work. */
 	private static UnionState endThanks(ServerLevel level, BlockPos bell, UnionState state, @Nullable Villager giver, @Nullable ServerPlayer player) {
 		UnionState.Thanks thanks = state.thanks().orElseThrow();
@@ -860,6 +890,7 @@ public final class Union {
 		UnionState ended = UnionMath.endThanks(state, given, state.day(), ConfigManager.get().rallies);
 		save(level, bell, ended);
 		DEMOS.remove(GlobalPos.of(level.dimension(), bell));
+		GIVERS.remove(GlobalPos.of(level.dimension(), bell));
 		FairTrade.debug("The thanks at {} for {} ends: {}", bell, thanks.name(), given ? "given" : "not given");
 
 		for (Villager villager : villagersOf(level, bell)) {

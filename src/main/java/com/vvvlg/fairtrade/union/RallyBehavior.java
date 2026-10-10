@@ -187,6 +187,15 @@ public final class RallyBehavior extends Behavior<Villager> {
 			return;
 		}
 
+		Player thanked = Union.thanked(level, rallying);
+		if (rallying.giver() && thanked != null) {
+			// Takes the player the gift; back to its place in the ring afterwards, if the thanks goes on.
+			villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(thanked, SPEED, 1));
+			villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(thanked, true));
+			this.place = null;
+			return;
+		}
+
 		if (this.place == null || !rallying.center().equals(this.center)) {
 			// The prisoner moved, or the rally just started.
 			this.center = rallying.center();
@@ -216,7 +225,6 @@ public final class RallyBehavior extends Behavior<Villager> {
 			}
 		}
 
-		Player thanked = Union.thanked(level, rallying);
 		PositionTracker look = thanked != null ? new EntityTracker(thanked, true) : new BlockPosTracker(this.center.above());
 		villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, look);
 		if (!isPlacard(villager.getMainHandItem()) && villager.getTradingPlayer() == null) {
