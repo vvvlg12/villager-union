@@ -400,31 +400,30 @@ public class GenerateTextures {
 	}
 
 	/**
-	 * The union tablet: a slate in a wooden frame with a glare on its dark screen, a bar chart rising green, yellow,
-	 * red (calm, murmur, rally) and a gold button under it.
+	 * The union tablet: a wide slate in a wooden frame with a bar chart in chalk, the tallest bar in red chalk (the
+	 * rally), smudges on the slate and a stick of chalk on the bottom rail.
 	 */
 	private static BufferedImage unionTablet() {
 		return art(new String[] {
 				"................",
-				"..oooooooooooo..",
-				"..oLLLLLLLLLWo..",
-				"..oLooooooooWo..",
-				"..oLossssssoWo..",
-				"..oLoSSSSRroWo..",
-				"..oLoSSSSRroWo..",
-				"..oLoSSSSRroWo..",
-				"..oLoSSYyRroWo..",
-				"..oLoGgYyRroWo..",
-				"..oLoGgYyRroWo..",
-				"..oLoaaaaaaoWo..",
-				"..oLooooooooWo..",
-				"..oWWWWbbWWWwo..",
-				"..oooooooooooo..",
+				"................",
+				"oooooooooooooooo",
+				"oLLLLLLLLLLLLLWo",
+				"oLBBBBBBBBBBBBWo",
+				"oLBcBBBBBBBRRBWo",
+				"oLBcBBBBBBBRRBWo",
+				"oLBcBBBBCCBRRBWo",
+				"oLBcBbBBCCBRRBWo",
+				"oLBcBCCBCCBRRBWo",
+				"oLBcBCCBCCBRRBWo",
+				"oLBccccccccccBWo",
+				"oLBBbBBBBBBBbBWo",
+				"oWWWWWWkkWWWWWwo",
+				"oooooooooooooooo",
 				"................",
 		},
-				'o', 0xFF2B1D12, 'L', 0xFFB07A48, 'W', 0xFF8E5F35, 'w', 0xFF6B4423, 'S', 0xFF1C2E2A,
-				's', 0xFF2C4A42, 'G', 0xFF5BD37E, 'g', 0xFF2E8A4A, 'Y', 0xFFF0CC48, 'y', 0xFFB08A1E,
-				'R', 0xFFE5554A, 'r', 0xFF9A2A22, 'a', 0xFF6FA894, 'b', 0xFFE8B83A);
+				'o', 0xFF2B1D12, 'L', 0xFFB07A48, 'W', 0xFF8E5F35, 'w', 0xFF6B4423, 'B', 0xFF2F3B36,
+				'b', 0xFF46544D, 'C', 0xFFE8EDE6, 'c', 0xFFAAB5AE, 'R', 0xFFE07A6E, 'k', 0xFFF4F4EE);
 	}
 
 	private static void write(BufferedImage image, String path) throws IOException {
