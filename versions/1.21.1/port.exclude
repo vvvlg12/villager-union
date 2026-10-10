@@ -1,0 +1,17 @@
+# Shared sources the 1.21.1 build does not compile (see gradle/port.gradle); globs relative to a source root.
+# The client screens, the blueprint ghost and the villager render mixins are written for 26.x's GUI and render
+# pipeline (GuiGraphicsExtractor, render states, SubmitNodeCollector); they are off in the 1.21.1 build, see
+# ARCHITECTURE.md, "1.21.1: what differs and what is off".
+com/vvvlg/fairtrade/client/blueprint/**
+com/vvvlg/fairtrade/client/config/**
+com/vvvlg/fairtrade/client/laws/**
+com/vvvlg/fairtrade/client/ledger/**
+com/vvvlg/fairtrade/client/market/**
+com/vvvlg/fairtrade/client/union/**
+com/vvvlg/fairtrade/client/SpecialOrderScreen.java
+com/vvvlg/fairtrade/client/SpecialOrderButton.java
+com/vvvlg/fairtrade/client/PriceTooltip.java
+com/vvvlg/fairtrade/client/TradeStatusBadge.java
+com/vvvlg/fairtrade/client/TradeStock.java
+com/vvvlg/fairtrade/client/mixin/**
+com/vvvlg/fairtrade/fabric/client/ModMenuIntegration.java

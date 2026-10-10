@@ -1,0 +1,59 @@
+package com.vvvlg.fairtrade.client;
+
+import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
+import com.vvvlg.fairtrade.network.LawsScreenPayload;
+import com.vvvlg.fairtrade.network.LedgerBookPayload;
+import com.vvvlg.fairtrade.network.MarketBoardPayload;
+import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.network.OrderQuotePayload;
+import com.vvvlg.fairtrade.network.PetitionScreenPayload;
+import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
+import com.vvvlg.fairtrade.network.SharedGhostPayload;
+import com.vvvlg.fairtrade.network.TraderStatusPayload;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+/**
+ * The client side of the mod on 1.21.1: only the payload receivers, and none of the screens or drawing. The 26.x
+ * client draws its screens with GuiGraphicsExtractor and the ghost with the new render pipeline, which 1.21.1 does
+ * not have; this build answers a screen with a line in the chat instead (see ARCHITECTURE.md, "1.21.1: what differs
+ * and what is off"). The server side of every feature works.
+ */
+public final class FairTradeClient {
+	public static final List<Handler<?>> HANDLERS = List.of(
+		new Handler<>(TraderStatusPayload.TYPE, payload -> { }),
+		new Handler<>(MarketBoardPayload.TYPE, payload -> unavailable("The market board screen")),
+		new Handler<>(LawsScreenPayload.TYPE, payload -> unavailable("The village laws screen")),
+		new Handler<>(OpenConfigPayload.TYPE, payload -> unavailable("The settings screen")),
+		new Handler<>(LedgerBookPayload.TYPE, payload -> unavailable("The ledger book")),
+		new Handler<>(BlueprintPlanPayload.TYPE, payload -> { }),
+		new Handler<>(SharedGhostPayload.TYPE, payload -> { }),
+		new Handler<>(PetitionScreenPayload.TYPE, payload -> unavailable("The petition screen")),
+		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),
+		new Handler<>(OrderQuotePayload.TYPE, payload -> { })
+	);
+
+	private FairTradeClient() {
+	}
+
+	/** Runs at the start of every client tick, before the game handles the mouse and keys. */
+	public static void tick(Minecraft minecraft) {
+	}
+
+	/** The player left the world or the server. */
+	public static void disconnected() {
+	}
+
+	private static void unavailable(String what) {
+		Minecraft.getInstance().gui.getChat().addMessage(Component.literal(what + " is not available in the 1.21.1 build yet."));
+	}
+
+	/** @param handle  runs on the client thread */
+	public record Handler<T extends CustomPacketPayload>(CustomPacketPayload.Type<T> type, Consumer<T> handle) {
+	}
+}

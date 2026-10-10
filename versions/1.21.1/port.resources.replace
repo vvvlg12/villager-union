@@ -1,0 +1,7 @@
+# Minecraft 1.21.1 resource rules (see gradle/port.gradle). Patterns are regular expressions.
+"JAVA_25" => "JAVA_21"
+"java": ">=25" => "java": ">=21"
+"fabric-api": ">=0\.161\.0" => "fabric-api": ">=0.116.0"
+loaderVersion = "\[3,\)" => loaderVersion = "[1,)"
+iconFile = => logoFile =
+\t\t"modmenu": \[\r?\n\t\t\t"[^"]*"\r?\n\t\t\],\r?\n =>

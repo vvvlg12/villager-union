@@ -1,0 +1,107 @@
+// Source preprocessing for the Minecraft versions that are not a plain build of the shared src/ (version.properties
+// says `ported=true`). Applied by gradle/fabric.gradle and gradle/neoforge.gradle.
+//
+// For every source set the shared directories are copied to build/port/<set>/java and build/port/<set>/resources, then
+// the version's own files (versions/<version>/src/<set>/...) are copied over them, so a file of the same path replaces
+// the shared one. While copying, versions/<version>/ steers three things:
+//   port.java.replace       regex => replacement, one rule per line, applied in order to every shared .java file;
+//                           a rule may start with {glob} to apply only to files whose path (below the source root) matches
+//   port.resources.replace  the same for the shared .json / .toml resources
+//   port.exclude            globs (relative to a source root) of shared files this version does not compile
+// (A `#` line is a comment. Spaces around `=>` are trimmed; \t and \n in a replacement are escapes.)
+//
+// Why not a preprocessor plugin: the rules are line-level renames of a few dozen names, the rest is whole files in
+// the version's folder, and it keeps the 26.x builds compiling straight from src/ as before.
+ext.portSources = { String set, List<File> shared, List<File> resourceShared, List<File> overrideJavaDirs, List<File> overrideResourceDirs, File versionDir ->
+	def readRules = { String fileName ->
+		def rules = []
+		def file = new File(versionDir, fileName)
+		if (file.exists()) {
+			file.readLines('UTF-8').each { String line ->
+				if (line.trim().isEmpty() || line.startsWith('#')) {
+					return
+				}
+				int cut = line.indexOf('=>')
+				if (cut < 0) {
+					throw new GradleException("${file}: no '=>' in: ${line}")
+				}
+				String replacement = line.substring(cut + 2).trim().replace('\\t', '\t').replace('\\n', '\n')
+				String pattern = line.substring(0, cut).trim()
+				String glob = null
+				if (pattern.startsWith("{")) {
+					glob = pattern.substring(1, pattern.indexOf("}"))
+					pattern = pattern.substring(pattern.indexOf("}") + 1).trim()
+				}
+				rules << [pattern: pattern, replacement: replacement, glob: glob]
+			}
+		}
+		return rules
+	}
+	def javaRules = readRules('port.java.replace')
+	def resourceRules = readRules('port.resources.replace')
+	def excludeFile = new File(versionDir, 'port.exclude')
+	def excludes = excludeFile.exists() ? excludeFile.readLines('UTF-8').collect { it.trim() }.findAll { it && !it.startsWith('#') } : []
+
+	def javaOut = layout.buildDirectory.dir("port/$set/java").get().asFile
+	def resourcesOut = layout.buildDirectory.dir("port/$set/resources").get().asFile
+
+	def task = tasks.register("port${set.capitalize()}Sources") {
+		group = 'build'
+		description = "Preprocesses the shared '$set' sources for ${versionDir.name}."
+		shared.each { inputs.files(fileTree(it)) }
+		resourceShared.each { inputs.files(fileTree(it)) }
+		overrideJavaDirs.each { inputs.files(fileTree(it)) }
+		overrideResourceDirs.each { inputs.files(fileTree(it)) }
+		['port.java.replace', 'port.resources.replace', 'port.exclude'].each {
+			if (new File(versionDir, it).exists()) {
+				inputs.file(new File(versionDir, it))
+			}
+		}
+		outputs.dir(javaOut)
+		outputs.dir(resourcesOut)
+
+		doLast {
+			def matchers = excludes.collect { java.nio.file.FileSystems.getDefault().getPathMatcher("glob:$it") }
+			def compile = { rules -> rules.collect { [java.util.regex.Pattern.compile(it.pattern, java.util.regex.Pattern.MULTILINE), it.replacement, it.glob == null ? null : java.nio.file.FileSystems.getDefault().getPathMatcher("glob:" + it.glob)] } }
+			def javaCompiled = compile(javaRules)
+			def resourceCompiled = compile(resourceRules)
+
+			def copyTree = { File root, File out, boolean isShared, List compiled, Set textExtensions ->
+				if (!root.exists()) {
+					return
+				}
+				root.eachFileRecurse(groovy.io.FileType.FILES) { File f ->
+					def relative = root.toPath().relativize(f.toPath())
+					if (isShared && matchers.any { it.matches(relative) }) {
+						return
+					}
+					def target = new File(out, relative.toString())
+					target.parentFile.mkdirs()
+					def extension = f.name.contains('.') ? f.name.substring(f.name.lastIndexOf('.') + 1) : ''
+					if (isShared && textExtensions.contains(extension) && !compiled.isEmpty()) {
+						String text = f.getText('UTF-8')
+						compiled.each { rule ->
+							if (rule[2] == null || rule[2].matches(relative)) {
+								text = rule[0].matcher(text).replaceAll(rule[1])
+							}
+						}
+						target.setText(text, 'UTF-8')
+					} else {
+						java.nio.file.Files.copy(f.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+					}
+				}
+			}
+
+			javaOut.deleteDir()
+			resourcesOut.deleteDir()
+			javaOut.mkdirs()
+			resourcesOut.mkdirs()
+			shared.each { copyTree(it, javaOut, true, javaCompiled, ['java'] as Set) }
+			resourceShared.each { copyTree(it, resourcesOut, true, resourceCompiled, ['json', 'toml', 'mcmeta'] as Set) }
+			overrideJavaDirs.each { copyTree(it, javaOut, false, [], [] as Set) }
+			overrideResourceDirs.each { copyTree(it, resourcesOut, false, [], [] as Set) }
+		}
+	}
+
+	return [java: javaOut, resources: resourcesOut, task: task]
+}

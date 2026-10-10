@@ -965,6 +965,74 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   (`ProjectFiles`).
 - IntelliJ покажет общую папку `src/` только у одного из проектов версий; Gradle собирает обе.
 
+### 1.21.1: что отличается и что отключено
+
+Этап 1 порта на Minecraft 1.21.1: сборка, компиляция и JUnit. В игре эта сборка ещё не запускалась (см. «Не проверено»).
+
+**Как собирается.** `version.properties` версии говорит `ported=true`: 1.21.1 обфусцирован (Loom с `officialMojangMappings()`,
+плагин `net.fabricmc.fabric-loom-remap`), Java 21 (компилируется JDK 25 с `--release 21`), и общий код написан под 26.x.
+Поэтому исходники и ресурсы сначала проходят «оверлей» (`gradle/port.gradle`, задачи `port<Набор>Sources`, результат в
+`versions/1.21.1/<загрузчик>/build/port`), а уже его компилируют:
+- общие папки `src/main`, `src/client`, `src/fabric`, `src/neoforge` копируются построчно с regex-заменами из
+  `versions/1.21.1/port.java.replace` (правило может начинаться с `{glob}`, чтобы действовать на один файл) и
+  `port.resources.replace`; `port.exclude` - файлы, которые эта версия не компилирует;
+- поверх копируются файлы версии (`versions/1.21.1/src/<main|client|fabric|neoforge>/...`): файл с тем же путём
+  заменяет общий. Папки `fabric` и `neoforge` внутри - только для своего загрузчика.
+- Почему не Stonecutter: отличия - это около сотни построчных переименований (`Identifier` → `ResourceLocation`,
+  `...Or` у NBT и т. п.) и десяток файлов целиком; для этого хватает ста строк Gradle, которые видно и которые не
+  трогают сборки 26.x (они компилируются прямо из `src/`, как раньше). Документацию Stonecutter не читали
+  (её сайт просит ИИ-сборщики не заходить), а чужой плагин без документации - риск на всю сборку.
+- Хелперы версии, на которые ведут правила (`versions/1.21.1/src/main/java/.../version`): `VersionBridge` (как в 26.x),
+  `Compat` (профессия как `Holder`, `withProfession`, строка над панелью, оператор, расписание, кодеки `Rotation` и
+  `Vec3i`), `ProfessionKeys` (профессии как `ResourceKey`), `Colors` (шерсть, ковры, кровати, свечи, знамёна по цвету),
+  `Nbt` (геттеры 26.x с `Optional` и `...Or`), `Composite` (`StreamCodec.composite` больше 6 полей).
+- Сборочные отличия: `gradle/fabric.gradle` ставит плагин, зависимости (`mod*`) и релиз Java по `version.properties`;
+  у `ported` нет `gametest` (Fabric API 0.116 не знает клиентских игровых тестов); Loom 1.18 не пишет refmap - миксины
+  переписывает ремаппер при `remapJar`. Для NeoForge инструменты NeoForm и Java-тулчейн нацелены на единственный JDK
+  (`toolsJavaExecutable`, `java.toolchain`). Отремапленные jar'ы Fabric кладутся в тот же `build/libs`; `*-dev.jar`
+  в «Готовый мод» не попадает.
+
+**Что отличается (каждое решено правилом, хелпером или файлом версии).**
+- Имена: пакеты `npc.villager` → `npc`, `Identifier` → `ResourceLocation`, `EntityTypes` → `EntityType`,
+  `EntitySpawnReason` → `MobSpawnType`, `GameRules` другой пакет и `RULE_MOBGRIEFING` через `getBoolean`, `Boat` (одна
+  сущность лодки).
+- Профессия жителя - сам объект `VillagerProfession`, а не `Holder`/`ResourceKey`: `VillagerData.getProfession()`,
+  `setProfession`; ключи профессий - `ProfessionKeys`; `name()` - строка, текст берётся из `entity.minecraft.villager.*`.
+- NBT: `getIntOr`, `getListOrEmpty`, `getCompoundOrEmpty`, `getString(..)` с `Optional` и т. д. - `Nbt`; `BlockState` по
+  `NbtUtils.readBlockState(HolderGetter, ..)`.
+- Игра: `getOverworldClockTime` → `getDayTime`, `snapTo` → `moveTo`, `hurtServer` → `hurt`, `entityTags` → `getTags`,
+  `kill(level)` → `kill()`, `spawnAtLocation(level, ..)`, `sendParticles` без `alwaysShow`, `DustParticleOptions`
+  с `Vector3f`, `ChunkPos(BlockPos)`, `PathType.DANGER_FIRE` вместо `FIRE_IN_NEIGHBOR`, `noCollission()`.
+- Предметы и блоки без `setId` (идентификатор даёт регистрация); нет полок, цепей-блока `IRON_CHAIN`, смолы (заменены
+  на книжную полку, цепь, кирпич), `DYED_BUNDLE` → `BUNDLE`, цветные семейства - по блоку на цвет.
+- Расписание: у `Brain` активность по `Schedule.getActivityAt(время суток)` (в 26.x - из атрибутов среды):
+  `BrainMixin` и `Laws.scheduledActivity` через `Compat.villagerActivity`.
+- Миксины 1.21.1 (свои файлы): `ServerExplosionMixin` на `Explosion.explode`, `WitherBossMixin` (вызов на `Level`),
+  `BrainMixin`, `ResetProfessionMixin` (по `getVillagerXp`, без имени лямбды), `AcquirePoiMixin` и метка поиска
+  работы на предикате типа POI (`JobSiteSearch`, у `AcquirePoi` нет предиката допустимости), `LivingEntityAccessor`
+  (`lastHurtByPlayer*`), `VillagerPricesMixin` (как в 26.2), `FurnaceAccessor` (`litTime`), `customServerAiStep()` без
+  уровня (правило в `VillagerMixin`). Все цели сверены с исходниками 1.21.1; `MixinAuditTest` (только в 1.21.1)
+  заставляет Mixin применить все миксины.
+- Fabric API 0.116: `PayloadTypeRegistry.playS2C/playC2S`, `ItemGroupEvents`, `ResourceManagerHelper` (слушатель
+  с идентификатором), `UseItemCallback` отвечает `InteractionResultHolder`, у `MOB_CONVERSION` третий аргумент
+  `keepEquipment`. NeoForge 21.1: `AddReloadListenerEvent`, `BlockEvent.BreakEvent`,
+  обработчик клиентской нагрузки задаётся при регистрации (`ClientBridge`), `PacketDistributor.sendToServer`.
+- Список торговли профессии для Гроссбуха - из `VillagerTrades.TRADES` (в 1.21.1 нет наборов торговли в датапаках),
+  по два предложения на уровень: `LedgerCatalog` в версии - свой файл.
+
+**Что отключено (заглушка).**
+- Весь клиентский интерфейс и рисование: Гроссбух, экран законов, доска рынка, петиция, экран особого заказа и
+  кнопка, настройки (и Mod Menu), «призрак» чертежа с панелью материалов и клавишами, значок состояния торговли,
+  подсказка цены и остаток товара, плакат/анимация ударов у жителей (миксины рендера). `FairTradeClient` версии только
+  принимает нагрузки и пишет в чат «… ещё не доступно в сборке 1.21.1». Серверная часть всех функций работает.
+- Игровые тесты и NeoForge-дымовой тест (`src/gametest`, `src/neoforge/smoketest`) для 1.21.1 не подключены.
+- Предметы: у предметов нет `ITEM_MODEL` (1.21.2+), картинка плаката идёт числом `CustomModelData`; модели
+  `assets/.../items` для 1.21.1 не используются (нужны `models/item`).
+
+**Не проверено.** Запуск игры (клиент, сервер) на 1.21.1; миксины NeoForge 1.21.1 (аудит гоняется только в Fabric);
+формат данных (рецепты/теги/чертежи сохранены в формате 26.2); Jade 15 (компилируется, не запускался). Следующий
+шаг порта - интерфейс на `GuiGraphics` и призрак чертежа без `SubmitNodeCollector`.
+
 ### Рабочие места: декор, отправка Гроссбухом, хозяева лавок
 
 - Пакет `jobsite`. `JobSites` — список записей на каждом измерении (вложение уровня `fairtrade:job_sites`):

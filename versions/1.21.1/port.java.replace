@@ -1,0 +1,135 @@
+# Minecraft 1.21.1 java rules, applied to every shared .java file (see gradle/port.gradle).
+# Patterns are regular expressions; $1 in a replacement is a group, a literal dollar sign is \$.
+
+# --- Packages the 26.x line moved or split
+net\.minecraft\.world\.entity\.npc\.villager\. => net.minecraft.world.entity.npc.
+net\.minecraft\.world\.entity\.npc\.wanderingtrader\. => net.minecraft.world.entity.npc.
+net\.minecraft\.world\.entity\.vehicle\.boat\. => net.minecraft.world.entity.vehicle.
+net\.minecraft\.world\.entity\.animal\.golem\. => net.minecraft.world.entity.animal.
+net\.minecraft\.world\.level\.gamerules\.GameRules => net.minecraft.world.level.GameRules
+
+# --- Renamed classes
+\bIdentifier\b => ResourceLocation
+\bEntityTypes\b => EntityType
+\bEntitySpawnReason\b => MobSpawnType
+
+# --- Entities and levels
+\.getOverworldClockTime\(\) => .getDayTime()
+\.snapTo\( => .moveTo(
+\.entityTags\(\) => .getTags()
+\.create\(level, MobSpawnType\.COMMAND\) => .create(level)
+EntityType\.OAK_BOAT => EntityType.BOAT
+\.startRiding\((\w+), true, true\) => .startRiding($1, true)
+\b(player|serverPlayer)\.level\(\) => $1.serverLevel()
+\bvillager\.kill\(level\) => villager.kill()
+ChunkPos\.containing\( => new ChunkPos(
+\.isWithinBlockInteractionRange\( => .canInteractWithBlock(
+\.identifier\(\) => .location()
+PathType\.FIRE_IN_NEIGHBOR => PathType.DANGER_FIRE
+level\.getGameRules\(\)\.get\(GameRules\.MOB_GRIEFING\) => level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+import net\.minecraft\.server\.permissions\.Permissions;\r?\n =>
+(\w+)\.permissions\(\)\.hasPermission\(Permissions\.COMMANDS_GAMEMASTER\) => $1.hasPermissions(2)
+Commands\.hasPermission\(Commands\.LEVEL_GAMEMASTERS\) => com.vvvlg.fairtrade.version.Compat.gamemaster()
+(?<![\w.)])(\w+(?:\.\w+\(\))*)\.sendOverlayMessage\( => com.vvvlg.fairtrade.version.Compat.overlay($1,
+new DustParticleOptions\((0x[0-9A-Fa-f]+), => new DustParticleOptions(net.minecraft.world.phys.Vec3.fromRGB24($1).toVector3f(),
+\.sendParticles\((\w+), ([\w.]+), (true|false), (true|false), => .sendParticles($1, $2, $3,
+
+# --- Villagers: the profession is the object itself, not a holder or a key
+(\w+)\.getVillagerData\(\)\.profession\(\) => com.vvvlg.fairtrade.version.Compat.profession($1)
+\.getVillagerData\(\)\.level\(\) => .getVillagerData().getLevel()
+\bVillagerProfession\.(NONE|ARMORER|BUTCHER|CARTOGRAPHER|CLERIC|FARMER|FISHERMAN|FLETCHER|LEATHERWORKER|LIBRARIAN|MASON|NITWIT|SHEPHERD|TOOLSMITH|WEAPONSMITH)\b => com.vvvlg.fairtrade.version.ProfessionKeys.$1
+(\w+\.getVillagerData\(\))\.withProfession\(level\.registryAccess\(\), ([\w.()]+)\) => com.vvvlg.fairtrade.version.Compat.withProfession($1, $2)
+(\w+\.getVillagerData\(\))\.withProfession\((\w+)\) => com.vvvlg.fairtrade.version.Compat.withProfession($1, $2)
+\.withLevel\( => .setLevel(
+
+# --- Colour families: Blocks.WOOL.pick(color) and friends
+Blocks\.WOOL\.pick\( => com.vvvlg.fairtrade.version.Colors.wool(
+Blocks\.CARPET\.pick\( => com.vvvlg.fairtrade.version.Colors.carpet(
+Blocks\.BED\.pick\( => com.vvvlg.fairtrade.version.Colors.bed(
+Blocks\.DYED_CANDLE\.pick\( => com.vvvlg.fairtrade.version.Colors.candle(
+Blocks\.WALL_BANNER\.pick\( => com.vvvlg.fairtrade.version.Colors.wallBanner(
+Blocks\.WOOL\.white\(\) => net.minecraft.world.level.block.Blocks.WHITE_WOOL
+Items\.WOOL\.white\(\) => net.minecraft.world.item.Items.WHITE_WOOL
+
+# --- Blocks and items 1.21.1 does not have
+Blocks\.OAK_SHELF => Blocks.BOOKSHELF
+Blocks\.IRON_CHAIN => Blocks.CHAIN
+BlockTags\.WOODEN_SHELVES => BlockTags.PLANKS
+state\.is\(BlockTags\.CHAINS\) => state.is(Blocks.CHAIN)
+Items\.RESIN_BRICKS => Items.BRICKS
+Items\.CHISELED_RESIN_BRICKS => Items.CHISELED_STONE_BRICKS
+
+# --- Codecs: composite for more than six fields, and the codecs 1.21.1 lacks
+StreamCodec\.composite\( => com.vvvlg.fairtrade.version.Composite.composite(
+\bRotation\.STREAM_CODEC => com.vvvlg.fairtrade.version.Compat.ROTATION_CODEC
+\bVec3i\.STREAM_CODEC => com.vvvlg.fairtrade.version.Compat.VEC3I_CODEC
+
+# --- NBT: 26.x tags answer with Optionals and getXxxOr defaults, 1.21.1's with plain defaults
+(?<![\w.)])(\w+(?:\.\w+\(\))*)\.(getIntOr|getStringOr|getBooleanOr|getCompoundOrEmpty|getListOrEmpty)\( => com.vvvlg.fairtrade.version.Nbt.$2($1,
+(?<![\w.)])(\w+(?:\.\w+\(\))*)\.(getCompound|getList|getIntArray|getLongArray)\(("[^"]*"|\w+)\) => com.vvvlg.fairtrade.version.Nbt.$2($1, $3)
+(?<![\w.)])(\w+(?:\.\w+\(\))*)\.getString\(("[^"]*")\) => com.vvvlg.fairtrade.version.Nbt.getString($1, $2)
+(?<![\w.)])(\w+(?:\.\w+\(\))*)\.compoundStream\(\) => com.vvvlg.fairtrade.version.Nbt.compoundStream($1)
+NbtUtils\.readBlockState\(BuiltInRegistries\.BLOCK, => NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),
+SharedConstants\.getCurrentVersion\(\)\.dataVersion\(\)\.version\(\) => SharedConstants.getCurrentVersion().getDataVersion().getVersion()
+
+# --- Second pass over what the NBT rules left chained, and registry lookups
+(com\.vvvlg\.fairtrade\.version\.Nbt\.\w+\([^()]*\))\.(getIntOr|getListOrEmpty|getCompoundOrEmpty|getStringOr)\( => com.vvvlg.fairtrade.version.Nbt.$2($1, 
+(com\.vvvlg\.fairtrade\.version\.Nbt\.\w+\([^()]*\))\.compoundStream\(\) => com.vvvlg.fairtrade.version.Nbt.compoundStream($1)
+{**/BlueprintReader.java} (?<![\w.)])(\w+(?:\.\w+\(\))*)\.keySet\(\) => com.vvvlg.fairtrade.version.Nbt.keySet($1)
+(BuiltInRegistries\.[A-Z_]+)\.listElements\(\) => $1.holders()
+(BuiltInRegistries\.[A-Z_]+)::get\b => $1::getHolder
+BuiltInRegistries\.(\w+)\.getValue\( => BuiltInRegistries.$1.get(
+ResourceKey::identifier => ResourceKey::location
+List\.of\(Blocks\.STRUCTURE_VOID\) => Blocks.STRUCTURE_VOID
+
+# --- Calls with another shape
+\.spawnAtLocation\(level, => .spawnAtLocation(
+\.hurtServer\(level, => .hurt(
+single\.getTemplateLocation\(\)\.getPath\(\) => single.toString()
+EnchantmentHelper\.createBook\( => net.minecraft.world.item.EnchantedBookItem.createForEnchantment(
+ResolvableProfile\.createResolved\( => new ResolvableProfile(
+new CustomModelData\(List\.of\(\), List\.of\(\), List\.of\(picture\), List\.of\(\)\) => new CustomModelData(Math.abs(picture.hashCode()))
+\.setId\(\w+\)(\.useBlockDescriptionPrefix\(\))? =>
+(\w+)\.getLastHurtByPlayer\(\) => ((com.vvvlg.fairtrade.mixin.LivingEntityAccessor) $1).fairtrade\$lastHurtByPlayer()
+(\w+)\.getLastHurtByPlayerMemoryTime\(\) => ((com.vvvlg.fairtrade.mixin.LivingEntityAccessor) $1).fairtrade\$lastHurtByPlayerTime()
+level\.environmentAttributes\(\)\.getValue\(EnvironmentAttributes\.VILLAGER_ACTIVITY, villager\.position\(\)\) => com.vvvlg.fairtrade.version.Compat.villagerActivity(level)
+import net\.minecraft\.world\.attribute\.EnvironmentAttributes;\r?\n =>
+level\.debugSynchronizers\(\)\.updatePoi\(pos\); => net.minecraft.network.protocol.game.DebugPackets.sendPoiAddedPacket(level, pos);
+([\w.]+(?:\([^()]*\))?)\.value\(\)\.name\(\) => com.vvvlg.fairtrade.version.Compat.professionName($1.value())
+InteractionResult\.SUCCESS_SERVER => InteractionResult.SUCCESS
+Items\.DYED_BUNDLE\.red\(\) => Items.BUNDLE
+
+# --- Mixin target descriptors use slashes
+net/minecraft/world/entity/npc/villager/ => net/minecraft/world/entity/npc/
+net/minecraft/world/entity/npc/wanderingtrader/ => net/minecraft/world/entity/npc/
+
+# --- Behaviors: 1.21.1's BehaviorControl does not ask for required memories
+\t\t\t@Override\r?\n\t\t\tpublic Set<MemoryModuleType<\?>> getRequiredMemories\(\) \{\r?\n\t\t\t\treturn stroll\.getRequiredMemories\(\);\r?\n\t\t\t\}\r?\n\r?\n =>
+
+# --- The shop sign block: Block.updateShape and the signal methods have other shapes
+import net\.minecraft\.world\.level\.ScheduledTickAccess;\r?\n =>
+protected BlockState updateShape\(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction,\r?\n\s*BlockPos neighborPos, BlockState neighborState, RandomSource random\) \{ => protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+super\.updateShape\(state, level, ticks, pos, direction, neighborPos, neighborState, random\) => super.updateShape(state, direction, neighborState, level, pos, neighborPos)
+protected int ownSignal\(BlockState state, BlockGetter level, BlockPos pos\) \{ => protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+protected int getAnalogOutputSignal\(BlockState state, Level level, BlockPos pos, Direction direction\) \{ => protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+\.noCollision\(\) => .noCollission()
+stack\.set\(DataComponents\.ITEM_MODEL, MODEL\); => // 1.21.1 has no item model component (1.21.2+): the models come from the resource pack by item id.
+Items\.BANNER\.pick\( => com.vvvlg.fairtrade.version.Colors.bannerItem(
+@Accessor\("litTimeRemaining"\) => @Accessor("litTime")
+
+# --- VillagerGoalPackagesMixin: 1.21.1's job site search has no valid-POI predicate; the mark sits on the POI type predicate
+{**/VillagerGoalPackagesMixin.java} ZLjava/util/Optional;Ljava/util/function/BiPredicate;\)Lnet => ZLjava/util/Optional;)Lnet
+{**/VillagerGoalPackagesMixin.java} index = 5 => index = 0
+{**/VillagerGoalPackagesMixin.java} private static BiPredicate<ServerLevel, BlockPos> fairtrade\$markJobSiteSearch\(BiPredicate<ServerLevel, BlockPos> validPoi\) \{\r?\n\t\treturn new JobSites\.Filter\(validPoi\); => private static java.util.function.Predicate<net.minecraft.core.Holder<net.minecraft.world.entity.ai.village.poi.PoiType>> fairtrade\$markJobSiteSearch(java.util.function.Predicate<net.minecraft.core.Holder<net.minecraft.world.entity.ai.village.poi.PoiType>> acquirable) {\n\t\treturn new com.vvvlg.fairtrade.jobsite.JobSiteSearch(acquirable);
+
+# --- VillagerMixin: customServerAiStep has no level argument in 1.21.1
+{**/VillagerMixin.java} private void fairtrade\$tickFatigue\(ServerLevel level, CallbackInfo ci\) \{ => private void fairtrade\$tickFatigue(CallbackInfo ci) {\n\t\tServerLevel level = (ServerLevel) ((Villager) (Object) this).level();
+
+# --- NeoForge 21.1: events and payload registration
+\bAddServerReloadListenersEvent\b => AddReloadListenerEvent
+{**/FairTradeNeoForge.java} event\.addListener\(FairTrade\.id\("[a-z_]+"\), (\w+)\.INSTANCE\); => event.addListener($1.INSTANCE);
+{**/FairTradeNeoForge.java} import net\.neoforged\.neoforge\.event\.level\.block\.BreakBlockEvent; => import net.neoforged.neoforge.event.level.BlockEvent;
+{**/FairTradeNeoForge.java} BreakBlockEvent\.class => BlockEvent.BreakEvent.class
+{**/FairTradeNeoForge.java} \r?\n\t\t\t\tevent\.setNotifyClient\(true\); =>
+{**/FairTradeNeoForge.java} registrar\.playToClient\(payload\.type\(\), payload\.codec\(\)\); => registrar.playToClient(payload.type(), payload.codec(), (message, context) -> com.vvvlg.fairtrade.neoforge.ClientBridge.handle(payload.type(), message));
+builder\.serialize\(codec\.fieldOf\("value"\)\); => builder.serialize(codec.fieldOf("value").codec());

@@ -2,6 +2,7 @@
 // gradle/neoforge.gradle. `./gradlew build` builds and tests everything; `./gradlew :fabric-26.3:build` just one.
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 	id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
@@ -11,7 +12,7 @@ plugins {
 def readyMod = tasks.register("readyMod", Copy) {
 	from(layout.buildDirectory.dir("libs")) {
 		include "villager-union-*-${mod_version}+*.jar"
-		exclude "*-sources.jar"
+		exclude "*-sources.jar", "*-dev.jar"
 	}
 	into(layout.projectDirectory.dir("Готовый мод/${mod_version}"))
 }
