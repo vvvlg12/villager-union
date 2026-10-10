@@ -233,6 +233,9 @@ public class EscalationTest implements FabricClientGameTest {
 	 * three hearts; never below four; the day is noted, no second blow.
 	 */
 	private void golemWarns(ClientGameTestContext context, TestServerContext server) {
+		// The previous test's rally has just ended: the village "puts things right" a second later and would wipe the
+		// grievance set up below, so the golem's blow would have nothing to be noted on.
+		context.waitTicks(60);
 		server.runCommand("gamemode survival @a");
 		UUID golemId = server.computeOnServer(s -> {
 			ServerLevel level = s.overworld();
