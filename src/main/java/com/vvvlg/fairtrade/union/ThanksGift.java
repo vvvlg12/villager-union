@@ -63,7 +63,7 @@ public final class ThanksGift {
 	}
 
 	private static ItemStack wrapped(String mark, CompoundTag data) {
-		ItemStack stack = new ItemStack(Items.RED_BUNDLE);
+		ItemStack stack = new ItemStack(Items.DYED_BUNDLE.red());
 		// Not a bundle to put things in: what is inside is the gift's own.
 		stack.remove(DataComponents.BUNDLE_CONTENTS);
 		CompoundTag tag = new CompoundTag();
@@ -77,7 +77,7 @@ public final class ThanksGift {
 	/** Emeralds in the gift, or -1 if the stack isn't one. */
 	private static int emeralds(ItemStack stack) {
 		CustomData custom = stack.get(DataComponents.CUSTOM_DATA);
-		if (custom == null || !stack.is(Items.RED_BUNDLE)) {
+		if (custom == null || !stack.is(Items.DYED_BUNDLE.red())) {
 			return -1;
 		}
 
