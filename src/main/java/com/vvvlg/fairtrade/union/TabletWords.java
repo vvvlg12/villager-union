@@ -37,6 +37,32 @@ public final class TabletWords {
 		}
 	}
 
+	/** The points from which the villagers grumble (not only a little): the tablet's "grumbling" line. */
+	public static int murmurAt(int threshold) {
+		return Math.max(1, (int) Math.ceil(Math.max(1, threshold) * LITTLE));
+	}
+
+	/** How much a cause weighs. */
+	public enum Amount {
+		A_LITTLE("a_little"),
+		A_LOT("a_lot");
+
+		private final String key;
+
+		Amount(String key) {
+			this.key = key;
+		}
+
+		public String key() {
+			return this.key;
+		}
+	}
+
+	/** A lot from half the threshold, else a little. */
+	public static Amount amount(int points, int threshold) {
+		return points * 2 >= threshold ? Amount.A_LOT : Amount.A_LITTLE;
+	}
+
 	/** The village's mood: by the points held against the player, out of the threshold that plans a rally. */
 	public static Mood mood(int points, int threshold, boolean planned, boolean active, boolean boycott) {
 		if (boycott) {

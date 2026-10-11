@@ -29,9 +29,10 @@ import net.minecraft.util.StringRepresentable;
  * @param patrons        trades with the village by player, since its last thanks
  * @param thanks         the villagers gathered at the bell to thank a player, if they are
  * @param nextThanksDay  no thanks before this day
+ * @param history        by player: what the village held against them at the end of each of the last seven days
  */
 public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
-	Optional<Thanks> thanks, long nextThanksDay) {
+	Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history) {
 	public static final UnionState EMPTY = new UnionState(0L, Map.of(), Optional.empty(), 0L);
 
 	public static final Codec<UnionState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -42,20 +43,28 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		Codec.LONG.optionalFieldOf("next_rally_day", 0L).forGetter(UnionState::nextRallyDay),
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, Patron.CODEC).optionalFieldOf("patrons", Map.of()).forGetter(UnionState::patrons),
 		Thanks.CODEC.optionalFieldOf("thanks").forGetter(UnionState::thanks),
-		Codec.LONG.optionalFieldOf("next_thanks_day", 0L).forGetter(UnionState::nextThanksDay)
-	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay) -> new UnionState(day, grievances, rally, nextRallyDay,
-		patrons, thanks, nextThanksDay)));
+		Codec.LONG.optionalFieldOf("next_thanks_day", 0L).forGetter(UnionState::nextThanksDay),
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, GrievanceHistory.CODEC).optionalFieldOf("history", Map.of()).forGetter(UnionState::history)
+	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history) -> new UnionState(day, grievances, rally,
+		nextRallyDay, patrons, thanks, nextThanksDay, history)));
 
 	public UnionState {
 		// Kept in the order players gave offence, so equal grievances go to whoever started first.
 		grievances = Collections.unmodifiableMap(new LinkedHashMap<>(grievances));
 		// Kept in the order players first traded, so equal patrons go to whoever started first.
 		patrons = Collections.unmodifiableMap(new LinkedHashMap<>(patrons));
+		history = Collections.unmodifiableMap(new LinkedHashMap<>(history));
 	}
 
-	/** Without the good side: nobody counted, no thanks. */
+	/** Without the good side: nobody counted, no thanks; and no history. */
 	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay) {
-		this(day, grievances, rally, nextRallyDay, Map.of(), Optional.empty(), 0L);
+		this(day, grievances, rally, nextRallyDay, Map.of(), Optional.empty(), 0L, Map.of());
+	}
+
+	/** Without the history of the last days (saved before it was kept). */
+	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
+		Optional<Thanks> thanks, long nextThanksDay) {
+		this(day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, Map.of());
 	}
 
 	public Grievance grievance(UUID player) {
@@ -64,7 +73,14 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	}
 
 	public boolean isEmpty() {
-		return this.grievances.isEmpty() && this.rally.isEmpty() && this.patrons.isEmpty() && this.thanks.isEmpty() && this.nextThanksDay <= 0L;
+		return this.grievances.isEmpty() && this.rally.isEmpty() && this.patrons.isEmpty() && this.thanks.isEmpty() && this.nextThanksDay <= 0L
+			&& this.history.isEmpty();
+	}
+
+	/** What the village held against the player at the end of each of the last days. */
+	public GrievanceHistory historyOf(UUID player) {
+		GrievanceHistory history = this.history.get(player);
+		return history != null ? history : GrievanceHistory.EMPTY;
 	}
 
 	public Patron patron(UUID player) {
@@ -85,24 +101,28 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			grievances.put(player, grievance);
 		}
 
-		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay);
+		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history);
 	}
 
 	public UnionState withRally(Optional<Rally> rally) {
-		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay);
+		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history);
 	}
 
 	/** The same, brought to another day, with these grievances and the break before the next rally. */
 	public UnionState withDay(long day, Map<UUID, Grievance> grievances, long nextRallyDay) {
-		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay);
+		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history);
 	}
 
 	public UnionState withPatrons(Map<UUID, Patron> patrons) {
-		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, patrons, this.thanks, this.nextThanksDay);
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, patrons, this.thanks, this.nextThanksDay, this.history);
 	}
 
 	public UnionState withThanks(Optional<Thanks> thanks, long nextThanksDay) {
-		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, thanks, nextThanksDay);
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, thanks, nextThanksDay, this.history);
+	}
+
+	public UnionState withHistory(Map<UUID, GrievanceHistory> history) {
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, history);
 	}
 
 	/** What the villagers hold against a player. */

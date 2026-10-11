@@ -56,9 +56,10 @@ four make the gallery's first row):
 9. **The breakout**: the cracks on the cell's glass or fence a moment before it breaks.
 10. **Thanks**: villagers with flags round the bell and the giver in front of you; then the chat line after
     unwrapping the gift.
-11. **The union tablet**, both pages: "My affairs" with a few causes and a petition in survival (words), and
-    "Villagers" of a busy village (one tired, one locked up). One more of "My affairs" in creative, with the numbers,
-    if you like.
+11. **The union tablet**, the chalk board, both pages: "My affairs" with the week's chart, a few causes and a
+    petition in survival (words), and "Villagers" of a busy village (one tired, one locked up, one on sick leave). One
+    more of "My affairs" in creative, with the numbers, if you like, and a short GIF of the board sliding up and being
+    drawn in chalk. `TabletTest` takes `fairtrade_tablet_*` shots of all three to start from.
 12. **The ledger album**: a profession page, and the village tab with the traders.
 13. **A blueprint ghost**: half built, the list of materials in the corner.
 14. **The market board**: a search for "Mending" with the librarian glowing.

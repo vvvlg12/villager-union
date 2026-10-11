@@ -38,11 +38,14 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   works on the order it takes a short break after each round of work and trades its simplest goods then. Collecting
   is a little scene: the master holds the thing up with enchanting sparkles, the villagers about turn to look, and it
   hands it over. Players without the mod on their client still get the order as the last trade.
-- **The union tablet.** A cartographer of level 2 sells it for about 8 emeralds. Right-click it for two pages: "My
-  affairs" (what the village at the nearest bell holds against you, by cause: cells, boats, overwork, killings,
-  children; how far off grumbling and a rally are; the petition, ignored rallies, a boycott) and "Villagers" (each
-  villager's job, how tired it is, locked up or in a boat, on sick leave). In survival it speaks in words ("grumbling
-  a little", "a rally soon", "very tired"); in creative it shows the numbers.
+- **The union tablet.** A cartographer of level 2 sells it for about 8 emeralds. Right-click it and a slate board
+  in a wooden frame slides up, and the page is drawn on it in chalk, with a quiet scratch (a click or a key shows it
+  at once). "My affairs": a chart of the last week of what the village at the nearest bell held against you, with the
+  levels it grumbles and rallies from in red; the causes (cells, boats, overwork, killings, children) as little
+  pictures with hatched bars; the petition, ignored rallies and a boycott in short lines. "Villagers": a chalk head for
+  each villager with its job, how tired it is as a hatched bar, bars over one locked up or kept in a boat, a red cross
+  over one on sick leave. In survival it speaks in words ("grumbling a little", "a rally soon", "very tired"); in
+  creative it shows the numbers.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances, boycotts and
   thanks, and the village page says why no rally comes yet.
 - Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug` (why

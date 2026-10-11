@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -125,7 +126,40 @@ public final class UnionMath {
 		// A planned rally against a player the village no longer holds enough against is off; a promise signed holds.
 		Optional<UnionState.Rally> rally = state.rally()
 			.filter(r -> r.active() || r.promised() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() >= config.threshold);
-		return state.withRally(rally).withDay(today, grievances, state.nextRallyDay());
+		return state.withRally(rally).withDay(today, grievances, state.nextRallyDay()).withHistory(history(state, today, config));
+	}
+
+	/**
+	 * The days that ended, from the state's day to yesterday, written into each player's history: what the village held
+	 * against them at the end of each (fading on quiet days as {@link #newDay} fades it). Only the last week matters;
+	 * a player with nothing held against them all week is dropped.
+	 */
+	static Map<UUID, GrievanceHistory> history(UnionState state, long today, FairTradeConfig.Rallies config) {
+		Map<UUID, GrievanceHistory> history = new LinkedHashMap<>(state.history());
+		Set<UUID> players = new LinkedHashSet<>(state.grievances().keySet());
+		players.addAll(state.history().keySet());
+		long from = Math.max(state.day(), today - GrievanceHistory.DAYS);
+		for (UUID player : players) {
+			UnionState.Grievance g = state.grievance(player);
+			GrievanceHistory days = state.historyOf(player);
+			for (long day = from; day < today; day++) {
+				days = days.record(day, endOfDay(g, state.day(), day, config));
+			}
+
+			if (days.allZero()) {
+				history.remove(player);
+			} else {
+				history.put(player, days);
+			}
+		}
+
+		return history;
+	}
+
+	/** What the village held against the player at the end of the day: the grievance as it stood, faded since. */
+	static int endOfDay(UnionState.Grievance g, long since, long day, FairTradeConfig.Rallies config) {
+		long quietDays = Math.max(0L, day - Math.max(since, g.lastDay()));
+		return (int) Math.max(0L, g.points() - quietDays * Math.max(0, config.forgivePerDay));
 	}
 
 	/**

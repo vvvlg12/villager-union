@@ -664,4 +664,39 @@ class UnionMathTest {
 		// Saved before causes: none, and the points stand on their own.
 		assertEquals(Map.of(), UnionMath.causePoints(new UnionState.Grievance("Alex", 9, Set.of(UnionState.Reason.PRISONERS), 1L, 0, 0L)));
 	}
+
+	@Test
+	void theDaysEndAreKeptForAWeek() {
+		UnionState state = offend(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, UnionState.Reason.PRISONERS, 6, 4L);
+		state = UnionMath.newDay(state, 5L, CONFIG);
+		assertEquals(6, state.historyOf(ALEX).at(4L));
+		state = offend(state, ALEX, UnionState.Reason.KILLING, 5, 5L);
+		// Unloaded for three days: the end of each, fading by forgive_per_day.
+		state = UnionMath.newDay(state, 8L, CONFIG);
+		assertEquals(List.of(0, 0, 0, 6, 10, 9, 8), state.historyOf(ALEX).oldestFirst());
+		assertEquals(List.of(0, 0, 6, 10, 9, 8, 7), state.historyOf(ALEX).week(8L, state.grievance(ALEX).points()));
+		// Forgiven: the history stays a week, then goes.
+		state = UnionMath.forgive(state, ALEX);
+		state = UnionMath.newDay(state, 9L, CONFIG);
+		assertEquals(0, state.historyOf(ALEX).at(8L));
+		state = UnionMath.newDay(state, 20L, CONFIG);
+		assertTrue(state.history().isEmpty());
+		assertTrue(state.isEmpty());
+	}
+
+	@Test
+	void theHistorySavedAndLoaded() {
+		UnionState state = offend(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, UnionState.Reason.PRISONERS, 6, 4L);
+		state = UnionMath.newDay(state, 6L, CONFIG);
+		var json = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
+		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertEquals(state, loaded);
+		assertEquals(1, json.getAsJsonObject().getAsJsonObject("history").getAsJsonObject(ALEX.toString()).get("format").getAsInt());
+		// Saved before the history was kept: none, the rest as it was.
+		var old = json.getAsJsonObject().deepCopy();
+		old.remove("history");
+		UnionState read = UnionState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+		assertTrue(read.history().isEmpty());
+		assertEquals(state.grievances(), read.grievances());
+	}
 }
