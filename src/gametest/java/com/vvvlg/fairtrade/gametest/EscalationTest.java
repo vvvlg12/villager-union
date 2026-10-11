@@ -302,7 +302,7 @@ public class EscalationTest implements FabricClientGameTest {
 			Union.stop(level, BELL);
 			player.teleportTo(CENTER.getX() + 0.5, CENTER.getY(), CENTER.getZ() - 4.5);
 			player.setHealth(player.getMaxHealth());
-			this.grievance(level, player, 3, this.state(s).day() + 3L);
+			this.grievance(level, player, 3, this.state(s).day() + 3L, Set.of(UnionState.Reason.KILLING));
 			IronGolem golem = EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
 			require(golem != null, "golem not created");
 			golem.snapTo(CENTER.getX() + 8.5, CENTER.getY(), CENTER.getZ() + 0.5);
@@ -333,10 +333,15 @@ public class EscalationTest implements FabricClientGameTest {
 
 	/** What the village holds against the player, set outright: these rallies ignored, a boycott till that day (0: none). */
 	private void grievance(ServerLevel level, ServerPlayer player, int ignored, long boycottUntil) {
+		this.grievance(level, player, ignored, boycottUntil, Set.of(UnionState.Reason.PRISONERS));
+	}
+
+	/** The same, held against the player for these reasons (a killing can't be put right: the boycott lasts). */
+	private void grievance(ServerLevel level, ServerPlayer player, int ignored, long boycottUntil, Set<UnionState.Reason> reasons) {
 		UnionState state = Union.at(level, BELL);
 		require(state != null && level.getBlockEntity(BELL) instanceof BellBlockEntity, "no bell");
 		UnionState changed = state.withGrievance(player.getUUID(), new UnionState.Grievance(player.getScoreboardName(), 20,
-			Set.of(UnionState.Reason.PRISONERS), state.day(), ignored, boycottUntil));
+			reasons, state.day(), ignored, boycottUntil));
 		Union.STATE.set((BellBlockEntity) level.getBlockEntity(BELL), changed);
 	}
 

@@ -836,7 +836,8 @@ public final class Orders {
 		return shown;
 	}
 
-	private static boolean isShown(ItemStack stack) {
+	/** The master holds this up as the order being handed over (and not a tool of its work). */
+	public static boolean isShown(ItemStack stack) {
 		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
 		return data != null && data.copyTag().contains(SHOWN);
 	}

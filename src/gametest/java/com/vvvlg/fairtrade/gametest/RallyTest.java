@@ -71,6 +71,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -546,9 +547,9 @@ public class RallyTest implements FabricClientGameTest {
 			Laws.collapse(this.armorer(s), level, ConfigManager.get().laws);
 			UnionState.Grievance g = this.state(s).grievance(player.getUUID());
 			require(g.reasons().contains(UnionState.Reason.OVERWORK), "overwork wasn't held against the bell's owner: " + g);
-			require(!Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK)), "a 16-hour day met the demand for rest");
+			require(!Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK), g, Optional.empty()), "a 16-hour day met the demand for rest");
 			Laws.setVillageLaws(level, BELL, new VillageLaws(WorkSchedule.VANILLA, Optional.of(player.getUUID()), player.getScoreboardName()));
-			require(Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK)), "vanilla's 7-hour day didn't meet the demand");
+			require(Union.demandsMet(level, BELL, Set.of(UnionState.Reason.OVERWORK), g, Optional.empty()), "vanilla's 7-hour day didn't meet the demand");
 		});
 		System.out.println("[fairtrade] rally: picket, strike, demands met, payoff, boycott and overwork all happened");
 	}
@@ -818,7 +819,7 @@ public class RallyTest implements FabricClientGameTest {
 
 	/** A red bed, its foot here, its head to the north. */
 	private static void bed(ServerLevel level, BlockPos foot) {
-		BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+		BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
 		level.setBlockAndUpdate(foot, bed.setValue(BedBlock.PART, BedPart.FOOT));
 		level.setBlockAndUpdate(foot.north(), bed.setValue(BedBlock.PART, BedPart.HEAD));
 	}

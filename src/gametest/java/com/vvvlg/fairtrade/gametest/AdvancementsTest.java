@@ -10,6 +10,7 @@ import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.speech.SpeechMode;
 import com.vvvlg.fairtrade.speech.SpeechStyle;
 import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionState;
 
 import java.util.Comparator;
 import java.util.List;
@@ -169,6 +170,15 @@ public class AdvancementsTest implements FabricClientGameTest {
 	/** A rally: the villagers gather at the bell and chant, now and then in chorus, in big red bubbles. */
 	private void rallyChants(ClientGameTestContext context, TestServerContext server) {
 		server.runCommand("time set 3000");
+		// Something that can't be put right (a killing), or the rally is over the moment it starts: nobody is locked up here.
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			UnionState state = Union.at(level, BELL);
+			Arena.require(state != null, "no bell");
+			Union.STATE.set(level.getBlockEntity(BELL), state.withGrievance(player.getUUID(), new UnionState.Grievance(player.getScoreboardName(), 20,
+				java.util.Set.of(UnionState.Reason.KILLING), state.day(), 0, 0L)));
+		});
 		server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d start @p", BELL.getX(), BELL.getY(), BELL.getZ()));
 		server.runOnServer(s -> {
 			ServerPlayer player = player(s);

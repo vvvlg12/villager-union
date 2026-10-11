@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -70,7 +70,7 @@ public final class SpeechBubbles {
 			if (payload.overlay()) {
 				minecraft.gui.hud.setOverlayMessage(payload.line(), false);
 			} else {
-				minecraft.gui.hud.getChat().addMessage(payload.line());
+				minecraft.gui.hud.getChat().addClientSystemMessage(payload.line());
 			}
 		}
 	}
@@ -104,7 +104,7 @@ public final class SpeechBubbles {
 
 			poseStack.pushPose();
 			poseStack.translate(at.x - camera.pos.x, at.y - camera.pos.y, at.z - camera.pos.z);
-			poseStack.mulPose(camera.orientation);
+			com.vvvlg.fairtrade.client.version.PoseBridge.rotate(poseStack, camera.orientation);
 			float scale = PIXEL * bubble.look().scale();
 			poseStack.scale(scale, -scale, scale);
 			draw(collector, poseStack, font, bubble, age, alpha);

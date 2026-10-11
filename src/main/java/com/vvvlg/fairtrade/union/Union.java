@@ -712,7 +712,7 @@ public final class Union {
 	 * What the village holds against the player is put right: none of their prisoners kept locked up or in a boat, no
 	 * child of the village locked up, no working day longer than fair_work_hours. A killing can't be put right.
 	 */
-	static boolean demandsMet(ServerLevel level, BlockPos bell, Set<UnionState.Reason> demands, UnionState.Grievance grievance,
+	public static boolean demandsMet(ServerLevel level, BlockPos bell, Set<UnionState.Reason> demands, UnionState.Grievance grievance,
 		Optional<UUID> picketed) {
 		return !demands.isEmpty() && !demands.contains(UnionState.Reason.KILLING) && fixed(level, bell, demands, grievance, picketed);
 	}

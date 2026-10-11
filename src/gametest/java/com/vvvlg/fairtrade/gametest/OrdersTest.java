@@ -247,10 +247,10 @@ public class OrdersTest implements FabricClientGameTest {
 			// Signed for with rubbish, or not at all: nothing.
 			Orders.receive(player, villager, id, List.of());
 			Orders.receive(player, villager, id, List.of(-1));
-			require(villager.getMainHandItem().isEmpty() && Orders.STATE.get(villager) != null, "the order was handed over without a signature");
+			require(!Orders.isShown(villager.getMainHandItem()) && Orders.STATE.get(villager) != null, "the order was handed over without a signature");
 			// The ticket handed over: the form opens to sign for it, nothing handed over yet.
 			Orders.onUseEntity(player, level, InteractionHand.MAIN_HAND, villager, null);
-			require(villager.getMainHandItem().isEmpty(), "the master holds the order up before it was signed for");
+			require(!Orders.isShown(villager.getMainHandItem()), "the master holds the order up before it was signed for");
 		});
 		for (int waited = 0; !context.computeOnClient(mc -> mc.gui.screen() instanceof OrderFormScreen form && form.mode() == OrderForm.Mode.SIGN_RECEIPT);
 			waited += 2) {
@@ -266,7 +266,7 @@ public class OrdersTest implements FabricClientGameTest {
 		context.waitTicks(2);
 		context.takeScreenshot("fairtrade_order_receipt");
 		Arena.press(context, "fairtrade.petition.sign");
-		for (int waited = 0; server.computeOnServer(s -> Arena.villager(s, this.master).getMainHandItem().isEmpty()); waited += 2) {
+		for (int waited = 0; !server.computeOnServer(s -> Orders.isShown(Arena.villager(s, this.master).getMainHandItem())); waited += 2) {
 			require(waited < 60, "signing for the order didn't start the handing over");
 			context.waitTicks(2);
 		}
@@ -277,7 +277,7 @@ public class OrdersTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			ServerPlayer player = Arena.player(s);
-			require(villager.getMainHandItem().isEmpty(), "the master still holds the order up");
+			require(!Orders.isShown(villager.getMainHandItem()), "the master still holds the order up");
 			require(Orders.STATE.get(villager) == null, "the order was not given out");
 			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == 6, "the rest of the price was not taken right");
 			ItemStack stamped = ItemStack.EMPTY;
@@ -446,13 +446,15 @@ public class OrdersTest implements FabricClientGameTest {
 			ItemStack held = villager.getMainHandItem();
 			require(held.is(Items.MAP) && !held.has(DataComponents.MAP_ID), "the cartographer holds up a map made already: " + held);
 		});
-		// The player walks off: no hand-over, and nothing was made.
+		// The player walks off: no hand-over, and nothing was made. (The villager was made without a mind of its own, which
+		// would stop the hand-over from ever ending: it has one from here on.)
+		server.runOnServer(s -> Arena.villager(s, cartographer).setNoAi(false));
 		server.runCommand("tp @a " + (MAPS.getX() + 0.5) + " " + MAPS.getY() + " " + (MAPS.getZ() - 19.5));
 		context.waitTicks(70);
 		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, cartographer);
 			require(Orders.STATE.get(villager) != null, "the order was handed over to a player gone off");
-			require(villager.getMainHandItem().isEmpty(), "the cartographer still holds the blank map up");
+			require(!Orders.isShown(villager.getMainHandItem()), "the cartographer still holds the blank map up");
 			require(count(Arena.player(s).getInventory(), new ItemStack(Items.FILLED_MAP)) == 0, "maps were given to a player gone off");
 		});
 	}

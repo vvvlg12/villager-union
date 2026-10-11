@@ -48,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Nothing here is saved: after a restart the picket starts its wait again.
  */
-final class Breakout {
+public final class Breakout {
 	/** Ticks the picket stands round the cell before the villagers set about it. */
 	private static final int PICKET_TICKS = 20 * 30;
 	/** Seconds of blows the opening takes to break. */

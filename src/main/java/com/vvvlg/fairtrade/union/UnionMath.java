@@ -285,6 +285,14 @@ public final class UnionMath {
 			}
 		}
 
+		// The rally's own prisoner (the one the picketers let out): nobody to wait for any more.
+		Optional<UnionState.Rally> rally = state.rally();
+		if (rally.isPresent() && rally.get().prisoner().filter(villager::equals).isPresent()) {
+			UnionState.Rally r = rally.get();
+			state = state.withRally(Optional.of(new UnionState.Rally(r.culprit(), r.culpritName(), r.demands(), r.day(), r.active(), Optional.empty(),
+				r.petition())));
+		}
+
 		return state;
 	}
 
