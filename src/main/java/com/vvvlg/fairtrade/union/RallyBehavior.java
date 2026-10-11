@@ -53,6 +53,8 @@ public final class RallyBehavior extends Behavior<Villager> {
 	/** Priority in the idle package: before vanilla's strolls and chats (2). */
 	public static final int PRIORITY = 1;
 	private static final float SPEED = 0.6F;
+	/** How far off a rallying villager still turns to face a player it can see. */
+	private static final double WATCH_RANGE = 16.0;
 	/** Rings round the bell and round a prisoner, in blocks. */
 	private static final int BELL_RING = 4;
 	private static final int PICKET_RING = 3;
@@ -251,7 +253,10 @@ public final class RallyBehavior extends Behavior<Villager> {
 			}
 		}
 
-		PositionTracker look = thanked != null ? new EntityTracker(thanked, true) : new BlockPosTracker(this.center.above());
+		// Faces the players it rallies at, or the bell (the prisoner's cage on a picket); never each other across the ring.
+		Player watched = thanked != null ? thanked : watched(level, villager, rallying);
+		PositionTracker look = watched != null ? new EntityTracker(watched, true)
+			: new BlockPosTracker(rallying.picket() ? this.center.above() : rallying.bell());
 		villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, look);
 		if (!isPlacard(villager.getMainHandItem()) && villager.getTradingPlayer() == null) {
 			villager.setItemSlot(EquipmentSlot.MAINHAND, rallyItem(villager, level, rallying));
@@ -272,6 +277,33 @@ public final class RallyBehavior extends Behavior<Villager> {
 				}
 			}
 		}
+	}
+
+	/** The culprit if it can see them, else the nearest player it can see; null with nobody in sight. */
+	private static @Nullable Player watched(ServerLevel level, Villager villager, Union.Rallying rallying) {
+		Player best = null;
+		double bestDistance = WATCH_RANGE * WATCH_RANGE;
+		for (Player player : level.players()) {
+			if (player.isSpectator() || !player.isAlive()) {
+				continue;
+			}
+
+			double distance = player.distanceToSqr(villager);
+			if (distance > WATCH_RANGE * WATCH_RANGE || !villager.hasLineOfSight(player)) {
+				continue;
+			}
+
+			if (rallying.rally() != null && player.getUUID().equals(rallying.rally().culprit())) {
+				return player;
+			}
+
+			if (distance < bestDistance) {
+				best = player;
+				bestDistance = distance;
+			}
+		}
+
+		return best;
 	}
 
 	@Override
