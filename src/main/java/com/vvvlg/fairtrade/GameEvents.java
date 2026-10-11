@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
 import com.vvvlg.fairtrade.union.Union;
@@ -111,9 +112,10 @@ public final class GameEvents {
 		return LawActions.canBreak(level, player, pos, state, blockEntity);
 	}
 
-	/** A player broke a block. */
-	public static void broken(Level level, BlockPos pos) {
+	/** A player broke a block (on NeoForge just before it goes, on Fabric just after). */
+	public static void broken(Level level, Player player, BlockPos pos, BlockState state) {
 		if (level instanceof ServerLevel serverLevel) {
+			Union.onBlockBroken(player, serverLevel, pos, state);
 			JobSites.forget(serverLevel, pos);
 		}
 	}
@@ -141,6 +143,7 @@ public final class GameEvents {
 	public static void serverTick(MinecraftServer server) {
 		ShopHighlights.tick(server);
 		BlueprintBuilder.tick(server);
+		Speech.tick(server);
 		ModProfiler.onTick(server);
 	}
 
@@ -152,6 +155,7 @@ public final class GameEvents {
 		SharedGhosts.clear();
 		BlueprintBuilder.clear();
 		Union.clear();
+		Speech.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

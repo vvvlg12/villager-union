@@ -58,3 +58,49 @@
   бланк, квитанция (ПКМ), получение со второй подписью; таблички в руках митингующих.
 - Не возвращено (почему, см. ARCHITECTURE.md, «1.21.1»): остальные экраны, призрак чертежа, миксины рендера жителя и
   окна торговли, игровые тесты (нет клиентских GameTest'ов в Fabric API 0.116, серверным нужна EULA).
+
+## Задача 5: разрушенный дом жителя
+
+- Новый игровой тест `RallyTest.homesWrecked` (не запускался). Проверить: `Union.onBlockBroken` на обоих загрузчиках
+  (на NeoForge событие до разрушения, на Fabric после), `PoiManager.getType` в `Union.housed`, порт 1.21.1
+  (`BedBlock.PART`, `MemoryModuleType.HOME` те же).
+
+## Задача 6: речь, выкрики, достижения
+
+- Не сверено с исходниками 26.x (Maven Mojang закрыт), проверить при сборке:
+  - `SubmitNodeCollector.submitText(PoseStack, float x, float y, FormattedCharSequence, boolean shadow,
+    Font.DisplayMode, int light, int color, int background, int outline)` (так в 1.21.9) в `SpeechBubbles`;
+  - `CameraRenderState.orientation` (кватернион камеры); `submitLevel` теперь получает весь `CameraRenderState`
+    (Fabric `context.levelState().cameraRenderState`, NeoForge `event.getLevelRenderState().cameraRenderState`);
+  - `Minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)`, `mc.gui.hud.getChat().addMessage(Component)`;
+  - `MutableComponent.withColor(int)`, `MinecraftServer.getTickCount()`;
+  - достижения: `AdvancementProgress.getCriterion`, `AdvancementHolder.value().requirements().requirements()`,
+    в тесте `AdvancementsScreen(ClientAdvancements)`, `ClientAdvancements.get(Identifier)` и `setSelectedTab`;
+  - JSON: иконка шедевра с `"components": {"minecraft:item_model": ...}`, условие NeoForge `neoforge:item_exists`.
+- Игровые тесты написаны, не запускались: `AdvancementsTest` (новый, в `fabric.mod.json`) со скриншотами
+  `fairtrade_speech_bubble`, `fairtrade_rally_chant`, `fairtrade_advancements`; проверки выдачи достижений добавлены в
+  `RallyTest`, `EscalationTest`, `OrdersTest`, `ContractTest`, `TradingScenariosTest`, `LawsTest`, `TabletTest`,
+  `BlueprintsTest`. Если какое-то не выдаётся в своём сценарии, сначала посмотреть, тем ли путём сценарий доходит до
+  события (например, митинг командой не даёт «Митинг против тебя», только сам).
+- Совет колокола и шедевр в игровых тестах проверены только выдачей по критерию: для совета нужен второй игрок онлайн,
+  шедевр выпадает случайно.
+- Посмотреть на скриншотах: читаемость пузыря на фоне неба и стен, хвостик «▼» под пузырём (шрифт по умолчанию),
+  дрожание выкрика, пузырь над жителем с табличкой имени.
+- Настройка `client.speech` в разделе «Только для этой игры» экрана настроек; `rallies.chant_seconds` в «Митингах».
+
+## Задача 7: меловые значки
+
+- Проверить компиляцию `UnionTabletPayload.Resident` (четвёртое поле `profession`, `ByteBufCodecs.STRING_UTF8`),
+  `ChalkSketch.icon`, `UnionTabletScreen`, `TabletDetail`. Вёрстка проверена рендером экрана против заглушек GUI:
+  значок 12 пикселей между головой и текстом, у причин и в журнале 9.
+- `TabletTest` (не запускался) теперь требует пять профессий на доске; посмотреть `fairtrade_tablet_villagers` и
+  `fairtrade_tablet_affairs`, `fairtrade_tablet_detail`: значки рисуются штрихами при анимации мела.
+
+## Порт 1.21.1 после задач 5-7
+
+- `port-1.21.1` = `0.3.0-sxykuf` (задачи 5-7) слиянием + отличия 1.21.1: `client/speech/**` в `port.exclude`,
+  обработчик `SpeechPayload` в своём `FairTradeClient` (строка в чат или над хотбаром), свой `masterpiece.json` без
+  `item_model`. Проверено: правила порта по чистым классам и JUnit (те же 216 тестов, 10 падают только на заглушке
+  кодека), экраны планшета с новыми значками компилируются против заглушек 1.21.1.
+- Сверить при сборке 1.21.1: `MutableComponent.withColor(int)`, `Gui.setOverlayMessage(Component, boolean)`,
+  условие `neoforge:item_exists` в NeoForge 21.1, иконка `"icon": {"id": ...}` в 1.21.1 (формат 1.20.5+).

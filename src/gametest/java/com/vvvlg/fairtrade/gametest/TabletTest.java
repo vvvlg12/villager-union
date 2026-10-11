@@ -4,6 +4,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -243,6 +244,9 @@ public class TabletTest implements FabricClientGameTest {
 		long locked = data.villagers().stream().filter(v -> v.is(UnionTabletPayload.Resident.LOCKED_UP)).count();
 		long boat = data.villagers().stream().filter(v -> v.is(UnionTabletPayload.Resident.IN_BOAT)).count();
 		long sick = data.villagers().stream().filter(v -> v.is(UnionTabletPayload.Resident.SICK)).count();
+		// Five professions, each with its sign by the head: librarian, armorer, weaponsmith, fletcher, fisherman.
+		long professions = data.villagers().stream().map(UnionTabletPayload.Resident::profession).filter(id -> id.startsWith("minecraft:")).distinct().count();
+		require(professions == 5, "the board doesn't know the villagers' professions: " + data.villagers());
 		require(data.villagers().size() == 6 && locked == 1 && boat == 1 && sick == 1,
 			"the board's villagers aren't the village's: " + data.villagers().size() + " villagers, " + locked + " locked up, " + boat + " in a boat, " + sick
 				+ " sick");
@@ -279,6 +283,7 @@ public class TabletTest implements FabricClientGameTest {
 		UnionJournalPayload journal = context.computeOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).journal());
 		require(journal != null && journal.exact() == exact && journal.points() == TODAY, "the journal isn't the village's: " + journal);
 		List<UnionJournal.Entry> entries = journal.journal();
+		server.runOnServer(s -> AdvancementsTest.require(player(s), FairTradeAdvancements.UNION_TABLET, FairTradeAdvancements.FINE_PRINT));
 		require(entries.size() == 10 && entries.getLast().kind() == UnionJournal.Kind.HIT, "the journal isn't the week's: " + entries);
 		require(journal.entries().getLast().text().getString().contains(Component.translatable("fairtrade.journal.who.librarian.whom").getString()),
 			"the hit's line doesn't name the librarian: " + journal.entries().getLast().text().getString());

@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.network.OrderQuotePayload;
 import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
+import com.vvvlg.fairtrade.network.SpeechPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
@@ -25,8 +26,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition and the special order's
- * form and button are there (the screens through client/version's Gfx and PortScreen); the ledger, the laws, the
- * market board, the settings and the blueprint ghost are not yet: this build answers them with a line in the chat (see
+ * form and button are there (the screens through client/version's Gfx and PortScreen); what villagers say comes in
+ * chat or over the hotbar, without bubbles; the ledger, the laws, the market board, the settings and the blueprint
+ * ghost are not yet: this build answers them with a line in the chat (see
  * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
  */
 public final class FairTradeClient {
@@ -47,7 +49,8 @@ public final class FairTradeClient {
 			if (Minecraft.getInstance().screen instanceof UnionTabletScreen tablet) {
 				tablet.receive(payload);
 			}
-		})
+		}),
+		new Handler<>(SpeechPayload.TYPE, FairTradeClient::speech)
 	);
 
 	private FairTradeClient() {
@@ -59,6 +62,16 @@ public final class FairTradeClient {
 
 	/** The player left the world or the server. */
 	public static void disconnected() {
+	}
+
+	/** A villager said something: no bubbles in this build, so the line as a player without the mod gets it. */
+	private static void speech(SpeechPayload payload) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (payload.overlay()) {
+			minecraft.gui.setOverlayMessage(payload.line(), false);
+		} else {
+			minecraft.gui.getChat().addMessage(payload.line());
+		}
 	}
 
 	private static void unavailable(String what) {

@@ -70,7 +70,7 @@ public final class FairTradeFabric implements ModInitializer {
 			return new InteractionResultHolder<>(result, player.getItemInHand(hand));
 		});
 		PlayerBlockBreakEvents.BEFORE.register(GameEvents::mayBreak);
-		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> GameEvents.broken(level, pos));
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> GameEvents.broken(level, player, pos, state));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> GameEvents.gone(entity));
 		ServerLivingEntityEvents.MOB_CONVERSION.register((previous, converted, keepEquipment) -> GameEvents.gone(previous));
 		FairTradeNetwork.TO_CLIENT.forEach(FairTradeFabric::registerToClient);

@@ -24,6 +24,7 @@
 			"com.vvvlg.fairtrade.gametest.RallyTest",
 			"com.vvvlg.fairtrade.gametest.EscalationTest",
 			"com.vvvlg.fairtrade.gametest.TabletTest",
+			"com.vvvlg.fairtrade.gametest.AdvancementsTest",
 			"com.vvvlg.fairtrade.gametest.CounterTest",
 			"com.vvvlg.fairtrade.gametest.JobSitesTest",
 			"com.vvvlg.fairtrade.gametest.PersistenceTest",

@@ -22,7 +22,7 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 		FairTradeClient.HANDLERS.forEach(FairTradeFabricClient::register);
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);
 		LevelRenderEvents.COLLECT_SUBMITS.register(context -> FairTradeClient.submitLevel(context.submitNodeCollector(), context.poseStack(),
-			context.levelState().cameraRenderState.pos));
+			context.levelState().cameraRenderState));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FairTradeClient.disconnected());
 		HudElementRegistry.addLast(FairTrade.id("blueprint_materials"), FairTradeClient::drawHud);
 		GhostKeys.create(KeyMapping.Category.register(GhostKeys.CATEGORY)).forEach(KeyMappingHelper::registerKeyMapping);

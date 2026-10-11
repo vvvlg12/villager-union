@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.union;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -194,6 +195,7 @@ public final class UnionTablet {
 		UnionState state = Union.atLoaded(level, bell);
 		if (state != null) {
 			Platform.INSTANCE.send(player, journal(state, player.getUUID(), player.isCreative(), Union.tick(level)));
+			FairTradeAdvancements.award(player, FairTradeAdvancements.FINE_PRINT);
 		}
 	}
 
@@ -239,7 +241,8 @@ public final class UnionTablet {
 			TabletWords.Tiredness tiredness = TabletWords.tiredness(fatigue.value(), config.laws.tiredAt, config.laws.exhaustedAt, fatigue.collapsed());
 			boolean boat = villager.isPassenger();
 			boolean locked = !boat && (Union.isPrisoner(villager, config) || Union.isLockedUpChild(villager, config));
-			residents.add(UnionTabletPayload.Resident.of(who(villager), tires ? TabletWords.fatiguePercent(fatigue.value(), config.laws.exhaustedAt) : -1,
+			residents.add(UnionTabletPayload.Resident.of(who(villager), Union.who(villager),
+				tires ? TabletWords.fatiguePercent(fatigue.value(), config.laws.exhaustedAt) : -1,
 				tires ? tiredness : TabletWords.Tiredness.FRESH, villager.isBaby(), locked, boat, tires && fatigue.collapsed()));
 		}
 

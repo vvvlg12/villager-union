@@ -1,0 +1,19 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:order_ticket"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:item_exists", "item": "fairtrade:order_ticket" }
+	],
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.special_order.description", "fallback": "Sign a special order form at a master's" },
+		"icon": { "id": "fairtrade:order_ticket" },
+		"title": { "translate": "advancements.fairtrade.special_order.title", "fallback": "Made to Order" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 15 }
+}

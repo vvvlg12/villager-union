@@ -37,7 +37,7 @@ public final class FairTradeNeoForgeClient {
 		});
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> FairTradeClient.tick(Minecraft.getInstance()));
 		NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> FairTradeClient.submitLevel(event.getSubmitNodeCollector(),
-			event.getPoseStack(), event.getLevelRenderState().cameraRenderState.pos));
+			event.getPoseStack(), event.getLevelRenderState().cameraRenderState));
 		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> FairTradeClient.disconnected());
 	}
 

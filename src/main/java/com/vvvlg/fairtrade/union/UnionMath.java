@@ -107,8 +107,16 @@ public final class UnionMath {
 		}
 
 		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, after, reasons, today, old.ignored(), old.boycottUntil(),
-			old.golemDay(), causes, prisoners));
+			old.golemDay(), causes, prisoners, old.wrecked()));
 		offended = note(offended, player, UnionJournal.Kind.of(cause), who, old.points(), after, today, tick);
+		UnionState.Patron patron = offended.patrons().get(player);
+		if (patron != null) {
+			// The quiet days start again.
+			Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>(offended.patrons());
+			patrons.put(player, new UnionState.Patron(patron.name(), patron.trades(), today));
+			offended = offended.withPatrons(patrons);
+		}
+
 		if (offended.thanks().isPresent()) {
 			offended = offended.withThanks(Optional.empty(), today + 1);
 		}
@@ -159,7 +167,7 @@ public final class UnionMath {
 
 			Set<UnionState.Reason> reasons = points > 0 ? g.reasons() : Set.of();
 			UnionState.Grievance faded = new UnionState.Grievance(g.name(), points, reasons, g.lastDay(), ignored, boycottUntil, g.golemDay(),
-				points > 0 ? g.causes() : Map.of(), points > 0 ? g.prisoners() : List.of());
+				points > 0 ? g.causes() : Map.of(), points > 0 ? g.prisoners() : List.of(), points > 0 ? g.wrecked() : List.of());
 			if (!faded.isEmpty()) {
 				grievances.put(entry.getKey(), faded);
 			}
@@ -261,19 +269,39 @@ public final class UnionMath {
 		return demands;
 	}
 
-	/** A villager is no longer anybody's prisoner to let out (it died, or turned into something else). */
-	public static UnionState released(UnionState state, UUID prisoner) {
+	/**
+	 * A villager is no longer anybody's prisoner to let out, nor anybody's to give a home back to (it died, or turned
+	 * into something else).
+	 */
+	public static UnionState released(UnionState state, UUID villager) {
 		for (Map.Entry<UUID, UnionState.Grievance> entry : state.grievances().entrySet()) {
 			UnionState.Grievance g = entry.getValue();
-			if (g.prisoners().contains(prisoner)) {
+			if (g.prisoners().contains(villager) || g.wrecked().stream().anyMatch(w -> w.villager().equals(villager))) {
 				List<UUID> left = new ArrayList<>(g.prisoners());
-				left.remove(prisoner);
+				left.remove(villager);
+				List<UnionState.Wrecked> homes = g.wrecked().stream().filter(w -> !w.villager().equals(villager)).toList();
 				state = state.withGrievance(entry.getKey(), new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), g.ignored(),
-					g.boycottUntil(), g.golemDay(), g.causes(), left));
+					g.boycottUntil(), g.golemDay(), g.causes(), left, homes));
 			}
 		}
 
 		return state;
+	}
+
+	/**
+	 * The player broke the villager's bed or workstation (the offence counted already, see {@link #offend}): it is to have
+	 * one again. Once for each villager and kind; nothing without a grievance to note it on.
+	 */
+	public static UnionState wrecked(UnionState state, UUID player, UnionState.Wrecked home) {
+		UnionState.Grievance g = state.grievance(player);
+		if (g.isEmpty() || g.wrecked().contains(home)) {
+			return state;
+		}
+
+		List<UnionState.Wrecked> homes = new ArrayList<>(g.wrecked());
+		homes.add(home);
+		return state.withGrievance(player, new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), g.ignored(), g.boycottUntil(),
+			g.golemDay(), g.causes(), g.prisoners(), homes));
 	}
 
 	/** Plans a rally against the player for tomorrow, demanding they put right what the village holds against them. */
@@ -379,18 +407,19 @@ public final class UnionMath {
 		UnionState.Grievance after = switch (outcome) {
 			case MET, KEPT, FREED -> new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L, g.golemDay());
 			case PAID -> new UnionState.Grievance(g.name(), g.points() / 2, g.points() / 2 > 0 ? g.reasons() : Set.of(), g.lastDay(), g.ignored(),
-				g.boycottUntil(), g.golemDay(), g.points() / 2 > 0 ? g.causes() : Map.of(), g.points() / 2 > 0 ? g.prisoners() : List.of());
+				g.boycottUntil(), g.golemDay(), g.points() / 2 > 0 ? g.causes() : Map.of(), g.points() / 2 > 0 ? g.prisoners() : List.of(),
+				g.points() / 2 > 0 ? g.wrecked() : List.of());
 			case IGNORED -> {
 				// A rally after a broken promise ignored counts twice.
 				int ignored = g.ignored() + (rally.get().promiseBroken() ? 2 : 1);
 				if (ignored >= Math.max(1, config.boycottAfter) && config.boycottDays > 0) {
 					// The rest of today and boycott_days more.
 					yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, today + 1 + config.boycottDays, g.golemDay(),
-						g.causes(), g.prisoners());
+						g.causes(), g.prisoners(), g.wrecked());
 				}
 
 				yield new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), ignored, g.boycottUntil(), g.golemDay(), g.causes(),
-					g.prisoners());
+					g.prisoners(), g.wrecked());
 			}
 			case CALLED_OFF -> g;
 		};
@@ -439,9 +468,31 @@ public final class UnionMath {
 
 	/** The player traded with a villager of the village. */
 	public static UnionState traded(UnionState state, UUID player, String name) {
+		return traded(state, player, name, state.day());
+	}
+
+	/** The same, on that day: the first trade starts the player's quiet days (see {@link #quietDays}). */
+	public static UnionState traded(UnionState state, UUID player, String name, long today) {
+		UnionState.Patron patron = state.patron(player);
 		Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>(state.patrons());
-		patrons.put(player, new UnionState.Patron(name, Math.min(MAX_TRADES, state.patron(player).trades() + 1)));
+		patrons.put(player, new UnionState.Patron(name, Math.min(MAX_TRADES, patron.trades() + 1), patron.since() >= 0L ? patron.since() : today));
 		return state.withPatrons(patrons);
+	}
+
+	/** Days of trading with a village with nothing held against the player for its challenge. */
+	public static final int QUIET_WEEK = 7;
+
+	/**
+	 * Days the player, trading with the village, has had nothing held against them by it: since their first trade or
+	 * their last offence. 0 for a player who never traded here, or with a grievance now.
+	 */
+	public static long quietDays(UnionState state, UUID player, long today) {
+		UnionState.Patron patron = state.patrons().get(player);
+		if (patron == null || patron.since() < 0L || !state.grievance(player).isEmpty()) {
+			return 0L;
+		}
+
+		return Math.max(0L, today - patron.since());
 	}
 
 	/**
@@ -494,7 +545,10 @@ public final class UnionMath {
 			return state;
 		}
 
-		return given ? state.withPatrons(Map.of()).withThanks(Optional.empty(), today + Math.max(1, config.thanksCooldownDays))
+		// The count of trades starts again; the quiet days go on.
+		Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>();
+		state.patrons().forEach((player, patron) -> patrons.put(player, new UnionState.Patron(patron.name(), 0, patron.since())));
+		return given ? state.withPatrons(patrons).withThanks(Optional.empty(), today + Math.max(1, config.thanksCooldownDays))
 			: state.withThanks(Optional.empty(), today + 1);
 	}
 
@@ -807,7 +861,7 @@ public final class UnionMath {
 		}
 
 		return state.withGrievance(player, new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay(), g.ignored(), g.boycottUntil(), today,
-			g.causes(), g.prisoners()));
+			g.causes(), g.prisoners(), g.wrecked()));
 	}
 
 	/**

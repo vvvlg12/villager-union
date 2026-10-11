@@ -114,6 +114,7 @@ public final class ConfigValues {
 				floors.priceFloorMistreated = 0.4;
 				union.prisonerPoints = 2;
 				union.killingPoints = 4;
+				union.homePoints = 1;
 				union.threshold = 15;
 				union.forgivePerDay = 2;
 				union.payoff = 8;
@@ -139,6 +140,7 @@ public final class ConfigValues {
 				union.overworkPoints = 4;
 				union.childPoints = 8;
 				union.hitPoints = 2;
+				union.homePoints = 3;
 				union.threshold = 8;
 				union.payoff = 24;
 				union.boycottAfter = 2;
@@ -157,6 +159,7 @@ public final class ConfigValues {
 		rallies.overworkPoints = union.overworkPoints;
 		rallies.childPoints = union.childPoints;
 		rallies.hitPoints = union.hitPoints;
+		rallies.homePoints = union.homePoints;
 		rallies.threshold = union.threshold;
 		rallies.forgivePerDay = union.forgivePerDay;
 		rallies.payoff = union.payoff;

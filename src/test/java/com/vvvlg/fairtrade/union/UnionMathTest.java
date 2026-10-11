@@ -385,7 +385,9 @@ class UnionMathTest {
 
 		UnionState given = UnionMath.endThanks(state, true, 5L, CONFIG);
 		assertTrue(given.thanks().isEmpty());
-		assertTrue(given.patrons().isEmpty());
+		assertEquals(0, given.patron(ALEX).trades());
+		assertEquals(0, given.patron(STEVE).trades());
+		assertTrue(UnionMath.patron(given, given.nextThanksDay(), CONFIG).isEmpty());
 		assertEquals(5L + CONFIG.thanksCooldownDays, given.nextThanksDay());
 
 		// The player didn't come: the trades stay, maybe tomorrow.
@@ -416,6 +418,36 @@ class UnionMathTest {
 
 		UnionState rally = UnionMath.plan(offend(traded(UnionState.EMPTY, ALEX, 5), STEVE, UnionState.Reason.KILLING, 12, 1L), STEVE, 1L);
 		assertEquals(5, UnionMath.end(rally, UnionMath.Outcome.PAID, 2L, CONFIG).patron(ALEX).trades());
+	}
+
+	/** The quiet week: days of trading with the village with nothing held against the player. */
+	@Test
+	void aQuietWeekCountsFromTheFirstTradeOrTheLastOffence() {
+		UnionState state = UnionMath.traded(new UnionState(10L, Map.of(), Optional.empty(), 0L), ALEX, "Alex", 10L);
+		assertEquals(0L, UnionMath.quietDays(state, ALEX, 10L));
+		assertEquals(7L, UnionMath.quietDays(state, ALEX, 17L));
+		// More trades don't start it again.
+		state = UnionMath.traded(state, ALEX, "Alex", 15L);
+		assertEquals(7L, UnionMath.quietDays(state, ALEX, 17L));
+		// Never traded here: no quiet days, whatever else.
+		assertEquals(0L, UnionMath.quietDays(state, STEVE, 100L));
+		// An offence: none while it is held against the player, then counted from it.
+		state = offend(state, ALEX, UnionState.Reason.PRISONERS, 1, 16L);
+		assertEquals(0L, UnionMath.quietDays(state, ALEX, 17L));
+		assertEquals(16L, state.patron(ALEX).since());
+		state = UnionMath.newDay(state, 20L, CONFIG);
+		assertTrue(state.grievance(ALEX).isEmpty());
+		assertEquals(4L, UnionMath.quietDays(state, ALEX, 20L));
+		// The thanks starts the count of trades again, not the quiet days.
+		UnionState thanked = UnionMath.endThanks(UnionMath.thank(state, ALEX, "Alex", 20L, 1000L), true, 20L, CONFIG);
+		assertEquals(16L, thanked.patron(ALEX).since());
+		// Saved before 0.3.0: the days count from the next trade.
+		UnionState old = UnionState.EMPTY.withPatrons(Map.of(ALEX, new UnionState.Patron("Alex", 3)));
+		assertEquals(0L, UnionMath.quietDays(old, ALEX, 50L));
+		assertEquals(42L, UnionMath.traded(old, ALEX, "Alex", 42L).patron(ALEX).since());
+		// Saved and loaded.
+		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, UnionState.CODEC.encodeStart(JsonOps.INSTANCE, thanked).getOrThrow()).getOrThrow();
+		assertEquals(thanked, loaded);
 	}
 
 	@Test
@@ -865,5 +897,38 @@ class UnionMathTest {
 		assertTrue(UnionMath.end(planned, UnionMath.Outcome.MET, 2L, CONFIG).grievance(ALEX).prisoners().isEmpty());
 		// A prisoner gone (dead, turned) is no longer anybody's to let out.
 		assertEquals(List.of(), UnionMath.released(state, PRISONER).grievance(ALEX).prisoners());
+	}
+
+	@Test
+	void aHomeWreckedIsRememberedTillPutRight() {
+		UUID baker = UUID.fromString("00000000-0000-0000-0000-0000000ba4e5");
+		UUID smith = UUID.fromString("00000000-0000-0000-0000-00000005a17b");
+		UnionState state = UnionMath.offend(UnionState.EMPTY, ALEX, "Alex", UnionState.Reason.HOMES, UnionState.Cause.HOMES, 2, 1L, 0,
+			"minecraft:farmer", null);
+		state = UnionMath.wrecked(state, ALEX, new UnionState.Wrecked(baker, true));
+		state = UnionMath.wrecked(state, ALEX, new UnionState.Wrecked(smith, false));
+		// The same villager's bed again: once.
+		state = UnionMath.wrecked(state, ALEX, new UnionState.Wrecked(baker, true));
+		UnionState.Grievance g = state.grievance(ALEX);
+		assertEquals(2, g.points());
+		assertEquals(Set.of(UnionState.Reason.HOMES), g.reasons());
+		assertEquals(List.of(new UnionState.Wrecked(baker, true), new UnionState.Wrecked(smith, false)), g.wrecked());
+		assertEquals(2, g.causes().get(UnionState.Cause.HOMES));
+		// Nobody to remember it against: nothing.
+		assertEquals(UnionState.EMPTY, UnionMath.wrecked(UnionState.EMPTY, STEVE, new UnionState.Wrecked(baker, true)));
+		// Kept through the days and an ignored rally; forgotten when forgiven; the villager gone, gone from it.
+		assertEquals(g.wrecked(), UnionMath.newDay(state, 2L, CONFIG).grievance(ALEX).wrecked());
+		state = offend(state, ALEX, UnionState.Reason.HOMES, 10, 1L);
+		UnionState planned = UnionMath.plan(state, ALEX, 1L);
+		assertEquals(g.wrecked(), UnionMath.end(planned, UnionMath.Outcome.IGNORED, 2L, CONFIG).grievance(ALEX).wrecked());
+		assertTrue(UnionMath.end(planned, UnionMath.Outcome.MET, 2L, CONFIG).grievance(ALEX).wrecked().isEmpty());
+		assertEquals(List.of(new UnionState.Wrecked(smith, false)), UnionMath.released(state, baker).grievance(ALEX).wrecked());
+
+		// A home wrecked is an offence in the journal, its own cause, and names whose home it was.
+		assertTrue(UnionJournal.Kind.HOMES.offence());
+		assertEquals(UnionJournal.Kind.HOMES, UnionJournal.Kind.of(UnionState.Cause.HOMES));
+		assertEquals(UnionState.Cause.HOMES, UnionState.Cause.of(UnionState.Reason.HOMES));
+		assertEquals(JournalWords.Form.WHOM, JournalWords.form(UnionJournal.Kind.HOMES));
+		assertEquals(UnionJournal.Kind.HOMES, state.journalOf(ALEX).entries().getFirst().kind());
 	}
 }

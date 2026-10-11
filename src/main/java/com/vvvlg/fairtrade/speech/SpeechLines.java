@@ -1,0 +1,52 @@
+package com.vvvlg.fairtrade.speech;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * The villagers' lines said often enough to have a few ways of saying them: each a lang key with its number after it
+ * (".1" to the count), one picked at random, never the same twice in a row ({@link LinePicker}).
+ */
+public final class SpeechLines {
+	/** A family of lines: the key up to the number, with its dot ("fairtrade.order.busy."), and how many there are. */
+	public record Family(String prefix, int variants) {
+		public String key(int variant) {
+			return this.prefix + variant;
+		}
+	}
+
+	public static final Family MASTERED = new Family("fairtrade.order.mastered.", 3);
+	public static final Family BUSY = new Family("fairtrade.order.busy.", 3);
+	public static final Family BREAK_OVER = new Family("fairtrade.order.break_over.", 3);
+	public static final Family ON_BREAK = new Family("fairtrade.order.on_break.", 3);
+	public static final Family STRIKING = new Family("fairtrade.union.striking.", 3);
+	public static final Family BOYCOTTING = new Family("fairtrade.union.boycotting.", 3);
+	public static final Family REFUSAL = new Family("fairtrade.petition.refusal.", 4);
+	public static final Family THANKS = new Family("fairtrade.union.thanks.speech.thanks.", 3);
+	public static final Family CRAFTING_STARTED = new Family("fairtrade.crafting.started.", 3);
+	public static final Family CRAFTING_BUSY = new Family("fairtrade.crafting.busy.", 3);
+	/** Rally chants: one family for each demand, and for a broken promise and a rally of thanks. */
+	public static final int CHANTS = 4;
+	public static final List<String> CHANT_TOPICS = List.of("prisoners", "killing", "overwork", "children", "homes", "broken", "thanks");
+	/** Chants naming the villager they are for, in Russian's dative ("Свободу библиотекарю!"). */
+	public static final List<String> PERSONAL_TOPICS = List.of("free", "bed", "station");
+	/** Trade feedback, one family for each state of a villager ({@code TraderState}'s key). */
+	public static final int STATE_LINES = 4;
+
+	private SpeechLines() {
+	}
+
+	public static Family chant(String topic) {
+		return new Family("fairtrade.union.chant." + topic + ".", CHANTS);
+	}
+
+	public static Family state(String state) {
+		return new Family("fairtrade.state." + state + ".", STATE_LINES);
+	}
+
+	/** Every family of fixed lines, for the lang files' test. */
+	public static List<Family> all() {
+		List<Family> fixed = List.of(MASTERED, BUSY, BREAK_OVER, ON_BREAK, STRIKING, BOYCOTTING, REFUSAL, THANKS, CRAFTING_STARTED, CRAFTING_BUSY);
+		return Stream.concat(fixed.stream(), Stream.concat(CHANT_TOPICS.stream(), PERSONAL_TOPICS.stream()).map(SpeechLines::chant)).toList();
+	}
+}

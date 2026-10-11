@@ -14,4 +14,5 @@ com/vvvlg/fairtrade/client/PriceTooltip.java
 com/vvvlg/fairtrade/client/TradeStatusBadge.java
 com/vvvlg/fairtrade/client/TradeStock.java
 com/vvvlg/fairtrade/client/mixin/**
+com/vvvlg/fairtrade/client/speech/**
 com/vvvlg/fairtrade/fabric/client/ModMenuIntegration.java

@@ -24,6 +24,8 @@ import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionTablet;
@@ -134,8 +136,8 @@ public final class TradeController {
 			return;
 		}
 
-		if (player != null && session.assessment().atShop() && session.assessment().shopTier() >= 3) {
-			FairTradeAdvancements.award(player, FairTradeAdvancements.HONEST_BUSINESS);
+		if (player != null && session.assessment().atShop()) {
+			FairTradeAdvancements.shopTier(player, session.assessment().shopTier());
 		}
 
 		if (session.market() != null && trader instanceof Villager villager && villager.level() instanceof ServerLevel level) {
@@ -355,7 +357,7 @@ public final class TradeController {
 			Component message = null;
 			Component full = market != null ? Markets.fullMessage(villager, level, market) : null;
 			if (onSale < offers.size()) {
-				message = ServerText.tr("fairtrade.order.on_break", villager.getDisplayName());
+				Speech.sayTo(player, Speech.line(villager, Speech.pick(SpeechLines.ON_BREAK, villager.getRandom())).overlay().tone(ChatFormatting.GOLD));
 			} else if (fatigue == FatigueMath.Level.TIRED || fatigue == FatigueMath.Level.EXHAUSTED) {
 				message = ServerText.tr("fairtrade.laws.trade_" + fatigue.key(), villager.getDisplayName(), PriceMath.percentText(multiplier));
 			} else if (full != null) {

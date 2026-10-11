@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client.union;
 
 import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.union.AttitudeChart;
+import com.vvvlg.fairtrade.union.ChalkIcons;
 import com.vvvlg.fairtrade.union.ChalkMath;
 import com.vvvlg.fairtrade.union.ChalkTally;
 import com.vvvlg.fairtrade.union.JournalPage;
@@ -26,6 +27,8 @@ import org.jspecify.annotations.Nullable;
 final class TabletDetail {
 	private static final int PAD = 10;
 	private static final int LINE = 10;
+	/** The sign of a line of the journal: pixels across. */
+	private static final int ENTRY_ICON = 9;
 	/** Room right of the chart for the trend's arrow and word. */
 	private static final int TREND_ROOM = 48;
 	/** The mouse finds a point this near. */
@@ -215,7 +218,7 @@ final class TabletDetail {
 			}
 
 			UnionJournal.Entry entry = this.entries.get(line.entry());
-			sketch.picture(ChalkPictures.of(entry.kind()), this.listX + 4, y + 1, rgb(AttitudeChart.of(entry)));
+			sketch.icon(ChalkIcons.of(entry.kind()), this.listX + 4, y, ENTRY_ICON, rgb(AttitudeChart.of(entry)));
 			String text = texts.get(line.entry()).text().getString() + JournalWords.times(entry.count());
 			String shown = this.fit(text, right - this.listX - 14);
 			sketch.text(shown, this.listX + 14, y, Chalk.WHITE);

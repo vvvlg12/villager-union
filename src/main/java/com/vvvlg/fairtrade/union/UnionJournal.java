@@ -49,6 +49,8 @@ public record UnionJournal(List<Entry> entries) {
 		CHILDREN("children"),
 		/** Hit a villager. */
 		HIT("hit"),
+		/** Broke a villager's bed or workstation. */
+		HOMES("homes"),
 		/** A quiet day: the grudge faded a little. */
 		DECAY("decay"),
 		/** The villagers rallied against the player. */
@@ -97,7 +99,7 @@ public record UnionJournal(List<Entry> entries) {
 
 		/** An offence: what the player did to the village. */
 		public boolean offence() {
-			return this.ordinal() <= HIT.ordinal();
+			return this.ordinal() <= HOMES.ordinal();
 		}
 
 		/** The offence of a grievance's cause. */
@@ -109,6 +111,7 @@ public record UnionJournal(List<Entry> entries) {
 				case KILLING -> KILLING;
 				case CHILDREN -> CHILDREN;
 				case HIT -> HIT;
+				case HOMES -> HOMES;
 			};
 		}
 	}

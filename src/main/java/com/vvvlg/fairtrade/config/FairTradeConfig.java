@@ -9,6 +9,8 @@ import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
+import com.vvvlg.fairtrade.speech.ChantSchedule;
+import com.vvvlg.fairtrade.speech.SpeechMode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -291,6 +293,10 @@ public final class FairTradeConfig {
 		public int birthPoints = 1;
 		/** Points for hitting a villager of the village (once a day for each villager); 0: none. */
 		public int hitPoints = 1;
+		/** Breaking the bed or workstation of a villager of the village is held against the player. */
+		public boolean homes = true;
+		/** Points for it (once a day for each villager); 0: none. */
+		public int homePoints = 2;
 		/** Children of the village run round their parents' rallies. */
 		public boolean childrenJoin = true;
 		/** Points from which the village plans a rally against the player. */
@@ -309,6 +315,8 @@ public final class FairTradeConfig {
 		public int fairWorkHours = 8;
 		/** Rallying villagers shout their demands to players nearby. */
 		public boolean chants = true;
+		/** Seconds between two chants of a rally, at least two. */
+		public int chantSeconds = 6;
 		/**
 		 * Before a rally a villager hands the player a petition: signing it promises to put things right and puts the
 		 * rally off; a promise broken makes the rally angrier.
@@ -386,6 +394,8 @@ public final class FairTradeConfig {
 		public boolean hideFinishedGhost = true;
 		/** Build it now puts a building up block by block (the server's blueprints.build_seconds), not all at once. */
 		public boolean animatedBuild = true;
+		/** What villagers say: in bubbles over their heads, in chat, or both. */
+		public SpeechMode speech = SpeechMode.BUBBLES;
 	}
 
 	/** Sounds and particles. */
@@ -594,6 +604,8 @@ public final class FairTradeConfig {
 		u.childPoints = Math.clamp(u.childPoints, 0, 100);
 		u.birthPoints = Math.clamp(u.birthPoints, 0, 100);
 		u.hitPoints = Math.clamp(u.hitPoints, 0, 100);
+		u.chantSeconds = Math.clamp(u.chantSeconds, ChantSchedule.MIN_SECONDS, 120);
+		u.homePoints = Math.clamp(u.homePoints, 0, 100);
 		u.threshold = Math.clamp(u.threshold, 1, 100);
 		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
 		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);
@@ -635,6 +647,10 @@ public final class FairTradeConfig {
 
 		if (this.client == null) {
 			this.client = new Client();
+		}
+
+		if (this.client.speech == null) {
+			this.client.speech = SpeechMode.BUBBLES;
 		}
 
 		Experience e = this.experience;

@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.order;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -20,6 +21,8 @@ import com.vvvlg.fairtrade.network.OrderReceivePayload;
 import com.vvvlg.fairtrade.network.Signature;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.VanillaDiscounts;
 import com.vvvlg.fairtrade.version.VersionBridge;
@@ -106,8 +109,6 @@ public final class Orders {
 	private static final int QUOTE_TICKS = 20 * 60 * 5;
 	/** Accepting needs the player this close to the master. */
 	private static final double REACH = 8.0;
-	/** Players this close see a villager become a master. */
-	private static final double NEWS_RADIUS = 16.0;
 	/** Ticks the master holds the order up before handing it over. */
 	private static final int CEREMONY_TICKS = 40;
 	/** Villagers this close turn to look at an order handed over. */
@@ -273,6 +274,7 @@ public final class Orders {
 		STATE.set(villager, OrderState.taken(id, player == null ? new UUID(0, 0) : player.getUUID(), deposit, remainder, duration));
 		if (player != null) {
 			player.sendSystemMessage(ServerText.tr("fairtrade.order.taken", villager.getDisplayName(), timeLeft(duration), remainder));
+			FairTradeAdvancements.award(player, FairTradeAdvancements.SPECIAL_ORDER);
 		}
 	}
 
@@ -433,7 +435,7 @@ public final class Orders {
 
 		villager.setUnhappyCounter(40);
 		villager.makeSound(SoundEvents.VILLAGER_NO);
-		player.sendOverlayMessage(ServerText.tr("fairtrade.order.busy", villager.getDisplayName(), timeLeft(order.ticksLeft())));
+		Speech.sayTo(player, Speech.line(villager, Speech.pick(SpeechLines.BUSY, villager.getRandom(), timeLeft(order.ticksLeft()))).overlay());
 		return true;
 	}
 
@@ -523,7 +525,7 @@ public final class Orders {
 		boolean onBreak = onBreak(villager, order);
 		if (!onBreak && villager.getTradingPlayer() instanceof ServerPlayer player) {
 			player.closeContainer();
-			player.sendOverlayMessage(ServerText.tr("fairtrade.order.break_over", villager.getDisplayName()));
+			Speech.sayTo(player, Speech.line(villager, Speech.pick(SpeechLines.BREAK_OVER, villager.getRandom())).overlay());
 		}
 
 		if (onBreak || !Crafting.working(villager, level) || missingStation(villager, level) != null) {
@@ -615,12 +617,7 @@ public final class Orders {
 			return;
 		}
 
-		Component line = ServerText.tr("fairtrade.order.mastered", villager.getDisplayName()).withStyle(ChatFormatting.GOLD);
-		for (ServerPlayer player : level.players()) {
-			if (player.distanceTo(villager) <= NEWS_RADIUS) {
-				player.sendOverlayMessage(line);
-			}
-		}
+		Speech.say(Speech.line(villager, Speech.pick(SpeechLines.MASTERED, villager.getRandom())).overlay().tone(ChatFormatting.GOLD));
 
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.8, villager.getZ(), 16, 0.5, 0.5, 0.5, 0.0);
 		level.sendParticles(ParticleTypes.ENCHANT, villager.getX(), villager.getY() + 1.4, villager.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
@@ -965,6 +962,9 @@ public final class Orders {
 			villager.getX(), villager.getY() + 1.2, villager.getZ(), quality == Quality.MASTERWORK ? 40 : 12, 0.5, 0.6, 0.5, 0.1);
 		player.sendSystemMessage(ServerText.tr("fairtrade.order.collected", goods.getFirst().getHoverName(),
 			ServerText.tr("fairtrade.order.quality." + quality.getName()).withStyle(quality.color())));
+		if (quality == Quality.MASTERWORK) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.MASTERPIECE);
+		}
 	}
 
 	private static int emeralds(Inventory inventory) {

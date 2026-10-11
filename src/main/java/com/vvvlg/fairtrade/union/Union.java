@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.union;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
@@ -14,6 +15,10 @@ import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.ChantSchedule;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
+import com.vvvlg.fairtrade.speech.SpeechStyle;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
 
@@ -34,10 +39,12 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.AgeableMob;
@@ -45,12 +52,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -80,6 +91,10 @@ public final class Union {
 	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), null);
 	/** On a villager (not saved): the day each player last hit it, so a hit is held against them once a day. */
 	private static final Attachment<Map<UUID, Long>> HITS = Platform.INSTANCE.attachment(FairTrade.id("hits"), null);
+	/** On a villager (not saved): the day each player last wrecked its home, so it is held against them once a day. */
+	private static final Attachment<Map<UUID, Long>> WRECKED = Platform.INSTANCE.attachment(FairTrade.id("homes_wrecked"), null);
+	/** How far from a broken bed or workstation the villager that claimed it is looked for. */
+	private static final double HOME_SEARCH = 48.0;
 	/** On a child of a village (not saved): what the union saw of it, see {@link #watchChildren}. */
 	private static final Attachment<ChildWatch> CHILD_WATCH = Platform.INSTANCE.attachment(FairTrade.id("child_watch"), null);
 	/** On a villager of the rally demo (not saved): the picture its placard shows, whatever its id would pick. */
@@ -89,14 +104,14 @@ public final class Union {
 	public static final double VILLAGE_RADIUS = 128.0;
 	/** Players this close to the bell hear how a rally goes. */
 	private static final double NEWS_RADIUS = 48.0;
-	/** Players this close to a chanting villager see what it shouts. */
-	private static final double CHANT_RADIUS = 24.0;
+	/** A chant is a villager's cry this loud (heard further than one), a little higher or lower each time. */
+	private static final float CHANT_VOLUME = 1.6F;
+	private static final float CHANT_PITCH_LOW = 0.85F;
+	private static final float CHANT_PITCH_HIGH = 1.15F;
 	private static final int UPDATE_INTERVAL = 20;
 	private static final int CHECK_SECONDS = 5;
 	private static final int HAND_SECONDS = 2;
-	private static final int CHANT_SECONDS = 10;
 	private static final int BOYCOTT_CHECK_SECONDS = 30;
-	private static final int CHANTS_PER_REASON = 3;
 	private static final int CHILD_CHECK_SECONDS = 10;
 	/** A child is first looked at this many ticks after its birth, so a breeder has time to let it out. */
 	private static final int CHILD_SETTLE_TICKS = 20 * 10;
@@ -116,8 +131,6 @@ public final class Union {
 	private static final double SPEECH_RANGE = 8.0;
 	/** Seconds between the lines of the speech. */
 	private static final int SPEECH_PAUSE = 3;
-	/** Lines the middle of the speech is picked from. */
-	private static final int SPEECH_THANKS = 3;
 	/** Seconds the giver holds the gift up before handing it over. */
 	private static final int GIFT_SHOWN_SECONDS = 2;
 	/** How much each villager at the thanks thinks better of the player who got the gift. */
@@ -132,7 +145,9 @@ public final class Union {
 	/** The villager taking the gift to the player, by bell (not saved: the next one to go is picked again). */
 	private static final Map<GlobalPos, UUID> GIVERS = new HashMap<>();
 	/** The giver's speech going on, by bell (not saved). */
-	private static final Map<GlobalPos, Speech> SPEECHES = new HashMap<>();
+	private static final Map<GlobalPos, Address> SPEECHES = new HashMap<>();
+	/** When the gathering at each bell last chanted, game time. */
+	private static final Map<GlobalPos, Long> LAST_CHANT = new HashMap<>();
 	/**
 	 * Bells whose rally is the demo's, or whose thanks an operator started (not saved): it goes on outside working hours
 	 * too, till stopped or the day ends.
@@ -168,7 +183,7 @@ public final class Union {
 	 * @param giver    the villager speaking
 	 * @param seconds  seconds since it started
 	 */
-	private record Speech(UUID giver, int seconds) {
+	private record Address(UUID giver, int seconds) {
 	}
 
 	/**
@@ -190,6 +205,7 @@ public final class Union {
 		DEMOS.clear();
 		GIVERS.clear();
 		SPEECHES.clear();
+		LAST_CHANT.clear();
 		Breakout.clear();
 		GolemWarning.clear();
 		UnionTablet.clear();
@@ -341,6 +357,47 @@ public final class Union {
 		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.HIT, points, who(villager), null);
 	}
 
+	/**
+	 * A player broke a block: the bed or the workstation a villager of a village claimed is that villager's home wrecked,
+	 * held against the player once a day for each villager. The rally then demands it gets one again (see {@link #fixed}).
+	 * Called before or right after the block goes (the loaders differ): the villager still remembers it either way.
+	 */
+	public static void onBlockBroken(Player player, Level level, BlockPos pos, BlockState state) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer) || player.isSpectator() || !enabled() || !config.homes
+			|| config.homePoints <= 0) {
+			return;
+		}
+
+		// A bed's home is its head; either half broken breaks it.
+		boolean bed = state.getBlock() instanceof BedBlock;
+		BlockPos home = bed && state.getValue(BedBlock.PART) == BedPart.FOOT ? pos.relative(state.getValue(BedBlock.FACING)) : pos;
+		GlobalPos spot = GlobalPos.of(level.dimension(), home);
+		for (Villager villager : serverLevel.getEntitiesOfClass(Villager.class, new AABB(home).inflate(HOME_SEARCH), Villager::isAlive)) {
+			boolean claimed = bed ? villager.getBrain().getMemory(MemoryModuleType.HOME).filter(spot::equals).isPresent()
+				: villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(spot::equals).isPresent();
+			BlockPos bell = claimed ? Laws.bellOf(villager, serverLevel) : null;
+			if (bell == null) {
+				continue;
+			}
+
+			long today = LeisureMath.day(serverLevel.getOverworldClockTime());
+			Map<UUID, Long> counted = new HashMap<>(WRECKED.getOrElse(villager, Map.of()));
+			if (Objects.equals(counted.get(player.getUUID()), today)) {
+				continue;
+			}
+
+			counted.put(player.getUUID(), today);
+			WRECKED.set(villager, Map.copyOf(counted));
+			offend(serverLevel, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.HOMES, UnionState.Cause.HOMES, config.homePoints,
+				who(villager), null);
+			UnionState now = at(serverLevel, bell);
+			if (now != null) {
+				save(serverLevel, bell, UnionMath.wrecked(now, player.getUUID(), new UnionState.Wrecked(villager.getUUID(), bed)));
+			}
+		}
+	}
+
 	/** A villager went on sick leave from exhaustion: held against the player who set the schedule it worked to. */
 	public static void onCollapse(Villager villager, ServerLevel level) {
 		if (!enabled()) {
@@ -389,13 +446,13 @@ public final class Union {
 
 		Optional<UnionState.Rally> active = state.activeRally();
 		if (active.isPresent()) {
-			refuse(villager, player, ServerText.tr("fairtrade.union.striking", villager.getDisplayName(), active.get().culpritName()));
+			refuse(villager, player, Speech.pick(SpeechLines.STRIKING, villager.getRandom(), active.get().culpritName()));
 			return true;
 		}
 
 		long daysLeft = UnionMath.boycottDaysLeft(state, player.getUUID(), state.day());
 		if (daysLeft > 0) {
-			refuse(villager, player, ServerText.tr("fairtrade.union.boycotting", villager.getDisplayName(), daysLeft));
+			refuse(villager, player, Speech.pick(SpeechLines.BOYCOTTING, villager.getRandom(), daysLeft));
 			return true;
 		}
 
@@ -403,10 +460,10 @@ public final class Union {
 		return false;
 	}
 
-	private static void refuse(Villager villager, ServerPlayer player, Component message) {
+	private static void refuse(Villager villager, ServerPlayer player, Component words) {
 		villager.setUnhappyCounter(40);
 		villager.makeSound(SoundEvents.VILLAGER_NO);
-		player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.RED));
+		Speech.sayTo(player, Speech.line(villager, words).overlay().tone(ChatFormatting.RED));
 	}
 
 	// ---- The rally ---------------------------------------------------------------------------------------------------
@@ -534,8 +591,8 @@ public final class Union {
 				return finish(level, bell, state, UnionMath.Outcome.MET, null);
 			}
 
-			if (config.chants && second % CHANT_SECONDS == 0) {
-				chant(level, bell, r);
+			if (config.chants) {
+				chant(level, bell, state, r);
 			}
 
 			return state;
@@ -589,6 +646,11 @@ public final class Union {
 			UnionState started = UnionMath.start(state, going, today, tick(level));
 			save(level, bell, started);
 			FairTrade.debug("The village at {} rallies against {}", bell, r.culpritName());
+			award(level, r.culprit(), FairTradeAdvancements.FIRST_RALLY);
+			if (going.promiseBroken()) {
+				award(level, r.culprit(), FairTradeAdvancements.BROKEN_PROMISE);
+			}
+
 			tell(level, bell, r.culprit(), ServerText.tr(going.promiseBroken() ? "fairtrade.union.started_broken" : "fairtrade.union.started", bell.getX(),
 				bell.getZ(), r.culpritName(), demands(r.demands()), UnionMath.payoff(going, config)).withStyle(going.promiseBroken() ? ChatFormatting.RED
 				: ChatFormatting.GOLD));
@@ -678,6 +740,15 @@ public final class Union {
 			return false;
 		}
 
+		// Each villager whose home the player wrecked has a bed (or a workstation) again; one out of sight can't be seen to.
+		if (demands.contains(UnionState.Reason.HOMES)) {
+			for (UnionState.Wrecked home : grievance.wrecked()) {
+				if (!(level.getEntity(home.villager()) instanceof Villager villager) || villager.isAlive() && !housed(level, villager, home.bed())) {
+					return false;
+				}
+			}
+		}
+
 		for (Villager villager : villagersOf(level, bell)) {
 			if (anyPrisoner && isPrisoner(villager, config)
 				|| demands.contains(UnionState.Reason.CHILDREN) && isLockedUpChild(villager, config)
@@ -687,6 +758,15 @@ public final class Union {
 		}
 
 		return true;
+	}
+
+	/**
+	 * The villager has a bed (or a workstation) again: it remembers one, and it is still there (a villager standing still
+	 * remembers the one broken for a while).
+	 */
+	static boolean housed(ServerLevel level, Villager villager, boolean bed) {
+		return villager.getBrain().getMemory(bed ? MemoryModuleType.HOME : MemoryModuleType.JOB_SITE)
+			.filter(at -> at.dimension().equals(level.dimension()) && level.getPoiManager().getType(at.pos()).isPresent()).isPresent();
 	}
 
 	/** Works a longer day than fair_work_hours, by the laws that govern it. */
@@ -824,7 +904,33 @@ public final class Union {
 			case CALLED_OFF -> ServerText.tr("fairtrade.union.called_off", bell.getX(), bell.getZ()).withStyle(ChatFormatting.GRAY);
 		};
 		tell(level, bell, rally.culprit(), message);
+		switch (outcome) {
+			case MET -> award(level, rally.culprit(), FairTradeAdvancements.DEMANDS_MET);
+			case KEPT -> award(level, rally.culprit(), FairTradeAdvancements.KEPT_WORD);
+			case FREED -> award(level, rally.culprit(), FairTradeAdvancements.JAILBREAK);
+			case PAID -> {
+				if (payer != null) {
+					FairTradeAdvancements.award(payer, FairTradeAdvancements.PAID_OFF);
+				}
+			}
+			case IGNORED -> {
+				if (ended.grievance(rally.culprit()).boycotted(today)) {
+					award(level, rally.culprit(), FairTradeAdvancements.BOYCOTT);
+				}
+			}
+			default -> {
+			}
+		}
+
 		return ended;
+	}
+
+	/** The player gets the advancement, if they are online. */
+	static void award(ServerLevel level, UUID player, Identifier advancement) {
+		ServerPlayer online = level.getServer().getPlayerList().getPlayer(player);
+		if (online != null) {
+			FairTradeAdvancements.award(online, advancement);
+		}
 	}
 
 	/** Boycotts end early once the player put right what the village held against them. */
@@ -841,8 +947,66 @@ public final class Union {
 		return state;
 	}
 
-	/** One of the rallying villagers shouts a demand to the players near it. */
-	private static void chant(ServerLevel level, BlockPos bell, UnionState.Rally rally) {
+	/**
+	 * The rally chants, no more often than every few seconds (rallies.chant_seconds): a demand, now and then for a
+	 * villager by name ("Free the librarian!"), and every other time a broken promise once there is one.
+	 */
+	private static void chant(ServerLevel level, BlockPos bell, UnionState state, UnionState.Rally rally) {
+		List<Villager> rallying = rallying(level, bell);
+		if (rallying.isEmpty() || rally.demands().isEmpty() || !chantNow(level, bell)) {
+			return;
+		}
+
+		RandomSource random = level.getRandom();
+		if (rally.promiseBroken() && random.nextBoolean()) {
+			chant(level, rallying, Speech.pick(SpeechLines.chant("broken"), random, rally.culpritName()), SpeechStyle.Look.CHANT);
+			return;
+		}
+
+		List<UnionState.Reason> demands = List.copyOf(rally.demands());
+		UnionState.Reason demand = demands.get(random.nextInt(demands.size()));
+		Component words = random.nextBoolean() ? personalChant(level, state, rally, demand) : null;
+		chant(level, rallying, words != null ? words : Speech.pick(SpeechLines.chant(demand.key()), random, rally.culpritName()), SpeechStyle.Look.CHANT);
+	}
+
+	/**
+	 * A chant for the very villager the demand is about, named in Russian's dative: the prisoner the rally is for, the
+	 * villager whose bed or workstation the player broke. Null when there is nobody to name.
+	 */
+	private static @Nullable Component personalChant(ServerLevel level, UnionState state, UnionState.Rally rally, UnionState.Reason demand) {
+		RandomSource random = level.getRandom();
+		if (demand == UnionState.Reason.PRISONERS) {
+			Entity prisoner = rally.prisoner().map(level::getEntity).orElse(null);
+			return prisoner instanceof Villager villager ? Speech.pick(SpeechLines.chant("free"), random, dative(villager)) : null;
+		}
+
+		if (demand == UnionState.Reason.HOMES) {
+			List<UnionState.Wrecked> wrecked = state.grievance(rally.culprit()).wrecked();
+			if (!wrecked.isEmpty()) {
+				UnionState.Wrecked home = wrecked.get(random.nextInt(wrecked.size()));
+				if (level.getEntity(home.villager()) instanceof Villager villager) {
+					return Speech.pick(SpeechLines.chant(home.bed() ? "bed" : "station"), random, dative(villager));
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/** The villager as a chant for it names it: its own name, or its profession in the dative ("библиотекарю"). */
+	private static Component dative(Villager villager) {
+		if (villager.hasCustomName()) {
+			return villager.getDisplayName();
+		}
+
+		String who = who(villager);
+		String key = JournalWords.whoKey(who, JournalWords.Form.TO);
+		return key != null ? ServerText.tr(key)
+			: ServerText.tr(JournalWords.otherKey(JournalWords.Form.TO), Component.translatable(JournalWords.professionKey(who)));
+	}
+
+	/** The villagers taking part in the rally (or the thanks) at the bell. */
+	private static List<Villager> rallying(ServerLevel level, BlockPos bell) {
 		List<Villager> rallying = new ArrayList<>();
 		for (Villager villager : villagersOf(level, bell)) {
 			if (RALLYING.has(villager)) {
@@ -850,43 +1014,56 @@ public final class Union {
 			}
 		}
 
-		if (rallying.isEmpty() || rally.demands().isEmpty()) {
+		return rallying;
+	}
+
+	/** Whether the gathering at the bell chants now; if so, the next chant is a few seconds off. */
+	private static boolean chantNow(ServerLevel level, BlockPos bell) {
+		GlobalPos key = GlobalPos.of(level.dimension(), bell);
+		long now = level.getGameTime();
+		if (!ChantSchedule.due(now, LAST_CHANT.getOrDefault(key, -1L), ConfigManager.get().rallies.chantSeconds)) {
+			return false;
+		}
+
+		LAST_CHANT.put(key, now);
+		return true;
+	}
+
+	/**
+	 * One villager shouts the line, or now and then a chorus: a few of them, one a moment after the other, each with a
+	 * villager's cry a little higher or lower and a puff of anger (or of joy, at a rally of thanks).
+	 */
+	private static void chant(ServerLevel level, List<Villager> rallying, Component words, SpeechStyle.Look look) {
+		RandomSource random = level.getRandom();
+		List<Integer> voices = ChantSchedule.voices(rallying.size(), random::nextInt);
+		List<Villager> order = new ArrayList<>(rallying);
+		for (int i = 0; i < voices.size(); i++) {
+			// The next voice: one of those who haven't shouted yet.
+			int pick = i + random.nextInt(order.size() - i);
+			Villager voice = order.get(pick);
+			order.set(pick, order.get(i));
+			order.set(i, voice);
+			int delay = voices.get(i);
+			if (delay == 0) {
+				shout(level, voice, words, look);
+			} else {
+				Speech.later(voice, delay, () -> shout(level, voice, words, look));
+			}
+		}
+	}
+
+	private static void shout(ServerLevel level, Villager villager, Component words, SpeechStyle.Look look) {
+		if (!RALLYING.has(villager)) {
 			return;
 		}
 
-		List<UnionState.Reason> demands = List.copyOf(rally.demands());
-		// After a broken promise, every other chant is about it.
-		String topic = rally.promiseBroken() && level.getRandom().nextBoolean() ? "broken"
-			: demands.get(level.getRandom().nextInt(demands.size())).key();
-		chant(level, rallying, topic, rally.culpritName());
-	}
-
-	/** One of the villagers gathered at the bell shouts a line on the topic to the players near it. */
-	private static void chant(ServerLevel level, BlockPos bell, String topic, String name) {
-		List<Villager> gathered = new ArrayList<>();
-		for (Villager villager : villagersOf(level, bell)) {
-			if (RALLYING.has(villager)) {
-				gathered.add(villager);
-			}
-		}
-
-		chant(level, gathered, topic, name);
-	}
-
-	/** One of the villagers shouts a line on the topic (the player named in it) to the players near it. */
-	private static void chant(ServerLevel level, List<Villager> rallying, String topic, String name) {
-		if (rallying.isEmpty()) {
-			return;
-		}
-
-		Villager speaker = rallying.get(level.getRandom().nextInt(rallying.size()));
-		Component line = ServerText.tr("fairtrade.union.chant", speaker.getDisplayName(),
-			ServerText.tr("fairtrade.union.chant." + topic + "." + (1 + level.getRandom().nextInt(CHANTS_PER_REASON)), name));
-		for (ServerPlayer player : level.players()) {
-			if (player.distanceTo(speaker) <= CHANT_RADIUS) {
-				player.sendOverlayMessage(line.copy().withStyle(ChatFormatting.GOLD));
-			}
-		}
+		boolean cheer = look == SpeechStyle.Look.CHEER;
+		float pitch = CHANT_PITCH_LOW + level.getRandom().nextFloat() * (CHANT_PITCH_HIGH - CHANT_PITCH_LOW);
+		level.playSound(null, villager.getX(), villager.getEyeY(), villager.getZ(), cheer ? SoundEvents.VILLAGER_CELEBRATE : SoundEvents.VILLAGER_NO,
+			SoundSource.NEUTRAL, CHANT_VOLUME, pitch);
+		level.sendParticles(cheer ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ANGRY_VILLAGER, villager.getX(), villager.getEyeY() + 0.5,
+			villager.getZ(), cheer ? 4 : 2, 0.3, 0.2, 0.3, 0.0);
+		Speech.say(Speech.line(villager, words).look(look).overlay().tone(cheer ? ChatFormatting.GREEN : ChatFormatting.GOLD));
 	}
 
 	/** Tells the culprit (wherever they are) and the players near the bell. */
@@ -944,16 +1121,20 @@ public final class Union {
 
 	// ---- Thanks ------------------------------------------------------------------------------------------------------
 
-	/** After a completed trade: counted to the player, for the village's thanks. */
+	/** After a completed trade: counted to the player, for the village's thanks, and for its quiet week. */
 	public static void onTradeCompleted(Villager villager, ServerLevel level, ServerPlayer player) {
-		if (!enabled() || !ConfigManager.get().rallies.thanks) {
+		if (!enabled()) {
 			return;
 		}
 
 		BlockPos bell = Laws.bellOf(villager, level);
 		UnionState state = bell != null ? at(level, bell) : null;
 		if (state != null) {
-			save(level, bell, UnionMath.traded(state, player.getUUID(), player.getScoreboardName()));
+			UnionState traded = UnionMath.traded(state, player.getUUID(), player.getScoreboardName(), state.day());
+			save(level, bell, traded);
+			if (UnionMath.quietDays(traded, player.getUUID(), traded.day()) >= UnionMath.QUIET_WEEK) {
+				FairTradeAdvancements.award(player, FairTradeAdvancements.QUIET_WEEK);
+			}
 		}
 	}
 
@@ -1018,7 +1199,7 @@ public final class Union {
 		GlobalPos key = GlobalPos.of(level.dimension(), bell);
 		ServerPlayer player = level.getServer().getPlayerList().getPlayer(thanks.player());
 		boolean present = player != null && player.level() == level && !player.isSpectator();
-		Speech speech = SPEECHES.get(key);
+		Address speech = SPEECHES.get(key);
 		if (speech != null) {
 			Villager speaker = level.getEntity(speech.giver()) instanceof Villager known && gathered(known) ? known : null;
 			if (speaker != null && present && speaker.distanceTo(player) <= SPEECH_RANGE) {
@@ -1051,15 +1232,16 @@ public final class Union {
 			}
 
 			if (giver != null && giver.distanceTo(player) <= HAND_REACH) {
-				return speak(level, bell, state, new Speech(giver.getUUID(), 0), giver, player);
+				return speak(level, bell, state, new Address(giver.getUUID(), 0), giver, player);
 			}
 		} else {
 			// The player went away: the giver goes back to its place.
 			GIVERS.remove(key);
 		}
 
-		if (ConfigManager.get().rallies.chants && second % CHANT_SECONDS == 0) {
-			chant(level, bell, "thanks", thanks.name());
+		List<Villager> gathered = rallying(level, bell);
+		if (ConfigManager.get().rallies.chants && !gathered.isEmpty() && chantNow(level, bell)) {
+			chant(level, gathered, Speech.pick(SpeechLines.chant("thanks"), level.getRandom(), thanks.name()), SpeechStyle.Look.CHEER);
 		}
 
 		return state;
@@ -1069,15 +1251,15 @@ public final class Union {
 	 * The giver's speech, a second at a time: a few words with a pause after each, then it takes out the gift, holds it up
 	 * and hands it over.
 	 */
-	private static UnionState speak(ServerLevel level, BlockPos bell, UnionState state, Speech speech, Villager speaker, ServerPlayer player) {
+	private static UnionState speak(ServerLevel level, BlockPos bell, UnionState state, Address speech, Villager speaker, ServerPlayer player) {
 		GlobalPos key = GlobalPos.of(level.dimension(), bell);
 		int second = speech.seconds();
-		SPEECHES.put(key, new Speech(speech.giver(), second + 1));
+		SPEECHES.put(key, new Address(speech.giver(), second + 1));
 		speaker.getLookControl().setLookAt(player);
 		if (second == 0) {
 			say(level, speaker, ServerText.tr("fairtrade.union.thanks.speech.open", player.getDisplayName()));
 		} else if (second == SPEECH_PAUSE) {
-			say(level, speaker, ServerText.tr("fairtrade.union.thanks.speech.thanks." + (1 + level.getRandom().nextInt(SPEECH_THANKS))));
+			say(level, speaker, Speech.pick(SpeechLines.THANKS, level.getRandom()));
 		} else if (second == 2 * SPEECH_PAUSE) {
 			say(level, speaker, ServerText.tr("fairtrade.union.thanks.speech.close"));
 			WorkAnimation.swing(level, speaker);
@@ -1097,15 +1279,10 @@ public final class Union {
 		return state;
 	}
 
-	/** The villager says the line to the players near it, in chat. */
+	/** The villager says the line of its speech to the players near it. */
 	private static void say(ServerLevel level, Villager speaker, Component line) {
 		speaker.playSound(SoundEvents.VILLAGER_AMBIENT, 1.0F, 1.0F);
-		Component said = ServerText.tr("fairtrade.union.chant", speaker.getDisplayName(), line).withStyle(ChatFormatting.YELLOW);
-		for (ServerPlayer player : level.players()) {
-			if (player.distanceTo(speaker) <= CHANT_RADIUS) {
-				player.sendSystemMessage(said);
-			}
-		}
+		Speech.say(Speech.line(speaker, line).tone(ChatFormatting.YELLOW));
 	}
 
 	/** A grown-up gathered at the bell to thank a player. */
@@ -1144,6 +1321,8 @@ public final class Union {
 		}
 
 		gift(level, bell, giver, player);
+		FairTradeAdvancements.award(player, FairTradeAdvancements.THANKED);
+		FairTradeAdvancements.awardNext(player, FairTradeAdvancements.THREE_THANKS);
 		tell(level, bell, player.getUUID(), ServerText.tr("fairtrade.union.thanks.given", giver.getDisplayName(), bell.getX(), bell.getZ())
 			.withStyle(ChatFormatting.GREEN), ServerText.tr("fairtrade.union.thanks.given_others", bell.getX(), bell.getZ(), player.getDisplayName())
 			.withStyle(ChatFormatting.GREEN));

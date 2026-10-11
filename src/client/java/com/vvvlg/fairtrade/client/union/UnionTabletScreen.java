@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionJournalRequestPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload.Resident;
+import com.vvvlg.fairtrade.union.ChalkIcons;
 import com.vvvlg.fairtrade.union.ChalkMath;
 import com.vvvlg.fairtrade.union.ChalkSchedule;
 import com.vvvlg.fairtrade.union.TabletChart;
@@ -62,6 +63,9 @@ public class UnionTabletScreen extends Screen {
 	private static final int CHART_H = 52;
 	private static final int CAUSE_LINE = 11;
 	private static final int CAUSE_BAR = 64;
+	/** A cause's sign, and a profession's by a villager's head: pixels across. */
+	private static final int CAUSE_ICON = 9;
+	private static final int PROFESSION_ICON = 12;
 	/** "Villagers": two to a row (professions are long words), room for the scroll arrows on the right. */
 	private static final int COLUMNS = 2;
 	private static final int GRID_W = BOARD_W - 2 * PAD - 8;
@@ -502,7 +506,7 @@ public class UnionTabletScreen extends Screen {
 		sketch.text(Component.translatable("fairtrade.tablet.chart.causes").getString(), x, y, Chalk.WHITE);
 		int rowY = y + LINE + 1;
 		UnionState.Cause[] kinds = UnionState.Cause.values();
-		for (int i = 0; i < causes.size() && i < ChalkPictures.CAUSES.length; i++) {
+		for (int i = 0; i < causes.size() && i < ChalkIcons.CAUSES.size(); i++) {
 			int points = causes.get(i);
 			if (points <= 0) {
 				continue;
@@ -510,7 +514,7 @@ public class UnionTabletScreen extends Screen {
 
 			double share = points / (double) scale;
 			int barX = x + 11;
-			sketch.picture(ChalkPictures.CAUSES[i], x, rowY, Chalk.WHITE);
+			sketch.icon(ChalkIcons.CAUSES.get(i), x, rowY - 1, CAUSE_ICON, Chalk.WHITE);
 			sketch.hatch(barX, rowY + 1, CAUSE_BAR, 6, share, Chalk.WHITE);
 			Component amount = exact ? Component.literal(Integer.toString(points)) : word(TabletWords.amount(points, this.data.rally()).key());
 			sketch.text(amount.getString(), barX + (int) Math.round(share * CAUSE_BAR) + 4, rowY, Chalk.WHITE);
@@ -636,8 +640,13 @@ public class UnionTabletScreen extends Screen {
 			sketch.stroke(x + 13, y, x + 13, y + 6, Chalk.RED);
 		}
 
-		int textX = x + 18;
-		int textW = width - 20;
+		// The sign of its work by its head; a child has none yet.
+		if (!baby) {
+			sketch.icon(ChalkIcons.profession(resident.profession()), x + 17, y + 1, PROFESSION_ICON, Chalk.WHITE);
+		}
+
+		int textX = x + 32;
+		int textW = width - 34;
 		sketch.text(this.fit(resident.who().getString(), textW), textX, y + 1, Chalk.WHITE);
 		List<Component> hint = new ArrayList<>();
 		hint.add(resident.who());

@@ -74,8 +74,10 @@ public record UnionTabletPayload(BlockPos bell, Component village, boolean exact
 	 * @param fatigue  its fatigue in percent of exhaustion; -1 if it doesn't get tired (no laws)
 	 * @param flags    {@link #BABY}, {@link #LOCKED_UP}, {@link #IN_BOAT}, {@link #SICK}, and the tiredness word's
 	 *                 ({@link TabletWords.Tiredness} ordinal) from bit {@link #TIREDNESS_SHIFT}
+	 * @param profession  its profession as the union's journal writes it ("minecraft:librarian", "" for none, "child"),
+	 *                    for its sign ({@link com.vvvlg.fairtrade.union.ChalkIcons})
 	 */
-	public record Resident(Component who, int fatigue, int flags) {
+	public record Resident(Component who, int fatigue, int flags, String profession) {
 		public static final int BABY = 1;
 		public static final int LOCKED_UP = 2;
 		public static final int IN_BOAT = 4;
@@ -86,13 +88,14 @@ public record UnionTabletPayload(BlockPos bell, Component village, boolean exact
 			ComponentSerialization.TRUSTED_STREAM_CODEC, Resident::who,
 			ByteBufCodecs.VAR_INT, Resident::fatigue,
 			ByteBufCodecs.VAR_INT, Resident::flags,
+			ByteBufCodecs.STRING_UTF8, Resident::profession,
 			Resident::new
 		);
 
-		public static Resident of(Component who, int fatigue, TabletWords.Tiredness tiredness, boolean baby, boolean lockedUp, boolean inBoat,
-			boolean sick) {
+		public static Resident of(Component who, String profession, int fatigue, TabletWords.Tiredness tiredness, boolean baby, boolean lockedUp,
+			boolean inBoat, boolean sick) {
 			int flags = (baby ? BABY : 0) | (lockedUp ? LOCKED_UP : 0) | (inBoat ? IN_BOAT : 0) | (sick ? SICK : 0) | tiredness.ordinal() << TIREDNESS_SHIFT;
-			return new Resident(who, fatigue, flags);
+			return new Resident(who, fatigue, flags, profession);
 		}
 
 		public boolean is(int flag) {

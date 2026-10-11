@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.union;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -178,6 +179,7 @@ final class GolemWarning {
 
 		player.sendSystemMessage(ServerText.tr(damage > 0.0F ? "fairtrade.union.golem" : "fairtrade.union.golem_spared", bell.getX(), bell.getZ())
 			.withStyle(ChatFormatting.RED));
+		FairTradeAdvancements.award(player, FairTradeAdvancements.GOLEM_LESSON);
 	}
 
 	/**

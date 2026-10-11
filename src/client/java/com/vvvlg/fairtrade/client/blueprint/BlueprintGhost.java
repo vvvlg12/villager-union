@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.network.BuildBlueprintPayload;
+import com.vvvlg.fairtrade.network.GhostDonePayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 
 import java.util.ArrayList;
@@ -402,6 +403,11 @@ public final class BlueprintGhost {
 			ghost.finishedSaid = true;
 			minecraft.gui.hud.setOverlayMessage(Component.translatable("fairtrade.ghost.done", ghost.name), false);
 			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F, 0.6F));
+			if (ClientPlatform.INSTANCE.canSend(GhostDonePayload.TYPE)) {
+				// For the advancement: the server looks at the blocks itself.
+				ClientPlatform.INSTANCE.send(new GhostDonePayload(ghost.id, ghost.origin, ghost.rotation));
+			}
+
 			if (ConfigManager.get().client.hideFinishedGhost) {
 				// Its work is done: the building stands.
 				current = null;

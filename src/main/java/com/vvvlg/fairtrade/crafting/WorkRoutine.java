@@ -10,6 +10,7 @@ import com.vvvlg.fairtrade.order.OrderState;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
@@ -182,7 +183,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 		for (Villager villager : serverLevel.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(REACH + 2))) {
 			if (pos.equals(station(villager))) {
 				if (player instanceof ServerPlayer serverPlayer) {
-					serverPlayer.sendOverlayMessage(ServerText.tr("fairtrade.crafting.in_use", villager.getDisplayName()));
+					Speech.sayTo(serverPlayer, Speech.line(villager, ServerText.tr("fairtrade.crafting.in_use")).overlay());
 				}
 
 				return InteractionResult.FAIL;
