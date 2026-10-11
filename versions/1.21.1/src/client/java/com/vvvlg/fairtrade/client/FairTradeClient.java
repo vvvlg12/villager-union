@@ -55,8 +55,11 @@ public final class FairTradeClient {
 	private static void tabletInChat(UnionTabletPayload payload) {
 		var chat = Minecraft.getInstance().gui.getChat();
 		chat.addMessage(payload.village());
-		payload.affairs().forEach(chat::addMessage);
-		payload.villagers().forEach(chat::addMessage);
+		payload.notes().forEach(chat::addMessage);
+		for (UnionTabletPayload.Resident resident : payload.villagers()) {
+			chat.addMessage(Component.empty().append(resident.who()).append(", ")
+				.append(Component.translatable("fairtrade.tablet.word." + resident.tiredness().key())));
+		}
 	}
 
 	private static void unavailable(String what) {

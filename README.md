@@ -250,10 +250,12 @@ then the culprit's own face, crossed out (the placard model is by martyr_1).
   trades with them most: one of them makes a short speech and hands over a wrapped gift with emeralds, a flower and
   something by luck.
 
-- **The union tablet.** A cartographer of level 2 sells it (8 emeralds). Right-click it: "My affairs" shows what the
-  village at the nearest bell holds against you, by cause (cells, boats, overwork, killings, children), how far off
-  grumbling and a rally are, the petition, ignored rallies and a boycott; "Villagers" shows each villager's job, how
-  tired it is, whether it is locked up, in a boat or on sick leave. In survival in words, in creative in numbers.
+- **The union tablet.** A cartographer of level 2 sells it (8 emeralds). Right-click it and a chalk board slides up
+  and is drawn on: "My affairs" charts the last week of what the village at the nearest bell held against you, with
+  the grumbling and rally levels in red, the causes (cells, boats, overwork, killings, children) as hatched bars, and
+  the petition, ignored rallies and a boycott; "Villagers" draws each villager's head with its job, how tired it is,
+  bars if it is locked up or in a boat, a red cross if it is on sick leave. In survival in words, in creative in
+  numbers.
 
 Everything is in `rallies.*`, and `rallies.enabled: false` turns it off. `/fairtrade rally demo` builds a rally to
 look at next to you; `/fairtrade rally debug` says why the picketers don't break a cell open or the golem doesn't

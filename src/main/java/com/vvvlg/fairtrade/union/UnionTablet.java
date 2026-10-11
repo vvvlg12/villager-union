@@ -126,20 +126,71 @@ public final class UnionTablet {
 		BlockPos bell = found.get();
 		boolean exact = player.isCreative();
 		Component village = ServerText.tr("fairtrade.tablet.village", bell.getX(), bell.getZ());
-		List<Component> affairs = affairs(state, player, exact);
-		List<Component> villagers = villagers(level, bell, exact);
 		if (Platform.INSTANCE.canSend(player, UnionTabletPayload.TYPE)) {
-			Platform.INSTANCE.send(player, new UnionTabletPayload(village, affairs, villagers, exact));
+			Platform.INSTANCE.send(player, payload(level, bell, state, player, village, exact));
 			return;
 		}
 
+		// Without the mod on the client: the same in the chat.
 		player.sendSystemMessage(village.copy().withStyle(ChatFormatting.GOLD));
-		affairs.forEach(player::sendSystemMessage);
-		villagers.forEach(player::sendSystemMessage);
+		affairs(state, player, exact, true).forEach(player::sendSystemMessage);
+		villagers(level, bell, exact).forEach(player::sendSystemMessage);
+	}
+
+	/**
+	 * The board's figures: the week's points (the end of each of the six days before, then now), the grumbling and
+	 * rally levels, the points by cause, the short lines, and the villagers.
+	 */
+	static UnionTabletPayload payload(ServerLevel level, BlockPos bell, UnionState state, ServerPlayer player, Component village, boolean exact) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		UnionState.Grievance g = state.grievance(player.getUUID());
+		List<Integer> history = state.historyOf(player.getUUID()).week(state.day(), g.points());
+		Map<UnionState.Cause, Integer> shares = UnionMath.causePoints(g);
+		List<Integer> causes = new ArrayList<>();
+		int counted = 0;
+		for (UnionState.Cause cause : UnionState.Cause.values()) {
+			int points = shares.getOrDefault(cause, 0);
+			causes.add(points);
+			counted += points;
+		}
+
+		causes.add(Math.max(0, g.points() - counted));
+		return new UnionTabletPayload(village, exact, history, List.of(TabletWords.murmurAt(config.threshold), config.threshold), causes,
+			affairs(state, player, exact, false), residents(level, bell));
+	}
+
+	/** The villagers for the board: who, how tired, locked up, in a boat, sick. */
+	static List<UnionTabletPayload.Resident> residents(ServerLevel level, BlockPos bell) {
+		FairTradeConfig config = ConfigManager.get();
+		List<Villager> villagers = new ArrayList<>(Union.villagersOf(level, bell));
+		villagers.sort(Comparator.comparingDouble(villager -> villager.blockPosition().distSqr(bell)));
+		List<UnionTabletPayload.Resident> residents = new ArrayList<>();
+		for (Villager villager : villagers) {
+			if (residents.size() >= UnionTabletPayload.MAX_LINES) {
+				break;
+			}
+
+			FatigueState fatigue = Laws.fatigue(villager);
+			boolean tires = !villager.isBaby() && Laws.fatigueApplies(villager);
+			TabletWords.Tiredness tiredness = TabletWords.tiredness(fatigue.value(), config.laws.tiredAt, config.laws.exhaustedAt, fatigue.collapsed());
+			boolean boat = villager.isPassenger();
+			boolean locked = !boat && (Union.isPrisoner(villager, config) || Union.isLockedUpChild(villager, config));
+			residents.add(UnionTabletPayload.Resident.of(who(villager), tires ? TabletWords.fatiguePercent(fatigue.value(), config.laws.exhaustedAt) : -1,
+				tires ? tiredness : TabletWords.Tiredness.FRESH, villager.isBaby(), locked, boat, tires && fatigue.collapsed()));
+		}
+
+		return residents;
+	}
+
+	/** A villager's name, or its profession ("Child" for a child). */
+	private static MutableComponent who(Villager villager) {
+		MutableComponent who = villager.isBaby() ? ServerText.tr("fairtrade.tablet.child")
+			: villager.getVillagerData().profession().value().name().copy();
+		return villager.hasCustomName() ? ServerText.tr("fairtrade.tablet.named", villager.getDisplayName(), who) : who;
 	}
 
 	/** "My affairs": what the village holds against the player and what is coming. */
-	static List<Component> affairs(UnionState state, ServerPlayer player, boolean exact) {
+	static List<Component> affairs(UnionState state, ServerPlayer player, boolean exact, boolean withCauses) {
 		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
 		UnionState.Grievance g = state.grievance(player.getUUID());
 		Optional<UnionState.Rally> rally = state.rally().filter(r -> r.culprit().equals(player.getUUID()));
@@ -156,9 +207,9 @@ public final class UnionTablet {
 		lines.add(exact ? ServerText.tr("fairtrade.tablet.points", g.points(), config.threshold)
 			: ServerText.tr("fairtrade.tablet.mood", word(mood.key())).withStyle(mood == TabletWords.Mood.CALM ? ChatFormatting.GREEN : ChatFormatting.GOLD));
 
-		// By cause; what was given before causes were counted, as "earlier".
-		Map<UnionState.Cause, Integer> causes = UnionMath.causePoints(g);
-		int counted = 0;
+		// By cause; what was given before causes were counted, as "earlier". The board draws them as bars instead.
+		Map<UnionState.Cause, Integer> causes = withCauses ? UnionMath.causePoints(g) : Map.of();
+		int counted = withCauses ? 0 : g.points();
 		for (UnionState.Cause cause : UnionState.Cause.values()) {
 			int points = causes.getOrDefault(cause, 0);
 			counted += points;
@@ -205,7 +256,7 @@ public final class UnionTablet {
 	/** A cause with its weight: points in creative, a word in survival (a lot from half the threshold). */
 	private static Component cause(Component name, int points, int threshold, boolean exact) {
 		return exact ? ServerText.tr("fairtrade.tablet.cause_exact", name, points)
-			: ServerText.tr("fairtrade.tablet.cause", name, word(points * 2 >= threshold ? "a_lot" : "a_little"));
+			: ServerText.tr("fairtrade.tablet.cause", name, word(TabletWords.amount(points, threshold).key()));
 	}
 
 	/** "Villagers": the villagers of the village, nearest the bell first. */
@@ -219,11 +270,7 @@ public final class UnionTablet {
 				break;
 			}
 
-			MutableComponent who = villager.isBaby() ? ServerText.tr("fairtrade.tablet.child")
-				: villager.getVillagerData().profession().value().name().copy();
-			if (villager.hasCustomName()) {
-				who = ServerText.tr("fairtrade.tablet.named", villager.getDisplayName(), who);
-			}
+			MutableComponent who = who(villager);
 
 			List<Component> facts = new ArrayList<>();
 			FatigueState fatigue = Laws.fatigue(villager);
