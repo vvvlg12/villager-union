@@ -36,7 +36,8 @@ public final class FairTradeNetwork {
 		new ToClient<>(OrderFormPayload.TYPE, OrderFormPayload.CODEC),
 		new ToClient<>(UnionTabletPayload.TYPE, UnionTabletPayload.CODEC),
 		new ToClient<>(UnionJournalPayload.TYPE, UnionJournalPayload.CODEC),
-		new ToClient<>(SpeechPayload.TYPE, SpeechPayload.CODEC)
+		new ToClient<>(SpeechPayload.TYPE, SpeechPayload.CODEC),
+		new ToClient<>(DebugPanelPayload.TYPE, DebugPanelPayload.CODEC)
 	);
 	public static final List<ToServer<?>> TO_SERVER = List.of(
 		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),

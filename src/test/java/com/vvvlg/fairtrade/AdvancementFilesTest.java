@@ -88,12 +88,13 @@ class AdvancementFilesTest {
 			}
 
 			// An icon of the mod's: the advancement goes with its items when they aren't registered, on either loader.
+			// NeoForge 26.x calls the condition neoforge:registered (item_exists until 1.21.1): an unknown one stops every world loading.
 			String icon = display.getAsJsonObject("icon").get("id").getAsString();
 			if (icon.startsWith("fairtrade:")) {
 				assertTrue(advancement.toString().contains("\"fabric:registry_contains\"") && advancement.toString().contains("\"" + icon + "\""),
 					id + ": no Fabric condition on its icon");
 				JsonElement neoforge = advancement.get("neoforge:conditions");
-				assertTrue(neoforge != null && neoforge.toString().contains("neoforge:item_exists") && neoforge.toString().contains(icon),
+				assertTrue(neoforge != null && neoforge.toString().contains("neoforge:registered") && neoforge.toString().contains(icon),
 					id + ": no NeoForge condition on its icon");
 			}
 

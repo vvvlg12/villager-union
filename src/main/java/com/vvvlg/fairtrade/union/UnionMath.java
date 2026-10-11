@@ -173,12 +173,13 @@ public final class UnionMath {
 			}
 		}
 
-		// A planned rally against a player the village no longer holds enough against is off; a promise signed holds. One
-		// that never started (the culprit stayed away) is off a few days after its day, so it doesn't hold the village's
-		// one rally against everybody else; it isn't counted as ignored.
+		// A planned rally against a player the village no longer holds anything against is off; a promise signed holds.
+		// The grievance fading overnight doesn't call it off: the village said it rallies tomorrow. One that never started
+		// (the culprit stayed away) is off a few days after its day, so it doesn't hold the village's one rally against
+		// everybody else; it isn't counted as ignored.
 		Optional<UnionState.Rally> rally = state.rally()
 			.filter(r -> r.active() || today <= r.day() + STALE_DAYS
-				&& (r.promised() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() >= config.threshold));
+				&& (r.promised() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() > 0));
 		// Only the last two weeks are kept.
 		journal.replaceAll((player, days) -> days.since(today));
 		journal.values().removeIf(UnionJournal::isEmpty);

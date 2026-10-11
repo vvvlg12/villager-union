@@ -625,6 +625,24 @@ public final class Orders {
 		villager.makeSound(SoundEvents.VILLAGER_CELEBRATE);
 	}
 
+	/**
+	 * A debug tool (/fairtrade debug order finish): the villager's special order made now, as if its last round of work
+	 * had just ended; false without one in progress.
+	 */
+	public static boolean finishNow(Villager villager, ServerLevel level) {
+		OrderState order = STATE.get(villager);
+		if (order == null || order.ready()) {
+			return false;
+		}
+
+		List<String> flaws = lacks(level, villager).flaws().stream().map(WorkSteps.Step::flaw).toList();
+		Quality quality = Quality.roll(villager.getRandom().nextDouble(), order.strained(), flaws.size());
+		order = order.finished(quality, flaws, villager.getRandom().nextLong(), LeisureMath.day(level.getOverworldClockTime()));
+		STATE.set(villager, order);
+		finished(villager, level, order);
+		return true;
+	}
+
 	/** Done: a cheer, and the one who ordered it hears of it; the ticket in their pocket says it is ready. */
 	private static void finished(Villager villager, ServerLevel level, OrderState order) {
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.8, villager.getZ(), 12, 0.4, 0.4, 0.4, 0.0);

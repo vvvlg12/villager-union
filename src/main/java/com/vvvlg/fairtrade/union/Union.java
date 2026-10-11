@@ -1617,4 +1617,60 @@ public final class Union {
 		save(level, bell, UnionMath.forgive(state, player, UnionJournal.Kind.FORGIVEN, state.day(), tick(level)));
 		return true;
 	}
+
+	// ---- Debug tools (/fairtrade debug) ------------------------------------------------------------------------------
+
+	/**
+	 * Holds points against the player as if they had just done it, without the once-a-day limits of the real offences.
+	 * The villager it was about (or null) goes into the journal, and for cells and boats is the prisoner to let out.
+	 */
+	public static boolean debugOffend(ServerLevel level, BlockPos bell, ServerPlayer player, UnionState.Reason reason, UnionState.Cause cause, int points,
+		@Nullable Villager about) {
+		if (!enabled() || at(level, bell) == null) {
+			return false;
+		}
+
+		boolean prisoner = about != null && (cause == UnionState.Cause.CELLS || cause == UnionState.Cause.BOATS);
+		offend(level, bell, player.getUUID(), player.getScoreboardName(), reason, cause, points, about != null ? who(about) : "",
+			prisoner ? about.getUUID() : null);
+		UPDATED.remove(GlobalPos.of(level.dimension(), bell));
+		return true;
+	}
+
+	/**
+	 * Sets what the player's grievance escalated to: the rallies they ignored, and a boycott from today (or none). The
+	 * golem's warning is due again today, at once.
+	 */
+	public static boolean debugEscalate(ServerLevel level, BlockPos bell, ServerPlayer player, int ignored, boolean boycott) {
+		UnionState state = enabled() ? at(level, bell) : null;
+		if (state == null) {
+			return false;
+		}
+
+		UnionState.Grievance g = state.grievance(player.getUUID());
+		long until = boycott ? state.day() + Math.max(1, ConfigManager.get().rallies.boycottDays) : 0L;
+		save(level, bell, state.withGrievance(player.getUUID(), new UnionState.Grievance(player.getScoreboardName(), g.points(), g.reasons(), g.lastDay(),
+			Math.max(0, ignored), until, -1L, g.causes(), g.prisoners(), g.wrecked())));
+		GolemWarning.clear();
+		UPDATED.remove(GlobalPos.of(level.dimension(), bell));
+		return true;
+	}
+
+	/** Forgets everything the union at the bell knows: the rally or thanks called off, every grievance, the breaks between rallies. */
+	public static boolean debugReset(ServerLevel level, BlockPos bell) {
+		UnionState state = enabled() ? at(level, bell) : null;
+		if (state == null) {
+			return false;
+		}
+
+		stop(level, bell);
+		Breakout.end(level, bell);
+		GlobalPos key = GlobalPos.of(level.dimension(), bell);
+		DEMOS.remove(key);
+		GIVERS.remove(key);
+		SPEECHES.remove(key);
+		UPDATED.remove(key);
+		save(level, bell, UnionState.EMPTY);
+		return true;
+	}
 }

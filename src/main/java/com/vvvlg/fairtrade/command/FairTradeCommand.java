@@ -40,7 +40,7 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 /**
  * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;,
  * rally [bell] [start &lt;player&gt;|stop|debug|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
- * debug village [radius], debug perf [seconds].
+ * debug village [radius], debug perf [seconds], and the debug panel's commands (see {@link DebugCommands}).
  */
 public final class FairTradeCommand {
 	/** How far a rally command given without coordinates looks for a bell, in blocks. */
@@ -124,8 +124,8 @@ public final class FairTradeCommand {
 							.then(Commands.argument("to", BlockPosArgument.blockPos())
 								.executes(ctx -> saveBlueprint(ctx.getSource(), StringArgumentType.getString(ctx, "name"),
 									BlockPosArgument.getLoadedBlockPos(ctx, "from"), BlockPosArgument.getLoadedBlockPos(ctx, "to"))))))))
-			.then(Commands.literal("debug")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+			.then(DebugCommands.extend(Commands.literal("debug")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)))
 				.then(Commands.literal("village")
 					.executes(ctx -> VillageSurvey.run(ctx.getSource(), VillageSurvey.DEFAULT_RADIUS))
 					.then(Commands.argument("radius", IntegerArgumentType.integer(16, 256))
@@ -265,11 +265,15 @@ public final class FairTradeCommand {
 		int run(BlockPos bell) throws CommandSyntaxException;
 	}
 
+	/** The bell nearest where the command was given, within NEAR_BELL blocks. */
+	static Optional<BlockPos> nearestBell(CommandSourceStack source) {
+		return source.getLevel().getPoiManager()
+			.findClosest(type -> type.is(PoiTypes.MEETING), BlockPos.containing(source.getPosition()), NEAR_BELL, PoiManager.Occupancy.ANY);
+	}
+
 	/** Runs the command on the bell nearest where it was given, saying which bell that is. */
 	private static int nearBell(CommandSourceStack source, BellCommand command) throws CommandSyntaxException {
-		BlockPos from = BlockPos.containing(source.getPosition());
-		Optional<BlockPos> bell = source.getLevel().getPoiManager()
-			.findClosest(type -> type.is(PoiTypes.MEETING), from, NEAR_BELL, PoiManager.Occupancy.ANY);
+		Optional<BlockPos> bell = nearestBell(source);
 		if (bell.isEmpty()) {
 			source.sendFailure(ServerText.tr("fairtrade.command.rally.no_bell_near", NEAR_BELL));
 			return 0;

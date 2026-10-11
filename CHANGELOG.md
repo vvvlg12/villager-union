@@ -52,6 +52,11 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
 - Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug`, and
   `/fairtrade rally demo` to see a rally next to you.
+- **A debug panel for operators:** `/fairtrade debug` opens it (with the mod on the client). It moves the clock on by
+  hours or days, to the start of work or to the planned rally, and finishes a special order at once; starts, plans and
+  stops rallies; sets grievances, ignored rallies, a boycott or the golem's visit; builds a small test village; and does
+  the real thing to the nearest villager (locks it up, puts it in a boat, hits or kills it, works it into sick leave,
+  breaks its bed), held against you as in the game. Every button is a `/fairtrade debug ...` command too.
 
 ### Changed
 - Special orders: a button and a form to sign instead of the master's last trade (for players with the mod). A master

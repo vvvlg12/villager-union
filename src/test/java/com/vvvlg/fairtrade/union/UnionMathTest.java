@@ -83,10 +83,15 @@ class UnionMathTest {
 	}
 
 	@Test
-	void aPlannedRallyIsOffOnceTheGrievanceFades() {
+	void aPlannedRallyIsOffOnceTheGrievanceFadesAway() {
 		UnionState state = offend(new UnionState(1L, Map.of(), Optional.empty(), 0L), ALEX, UnionState.Reason.KILLING, 10, 1L);
 		state = UnionMath.plan(state, ALEX, 1L);
-		assertTrue(UnionMath.newDay(state, 2L, CONFIG).rally().isEmpty());
+		// The bug: a grievance just at the threshold faded under it overnight, and the rally promised for tomorrow was off.
+		assertTrue(UnionMath.newDay(state, 2L, CONFIG).rally().isPresent());
+		// Faded away to nothing (a forgiving village), it is off.
+		FairTradeConfig.Rallies forgiving = new FairTradeConfig.Rallies();
+		forgiving.forgivePerDay = 10;
+		assertTrue(UnionMath.newDay(state, 2L, forgiving).rally().isEmpty());
 		// Going on, it stays till it ends.
 		state = state.withRally(state.rally().map(r -> r.started(2L, Optional.empty())));
 		assertTrue(UnionMath.newDay(state, 2L, CONFIG).rally().isPresent());

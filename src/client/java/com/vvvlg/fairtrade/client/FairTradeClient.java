@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
+import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
@@ -11,6 +12,7 @@ import com.vvvlg.fairtrade.client.speech.SpeechBubbles;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
+import com.vvvlg.fairtrade.network.DebugPanelPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
@@ -62,6 +64,13 @@ public final class FairTradeClient {
 		new Handler<>(UnionJournalPayload.TYPE, payload -> {
 			if (Minecraft.getInstance().gui.screen() instanceof UnionTabletScreen tablet) {
 				tablet.receive(payload);
+			}
+		}),
+		new Handler<>(DebugPanelPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().gui.screen() instanceof DebugPanelScreen panel) {
+				panel.update(payload);
+			} else if (payload.open()) {
+				Minecraft.getInstance().gui.setScreen(new DebugPanelScreen(payload));
 			}
 		})
 	);
