@@ -265,7 +265,7 @@ public class OrderFormScreen extends Screen {
 
 		PriceFloor.Breakdown breakdown = this.form.breakdown();
 		if (breakdown != null && mouseX >= this.priceX && mouseX < this.priceX + this.priceW && mouseY >= this.priceY && mouseY < this.priceY + 9) {
-			graphics.setComponentTooltipForNextFrame(this.font, PriceTooltip.lines(breakdown, this.form.deposit() + this.form.remainder()), mouseX, mouseY);
+			graphics.setComponentTooltipForNextFrame(this.font, PriceLines.lines(breakdown, this.form.deposit() + this.form.remainder()), mouseX, mouseY);
 		}
 	}
 
