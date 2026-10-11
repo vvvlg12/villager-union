@@ -39,6 +39,15 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   tired, locked up or on sick leave). Words in survival, numbers in creative. **More** grows the board and draws two
   weeks of the village's attitude as a line with every offence, rally and forgiveness on it; hover a point to read
   what happened, and the journal below lists it all by day.
+- **Speech bubbles.** What villagers say shows in a bubble over their heads, like a name tag, for about three seconds:
+  refusals, the master's news, "sold out, I'll make more", the speech of thanks, the price explained while trading.
+  Frequent lines have a few ways of saying them and never repeat twice in a row. Prefer chat? `client.speech`:
+  bubbles, chat or both. Players without the mod get the lines in chat or over the hotbar as before.
+- **Chants.** A rally shouts its demands in big red shaking bubbles, now and then in chorus, with the villagers' cries
+  and angry puffs: "Free the librarian!", "Give the farmer the bed back!", "A promise is a promise!".
+- **Advancements.** A "Villager Union" tab with 21 new advancements: your first stall, shop and store, a labor contract,
+  a special order and a masterpiece, the first rally against you and how it ended, a petition kept (or not), a boycott,
+  the golem's lesson, a village thanking you three times, a quiet week of trading, and more. Some are hidden.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
 - Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug`, and
   `/fairtrade rally demo` to see a rally next to you.
@@ -58,6 +67,8 @@ New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
   `golem_warning` and `golem_after` 2; `tablet` and `tablet_price` 8; `homes` and `home_points` 2 (a home wrecked).
 - `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55% (0% leaves the prices to vanilla).
 - `orders.break_minutes` 1: the master's break after each round of work on an order.
+- `rallies.chant_seconds` 6: how often a rally chants (2 at least).
+- `client.speech`: what villagers say, in bubbles (the default), in chat, or both.
 - The Gentle, Standard and Strict presets now also set the price floor and how strict the union is. They never switch
   anything on or off.
 

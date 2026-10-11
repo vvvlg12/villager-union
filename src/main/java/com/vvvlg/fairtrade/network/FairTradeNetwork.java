@@ -35,7 +35,8 @@ public final class FairTradeNetwork {
 		new ToClient<>(OrderQuotePayload.TYPE, OrderQuotePayload.CODEC),
 		new ToClient<>(OrderFormPayload.TYPE, OrderFormPayload.CODEC),
 		new ToClient<>(UnionTabletPayload.TYPE, UnionTabletPayload.CODEC),
-		new ToClient<>(UnionJournalPayload.TYPE, UnionJournalPayload.CODEC)
+		new ToClient<>(UnionJournalPayload.TYPE, UnionJournalPayload.CODEC),
+		new ToClient<>(SpeechPayload.TYPE, SpeechPayload.CODEC)
 	);
 	public static final List<ToServer<?>> TO_SERVER = List.of(
 		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),
@@ -43,6 +44,7 @@ public final class FairTradeNetwork {
 		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council),
 		new ToServer<>(BlueprintRequestPayload.TYPE, BlueprintRequestPayload.CODEC, BlueprintManager::sendPlan),
 		new ToServer<>(BuildBlueprintPayload.TYPE, BuildBlueprintPayload.CODEC, BlueprintBuilder::build),
+		new ToServer<>(GhostDonePayload.TYPE, GhostDonePayload.CODEC, BlueprintBuilder::built),
 		new ToServer<>(ShareGhostPayload.TYPE, ShareGhostPayload.CODEC, SharedGhosts::share),
 		new ToServer<>(PetitionAnswerPayload.TYPE, PetitionAnswerPayload.CODEC, Petitions::answer),
 		new ToServer<>(OrderAnswerPayload.TYPE, OrderAnswerPayload.CODEC, Orders::answer),

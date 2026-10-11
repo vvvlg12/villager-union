@@ -52,7 +52,8 @@ Ignore the rallies and it gets worse: the picketers break the cell open themselv
 iron golem comes to give you a warning. Treat the village well instead, and one day the villagers gather at the bell
 to thank you, with a speech and a wrapped gift. Buy a union tablet from a cartographer to see where you stand, drawn
 in chalk: what the village holds against you, how its villagers are doing, and two weeks of its attitude to you with
-every offence and every forgiveness on it.
+every offence and every forgiveness on it. What villagers say shows in bubbles over their heads, and a rally chants
+its demands in chorus: "Free the librarian!". A "Villager Union" advancement tab has 25 to earn, some of them hidden.
 
 **Merchant's Ledger.** Right-click a villager or a workstation to see what the shop has and what it lacks.
 Right-click the air for an album: a page for every profession with its trades and what its shop needs, your village
@@ -124,7 +125,8 @@ textures are the assistant's placeholders.
 подписать мышкой. Проигнорируешь, и пикетчики сами сломают клетку, деревня объявит бойкот, а железный голем придёт с
 предупреждением. Если же в деревне всё хорошо, жители соберутся у колокола поблагодарить лучшего партнёра и вручат
 подарок. Планшет профсоюза у картографа нарисует мелом, что деревня имеет против тебя, как дела у её жителей и
-как менялось её отношение за две недели.
+как менялось её отношение за две недели. Что говорят жители, видно в пузырях над головой, а митинг хором кричит
+требования: «Свободу библиотекарю!». Своя вкладка достижений: 25 штук, часть скрытых.
 
 Ещё в моде: гроссбух с альбомом профессий, чертежи 13 мастерских с призраком постройки, который можно показать
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,

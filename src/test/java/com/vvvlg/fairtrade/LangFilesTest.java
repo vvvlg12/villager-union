@@ -11,7 +11,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
-import com.vvvlg.fairtrade.trader.TradeFeedback;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.union.AttitudeChart;
 import com.vvvlg.fairtrade.union.JournalWords;
 import com.vvvlg.fairtrade.union.UnionJournal;
@@ -61,8 +61,9 @@ class LangFilesTest {
 		for (TraderState state : TraderState.values()) {
 			assertTrue(en.containsKey("fairtrade.state." + state.key()), "missing state name " + state);
 			if (state.isPenalty()) {
-				for (int i = 1; i <= TradeFeedback.VARIANTS; i++) {
-					assertTrue(en.containsKey("fairtrade.state." + state.key() + "." + i), "missing variant " + i + " of " + state);
+				SpeechLines.Family lines = SpeechLines.state(state.key());
+				for (int i = 1; i <= lines.variants(); i++) {
+					assertTrue(en.containsKey(lines.key(i)), "missing variant " + i + " of " + state);
 				}
 			}
 		}
@@ -87,6 +88,32 @@ class LangFilesTest {
 
 			assertTrue(en.containsKey(JournalWords.otherKey(form)), "missing other " + form);
 		}
+	}
+
+	/** Every family of the villagers' lines has each of its variants, in both languages, and no more. */
+	@Test
+	void everyLineHasAllItsVariants() throws IOException {
+		for (String language : new String[] {"en_us", "ru_ru"}) {
+			Map<String, String> lang = lang(language);
+			for (SpeechLines.Family family : SpeechLines.all()) {
+				for (int i = 1; i <= family.variants(); i++) {
+					assertTrue(lang.containsKey(family.key(i)), language + " misses " + family.key(i));
+				}
+
+				assertFalse(lang.containsKey(family.key(family.variants() + 1)), language + " has more than " + family.prefix() + family.variants());
+				assertFalse(lang.containsKey(family.prefix().substring(0, family.prefix().length() - 1)),
+					language + " still has the line without a number: " + family.prefix());
+			}
+		}
+
+		// The chants for a villager name it in Russian's dative: every profession has the form.
+		Map<String, String> en = lang("en_us");
+		for (String who : List.of("minecraft:librarian", "minecraft:nitwit", "", UnionJournal.Entry.CHILD)) {
+			assertTrue(en.containsKey(JournalWords.whoKey(who, JournalWords.Form.TO)), "missing " + who + " to");
+		}
+
+		assertTrue(en.containsKey(JournalWords.otherKey(JournalWords.Form.TO)));
+		assertTrue(en.containsKey("fairtrade.speech.line"));
 	}
 
 	@Test

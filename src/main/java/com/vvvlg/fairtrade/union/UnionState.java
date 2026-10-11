@@ -426,14 +426,21 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	 *
 	 * @param name    the player's name when they last traded, for display while they are offline
 	 * @param trades  trades with the villagers of the village since its last thanks
+	 * @param since   the day the player has had nothing held against them since: their first trade, or their last
+	 *                offence after it; -1 if not known (saved before 0.3.0)
 	 */
-	public record Patron(String name, int trades) {
-		public static final Patron NONE = new Patron("", 0);
+	public record Patron(String name, int trades, long since) {
+		public static final Patron NONE = new Patron("", 0, -1L);
 
 		public static final Codec<Patron> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.STRING.optionalFieldOf("name", "").forGetter(Patron::name),
-			Codec.INT.optionalFieldOf("trades", 0).forGetter(Patron::trades)
+			Codec.INT.optionalFieldOf("trades", 0).forGetter(Patron::trades),
+			Codec.LONG.optionalFieldOf("since", -1L).forGetter(Patron::since)
 		).apply(i, Patron::new));
+
+		public Patron(String name, int trades) {
+			this(name, trades, -1L);
+		}
 	}
 
 	/**

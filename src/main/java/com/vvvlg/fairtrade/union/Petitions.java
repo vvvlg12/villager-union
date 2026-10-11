@@ -7,6 +7,8 @@ import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.network.PetitionAnswerPayload;
 import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
@@ -60,7 +62,6 @@ public final class Petitions {
 	private static final double HAND_RADIUS = 16.0;
 	/** A villager this close to the player answers a refusal. */
 	private static final double ANSWER_RADIUS = 24.0;
-	private static final int REFUSAL_LINES = 3;
 	/** The demand lines name this many prisoners at most. */
 	private static final int NAMED = 3;
 	private static final Identifier MODEL = FairTrade.id("petition");
@@ -406,12 +407,12 @@ public final class Petitions {
 		Union.save(level, bell, UnionMath.refuse(state, state.day(), Union.tick(level)));
 		replace(player, stack, item(new Sheet(sheet.id(), sheet.dimension(), bell, sheet.culprit(), sheet.culpritName(), sheet.demands(),
 			UnionState.Petition.Status.REFUSED, new int[0])));
-		Component reply = ServerText.tr("fairtrade.petition.refusal." + (1 + level.getRandom().nextInt(REFUSAL_LINES)));
+		Component reply = Speech.pick(SpeechLines.REFUSAL, level.getRandom());
 		if (near != null) {
 			near.makeSound(SoundEvents.VILLAGER_NO);
 			near.setUnhappyCounter(40);
 			level.sendParticles(ParticleTypes.ANGRY_VILLAGER, near.getX(), near.getEyeY() + 0.3, near.getZ(), 3, 0.3, 0.2, 0.3, 0.0);
-			player.sendSystemMessage(ServerText.tr("fairtrade.union.chant", near.getDisplayName(), reply).withStyle(ChatFormatting.RED));
+			Speech.sayTo(player, Speech.line(near, reply).tone(ChatFormatting.RED));
 		} else {
 			player.sendSystemMessage(ServerText.tr("fairtrade.petition.refused_far", bell.getX(), bell.getZ(), reply).withStyle(ChatFormatting.RED));
 		}

@@ -25,6 +25,8 @@ public final class JournalWords {
 		WITH("with"),
 		/** As the one something was done to: hit a librarian. */
 		WHOM("whom"),
+		/** As the one something is for (Russian's dative): freedom to the librarian. */
+		TO("to"),
 		/** The line doesn't name anybody. */
 		NONE("");
 

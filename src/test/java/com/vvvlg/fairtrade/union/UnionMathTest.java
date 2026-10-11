@@ -385,7 +385,9 @@ class UnionMathTest {
 
 		UnionState given = UnionMath.endThanks(state, true, 5L, CONFIG);
 		assertTrue(given.thanks().isEmpty());
-		assertTrue(given.patrons().isEmpty());
+		assertEquals(0, given.patron(ALEX).trades());
+		assertEquals(0, given.patron(STEVE).trades());
+		assertTrue(UnionMath.patron(given, given.nextThanksDay(), CONFIG).isEmpty());
 		assertEquals(5L + CONFIG.thanksCooldownDays, given.nextThanksDay());
 
 		// The player didn't come: the trades stay, maybe tomorrow.
@@ -416,6 +418,36 @@ class UnionMathTest {
 
 		UnionState rally = UnionMath.plan(offend(traded(UnionState.EMPTY, ALEX, 5), STEVE, UnionState.Reason.KILLING, 12, 1L), STEVE, 1L);
 		assertEquals(5, UnionMath.end(rally, UnionMath.Outcome.PAID, 2L, CONFIG).patron(ALEX).trades());
+	}
+
+	/** The quiet week: days of trading with the village with nothing held against the player. */
+	@Test
+	void aQuietWeekCountsFromTheFirstTradeOrTheLastOffence() {
+		UnionState state = UnionMath.traded(new UnionState(10L, Map.of(), Optional.empty(), 0L), ALEX, "Alex", 10L);
+		assertEquals(0L, UnionMath.quietDays(state, ALEX, 10L));
+		assertEquals(7L, UnionMath.quietDays(state, ALEX, 17L));
+		// More trades don't start it again.
+		state = UnionMath.traded(state, ALEX, "Alex", 15L);
+		assertEquals(7L, UnionMath.quietDays(state, ALEX, 17L));
+		// Never traded here: no quiet days, whatever else.
+		assertEquals(0L, UnionMath.quietDays(state, STEVE, 100L));
+		// An offence: none while it is held against the player, then counted from it.
+		state = offend(state, ALEX, UnionState.Reason.PRISONERS, 1, 16L);
+		assertEquals(0L, UnionMath.quietDays(state, ALEX, 17L));
+		assertEquals(16L, state.patron(ALEX).since());
+		state = UnionMath.newDay(state, 20L, CONFIG);
+		assertTrue(state.grievance(ALEX).isEmpty());
+		assertEquals(4L, UnionMath.quietDays(state, ALEX, 20L));
+		// The thanks starts the count of trades again, not the quiet days.
+		UnionState thanked = UnionMath.endThanks(UnionMath.thank(state, ALEX, "Alex", 20L, 1000L), true, 20L, CONFIG);
+		assertEquals(16L, thanked.patron(ALEX).since());
+		// Saved before 0.3.0: the days count from the next trade.
+		UnionState old = UnionState.EMPTY.withPatrons(Map.of(ALEX, new UnionState.Patron("Alex", 3)));
+		assertEquals(0L, UnionMath.quietDays(old, ALEX, 50L));
+		assertEquals(42L, UnionMath.traded(old, ALEX, "Alex", 42L).patron(ALEX).since());
+		// Saved and loaded.
+		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, UnionState.CODEC.encodeStart(JsonOps.INSTANCE, thanked).getOrThrow()).getOrThrow();
+		assertEquals(thanked, loaded);
 	}
 
 	@Test

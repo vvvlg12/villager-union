@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.compat.JadeVillagerTooltip;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
@@ -181,6 +182,7 @@ public class LawsTest implements FabricClientGameTest {
 			VillageLaws laws = Laws.villageLaws(s.overworld(), BELL);
 			require(laws != null && laws.schedule().equals(HARSH), "the bell laws were not saved: " + laws);
 			require(laws.isOwner(player(s).getUUID()), "saving did not make the player the bell's owner");
+			AdvancementsTest.require(player(s), FairTradeAdvancements.BELL_LAW);
 		});
 	}
 

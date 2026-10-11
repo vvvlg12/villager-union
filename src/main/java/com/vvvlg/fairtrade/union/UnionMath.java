@@ -109,6 +109,14 @@ public final class UnionMath {
 		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, after, reasons, today, old.ignored(), old.boycottUntil(),
 			old.golemDay(), causes, prisoners, old.wrecked()));
 		offended = note(offended, player, UnionJournal.Kind.of(cause), who, old.points(), after, today, tick);
+		UnionState.Patron patron = offended.patrons().get(player);
+		if (patron != null) {
+			// The quiet days start again.
+			Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>(offended.patrons());
+			patrons.put(player, new UnionState.Patron(patron.name(), patron.trades(), today));
+			offended = offended.withPatrons(patrons);
+		}
+
 		if (offended.thanks().isPresent()) {
 			offended = offended.withThanks(Optional.empty(), today + 1);
 		}
@@ -460,9 +468,31 @@ public final class UnionMath {
 
 	/** The player traded with a villager of the village. */
 	public static UnionState traded(UnionState state, UUID player, String name) {
+		return traded(state, player, name, state.day());
+	}
+
+	/** The same, on that day: the first trade starts the player's quiet days (see {@link #quietDays}). */
+	public static UnionState traded(UnionState state, UUID player, String name, long today) {
+		UnionState.Patron patron = state.patron(player);
 		Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>(state.patrons());
-		patrons.put(player, new UnionState.Patron(name, Math.min(MAX_TRADES, state.patron(player).trades() + 1)));
+		patrons.put(player, new UnionState.Patron(name, Math.min(MAX_TRADES, patron.trades() + 1), patron.since() >= 0L ? patron.since() : today));
 		return state.withPatrons(patrons);
+	}
+
+	/** Days of trading with a village with nothing held against the player for its challenge. */
+	public static final int QUIET_WEEK = 7;
+
+	/**
+	 * Days the player, trading with the village, has had nothing held against them by it: since their first trade or
+	 * their last offence. 0 for a player who never traded here, or with a grievance now.
+	 */
+	public static long quietDays(UnionState state, UUID player, long today) {
+		UnionState.Patron patron = state.patrons().get(player);
+		if (patron == null || patron.since() < 0L || !state.grievance(player).isEmpty()) {
+			return 0L;
+		}
+
+		return Math.max(0L, today - patron.since());
 	}
 
 	/**
@@ -515,7 +545,10 @@ public final class UnionMath {
 			return state;
 		}
 
-		return given ? state.withPatrons(Map.of()).withThanks(Optional.empty(), today + Math.max(1, config.thanksCooldownDays))
+		// The count of trades starts again; the quiet days go on.
+		Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>();
+		state.patrons().forEach((player, patron) -> patrons.put(player, new UnionState.Patron(patron.name(), 0, patron.since())));
+		return given ? state.withPatrons(patrons).withThanks(Optional.empty(), today + Math.max(1, config.thanksCooldownDays))
 			: state.withThanks(Optional.empty(), today + 1);
 	}
 

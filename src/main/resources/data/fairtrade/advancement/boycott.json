@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:first_rally",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.boycott.description", "fallback": "Get boycotted by a whole village" },
+		"hidden": true,
+		"icon": { "id": "minecraft:barrier" },
+		"title": { "translate": "advancements.fairtrade.boycott.title", "fallback": "Persona Non Grata" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 5 }
+}

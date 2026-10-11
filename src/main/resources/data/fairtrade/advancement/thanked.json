@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.thanked.description", "fallback": "Get a gift from a village gathered to thank you" },
+		"icon": { "id": "minecraft:cake" },
+		"title": { "translate": "advancements.fairtrade.thanked.title", "fallback": "Hooray for You!" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 20 }
+}

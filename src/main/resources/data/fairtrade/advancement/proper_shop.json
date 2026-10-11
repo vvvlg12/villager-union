@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:open_stall",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.proper_shop.description", "fallback": "Trade at a shop: a roof, light, a sign and a chest" },
+		"icon": { "id": "minecraft:barrel" },
+		"title": { "translate": "advancements.fairtrade.proper_shop.title", "fallback": "A Roof Over the Counter" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 15 }
+}

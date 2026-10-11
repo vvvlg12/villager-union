@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:union_tablet",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.fine_print.description", "fallback": "Open the detail mode on a union tablet" },
+		"icon": { "id": "minecraft:spyglass" },
+		"title": { "translate": "advancements.fairtrade.fine_print.title", "fallback": "The Fine Print" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 5 }
+}

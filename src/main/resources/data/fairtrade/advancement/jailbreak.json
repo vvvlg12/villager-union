@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:first_rally",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.jailbreak.description", "fallback": "Watch the picketers break a cell open themselves" },
+		"icon": { "id": "minecraft:iron_bars" },
+		"title": { "translate": "advancements.fairtrade.jailbreak.title", "fallback": "Jailbreak" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 10 }
+}

@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:bell_law",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.council.description", "fallback": "Add a player to a bell's council" },
+		"icon": { "id": "minecraft:bell" },
+		"title": { "translate": "advancements.fairtrade.council.title", "fallback": "Council Meeting" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 10 }
+}

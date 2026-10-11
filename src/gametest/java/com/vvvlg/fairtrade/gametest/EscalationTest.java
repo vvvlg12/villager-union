@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
@@ -185,6 +186,7 @@ public class EscalationTest implements FabricClientGameTest {
 			require(open == 2, "the opening is " + open + " blocks, not one side's two");
 			boolean dropped = !level.getEntitiesOfClass(ItemEntity.class, new AABB(CELL).inflate(4), item -> item.getItem().is(Items.GLASS)).isEmpty();
 			require(dropped, "the glass didn't drop as an item");
+			AdvancementsTest.require(player(s), FairTradeAdvancements.JAILBREAK);
 			Arena.villager(s, this.prisonerId).discard();
 		});
 	}
@@ -314,6 +316,7 @@ public class EscalationTest implements FabricClientGameTest {
 			require(player.getHealth() >= 8.0F, "the golem left the player with less than four hearts: " + player.getHealth());
 			UnionState state = this.state(s);
 			require(state.grievance(player.getUUID()).golemDay() == state.day(), "the golem's warning wasn't noted for the day");
+			AdvancementsTest.require(player, FairTradeAdvancements.GOLEM_LESSON);
 			player.setHealth(9.0F);
 		});
 		// Once a day: no second blow, and none would leave less than four hearts anyway.

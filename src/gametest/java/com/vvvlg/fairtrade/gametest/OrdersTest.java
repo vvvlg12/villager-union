@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.OrderFormScreen;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.command.Workshops;
@@ -179,6 +180,7 @@ public class OrdersTest implements FabricClientGameTest {
 
 			require(!taken.isEmpty(), "no ticket for the order");
 			require(!Orders.signatures(taken).getFirst().isEmpty(), "the ticket doesn't keep the signature");
+			AdvancementsTest.require(player, FairTradeAdvancements.SPECIAL_ORDER);
 			require(TradeController.onVillagerTradeStart(villager, player), "the master trades while working on the order");
 			return taken;
 		});

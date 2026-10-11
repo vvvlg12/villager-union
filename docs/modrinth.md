@@ -72,8 +72,12 @@ four make the gallery's first row). How to get each scene quickly (operator comm
 14. **A blueprint ghost**: half built, the list of materials in the corner.
 15. **The market board**: a search for "Mending" with the librarian glowing.
 16. **The laws screen** at a bell, and the settings screen open at the Rallies section.
+17. **Speech bubbles**: a villager's line over its head (open a trade with a villager away from its workstation), and
+    a rally's chant in red, ideally a chorus (`rallies.chant_seconds` 2 makes them come often).
+18. **The advancements tab**: "Villager Union" with a few done.
 
 The pictures in docs/screenshots are from automated tests with the placeholder textures: fine for the README, not
 for the gallery. The client tests take ready-made shots to compare with: `fairtrade_order_form`,
 `fairtrade_order_ticket`, `fairtrade_order_receipt` (`OrdersTest`), `fairtrade_petition*` and `fairtrade_rally_*`
-(`RallyTest`), `fairtrade_tablet_*` (`TabletTest`).
+(`RallyTest`), `fairtrade_tablet_*` (`TabletTest`), `fairtrade_speech_bubble`, `fairtrade_rally_chant` and
+`fairtrade_advancements` (`AdvancementsTest`).

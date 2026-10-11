@@ -5,6 +5,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -456,6 +457,7 @@ public class RallyTest implements FabricClientGameTest {
 			require(state.grievance(player).points() == 0, "the grievance wasn't forgiven: " + state.grievance(player));
 			require(this.librarian(s).getGossips().getReputation(player, type -> type == GossipType.MINOR_POSITIVE) > 0,
 				"the villagers don't think better of the player");
+			AdvancementsTest.require(player(s), FairTradeAdvancements.FIRST_RALLY, FairTradeAdvancements.DEMANDS_MET);
 		});
 		this.waitFor(context, server, 100, s -> !RallyBehavior.isPlacard(this.librarian(s).getMainHandItem()), "the placard stayed in hand");
 		this.tradeWith(context, server, this.librarianId, true);
@@ -494,6 +496,7 @@ public class RallyTest implements FabricClientGameTest {
 			UnionState state = this.state(s);
 			require(state.rally().isEmpty(), "paying the union off didn't end the rally");
 			require(state.grievance(player.getUUID()).points() == ConfigManager.get().rallies.killingPoints / 2, "half wasn't forgiven");
+			AdvancementsTest.require(player, FairTradeAdvancements.PAID_OFF);
 			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 		});
 	}
@@ -526,6 +529,7 @@ public class RallyTest implements FabricClientGameTest {
 			require(state.grievance(player(s).getUUID()).boycotted(state.day()), "no boycott after three ignored rallies");
 			require(Union.refuses(this.librarian(s), level, player(s)), "a boycotted player could trade");
 			require(!Union.refuses(this.librarian(s), level, FakePlayer.get(level)), "the boycott hit another player too");
+			AdvancementsTest.require(player(s), FairTradeAdvancements.BOYCOTT);
 		});
 
 		// Without coordinates: the bell nearest the player.
@@ -606,6 +610,7 @@ public class RallyTest implements FabricClientGameTest {
 		server.runOnServer(s -> setCell(s.overworld(), false));
 		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "keeping the promise didn't call the rally off");
 		require(this.points(server) == 0, "keeping the promise didn't forgive everything: " + this.points(server));
+		server.runOnServer(s -> AdvancementsTest.require(player(s), FairTradeAdvancements.KEPT_WORD));
 		server.runOnServer(s -> removePetitions(player(s)));
 
 		// Signed, then the prisoner traded with again: the promise broken, the rally comes now and costs twice.
@@ -627,6 +632,7 @@ public class RallyTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
 			ServerPlayer player = player(s);
+			AdvancementsTest.require(player, FairTradeAdvancements.BROKEN_PROMISE);
 			player.teleportTo(BELL.getX() + 0.5, BELL.getY(), BELL.getZ() - 2.0);
 			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, config.payoff + 4));
 			require(this.useBell(player, level) == InteractionResult.FAIL, "the usual payoff ended a rally after a broken promise");

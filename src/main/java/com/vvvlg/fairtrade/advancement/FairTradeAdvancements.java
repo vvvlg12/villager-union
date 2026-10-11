@@ -2,13 +2,19 @@ package com.vvvlg.fairtrade.advancement;
 
 import com.vvvlg.fairtrade.FairTrade;
 
+import java.util.List;
+
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * Grants the mod's advancements (data/fairtrade/advancement). They use the "minecraft:impossible" trigger and
- * are awarded from code, where the mod knows what happened; the tab's root also unlocks on any villager trade.
+ * Grants the mod's advancements (data/fairtrade/advancement, the "Villager Union" tab). Most use the
+ * "minecraft:impossible" trigger and are awarded from code, where the mod knows what happened; the tab's root also
+ * unlocks on any villager trade, and the union tablet's on having one, as vanilla's criteria see it.
  */
 public final class FairTradeAdvancements {
 	public static final Identifier ROOT = FairTrade.id("root");
@@ -16,29 +22,97 @@ public final class FairTradeAdvancements {
 	public static final Identifier HONEST_BUSINESS = FairTrade.id("honest_business");
 	public static final Identifier UNION_APPROVES = FairTrade.id("union_approves");
 	public static final Identifier WHERE_IS_MY_LIBRARIAN = FairTrade.id("where_is_my_librarian");
+	public static final Identifier OPEN_STALL = FairTrade.id("open_stall");
+	public static final Identifier PROPER_SHOP = FairTrade.id("proper_shop");
+	public static final Identifier HIRED_HAND = FairTrade.id("hired_hand");
+	public static final Identifier SPECIAL_ORDER = FairTrade.id("special_order");
+	public static final Identifier MASTERPIECE = FairTrade.id("masterpiece");
+	public static final Identifier FIRST_RALLY = FairTrade.id("first_rally");
+	public static final Identifier PAID_OFF = FairTrade.id("paid_off");
+	public static final Identifier DEMANDS_MET = FairTrade.id("demands_met");
+	public static final Identifier KEPT_WORD = FairTrade.id("kept_word");
+	public static final Identifier BROKEN_PROMISE = FairTrade.id("broken_promise");
+	public static final Identifier BOYCOTT = FairTrade.id("boycott");
+	public static final Identifier GOLEM_LESSON = FairTrade.id("golem_lesson");
+	public static final Identifier JAILBREAK = FairTrade.id("jailbreak");
+	public static final Identifier THANKED = FairTrade.id("thanked");
+	public static final Identifier THREE_THANKS = FairTrade.id("three_thanks");
+	public static final Identifier UNION_TABLET = FairTrade.id("union_tablet");
+	public static final Identifier FINE_PRINT = FairTrade.id("fine_print");
+	public static final Identifier BELL_LAW = FairTrade.id("bell_law");
+	public static final Identifier COUNCIL = FairTrade.id("council");
+	public static final Identifier BY_THE_BLUEPRINT = FairTrade.id("by_the_blueprint");
+	public static final Identifier QUIET_WEEK = FairTrade.id("quiet_week");
+	/** Every advancement of the mod's but the root, for the tests. */
+	public static final List<Identifier> ALL = List.of(EXPLOITER, HONEST_BUSINESS, UNION_APPROVES, WHERE_IS_MY_LIBRARIAN, OPEN_STALL, PROPER_SHOP,
+		HIRED_HAND, SPECIAL_ORDER, MASTERPIECE, FIRST_RALLY, PAID_OFF, DEMANDS_MET, KEPT_WORD, BROKEN_PROMISE, BOYCOTT, GOLEM_LESSON, JAILBREAK, THANKED,
+		THREE_THANKS, UNION_TABLET, FINE_PRINT, BELL_LAW, COUNCIL, BY_THE_BLUEPRINT, QUIET_WEEK);
 
-	/** Criterion name used by every advancement granted from code. */
+	/** Criterion name used by every advancement granted from code at once. */
 	private static final String CRITERION = "fairtrade";
 
 	private FairTradeAdvancements() {
 	}
 
 	public static void award(ServerPlayer player, Identifier id) {
-		// Missing when a datapack removed it, or when its load conditions (e.g. registered content) weren't met.
-		AdvancementHolder advancement = player.level().getServer().getAdvancements().get(id);
+		AdvancementHolder advancement = find(player, id);
+		if (advancement != null) {
+			player.getAdvancements().award(advancement, CRITERION);
+			awardRoot(player);
+		}
+	}
+
+	/**
+	 * One more time towards an advancement that takes a few ("three_thanks"): its next criterion not yet met, in the order
+	 * the file lists them, so the advancements screen shows how far along the player is.
+	 */
+	public static void awardNext(ServerPlayer player, Identifier id) {
+		AdvancementHolder advancement = find(player, id);
 		if (advancement == null) {
 			return;
 		}
 
-		player.getAdvancements().award(advancement, CRITERION);
-		AdvancementHolder root = player.level().getServer().getAdvancements().get(ROOT);
-		if (root != null) {
-			player.getAdvancements().award(root, CRITERION);
+		AdvancementProgress progress = player.getAdvancements().getOrStartProgress(advancement);
+		for (List<String> requirement : advancement.value().requirements().requirements()) {
+			for (String criterion : requirement) {
+				if (progress.getCriterion(criterion) != null && !progress.getCriterion(criterion).isDone()) {
+					player.getAdvancements().award(advancement, criterion);
+					awardRoot(player);
+					return;
+				}
+			}
+		}
+	}
+
+	/** The player traded at a shop of this tier: a stall, a shop, a store. */
+	public static void shopTier(ServerPlayer player, int tier) {
+		if (tier >= 1) {
+			award(player, OPEN_STALL);
+		}
+
+		if (tier >= 2) {
+			award(player, PROPER_SHOP);
+		}
+
+		if (tier >= 3) {
+			award(player, HONEST_BUSINESS);
 		}
 	}
 
 	public static boolean isDone(ServerPlayer player, Identifier id) {
-		AdvancementHolder advancement = player.level().getServer().getAdvancements().get(id);
+		AdvancementHolder advancement = find(player, id);
 		return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
+	}
+
+	/** Missing when a datapack removed it, or when its load conditions (the mod's items registered) weren't met. */
+	private static @Nullable AdvancementHolder find(ServerPlayer player, Identifier id) {
+		return player.level().getServer().getAdvancements().get(id);
+	}
+
+	private static void awardRoot(ServerPlayer player) {
+		AdvancementHolder root = find(player, ROOT);
+		if (root != null) {
+			player.getAdvancements().award(root, CRITERION);
+		}
 	}
 }

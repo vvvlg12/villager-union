@@ -4,6 +4,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -279,6 +280,7 @@ public class TabletTest implements FabricClientGameTest {
 		UnionJournalPayload journal = context.computeOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).journal());
 		require(journal != null && journal.exact() == exact && journal.points() == TODAY, "the journal isn't the village's: " + journal);
 		List<UnionJournal.Entry> entries = journal.journal();
+		server.runOnServer(s -> AdvancementsTest.require(player(s), FairTradeAdvancements.UNION_TABLET, FairTradeAdvancements.FINE_PRINT));
 		require(entries.size() == 10 && entries.getLast().kind() == UnionJournal.Kind.HIT, "the journal isn't the week's: " + entries);
 		require(journal.entries().getLast().text().getString().contains(Component.translatable("fairtrade.journal.who.librarian.whom").getString()),
 			"the hit's line doesn't name the librarian: " + journal.entries().getLast().text().getString());

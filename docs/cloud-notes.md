@@ -43,3 +43,26 @@
 - Новый игровой тест `RallyTest.homesWrecked` (не запускался). Проверить: `Union.onBlockBroken` на обоих загрузчиках
   (на NeoForge событие до разрушения, на Fabric после), `PoiManager.getType` в `Union.housed`, порт 1.21.1
   (`BedBlock.PART`, `MemoryModuleType.HOME` те же).
+
+## Задача 6: речь, выкрики, достижения
+
+- Не сверено с исходниками 26.x (Maven Mojang закрыт), проверить при сборке:
+  - `SubmitNodeCollector.submitText(PoseStack, float x, float y, FormattedCharSequence, boolean shadow,
+    Font.DisplayMode, int light, int color, int background, int outline)` (так в 1.21.9) в `SpeechBubbles`;
+  - `CameraRenderState.orientation` (кватернион камеры); `submitLevel` теперь получает весь `CameraRenderState`
+    (Fabric `context.levelState().cameraRenderState`, NeoForge `event.getLevelRenderState().cameraRenderState`);
+  - `Minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)`, `mc.gui.hud.getChat().addMessage(Component)`;
+  - `MutableComponent.withColor(int)`, `MinecraftServer.getTickCount()`;
+  - достижения: `AdvancementProgress.getCriterion`, `AdvancementHolder.value().requirements().requirements()`,
+    в тесте `AdvancementsScreen(ClientAdvancements)`, `ClientAdvancements.get(Identifier)` и `setSelectedTab`;
+  - JSON: иконка шедевра с `"components": {"minecraft:item_model": ...}`, условие NeoForge `neoforge:item_exists`.
+- Игровые тесты написаны, не запускались: `AdvancementsTest` (новый, в `fabric.mod.json`) со скриншотами
+  `fairtrade_speech_bubble`, `fairtrade_rally_chant`, `fairtrade_advancements`; проверки выдачи достижений добавлены в
+  `RallyTest`, `EscalationTest`, `OrdersTest`, `ContractTest`, `TradingScenariosTest`, `LawsTest`, `TabletTest`,
+  `BlueprintsTest`. Если какое-то не выдаётся в своём сценарии, сначала посмотреть, тем ли путём сценарий доходит до
+  события (например, митинг командой не даёт «Митинг против тебя», только сам).
+- Совет колокола и шедевр в игровых тестах проверены только выдачей по критерию: для совета нужен второй игрок онлайн,
+  шедевр выпадает случайно.
+- Посмотреть на скриншотах: читаемость пузыря на фоне неба и стен, хвостик «▼» под пузырём (шрифт по умолчанию),
+  дрожание выкрика, пузырь над жителем с табличкой имени.
+- Настройка `client.speech` в разделе «Только для этой игры» экрана настроек; `rallies.chant_seconds` в «Митингах».

@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
 import com.vvvlg.fairtrade.union.Union;
@@ -142,6 +143,7 @@ public final class GameEvents {
 	public static void serverTick(MinecraftServer server) {
 		ShopHighlights.tick(server);
 		BlueprintBuilder.tick(server);
+		Speech.tick(server);
 		ModProfiler.onTick(server);
 	}
 
@@ -153,6 +155,7 @@ public final class GameEvents {
 		SharedGhosts.clear();
 		BlueprintBuilder.clear();
 		Union.clear();
+		Speech.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

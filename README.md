@@ -263,12 +263,22 @@ then the culprit's own face, crossed out (the placard model is by martyr_1).
   point on the line, red where it got worse and green where better, a bubble saying what it was when you point at it,
   and the journal by day under it.
 
+- **Speech bubbles and chants.** What villagers say shows in a bubble over their heads for about three seconds, like a
+  name tag: refusals, a master's news, "sold out, I'll make more", the price explained. Frequent lines have a few ways
+  of saying them. A rally chants its demands in big red shaking bubbles, now and then in chorus, with the villagers'
+  cries: "Free the librarian!", "Give the farmer the bed back!" (`rallies.chant_seconds`, 6). Bubbles, chat or both:
+  `client.speech`. Players without the mod get the lines in chat or over the hotbar.
+
 Everything is in `rallies.*`, and `rallies.enabled: false` turns it off; the presets set how strict the union is. `/fairtrade rally demo` builds a rally to
 look at next to you; `/fairtrade rally debug` says why the picketers don't break a cell open or the golem doesn't
 come, or what they are doing.
 
 ### Advancements
-Exploiter, Honest Business, Union Approves, Where's My Librarian?
+A "Villager Union" tab of 25, with the mod's items as icons: Open for Business, A Roof Over the Counter and Honest
+Business (a stall, a shop, a store), Hired Hand, Made to Order and Masterpiece, They Have Placards and how a rally ends
+(Fair Enough, Hush Money, Jailbreak), Word of Honor, Hooray for You! and Village Favorite (thanked three times), Know
+Your Rights and The Fine Print (the tablet), Rule of Law and Council Meeting, By the Blueprint, Seven Quiet Days, Union
+Approves, Where's My Librarian?, and four hidden ones for the less proud moments.
 
 ## Try it
 `/fairtrade demo` (operators) builds a street of workshops around you: a store for each of the 13 professions with every

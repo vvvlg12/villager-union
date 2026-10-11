@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.contract.Employment;
@@ -100,6 +101,7 @@ public class ContractTest implements FabricClientGameTest {
 			ServerPlayer player = player(s);
 			Employment employment = Contracts.employment(villager);
 			require(employment != null && employment.employer().equals(player.getUUID()), "the villager was not hired by the player");
+			AdvancementsTest.require(player, FairTradeAdvancements.HIRED_HAND);
 			require(employment.formerJobSite().map(site -> site.pos().equals(OLD_LECTERN)).orElse(false), "former job site not remembered");
 			require(villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).isEmpty(), "the hired villager kept its job site");
 			require(this.lecternIsFree(s.overworld(), OLD_LECTERN), "the old lectern is still claimed");
