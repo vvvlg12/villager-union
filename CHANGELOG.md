@@ -34,11 +34,15 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   shop), but no price drops below 30% of the base one, and below 55% for a villager kept locked up or overworked.
   Curing a villager and keeping it in a cell no longer buys things for nothing. Hover over an offer (away from its
   items) to see how its price comes about.
-- **Special orders by a button.** A villager that becomes a master says so over the hotbar. Its trading screen gets a
-  Special order button: the master names its price and how long it will take, and you accept or decline. While it
-  works on the order it takes a short break after each round of work and trades its simplest goods then. Collecting
-  is a little scene: the master holds the thing up with enchanting sparkles, the villagers about turn to look, and it
-  hands it over. Players without the mod on their client still get the order as the last trade.
+- **Special orders on a signed form.** A villager that becomes a master says so over the hotbar. Its trading screen
+  gets a Special order button, which opens a paper form: who makes it and what, the price now and on collection (the
+  price floor counted), the days of work and the terms. Sign at the bottom with the mouse and the order is placed, or
+  refuse at the top right. The ticket keeps the terms and your signature: right-click it any time to read it, with the
+  days left or "Ready, come and collect it!". Hand it to the master and the form opens again to sign "Received";
+  then the master holds the thing up with enchanting sparkles, the villagers about turn to look, and it hands it
+  over. The ticket stays with you, stamped DONE, both signatures on it. While it works on the order the master takes
+  a short break after each round of work and trades its simplest goods then. Players without the mod on their client
+  still get the order as the last trade, and its form as text in the chat.
 - **The union tablet.** A cartographer of level 2 sells it for about 8 emeralds. Right-click it and a slate board
   in a wooden frame slides up, and the page is drawn on it in chalk, with a quiet scratch (a click or a key shows it
   at once). "My affairs": a chart of the last week of what the village at the nearest bell held against you, with the
@@ -61,8 +65,9 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   `/fairtrade rally demo` to see a rally next to you.
 
 ### Changed
-- Special orders are no longer the master's last trade (for players with the mod) but the button, and a master
-  working on one trades on its breaks instead of not at all.
+- Special orders are no longer the master's last trade (for players with the mod) but the button and a form to
+  sign, and a master working on one trades on its breaks instead of not at all. The ticket has its own picture (with
+  the mod's content on).
 - The price of a special order has the same discounts and floor as any trade.
 
 ### Fixed (found while playing the 0.3.0 builds)

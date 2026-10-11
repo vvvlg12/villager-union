@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.function.Function;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
@@ -29,5 +31,9 @@ public final class VersionBridge {
 	/** Every block asks for a codec of its type. */
 	public static <B extends Block> MapCodec<B> blockCodec(Function<BlockBehaviour.Properties, B> factory) {
 		return BlockBehaviour.simpleCodec(factory);
+	}
+
+	/** 1.21.1 has no item model component (1.21.2+): the item keeps the model of its kind (paper). */
+	public static void itemModel(ItemStack stack, ResourceLocation model) {
 	}
 }

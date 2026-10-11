@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.network.OrderFormPayload;
 import com.vvvlg.fairtrade.network.OrderQuotePayload;
 import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
@@ -38,6 +39,7 @@ public final class FairTradeClient {
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> unavailable("The petition screen")),
 		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),
 		new Handler<>(OrderQuotePayload.TYPE, payload -> { }),
+		new Handler<>(OrderFormPayload.TYPE, FairTradeClient::orderInChat),
 		new Handler<>(UnionTabletPayload.TYPE, FairTradeClient::tabletInChat),
 		// Asked for only by the tablet's screen, which this build doesn't have.
 		new Handler<>(UnionJournalPayload.TYPE, payload -> { })
@@ -63,6 +65,15 @@ public final class FairTradeClient {
 			chat.addMessage(Component.empty().append(resident.who()).append(", ")
 				.append(Component.translatable("fairtrade.tablet.word." + resident.tiredness().key())));
 		}
+	}
+
+	/** The order form's screen isn't there yet: what it says goes to the chat. */
+	private static void orderInChat(OrderFormPayload payload) {
+		var chat = Minecraft.getInstance().gui.getChat();
+		chat.addMessage(Component.translatable("fairtrade.order.form.master", payload.master()));
+		chat.addMessage(Component.translatable("fairtrade.order.form.goods", payload.goods()));
+		chat.addMessage(Component.translatable("fairtrade.order.form.term", payload.days()));
+		unavailable("Signing the order form");
 	}
 
 	private static void unavailable(String what) {

@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client;
 
 import com.vvvlg.fairtrade.client.mixin.AbstractContainerScreenAccessor;
 import com.vvvlg.fairtrade.client.mixin.ScreenAccessor;
+import com.vvvlg.fairtrade.network.OrderFormPayload;
 import com.vvvlg.fairtrade.network.OrderQuotePayload;
 
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The Special order button under the offers of a master's trading screen. Shown once the server says the master takes
  * orders ({@link OrderQuotePayload}); greyed out, with the reason as its tooltip, when it can't take one now. It closes
- * the trade and opens the master's offer.
+ * the trade and opens the order's form to sign.
  */
 public final class SpecialOrderButton {
 	private static final int X = 5;
@@ -78,8 +79,8 @@ public final class SpecialOrderButton {
 			return;
 		}
 
-		// The trade ends (the server hears of it), and the master makes its offer.
+		// The trade ends (the server hears of it), and the master lays out its form.
 		minecraft.player.closeContainer();
-		minecraft.gui.setScreen(new SpecialOrderScreen(quote));
+		minecraft.gui.setScreen(new OrderFormScreen(OrderFormPayload.draft(quote)));
 	}
 }

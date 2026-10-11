@@ -18,20 +18,18 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *
  * @param id         the petition
  * @param sign       signed (else refused)
- * @param signature  the strokes the player drew: each point packed as {@code x << 8 | y} on the signature line's
- *                   {@link #WIDTH} x {@link #HEIGHT} grid, with {@link #STROKE} set on the first point of each stroke
+ * @param signature  the strokes the player drew, see {@link Signature}
  */
 public record PetitionAnswerPayload(UUID id, boolean sign, List<Integer> signature) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<PetitionAnswerPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("petition_answer"));
 
-	/** The signature line, in GUI pixels. */
-	public static final int WIDTH = 140;
-	public static final int HEIGHT = 34;
-	/** Set on the first point of a stroke. */
-	public static final int STROKE = 1 << 16;
-	public static final int MAX_POINTS = 800;
+	/** The signature line, in GUI pixels: see {@link Signature}. */
+	public static final int WIDTH = Signature.WIDTH;
+	public static final int HEIGHT = Signature.HEIGHT;
+	public static final int STROKE = Signature.STROKE;
+	public static final int MAX_POINTS = Signature.MAX_POINTS;
 
-	public static final StreamCodec<ByteBuf, List<Integer>> SIGNATURE_CODEC = ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_POINTS));
+	public static final StreamCodec<ByteBuf, List<Integer>> SIGNATURE_CODEC = Signature.CODEC;
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, PetitionAnswerPayload> CODEC = StreamCodec.composite(
 		UUIDUtil.STREAM_CODEC, PetitionAnswerPayload::id,
@@ -41,34 +39,11 @@ public record PetitionAnswerPayload(UUID id, boolean sign, List<Integer> signatu
 	);
 
 	public static int point(int x, int y, boolean stroke) {
-		return (stroke ? STROKE : 0) | x << 8 | y;
+		return Signature.point(x, y, stroke);
 	}
 
-	public static int x(int point) {
-		return point >> 8 & 0xFF;
-	}
-
-	public static int y(int point) {
-		return point & 0xFF;
-	}
-
-	public static boolean startsStroke(int point) {
-		return (point & STROKE) != 0;
-	}
-
-	/** Something drawn, every point on the line, and the first starting a stroke. */
 	public static boolean valid(List<Integer> signature) {
-		if (signature.isEmpty() || signature.size() > MAX_POINTS || !startsStroke(signature.getFirst())) {
-			return false;
-		}
-
-		for (int point : signature) {
-			if ((point & ~(STROKE | 0xFFFF)) != 0 || x(point) >= WIDTH || y(point) >= HEIGHT) {
-				return false;
-			}
-		}
-
-		return true;
+		return Signature.valid(signature);
 	}
 
 	@Override

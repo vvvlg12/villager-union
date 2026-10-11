@@ -6,8 +6,11 @@ import java.util.List;
 import java.util.function.Function;
 
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.TradeSet;
 import net.minecraft.world.item.trading.VillagerTrade;
 import net.minecraft.world.level.block.Block;
@@ -37,5 +40,10 @@ public final class VersionBridge {
 	/** The trades a villager of a level picks its offers from. */
 	public static HolderSet<VillagerTrade> trades(TradeSet set) {
 		return set.getTrades();
+	}
+
+	/** Shows the item with one of the mod's models (only with the mod's content on: every client has the models then). */
+	public static void itemModel(ItemStack stack, Identifier model) {
+		stack.set(DataComponents.ITEM_MODEL, model);
 	}
 }

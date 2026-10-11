@@ -8,7 +8,7 @@ import javax.imageio.ImageIO;
 /**
  * Generates the placeholder textures. Run from the project root:
  *   java tools/GenerateTextures.java [name...]
- * Without names it writes the labor contract and the placard ("petition" and "union_tablet" only when named). The ledger was finished by hand in Aseprite: it is
+ * Without names it writes the labor contract and the placard ("petition", "union_tablet" and "order_ticket" only when named). The ledger was finished by hand in Aseprite: it is
  * written only when named ("ledger"), which overwrites the drawn one. The pictures on rally placards' boards are
  * written only when named ("boards"), so drawn ones put in their place stay. The shop sign and the market board have
  * drawn textures and are not generated.
@@ -37,6 +37,10 @@ public class GenerateTextures {
 				case "petition" -> write(petition(), "item/petition.png");
 				case "union_tablet" -> write(unionTablet(), "item/union_tablet.png");
 				case "work_schedule" -> write(workSchedule(), "item/work_schedule.png");
+				case "order_ticket" -> {
+					write(orderTicket(), "item/order_ticket.png");
+					write(orderTicketDone(), "item/order_ticket_done.png");
+				}
 				case "boards" -> {
 					write(prisonersBoard(), "block/placard/prisoners.png");
 					write(overworkBoard(), "block/placard/overwork.png");
@@ -348,6 +352,47 @@ public class GenerateTextures {
 				'o', 0xFF5A4630, 'P', 0xFFFFF8E6, 'p', 0xFFF3E9CF, 's', 0xFFD9C9A3, 'h', 0xFF3B3226,
 				'l', 0xFF9A8A70, 'i', 0xFF27306B, 'G', 0xFF7DF0A4, 'g', 0xFF17B552, 'e', 0xFF0E7A36,
 				'E', 0xFF0A5527, 'b', 0xFFB8322A);
+	}
+
+	/**
+	 * A special order's ticket, in the labor contract's style: a form with a heading, lines, a tear-off line and a blue
+	 * signature, and a gold seal with a pale star on a blue ribbon (the contract's is emerald on red).
+	 */
+	private static BufferedImage orderTicket() {
+		return art(new String[] {
+				"................",
+				"..oooooooooooo..",
+				"..oPPPPPPPPPPo..",
+				"..oPhhhhhhhPso..",
+				"..oPppppppppso..",
+				"..oPllllllppso..",
+				"..oPppppppppso..",
+				"..oPlllllllpso..",
+				"..odpdpdpdpdso..",
+				"..oPllllpppYYY..",
+				"..oPppppppYyGyY.",
+				"..oPpippppYGGGY.",
+				"..oPipiiipYyGyY.",
+				"..oPppppppsYYY..",
+				"..oooooooooBoB..",
+				"...........B.B..",
+		},
+				'o', 0xFF5A4630, 'P', 0xFFFFF8E6, 'p', 0xFFF3E9CF, 's', 0xFFD9C9A3, 'h', 0xFF3B3226,
+				'l', 0xFF9A8A70, 'i', 0xFF27306B, 'd', 0xFFB8AE92, 'y', 0xFFE8B83A, 'G', 0xFFFFF3B0,
+				'Y', 0xFF9C6E14, 'B', 0xFF2B5DB8);
+	}
+
+	/** The ticket of a collected order: the same, with a red DONE stamp across it at a slant. */
+	private static BufferedImage orderTicketDone() {
+		BufferedImage image = orderTicket();
+		// The stamp's frame, rising to the right, and its word as a dotted line along the middle.
+		paint(image, 0xFFC0392B, new int[][] {
+			{4, 4}, {5, 4}, {6, 4}, {7, 4}, {8, 3}, {9, 3}, {10, 3}, {11, 3}, {12, 3},
+			{4, 8}, {5, 8}, {6, 8}, {7, 8}, {8, 7}, {9, 7}, {10, 7}, {11, 7}, {12, 7},
+			{4, 5}, {4, 6}, {4, 7}, {12, 4}, {12, 5}, {12, 6}
+		});
+		paint(image, 0xFFD9544A, new int[][] {{6, 6}, {7, 6}, {9, 5}, {10, 5}});
+		return image;
 	}
 
 	/** The work schedule: a calendar sheet on two rings with a red heading, crossed-out days and a gold clock. */

@@ -15,15 +15,18 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Server to client: the master behind the open trade takes special orders. The trading screen shows the Special order
- * button; it opens the master's offer with these figures.
+ * button; it opens the order's form with these terms ({@link OrderFormPayload#draft}).
  *
  * @param containerId  the merchant menu it belongs to
  * @param villager     the master's entity id
  * @param available    it can take one now; else the button is greyed out, with the reason as its tooltip
  * @param reason       why it can't (no store, a key station missing); empty if it can
  * @param numbers      deposit, remainder, days of work, then the price's {@link PriceFloor.Breakdown} ({@link PriceFloor#pack})
+ * @param master       who makes it: the profession, and the name if it has one
+ * @param goods        what it makes
  */
-public record OrderQuotePayload(int containerId, int villager, boolean available, Component reason, List<Integer> numbers) implements CustomPacketPayload {
+public record OrderQuotePayload(int containerId, int villager, boolean available, Component reason, List<Integer> numbers, Component master,
+	Component goods) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<OrderQuotePayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("order_quote"));
 	private static final int HEAD = 3;
 
@@ -33,13 +36,16 @@ public record OrderQuotePayload(int containerId, int villager, boolean available
 		ByteBufCodecs.BOOL, OrderQuotePayload::available,
 		ComponentSerialization.TRUSTED_STREAM_CODEC, OrderQuotePayload::reason,
 		ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(HEAD + PriceFloor.Breakdown.SIZE)), OrderQuotePayload::numbers,
+		ComponentSerialization.TRUSTED_STREAM_CODEC, OrderQuotePayload::master,
+		ComponentSerialization.TRUSTED_STREAM_CODEC, OrderQuotePayload::goods,
 		OrderQuotePayload::new
 	);
 
-	public static OrderQuotePayload of(int containerId, int villager, Component reason, int deposit, int remainder, int days, PriceFloor.Breakdown breakdown) {
+	public static OrderQuotePayload of(int containerId, int villager, Component reason, int deposit, int remainder, int days, PriceFloor.Breakdown breakdown,
+		Component master, Component goods) {
 		List<Integer> numbers = new ArrayList<>(List.of(deposit, remainder, days));
 		numbers.addAll(PriceFloor.pack(List.of(breakdown)));
-		return new OrderQuotePayload(containerId, villager, reason.getString().isEmpty(), reason, numbers);
+		return new OrderQuotePayload(containerId, villager, reason.getString().isEmpty(), reason, numbers, master, goods);
 	}
 
 	private int number(int index) {

@@ -33,6 +33,7 @@ public final class FairTradeNetwork {
 		new ToClient<>(PetitionScreenPayload.TYPE, PetitionScreenPayload.CODEC),
 		new ToClient<>(PriceBreakdownPayload.TYPE, PriceBreakdownPayload.CODEC),
 		new ToClient<>(OrderQuotePayload.TYPE, OrderQuotePayload.CODEC),
+		new ToClient<>(OrderFormPayload.TYPE, OrderFormPayload.CODEC),
 		new ToClient<>(UnionTabletPayload.TYPE, UnionTabletPayload.CODEC),
 		new ToClient<>(UnionJournalPayload.TYPE, UnionJournalPayload.CODEC)
 	);
@@ -45,6 +46,7 @@ public final class FairTradeNetwork {
 		new ToServer<>(ShareGhostPayload.TYPE, ShareGhostPayload.CODEC, SharedGhosts::share),
 		new ToServer<>(PetitionAnswerPayload.TYPE, PetitionAnswerPayload.CODEC, Petitions::answer),
 		new ToServer<>(OrderAnswerPayload.TYPE, OrderAnswerPayload.CODEC, Orders::answer),
+		new ToServer<>(OrderReceivePayload.TYPE, OrderReceivePayload.CODEC, Orders::receive),
 		new ToServer<>(UnionJournalRequestPayload.TYPE, UnionJournalRequestPayload.CODEC, UnionTablet::sendJournal)
 	);
 

@@ -8,7 +8,8 @@ com/vvvlg/fairtrade/client/laws/**
 com/vvvlg/fairtrade/client/ledger/**
 com/vvvlg/fairtrade/client/market/**
 com/vvvlg/fairtrade/client/union/**
-com/vvvlg/fairtrade/client/SpecialOrderScreen.java
+com/vvvlg/fairtrade/client/OrderFormScreen.java
+com/vvvlg/fairtrade/client/paper/**
 com/vvvlg/fairtrade/client/SpecialOrderButton.java
 com/vvvlg/fairtrade/client/PriceTooltip.java
 com/vvvlg/fairtrade/client/TradeStatusBadge.java

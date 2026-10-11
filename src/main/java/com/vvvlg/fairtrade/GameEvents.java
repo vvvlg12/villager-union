@@ -96,6 +96,10 @@ public final class GameEvents {
 		}
 
 		if (result == InteractionResult.PASS) {
+			result = Orders.onUseItem(player, level, hand);
+		}
+
+		if (result == InteractionResult.PASS) {
 			result = ThanksGift.onUseItem(player, level, hand);
 		}
 

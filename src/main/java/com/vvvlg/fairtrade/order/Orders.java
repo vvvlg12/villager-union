@@ -10,14 +10,19 @@ import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.WorkAnimation;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.crafting.WorkSteps;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.network.OrderAnswerPayload;
+import com.vvvlg.fairtrade.network.OrderFormPayload;
 import com.vvvlg.fairtrade.network.OrderQuotePayload;
+import com.vvvlg.fairtrade.network.OrderReceivePayload;
+import com.vvvlg.fairtrade.network.Signature;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.VanillaDiscounts;
+import com.vvvlg.fairtrade.version.VersionBridge;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,6 +38,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -89,6 +97,9 @@ public final class Orders {
 	private static final Attachment<Integer> SEEN_LEVEL = Platform.INSTANCE.attachment(FairTrade.id("seen_level"), null);
 	/** Not saved: the master handing an order over. Nothing is paid or given before the end of it. */
 	private static final Attachment<Ceremony> CEREMONY = Platform.INSTANCE.attachment(FairTrade.id("order_ceremony"), null);
+	/** The ticket's models, with the mod's content on (every client has them then). */
+	private static final Identifier MODEL = FairTrade.id("order_ticket");
+	private static final Identifier DONE_MODEL = FairTrade.id("order_ticket_done");
 	/** Marks the copy of the order a master holds up before handing it over: only to look at. */
 	private static final String SHOWN = "fairtrade_order_shown";
 	/** An offer stands this long (ticks) after the trade it was made in. */
@@ -119,8 +130,27 @@ public final class Orders {
 	private record StationCheck(long until, WorkSteps.@Nullable Step missing) {
 	}
 
-	/** An order ticket's data. */
-	private record Ticket(int id, UUID villager) {
+	/**
+	 * An order ticket's data: the order's number and master, and what its form says (see {@link OrderForm}).
+	 *
+	 * @param profession  the master's profession (its id's path); empty on a ticket from before the forms
+	 * @param name        the master's name, empty if it has none
+	 * @param deposit     emeralds paid when ordering
+	 * @param remainder   emeralds to pay when collecting
+	 * @param days        days of work the master promised
+	 * @param ordered     the in-game day it was ordered
+	 * @param shopX       where the master's workshop is
+	 * @param stage       as the ticket last heard: {@link OrderForm.Stage#WAITING}, {@link OrderForm.Stage#READY} or
+	 *                    {@link OrderForm.Stage#DONE}
+	 * @param signature   the customer's signature (see {@link Signature}); empty for an order bought as a trade
+	 * @param received    the Received signature, once collected
+	 */
+	private record Ticket(int id, UUID villager, String profession, String name, int deposit, int remainder, int days, long ordered, int shopX,
+		int shopZ, OrderForm.Stage stage, int[] signature, int[] received) {
+		Ticket at(OrderForm.Stage stage, int[] received) {
+			return new Ticket(this.id, this.villager, this.profession, this.name, this.deposit, this.remainder, this.days, this.ordered, this.shopX,
+				this.shopZ, stage, this.signature, received);
+		}
 	}
 
 	/**
@@ -138,13 +168,14 @@ public final class Orders {
 	/**
 	 * The master holding an order up before handing it over.
 	 *
-	 * @param player   to whom
-	 * @param id       the order's number
-	 * @param goods    what it made
-	 * @param quality  how it came out
-	 * @param until    the game time it hands it over
+	 * @param player    to whom
+	 * @param id        the order's number
+	 * @param goods     what it made
+	 * @param quality   how it came out
+	 * @param until     the game time it hands it over
+	 * @param received  the player's Received signature, for the ticket (empty from a client without the mod)
 	 */
-	private record Ceremony(UUID player, int id, List<ItemStack> goods, Quality quality, long until) {
+	private record Ceremony(UUID player, int id, List<ItemStack> goods, Quality quality, long until, int[] received) {
 	}
 
 	// ---- Taking an order ---------------------------------------------------------------------------------------------
@@ -177,11 +208,12 @@ public final class Orders {
 		QUOTE.set(villager, new Quote(player.getUUID(), price, duration, reason, level.getGameTime() + QUOTE_TICKS));
 		if (reason == null && !Platform.INSTANCE.canSend(player, OrderQuotePayload.TYPE)) {
 			int id = 1 + villager.getRandom().nextInt(Integer.MAX_VALUE - 1);
-			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, price.deposit()), ticket(villager, id, price.remainder()), 1, 0, 0.0F));
+			Ticket ticket = ticket(villager, id, price.deposit(), price.remainder(), OrderMath.days(duration / (double) WORK_DAY), level, new int[0]);
+			villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, price.deposit()), item(ticket), 1, 0, 0.0F));
 		}
 	}
 
-	/** Once the trading screen is open: the Special order button for a player with the mod, if the master offered one. */
+	/** Once the trading screen is open: the Special order button for a player with the mod, if the master offered one; it opens the order's form. */
 	public static void sendQuote(Villager villager, ServerPlayer player, int containerId) {
 		Quote quote = QUOTE.get(villager);
 		if (quote == null || !quote.player().equals(player.getUUID()) || !Platform.INSTANCE.canSend(player, OrderQuotePayload.TYPE)) {
@@ -189,23 +221,30 @@ public final class Orders {
 		}
 
 		OrderMath.Quote price = quote.price();
+		String profession = WorkRoutine.professionOf(villager);
 		Platform.INSTANCE.send(player, OrderQuotePayload.of(containerId, villager.getId(), quote.reason() != null ? quote.reason() : Component.empty(),
-			price.deposit(), price.remainder(), OrderMath.days(quote.duration() / (double) WORK_DAY), price.breakdown()));
+			price.deposit(), price.remainder(), OrderMath.days(quote.duration() / (double) WORK_DAY), price.breakdown(),
+			master(profession, name(villager)), goods(profession)));
 	}
 
-	/** The player accepted the order on the master's screen. */
+	/** The player signed the master's order form. A signature that isn't one (a client sending rubbish) is ignored. */
 	public static void answer(ServerPlayer player, OrderAnswerPayload payload) {
-		if (player.level().getEntity(payload.villager()) instanceof Villager villager) {
-			accept(player, villager);
+		if (Signature.valid(payload.signature()) && player.level().getEntity(payload.villager()) instanceof Villager villager) {
+			accept(player, villager, payload.signature());
 		}
 	}
 
 	/**
-	 * The player accepts the order the master offered them: they pay the deposit and get the ticket, and it starts on
-	 * it. Not if the offer is gone (another trade since, too long ago, too far away) or they can't pay.
+	 * The player signs the order the master offered them: they pay the deposit and get the ticket with the terms and
+	 * their signature, and it starts on it. Not if the offer is gone (another trade since, too long ago, too far away),
+	 * it isn't signed or they can't pay.
 	 */
-	public static void accept(ServerPlayer player, Villager villager) {
+	public static void accept(ServerPlayer player, Villager villager, List<Integer> signature) {
 		Quote quote = QUOTE.get(villager);
+		if (!Signature.valid(signature)) {
+			return;
+		}
+
 		if (!(villager.level() instanceof ServerLevel level) || quote == null || !quote.player().equals(player.getUUID()) || quote.reason() != null
 			|| level.getGameTime() > quote.until() || !takesOrders(villager) || !villager.isAlive() || player.distanceTo(villager) > REACH) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.offer_gone").withStyle(ChatFormatting.RED));
@@ -224,7 +263,8 @@ public final class Orders {
 
 		QUOTE.remove(villager);
 		int id = 1 + villager.getRandom().nextInt(Integer.MAX_VALUE - 1);
-		give(player, level, ticket(villager, id, quote.price().remainder()));
+		int days = OrderMath.days(quote.duration() / (double) WORK_DAY);
+		give(player, level, item(ticket(villager, id, deposit, quote.price().remainder(), days, level, Signature.stored(signature))));
 		start(villager, player, id, deposit, quote.price().remainder(), quote.duration());
 		villager.makeSound(SoundEvents.VILLAGER_YES);
 	}
@@ -236,25 +276,57 @@ public final class Orders {
 		}
 	}
 
-	/** The ticket a player gets for an order: says who makes it and what is left to pay. */
-	private static ItemStack ticket(Villager villager, int id, int remainder) {
-		ItemStack ticket = new ItemStack(Items.PAPER);
+	/** The ticket for an order the villager takes now, with the terms and the customer's signature. */
+	private static Ticket ticket(Villager villager, int id, int deposit, int remainder, int days, ServerLevel level, int[] signature) {
+		BlockPos shop = shop(villager);
+		return new Ticket(id, villager.getUUID(), WorkRoutine.professionOf(villager), name(villager), deposit, remainder, days,
+			LeisureMath.day(level.getOverworldClockTime()), shop.getX(), shop.getZ(), OrderForm.Stage.WAITING, signature, new int[0]);
+	}
+
+	/** The ticket as an item: paper that says who makes the order and what is left to pay, and opens its form. */
+	private static ItemStack item(Ticket ticket) {
 		CompoundTag order = new CompoundTag();
-		order.putInt("id", id);
-		order.putString("villager", villager.getUUID().toString());
+		order.putInt("id", ticket.id());
+		order.putString("villager", ticket.villager().toString());
+		order.putString("profession", ticket.profession());
+		order.putString("name", ticket.name());
+		order.putInt("deposit", ticket.deposit());
+		order.putInt("remainder", ticket.remainder());
+		order.putInt("days", ticket.days());
+		order.putInt("ordered", (int) Math.clamp(ticket.ordered(), 0L, (long) Integer.MAX_VALUE));
+		order.putIntArray("shop", new int[] {ticket.shopX(), ticket.shopZ()});
+		order.putString("stage", ticket.stage().key());
+		order.putIntArray("signature", ticket.signature());
+		order.putIntArray("received", ticket.received());
 		CompoundTag tag = new CompoundTag();
 		tag.put(MARK, order);
-		ticket.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-		ticket.set(DataComponents.ITEM_NAME, ServerText.tr("fairtrade.order.ticket").withStyle(ChatFormatting.GOLD));
-		ticket.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
-		BlockPos shop = shop(villager);
-		ticket.set(DataComponents.LORE, new ItemLore(List.of(
-			ServerText.tr("fairtrade.order.ticket.maker", villager.getVillagerData().profession().value().name(), shop.getX(), shop.getZ())
+
+		ItemStack stack = new ItemStack(Items.PAPER);
+		stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		stack.set(DataComponents.MAX_STACK_SIZE, 1);
+		boolean done = ticket.stage() == OrderForm.Stage.DONE;
+		stack.set(DataComponents.ITEM_NAME, ServerText.tr(done ? "fairtrade.order.ticket.done" : "fairtrade.order.ticket")
+			.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+		if (!done) {
+			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		}
+
+		if (FairTradeContent.isRegistered()) {
+			VersionBridge.itemModel(stack, done ? DONE_MODEL : MODEL);
+		}
+
+		Component state = switch (ticket.stage()) {
+			case DONE -> ServerText.tr("fairtrade.order.ticket.collected").withStyle(ChatFormatting.DARK_GREEN);
+			case READY -> ServerText.tr("fairtrade.order.ticket.ready").withStyle(ChatFormatting.GREEN);
+			default -> ServerText.tr("fairtrade.order.ticket.remainder", ticket.remainder()).withStyle(ChatFormatting.GRAY);
+		};
+		stack.set(DataComponents.LORE, new ItemLore(List.of(
+			ServerText.tr("fairtrade.order.ticket.maker", master(ticket.profession(), ticket.name()), ticket.shopX(), ticket.shopZ())
 				.withStyle(ChatFormatting.GRAY),
-			ServerText.tr("fairtrade.order.ticket.remainder", remainder).withStyle(ChatFormatting.GRAY),
-			ServerText.tr("fairtrade.order.ticket.how").withStyle(ChatFormatting.DARK_GRAY)
+			state,
+			ServerText.tr(done ? "fairtrade.order.ticket.how_done" : "fairtrade.order.ticket.how").withStyle(ChatFormatting.DARK_GRAY)
 		)));
-		return ticket;
+		return stack;
 	}
 
 	private static @Nullable Ticket ticket(ItemStack stack) {
@@ -263,16 +335,57 @@ public final class Orders {
 			return null;
 		}
 
-		Optional<CompoundTag> order = data.copyTag().getCompound(MARK);
-		if (order.isEmpty()) {
+		Optional<CompoundTag> found = data.copyTag().getCompound(MARK);
+		if (found.isEmpty()) {
 			return null;
 		}
 
+		// A ticket from before the forms has only the number and the villager: the rest reads as nothing known.
+		CompoundTag order = found.get();
 		try {
-			return new Ticket(order.get().getIntOr("id", 0), UUID.fromString(order.get().getStringOr("villager", "")));
+			int[] shop = order.getIntArray("shop").orElse(new int[0]);
+			return new Ticket(order.getIntOr("id", 0), UUID.fromString(order.getStringOr("villager", "")), order.getStringOr("profession", ""),
+				order.getStringOr("name", ""), order.getIntOr("deposit", 0), order.getIntOr("remainder", 0), order.getIntOr("days", 0),
+				order.getIntOr("ordered", 0), shop.length == 2 ? shop[0] : 0, shop.length == 2 ? shop[1] : 0,
+				OrderForm.Stage.byKey(order.getStringOr("stage", "")), Signature.stored(Signature.read(order.getIntArray("signature").orElse(new int[0]))),
+				Signature.stored(Signature.read(order.getIntArray("received").orElse(new int[0]))));
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
+	}
+
+	/** Whether the stack is a special order's ticket. */
+	public static boolean isTicket(ItemStack stack) {
+		return ticket(stack) != null;
+	}
+
+	/** Whether the stack is a collected order's ticket, stamped DONE. */
+	public static boolean isDone(ItemStack stack) {
+		Ticket ticket = ticket(stack);
+		return ticket != null && ticket.stage() == OrderForm.Stage.DONE;
+	}
+
+	/** The signatures on a ticket: the customer's, then the Received one; for tests. */
+	public static List<List<Integer>> signatures(ItemStack stack) {
+		Ticket ticket = ticket(stack);
+		return ticket == null ? List.of() : List.of(Signature.read(ticket.signature()), Signature.read(ticket.received()));
+	}
+
+	/** "Weaponsmith" or "Weaponsmith Bob": the master on a form or ticket. */
+	private static Component master(String profession, String name) {
+		MutableComponent trade = profession.isEmpty() ? ServerText.tr("fairtrade.order.form.someone")
+			: Component.translatable("entity.minecraft.villager." + profession);
+		return name.isEmpty() ? trade : ServerText.tr("fairtrade.order.form.named", trade, name);
+	}
+
+	/** What a master of the profession makes on order. */
+	private static Component goods(String profession) {
+		return OrderGoods.takesOrders(profession) ? ServerText.tr("fairtrade.order.form.goods." + profession) : ServerText.tr("fairtrade.order.form.goods.any");
+	}
+
+	/** The villager's name if it was given one, else empty. */
+	private static String name(Villager villager) {
+		return villager.hasCustomName() && villager.getCustomName() != null ? villager.getCustomName().getString() : "";
 	}
 
 	/** Whether the offer is a special order's, which only lives while a trade is open. */
@@ -515,59 +628,186 @@ public final class Orders {
 		villager.makeSound(SoundEvents.VILLAGER_CELEBRATE);
 	}
 
-	/** Done: a cheer, and the one who ordered it hears of it. */
+	/** Done: a cheer, and the one who ordered it hears of it; the ticket in their pocket says it is ready. */
 	private static void finished(Villager villager, ServerLevel level, OrderState order) {
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.8, villager.getZ(), 12, 0.4, 0.4, 0.4, 0.0);
 		level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1.0F, 1.0F);
-		order.orderer().map(level.getServer().getPlayerList()::getPlayer).ifPresent(player ->
+		order.orderer().map(level.getServer().getPlayerList()::getPlayer).ifPresent(player -> {
 			player.sendSystemMessage(ServerText.tr("fairtrade.order.ready_news", villager.getDisplayName(), shop(villager).getX(), shop(villager).getZ())
-				.withStyle(ChatFormatting.GREEN)));
+				.withStyle(ChatFormatting.GREEN));
+			mark(player.getInventory(), order.id(), villager.getUUID(), OrderForm.Stage.READY);
+		});
 	}
 
-	// ---- Collecting it -------------------------------------------------------------------------------------------------
+	// ---- Reading the ticket ----------------------------------------------------------------------------------------
 
-	/** Right-clicking a villager with an order ticket: collects the order, or says why not. The trade doesn't open. */
-	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
-		ItemStack held = player.getItemInHand(hand);
-		Ticket ticket = ticket(held);
-		if (player.isSpectator() || ticket == null || !(entity instanceof Villager villager)) {
+	/**
+	 * Right-click in the air with an order ticket: its form opens to read (the terms, the signatures, the days left or
+	 * "ready"), or, for a player without the mod on their client, is read out in chat.
+	 */
+	public static InteractionResult onUseItem(Player player, Level level, InteractionHand hand) {
+		Ticket ticket = player.isSpectator() ? null : ticket(player.getItemInHand(hand));
+		if (ticket == null) {
 			return InteractionResult.PASS;
 		}
 
-		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
-			collect(serverPlayer, serverLevel, villager, held, ticket);
+		if (player instanceof ServerPlayer serverPlayer) {
+			OrderFormPayload form = form(serverPlayer, ticket, OrderForm.Mode.READ);
+			if (Platform.INSTANCE.canSend(serverPlayer, OrderFormPayload.TYPE)) {
+				Platform.INSTANCE.send(serverPlayer, form);
+			} else {
+				readOut(serverPlayer, form);
+			}
+
+			level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
 
 		return InteractionResult.SUCCESS;
 	}
 
-	private static void collect(ServerPlayer player, ServerLevel level, Villager villager, ItemStack held, Ticket ticket) {
+	/**
+	 * The ticket's form as things stand: asked of its master if it is about (in any dimension, loaded), else as the
+	 * ticket last heard, the days left reckoned from the days promised.
+	 */
+	private static OrderFormPayload form(ServerPlayer player, Ticket ticket, OrderForm.Mode mode) {
+		boolean collected = ticket.stage() == OrderForm.Stage.DONE;
+		Villager master = collected ? null : findMaster(player.level().getServer(), ticket.villager());
+		OrderForm.Stage stage;
+		int daysLeft;
+		if (master != null) {
+			OrderState order = STATE.get(master);
+			boolean exists = order != null && order.id() == ticket.id();
+			stage = OrderForm.ofOrder(false, exists, exists && order.ready());
+			daysLeft = exists ? OrderForm.daysLeft(order.ticksLeft(), WORK_DAY) : 0;
+			if (stage == OrderForm.Stage.READY && ticket.stage() != OrderForm.Stage.READY) {
+				mark(player.getInventory(), ticket.id(), ticket.villager(), OrderForm.Stage.READY);
+			}
+		} else {
+			stage = OrderForm.ofTicket(collected, ticket.stage() == OrderForm.Stage.READY);
+			daysLeft = stage == OrderForm.Stage.WAITING
+				? OrderForm.estimatedDaysLeft(ticket.days(), ticket.ordered(), LeisureMath.day(player.level().getOverworldClockTime())) : 0;
+		}
+
+		return OrderFormPayload.of(master != null ? master.getId() : -1, ticket.id(), master(ticket.profession(), ticket.name()), goods(ticket.profession()),
+			stage, mode, ticket.deposit(), ticket.remainder(), ticket.days(), daysLeft, Signature.read(ticket.signature()), Signature.read(ticket.received()));
+	}
+
+	/** The villager with this id, if it is about in any dimension. */
+	private static @Nullable Villager findMaster(MinecraftServer server, UUID id) {
+		for (ServerLevel level : server.getAllLevels()) {
+			if (level.getEntity(id) instanceof Villager villager && villager.isAlive()) {
+				return villager;
+			}
+		}
+
+		return null;
+	}
+
+	/** A player without the mod on their client: the form in chat. */
+	private static void readOut(ServerPlayer player, OrderFormPayload form) {
+		player.sendSystemMessage(ServerText.tr("fairtrade.order.form.title_number", OrderForm.number(form.id())).withStyle(ChatFormatting.GOLD,
+			ChatFormatting.BOLD));
+		player.sendSystemMessage(ServerText.tr("fairtrade.order.form.master", form.master()));
+		player.sendSystemMessage(ServerText.tr("fairtrade.order.form.goods", form.goods()));
+		player.sendSystemMessage(ServerText.tr("fairtrade.order.form.price", form.deposit() + form.remainder(), form.deposit(), form.remainder()));
+		player.sendSystemMessage(ServerText.tr("fairtrade.order.form.term", form.days()));
+		player.sendSystemMessage(status(form.stage(), form.daysLeft()));
+	}
+
+	/** How the order stands, for its form: days left, ready, collected, gone. */
+	public static Component status(OrderForm.Stage stage, int daysLeft) {
+		return switch (stage) {
+			case WAITING -> ServerText.tr("fairtrade.order.form.status.waiting", daysLeft);
+			case READY -> ServerText.tr("fairtrade.order.form.status.ready").withStyle(ChatFormatting.DARK_GREEN);
+			case DONE -> ServerText.tr("fairtrade.order.form.status.done").withStyle(ChatFormatting.DARK_GREEN);
+			case GONE -> ServerText.tr("fairtrade.order.form.status.gone").withStyle(ChatFormatting.DARK_RED);
+			case DRAFT -> ServerText.tr("fairtrade.order.form.status.draft");
+		};
+	}
+
+	// ---- Collecting it -------------------------------------------------------------------------------------------------
+
+	/**
+	 * Right-clicking a villager with an order ticket: the form opens to sign for the order (a player without the mod
+	 * gets it at once), or a word on why not. The trade doesn't open. A ticket already stamped DONE is just paper to it.
+	 */
+	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
+		ItemStack held = player.getItemInHand(hand);
+		Ticket ticket = ticket(held);
+		if (player.isSpectator() || ticket == null || ticket.stage() == OrderForm.Stage.DONE || !(entity instanceof Villager villager)) {
+			return InteractionResult.PASS;
+		}
+
+		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+			OrderState order = collectable(serverPlayer, villager, ticket);
+			if (order != null) {
+				if (Platform.INSTANCE.canSend(serverPlayer, OrderFormPayload.TYPE)) {
+					Platform.INSTANCE.send(serverPlayer, form(serverPlayer, ticket, OrderForm.Mode.SIGN_RECEIPT));
+					serverLevel.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
+				} else {
+					// Nothing to sign with: the order is handed over as it was before the forms.
+					present(serverPlayer, serverLevel, villager, held, order, new int[0]);
+				}
+			}
+		}
+
+		return InteractionResult.SUCCESS;
+	}
+
+	/** The player signed for the order on its form. A signature that isn't one (a client sending rubbish) is ignored. */
+	public static void receive(ServerPlayer player, OrderReceivePayload payload) {
+		if (Signature.valid(payload.signature()) && player.level().getEntity(payload.villager()) instanceof Villager villager) {
+			receive(player, villager, payload.id(), payload.signature());
+		}
+	}
+
+	/**
+	 * The player signed for the order: the master hands it over, if it is still theirs to collect (this master, ready,
+	 * the ticket and the rest of the price on them, close by).
+	 */
+	public static void receive(ServerPlayer player, Villager villager, int id, List<Integer> signature) {
+		if (!Signature.valid(signature) || !(player.level() instanceof ServerLevel level) || villager.level() != level
+			|| player.distanceTo(villager) > REACH) {
+			return;
+		}
+
+		ItemStack held = findTicket(player.getInventory(), id, villager.getUUID());
+		Ticket ticket = ticket(held);
+		OrderState order = ticket != null ? collectable(player, villager, ticket) : null;
+		if (order != null) {
+			present(player, level, villager, held, order, Signature.stored(signature));
+		}
+	}
+
+	/** The order on the ticket, if this master has it ready for the player now; else null, and they hear why not. */
+	private static @Nullable OrderState collectable(ServerPlayer player, Villager villager, Ticket ticket) {
 		if (!villager.getUUID().equals(ticket.villager())) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.not_this_master"));
-			return;
+			return null;
 		}
 
 		OrderState order = STATE.get(villager);
 		if (order == null || order.id() != ticket.id()) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.gone").withStyle(ChatFormatting.RED));
-			return;
+			return null;
 		}
 
 		if (!order.ready()) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.not_ready", timeLeft(order.ticksLeft())));
-			return;
+			return null;
 		}
 
 		if (emeralds(player.getInventory()) < order.remainder()) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.pay", order.remainder()).withStyle(ChatFormatting.RED));
 			villager.makeSound(SoundEvents.VILLAGER_NO);
-			return;
+			return null;
 		}
 
-		if (CEREMONY.has(villager)) {
-			return;
-		}
+		return CEREMONY.has(villager) ? null : order;
+	}
 
+	/** The master makes the order and holds it up for everybody to see; it hands it over a moment later (see {@link #ceremony}). */
+	private static void present(ServerPlayer player, ServerLevel level, Villager villager, ItemStack held, OrderState order, int[] received) {
 		Quality quality = order.qualityOf();
 		List<ItemStack> goods = OrderGoods.make(level, villager.blockPosition(), WorkRoutine.professionOf(villager), quality, order.flaws(), order.seed(),
 			maker(villager));
@@ -580,8 +820,7 @@ public final class Orders {
 			return;
 		}
 
-		// It holds the order up for everybody to see, and hands it over a moment later (see ceremony).
-		CEREMONY.set(villager, new Ceremony(player.getUUID(), order.id(), List.copyOf(goods), quality, level.getGameTime() + CEREMONY_TICKS));
+		CEREMONY.set(villager, new Ceremony(player.getUUID(), order.id(), List.copyOf(goods), quality, level.getGameTime() + CEREMONY_TICKS, received));
 		villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
 		villager.setItemSlot(EquipmentSlot.MAINHAND, shown(goods.getFirst()));
 		villager.getNavigation().stop();
@@ -619,7 +858,8 @@ public final class Orders {
 
 	/**
 	 * The handing over, a second at a time: the master holds the order up, and at the end gives it to the player, if
-	 * they are still there with the ticket and the rest of the price. Else it lowers it again, and the order waits.
+	 * they are still there with the ticket and the rest of the price; the ticket stays with them, stamped DONE, with
+	 * both signatures. Else it lowers it again, and the order waits.
 	 */
 	private static void ceremony(Villager villager, ServerLevel level, Ceremony ceremony) {
 		ServerPlayer player = level.getServer().getPlayerList().getPlayer(ceremony.player());
@@ -646,7 +886,7 @@ public final class Orders {
 			return;
 		}
 
-		if (!takeTicket(player.getInventory(), ceremony.id(), villager.getUUID())) {
+		if (!stamp(player.getInventory(), ceremony.id(), villager.getUUID(), ceremony.received())) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.no_ticket").withStyle(ChatFormatting.RED));
 			villager.makeSound(SoundEvents.VILLAGER_NO);
 			return;
@@ -661,19 +901,47 @@ public final class Orders {
 		handedOver(villager, level, player, ceremony.goods(), ceremony.quality());
 	}
 
-	/** The ticket for this order taken from the inventory; false if it isn't there. */
-	private static boolean takeTicket(Inventory inventory, int id, UUID villager) {
+	/** The ticket for this order in the inventory, not yet stamped DONE; EMPTY if it isn't there. */
+	private static ItemStack findTicket(Inventory inventory, int id, UUID villager) {
 		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
 			ItemStack stack = inventory.getItem(slot);
 			Ticket ticket = ticket(stack);
-			if (ticket != null && ticket.id() == id && ticket.villager().equals(villager)) {
-				stack.shrink(1);
-				inventory.setChanged();
-				return true;
+			if (ticket != null && ticket.id() == id && ticket.villager().equals(villager) && ticket.stage() != OrderForm.Stage.DONE) {
+				return stack;
 			}
 		}
 
-		return false;
+		return ItemStack.EMPTY;
+	}
+
+	/** The ticket for this order stamped DONE, with the Received signature; false if it isn't in the inventory. */
+	private static boolean stamp(Inventory inventory, int id, UUID villager, int[] received) {
+		ItemStack stack = findTicket(inventory, id, villager);
+		Ticket ticket = ticket(stack);
+		if (ticket == null) {
+			return false;
+		}
+
+		replace(inventory, stack, item(ticket.at(OrderForm.Stage.DONE, received)));
+		return true;
+	}
+
+	/** The tickets for this order in the inventory say it is at this stage now (ready). */
+	private static void mark(Inventory inventory, int id, UUID villager, OrderForm.Stage stage) {
+		ItemStack stack = findTicket(inventory, id, villager);
+		Ticket ticket = ticket(stack);
+		if (ticket != null && ticket.stage() != stage) {
+			replace(inventory, stack, item(ticket.at(stage, ticket.received())));
+		}
+	}
+
+	private static void replace(Inventory inventory, ItemStack old, ItemStack updated) {
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			if (inventory.getItem(slot) == old) {
+				inventory.setItem(slot, updated);
+				return;
+			}
+		}
 	}
 
 	/** The order given: a cheer, and the news. */
