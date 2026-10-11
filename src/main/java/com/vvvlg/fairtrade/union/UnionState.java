@@ -166,7 +166,9 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		/** A schedule the player set worked a villager into sick leave. */
 		OVERWORK("overwork"),
 		/** Children of the village locked up or in a boat, or born in a cell with no way out, near the player. */
-		CHILDREN("children");
+		CHILDREN("children"),
+		/** The player broke the bed or the workstation of a villager of the village. */
+		HOMES("homes");
 
 		public static final Codec<Reason> CODEC = StringRepresentable.fromEnum(Reason::values);
 
@@ -198,11 +200,13 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	 *                       {@link UnionMath#causePoints})
 	 * @param prisoners      the villagers kept locked up or in a boat they traded with (the latest {@link #MAX_PRISONERS}): the
 	 *                       ones they are to let out; empty if none, or saved before 0.3.0 kept them (then all of the village)
+	 * @param wrecked        the villagers whose bed or workstation they broke (the latest {@link #MAX_PRISONERS}): the ones
+	 *                       to have one again
 	 */
 	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay,
-		Map<Cause, Integer> causes, List<UUID> prisoners) {
+		Map<Cause, Integer> causes, List<UUID> prisoners, List<Wrecked> wrecked) {
 		public static final Grievance NONE = new Grievance("", 0, Set.of(), 0L, 0, 0L);
-		/** The prisoners remembered for a player, the latest. */
+		/** The prisoners (and the homes wrecked) remembered for a player, the latest. */
 		public static final int MAX_PRISONERS = 16;
 
 		public static final Codec<Grievance> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -214,7 +218,8 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			Codec.LONG.optionalFieldOf("boycott_until", 0L).forGetter(Grievance::boycottUntil),
 			Codec.LONG.optionalFieldOf("golem_day", -1L).forGetter(Grievance::golemDay),
 			Codec.unboundedMap(Cause.CODEC, Codec.INT).optionalFieldOf("causes", Map.of()).forGetter(Grievance::causes),
-			UUIDUtil.CODEC.listOf().optionalFieldOf("prisoners", List.of()).forGetter(Grievance::prisoners)
+			UUIDUtil.CODEC.listOf().optionalFieldOf("prisoners", List.of()).forGetter(Grievance::prisoners),
+			Wrecked.CODEC.listOf().optionalFieldOf("wrecked", List.of()).forGetter(Grievance::wrecked)
 		).apply(i, Grievance::new));
 
 		public Grievance {
@@ -222,6 +227,13 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			causes = causes.isEmpty() ? Map.of() : Collections.unmodifiableMap(new EnumMap<>(causes));
 			prisoners = prisoners.size() <= MAX_PRISONERS ? List.copyOf(prisoners) : List.copyOf(prisoners.subList(prisoners.size() - MAX_PRISONERS,
 				prisoners.size()));
+			wrecked = wrecked.size() <= MAX_PRISONERS ? List.copyOf(wrecked) : List.copyOf(wrecked.subList(wrecked.size() - MAX_PRISONERS, wrecked.size()));
+		}
+
+		/** No homes wrecked remembered (saved before they were, or none). */
+		public Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay,
+			Map<Cause, Integer> causes, List<UUID> prisoners) {
+			this(name, points, reasons, lastDay, ignored, boycottUntil, golemDay, causes, prisoners, List.of());
 		}
 
 		/** No prisoners remembered (saved before they were, or none traded with). */
@@ -266,7 +278,9 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		/** Children locked up. */
 		CHILDREN("children"),
 		/** A villager hit (counted with killings for the rally's demands). */
-		HIT("hit");
+		HIT("hit"),
+		/** A villager's bed or workstation broken. */
+		HOMES("homes");
 
 		public static final Codec<Cause> CODEC = StringRepresentable.fromEnum(Cause::values);
 
@@ -292,8 +306,22 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 				case KILLING -> KILLING;
 				case OVERWORK -> OVERWORK;
 				case CHILDREN -> CHILDREN;
+				case HOMES -> HOMES;
 			};
 		}
+	}
+
+	/**
+	 * A villager whose bed or workstation the player broke: the player is to let it have one again.
+	 *
+	 * @param villager  whose
+	 * @param bed       its bed (else its workstation)
+	 */
+	public record Wrecked(UUID villager, boolean bed) {
+		public static final Codec<Wrecked> CODEC = RecordCodecBuilder.create(i -> i.group(
+			UUIDUtil.CODEC.fieldOf("villager").forGetter(Wrecked::villager),
+			Codec.BOOL.optionalFieldOf("bed", true).forGetter(Wrecked::bed)
+		).apply(i, Wrecked::new));
 	}
 
 	/**

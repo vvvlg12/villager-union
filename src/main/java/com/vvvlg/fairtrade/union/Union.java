@@ -45,12 +45,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -80,6 +84,10 @@ public final class Union {
 	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), null);
 	/** On a villager (not saved): the day each player last hit it, so a hit is held against them once a day. */
 	private static final Attachment<Map<UUID, Long>> HITS = Platform.INSTANCE.attachment(FairTrade.id("hits"), null);
+	/** On a villager (not saved): the day each player last wrecked its home, so it is held against them once a day. */
+	private static final Attachment<Map<UUID, Long>> WRECKED = Platform.INSTANCE.attachment(FairTrade.id("homes_wrecked"), null);
+	/** How far from a broken bed or workstation the villager that claimed it is looked for. */
+	private static final double HOME_SEARCH = 48.0;
 	/** On a child of a village (not saved): what the union saw of it, see {@link #watchChildren}. */
 	private static final Attachment<ChildWatch> CHILD_WATCH = Platform.INSTANCE.attachment(FairTrade.id("child_watch"), null);
 	/** On a villager of the rally demo (not saved): the picture its placard shows, whatever its id would pick. */
@@ -339,6 +347,47 @@ public final class Union {
 		counted.put(player.getUUID(), today);
 		HITS.set(villager, Map.copyOf(counted));
 		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.HIT, points, who(villager), null);
+	}
+
+	/**
+	 * A player broke a block: the bed or the workstation a villager of a village claimed is that villager's home wrecked,
+	 * held against the player once a day for each villager. The rally then demands it gets one again (see {@link #fixed}).
+	 * Called before or right after the block goes (the loaders differ): the villager still remembers it either way.
+	 */
+	public static void onBlockBroken(Player player, Level level, BlockPos pos, BlockState state) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer) || player.isSpectator() || !enabled() || !config.homes
+			|| config.homePoints <= 0) {
+			return;
+		}
+
+		// A bed's home is its head; either half broken breaks it.
+		boolean bed = state.getBlock() instanceof BedBlock;
+		BlockPos home = bed && state.getValue(BedBlock.PART) == BedPart.FOOT ? pos.relative(state.getValue(BedBlock.FACING)) : pos;
+		GlobalPos spot = GlobalPos.of(level.dimension(), home);
+		for (Villager villager : serverLevel.getEntitiesOfClass(Villager.class, new AABB(home).inflate(HOME_SEARCH), Villager::isAlive)) {
+			boolean claimed = bed ? villager.getBrain().getMemory(MemoryModuleType.HOME).filter(spot::equals).isPresent()
+				: villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(spot::equals).isPresent();
+			BlockPos bell = claimed ? Laws.bellOf(villager, serverLevel) : null;
+			if (bell == null) {
+				continue;
+			}
+
+			long today = LeisureMath.day(serverLevel.getOverworldClockTime());
+			Map<UUID, Long> counted = new HashMap<>(WRECKED.getOrElse(villager, Map.of()));
+			if (Objects.equals(counted.get(player.getUUID()), today)) {
+				continue;
+			}
+
+			counted.put(player.getUUID(), today);
+			WRECKED.set(villager, Map.copyOf(counted));
+			offend(serverLevel, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.HOMES, UnionState.Cause.HOMES, config.homePoints,
+				who(villager), null);
+			UnionState now = at(serverLevel, bell);
+			if (now != null) {
+				save(serverLevel, bell, UnionMath.wrecked(now, player.getUUID(), new UnionState.Wrecked(villager.getUUID(), bed)));
+			}
+		}
 	}
 
 	/** A villager went on sick leave from exhaustion: held against the player who set the schedule it worked to. */
@@ -678,6 +727,15 @@ public final class Union {
 			return false;
 		}
 
+		// Each villager whose home the player wrecked has a bed (or a workstation) again; one out of sight can't be seen to.
+		if (demands.contains(UnionState.Reason.HOMES)) {
+			for (UnionState.Wrecked home : grievance.wrecked()) {
+				if (!(level.getEntity(home.villager()) instanceof Villager villager) || villager.isAlive() && !housed(level, villager, home.bed())) {
+					return false;
+				}
+			}
+		}
+
 		for (Villager villager : villagersOf(level, bell)) {
 			if (anyPrisoner && isPrisoner(villager, config)
 				|| demands.contains(UnionState.Reason.CHILDREN) && isLockedUpChild(villager, config)
@@ -687,6 +745,15 @@ public final class Union {
 		}
 
 		return true;
+	}
+
+	/**
+	 * The villager has a bed (or a workstation) again: it remembers one, and it is still there (a villager standing still
+	 * remembers the one broken for a while).
+	 */
+	static boolean housed(ServerLevel level, Villager villager, boolean bed) {
+		return villager.getBrain().getMemory(bed ? MemoryModuleType.HOME : MemoryModuleType.JOB_SITE)
+			.filter(at -> at.dimension().equals(level.dimension()) && level.getPoiManager().getType(at.pos()).isPresent()).isPresent();
 	}
 
 	/** Works a longer day than fair_work_hours, by the laws that govern it. */

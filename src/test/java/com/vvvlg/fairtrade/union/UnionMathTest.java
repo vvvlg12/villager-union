@@ -866,4 +866,37 @@ class UnionMathTest {
 		// A prisoner gone (dead, turned) is no longer anybody's to let out.
 		assertEquals(List.of(), UnionMath.released(state, PRISONER).grievance(ALEX).prisoners());
 	}
+
+	@Test
+	void aHomeWreckedIsRememberedTillPutRight() {
+		UUID baker = UUID.fromString("00000000-0000-0000-0000-0000000ba4e5");
+		UUID smith = UUID.fromString("00000000-0000-0000-0000-00000005a17b");
+		UnionState state = UnionMath.offend(UnionState.EMPTY, ALEX, "Alex", UnionState.Reason.HOMES, UnionState.Cause.HOMES, 2, 1L, 0,
+			"minecraft:farmer", null);
+		state = UnionMath.wrecked(state, ALEX, new UnionState.Wrecked(baker, true));
+		state = UnionMath.wrecked(state, ALEX, new UnionState.Wrecked(smith, false));
+		// The same villager's bed again: once.
+		state = UnionMath.wrecked(state, ALEX, new UnionState.Wrecked(baker, true));
+		UnionState.Grievance g = state.grievance(ALEX);
+		assertEquals(2, g.points());
+		assertEquals(Set.of(UnionState.Reason.HOMES), g.reasons());
+		assertEquals(List.of(new UnionState.Wrecked(baker, true), new UnionState.Wrecked(smith, false)), g.wrecked());
+		assertEquals(2, g.causes().get(UnionState.Cause.HOMES));
+		// Nobody to remember it against: nothing.
+		assertEquals(UnionState.EMPTY, UnionMath.wrecked(UnionState.EMPTY, STEVE, new UnionState.Wrecked(baker, true)));
+		// Kept through the days and an ignored rally; forgotten when forgiven; the villager gone, gone from it.
+		assertEquals(g.wrecked(), UnionMath.newDay(state, 2L, CONFIG).grievance(ALEX).wrecked());
+		state = offend(state, ALEX, UnionState.Reason.HOMES, 10, 1L);
+		UnionState planned = UnionMath.plan(state, ALEX, 1L);
+		assertEquals(g.wrecked(), UnionMath.end(planned, UnionMath.Outcome.IGNORED, 2L, CONFIG).grievance(ALEX).wrecked());
+		assertTrue(UnionMath.end(planned, UnionMath.Outcome.MET, 2L, CONFIG).grievance(ALEX).wrecked().isEmpty());
+		assertEquals(List.of(new UnionState.Wrecked(smith, false)), UnionMath.released(state, baker).grievance(ALEX).wrecked());
+
+		// A home wrecked is an offence in the journal, its own cause, and names whose home it was.
+		assertTrue(UnionJournal.Kind.HOMES.offence());
+		assertEquals(UnionJournal.Kind.HOMES, UnionJournal.Kind.of(UnionState.Cause.HOMES));
+		assertEquals(UnionState.Cause.HOMES, UnionState.Cause.of(UnionState.Reason.HOMES));
+		assertEquals(JournalWords.Form.WHOM, JournalWords.form(UnionJournal.Kind.HOMES));
+		assertEquals(UnionJournal.Kind.HOMES, state.journalOf(ALEX).entries().getFirst().kind());
+	}
 }

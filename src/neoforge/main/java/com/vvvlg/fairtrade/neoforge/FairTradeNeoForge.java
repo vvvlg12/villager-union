@@ -100,7 +100,7 @@ public final class FairTradeNeoForge {
 		// After everyone else had their say: the block really goes, the villager really dies.
 		game.addListener(EventPriority.LOWEST, false, BreakBlockEvent.class, event -> {
 			if (event.getLevel() instanceof Level level) {
-				GameEvents.broken(level, event.getPos());
+				GameEvents.broken(level, event.getPlayer(), event.getPos(), event.getState());
 			}
 		});
 		game.addListener(EventPriority.LOWEST, false, LivingDeathEvent.class, event -> GameEvents.gone(event.getEntity()));

@@ -232,7 +232,8 @@ bored, and days a villager spends in unloaded chunks don't count. The ledger tel
 
 ### The villagers' union
 A village remembers what players do to its villagers: trading with ones kept in a cell or a boat, hitting or killing
-them, working them into sick leave with a schedule, locking up its children. Each player answers for their own: a
+them, working them into sick leave with a schedule, locking up its children, wrecking their homes (breaking the bed
+or the workstation a villager claimed; the rally then demands it gets one again). Each player answers for their own: a
 rally about prisoners is about the ones that player traded with. Enough of it and the player is warned, and
 the next working day the villagers **rally**: at the bell, or round the prisoner's cell, with placards up, the
 children running round them with little flags, and nobody in the village trades with anyone. The placards show what

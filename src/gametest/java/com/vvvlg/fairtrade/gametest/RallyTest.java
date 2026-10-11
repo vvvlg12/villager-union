@@ -19,6 +19,7 @@ import com.vvvlg.fairtrade.network.SaveLawsPayload;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.RallyBehavior;
 import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionJournal;
 import com.vvvlg.fairtrade.union.UnionMath;
 import com.vvvlg.fairtrade.union.UnionState;
 
@@ -68,8 +69,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -117,6 +121,7 @@ public class RallyTest implements FabricClientGameTest {
 			this.overworkIsHeldAgainstTheAuthor(server);
 			this.petitions(context, server);
 			this.reviewFindings(context, server);
+			this.homesWrecked(context, server);
 			this.childrenLockedUp(context, server);
 			this.demoShowsEverything(context, server);
 		} finally {
@@ -735,6 +740,81 @@ public class RallyTest implements FabricClientGameTest {
 			LawActions.council(player(s), new CouncilPayload(far, 0, "Alex"));
 			require(!level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "a packet from the client loaded the world far away");
 		});
+	}
+
+	/**
+	 * A home wrecked: the player breaks the bed a villager of the village sleeps in. Held against them (two points, its
+	 * own cause, a line in the journal), once a day for that villager; a rally for it ends once the villager has a bed
+	 * again, and not before.
+	 */
+	private void homesWrecked(ClientGameTestContext context, TestServerContext server) {
+		BlockPos foot = CENTER.offset(-4, 0, -6);
+		BlockPos head = foot.north();
+		// The working day, for the rally.
+		server.runOnServer(s -> {
+			long time = s.overworld().getOverworldClockTime() % 24000L;
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "time add " + Math.floorMod(4000L - time, 24000L));
+		});
+		context.waitTicks(2);
+		UUID sleeper = server.computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			Union.stop(level, BELL);
+			Union.forgive(level, BELL, player.getUUID());
+			bed(level, foot);
+			Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			require(villager != null, "villager not created");
+			villager.snapTo(foot.getX() + 1.5, foot.getY(), foot.getZ() + 0.5);
+			villager.setNoAi(true);
+			level.addFreshEntity(villager);
+			villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+			villager.getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), head));
+			return villager.getUUID();
+		});
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			// Broken by its foot: the bed goes, head and all.
+			BlockState footState = level.getBlockState(foot);
+			GameEvents.broken(level, player, foot, footState);
+			level.destroyBlock(foot, false, player);
+			UnionState.Grievance g = this.state(s).grievance(player.getUUID());
+			int points = ConfigManager.get().rallies.homePoints;
+			require(g.points() == points && g.reasons().contains(UnionState.Reason.HOMES) && g.causes().getOrDefault(UnionState.Cause.HOMES, 0) == points,
+				"breaking a villager's bed wasn't held against the player: " + g);
+			require(g.wrecked().equals(List.of(new UnionState.Wrecked(sleeper, true))), "the village doesn't remember whose bed it was: " + g.wrecked());
+			require(this.state(s).journalOf(player.getUUID()).last().kind() == UnionJournal.Kind.HOMES, "the journal doesn't say a home was wrecked");
+			// Again the same day: nothing more.
+			bed(level, foot);
+			GameEvents.broken(level, player, head, level.getBlockState(head));
+			level.destroyBlock(head, false, player);
+			require(this.state(s).grievance(player.getUUID()).points() == points, "the same villager's home counted twice in a day");
+			require(Union.start(level, BELL, player), "no rally started");
+		});
+		// Its bed is gone (though it still remembers it): the rally goes on.
+		context.waitTicks(20 * 8);
+		require(server.computeOnServer(s -> this.state(s).activeRally().isPresent()), "the rally ended with the villager's bed still broken");
+		// A new bed for it: the demands are met.
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			bed(level, foot);
+			Arena.villager(s, sleeper).getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), head));
+		});
+		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "a new bed for the villager didn't end the rally");
+		server.runOnServer(s -> {
+			require(this.state(s).grievance(player(s).getUUID()).points() == 0, "the home given back wasn't forgiven");
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(head, Blocks.AIR.defaultBlockState());
+			level.setBlockAndUpdate(foot, Blocks.AIR.defaultBlockState());
+			Arena.villager(s, sleeper).discard();
+		});
+	}
+
+	/** A red bed, its foot here, its head to the north. */
+	private static void bed(ServerLevel level, BlockPos foot) {
+		BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+		level.setBlockAndUpdate(foot, bed.setValue(BedBlock.PART, BedPart.FOOT));
+		level.setBlockAndUpdate(foot.north(), bed.setValue(BedBlock.PART, BedPart.HEAD));
 	}
 
 	/** The weaponsmith back in its cell, the player by the bell. */

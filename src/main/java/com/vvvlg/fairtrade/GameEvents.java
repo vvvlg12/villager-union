@@ -111,9 +111,10 @@ public final class GameEvents {
 		return LawActions.canBreak(level, player, pos, state, blockEntity);
 	}
 
-	/** A player broke a block. */
-	public static void broken(Level level, BlockPos pos) {
+	/** A player broke a block (on NeoForge just before it goes, on Fabric just after). */
+	public static void broken(Level level, Player player, BlockPos pos, BlockState state) {
 		if (level instanceof ServerLevel serverLevel) {
+			Union.onBlockBroken(player, serverLevel, pos, state);
 			JobSites.forget(serverLevel, pos);
 		}
 	}

@@ -37,3 +37,9 @@
 - Проверить компиляцию: `Union`, `UnionMath`, `UnionState` (`Grievance` теперь с полем `prisoners`, есть
   конструктор на 8 аргументов), `RallyBehavior`, `GolemWarning`, `Breakout` (`targets`, публичный `freeing`),
   `Orders`, `ConfigValues`, `ModProfiler` (разделы `crafting`, `union`), `VillagerMixin`.
+
+## Задача 5: разрушенный дом жителя
+
+- Новый игровой тест `RallyTest.homesWrecked` (не запускался). Проверить: `Union.onBlockBroken` на обоих загрузчиках
+  (на NeoForge событие до разрушения, на Fabric после), `PoiManager.getType` в `Union.housed`, порт 1.21.1
+  (`BedBlock.PART`, `MemoryModuleType.HOME` те же).

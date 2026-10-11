@@ -6,7 +6,8 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
 
 ### New
 - **Rallies.** Villagers remember how you treat them: trading with one kept in a cell or a boat, overworking one
-  into sick leave, killing one, and now **hitting** one (a point a day for each villager). Push it far enough and the
+  into sick leave, killing one, **hitting** one (a point a day for each villager) and **wrecking its home**: breaking
+  the bed or the workstation it claimed (two points; the rally then demands it gets one again). Push it far enough and the
   next working day the village rallies against you, at the bell or round the prisoner's cell, and nobody there trades
   with anyone. Put things right and the rally ends (the villagers like you better for it), or pay the union off: 16
   emeralds at the bell. Ignore three rallies and the village boycotts you for three days. A rally is only about what
@@ -54,7 +55,7 @@ New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
   for a rally; `forgive_per_day` 1; `cooldown_days` 3; `payoff` 16; `boycott_after` 3 and `boycott_days` 3;
   `fair_work_hours` 8; `children_join` and `chants`; `petitions` and `petition_days` 2; `thanks`, `thanks_chance` 20,
   `thanks_min_trades` 24, `thanks_cooldown_days` 7, `thanks_gift` 3; `jailbreak` and `jailbreak_after` 1;
-  `golem_warning` and `golem_after` 2; `tablet` and `tablet_price` 8.
+  `golem_warning` and `golem_after` 2; `tablet` and `tablet_price` 8; `homes` and `home_points` 2 (a home wrecked).
 - `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55% (0% leaves the prices to vanilla).
 - `orders.break_minutes` 1: the master's break after each round of work on an order.
 - The Gentle, Standard and Strict presets now also set the price floor and how strict the union is. They never switch

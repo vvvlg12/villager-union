@@ -10,6 +10,8 @@ final class ChalkPictures {
 	private static final String[] CROSS = {"   #   ", "   #   ", " ##### ", "   #   ", "   #   ", "   #   ", "   #   "};
 	private static final String[] CHILD = {"  ###  ", "  ###  ", "   #   ", " ##### ", "   #   ", "  # #  ", " #   # "};
 	private static final String[] FIST = {" ####  ", "#######", "#######", "###### ", " ##### ", " ##### ", "  ###  "};
+	/** A bed: a home wrecked. */
+	private static final String[] BED = {"       ", "#      ", "#  ### ", "#######", "#######", "#     #", "#     #"};
 	private static final String[] HOURGLASS = {"#######", " #   # ", "  # #  ", "   #   ", "  # #  ", " #   # ", "#######"};
 	/** A crescent moon: a quiet night, the grudge fading. */
 	private static final String[] MOON = {"  ###  ", " ##    ", "##     ", "##     ", "##     ", " ##    ", "  ###  "};
@@ -20,7 +22,7 @@ final class ChalkPictures {
 	private static final String[] HEART = {" ## ## ", "#######", "#######", "#######", " ##### ", "  ###  ", "   #   "};
 
 	/** The causes' pictures, in {@link com.vvvlg.fairtrade.union.UnionState.Cause} order, then "from before". */
-	static final String[][] CAUSES = {LOCK, BOAT, CLOCK, CROSS, CHILD, FIST, HOURGLASS};
+	static final String[][] CAUSES = {LOCK, BOAT, CLOCK, CROSS, CHILD, FIST, BED, HOURGLASS};
 
 	/** A villager's head, its nose long: 11 by 11. A child's, smaller. */
 	static final String[] HEAD = {
@@ -45,6 +47,7 @@ final class ChalkPictures {
 			case KILLING -> CROSS;
 			case CHILDREN -> CHILD;
 			case HIT -> FIST;
+			case HOMES -> BED;
 			case DECAY -> MOON;
 			case RALLY_STARTED, RALLY_MET, RALLY_FREED, RALLY_PAID, RALLY_IGNORED -> FLAG;
 			case PROMISE_KEPT, PROMISE_BROKEN, PETITION_HANDED, PETITION_SIGNED, PETITION_REFUSED -> PAPER;
