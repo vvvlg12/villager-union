@@ -1,0 +1,56 @@
+{
+	"parent": "minecraft:item/handheld",
+	"textures": {
+		"layer0": "fairtrade:item/placard"
+	},
+	"overrides": [
+		{
+			"predicate": {
+				"custom_model_data": 1
+			},
+			"model": "fairtrade:item/placard/prisoners"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 2
+			},
+			"model": "fairtrade:item/placard/overwork"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 3
+			},
+			"model": "fairtrade:item/placard/killing"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 4
+			},
+			"model": "fairtrade:item/placard/emerald"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 5
+			},
+			"model": "fairtrade:item/placard/children"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 6
+			},
+			"model": "fairtrade:item/placard/flag"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 7
+			},
+			"model": "fairtrade:item/placard/culprit"
+		},
+		{
+			"predicate": {
+				"custom_model_data": 8
+			},
+			"model": "fairtrade:item/placard/fist"
+		}
+	]
+}

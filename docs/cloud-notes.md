@@ -37,3 +37,24 @@
 - Проверить компиляцию: `Union`, `UnionMath`, `UnionState` (`Grievance` теперь с полем `prisoners`, есть
   конструктор на 8 аргументов), `RallyBehavior`, `GolemWarning`, `Breakout` (`targets`, публичный `freeing`),
   `Orders`, `ConfigValues`, `ModProfiler` (разделы `crafting`, `union`), `VillagerMixin`.
+
+## Задача 4: порт 1.21.1, этап 2
+
+- Ветка `port-1.21.1` = вся работа 0.3.0 (задачи 1–3) + этап 2 порта. Собрать `:fabric-1.21.1` и
+  `:neoforge-1.21.1` здесь нельзя (Maven закрыт), поэтому проверено так: общие экраны прогнаны через
+  `port.java.replace` (тем же порядком правил, скрипт повторяет `gradle/port.gradle`) и скомпилированы вместе с
+  `client/version` против заглушек с формой API 1.21.1; чистые классы и их JUnit-тесты тоже прогнаны через правила.
+- Сверить с исходниками 1.21.1 (`genSources`) то, что взято по памяти:
+  - `GuiGraphics`: `fill`, `renderOutline(x, y, w, h, color)`, `drawString(Font, Component|FormattedCharSequence|String,
+    x, y, color, shadow)`, `renderComponentTooltip(Font, List<Component>, x, y)`, `pose()` (`PoseStack`:
+    `pushPose/popPose/translate(x, y, z)/mulPose/scale(x, y, z)`), `com.mojang.math.Axis.ZP.rotation`;
+  - `Screen`: `render` вызывает `renderBackground`, потом виджеты; `renderBackground(GuiGraphics, int, int, float)`;
+    `mouseClicked(double, double, int)`, `mouseDragged(double, double, int, double, double)`,
+    `mouseReleased(double, double, int)`, `keyPressed(int, int, int)`;
+  - Fabric API 0.116: `ScreenEvents.AFTER_INIT`, `ScreenEvents.beforeRender(screen)` (5 аргументов), `Screens.getButtons`;
+  - NeoForge 21.1: `ScreenEvent.Init.Post#addListener`, `ScreenEvent.Render.Pre`;
+  - размер окна торговли 276×166 (`MerchantScreen`), `SimpleSoundInstance.forUI(SoundEvent, float, float)`.
+- Прогнать в игре 1.21.1: планшет (обе страницы, «Подробнее»), петиция (подпись мышью), кнопка «Особый заказ» и
+  бланк, квитанция (ПКМ), получение со второй подписью; таблички в руках митингующих.
+- Не возвращено (почему, см. ARCHITECTURE.md, «1.21.1»): остальные экраны, призрак чертежа, миксины рендера жителя и
+  окна торговли, игровые тесты (нет клиентских GameTest'ов в Fabric API 0.116, серверным нужна EULA).

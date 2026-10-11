@@ -1,5 +1,7 @@
 package com.vvvlg.fairtrade.client;
 
+import com.vvvlg.fairtrade.client.union.PetitionScreen;
+import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
@@ -22,10 +24,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The client side of the mod on 1.21.1: only the payload receivers, and none of the screens or drawing. The 26.x
- * client draws its screens with GuiGraphicsExtractor and the ghost with the new render pipeline, which 1.21.1 does
- * not have; this build answers a screen with a line in the chat instead (see ARCHITECTURE.md, "1.21.1: what differs
- * and what is off"). The server side of every feature works.
+ * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition and the special order's
+ * form and button are there (the screens through client/version's Gfx and PortScreen); the ledger, the laws, the
+ * market board, the settings and the blueprint ghost are not yet: this build answers them with a line in the chat (see
+ * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
  */
 public final class FairTradeClient {
 	public static final List<Handler<?>> HANDLERS = List.of(
@@ -36,13 +38,16 @@ public final class FairTradeClient {
 		new Handler<>(LedgerBookPayload.TYPE, payload -> unavailable("The ledger book")),
 		new Handler<>(BlueprintPlanPayload.TYPE, payload -> { }),
 		new Handler<>(SharedGhostPayload.TYPE, payload -> { }),
-		new Handler<>(PetitionScreenPayload.TYPE, payload -> unavailable("The petition screen")),
+		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new PetitionScreen(payload))),
 		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),
-		new Handler<>(OrderQuotePayload.TYPE, payload -> { }),
-		new Handler<>(OrderFormPayload.TYPE, FairTradeClient::orderInChat),
-		new Handler<>(UnionTabletPayload.TYPE, FairTradeClient::tabletInChat),
-		// Asked for only by the tablet's screen, which this build doesn't have.
-		new Handler<>(UnionJournalPayload.TYPE, payload -> { })
+		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
+		new Handler<>(OrderFormPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new OrderFormScreen(payload))),
+		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new UnionTabletScreen(payload))),
+		new Handler<>(UnionJournalPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().screen instanceof UnionTabletScreen tablet) {
+				tablet.receive(payload);
+			}
+		})
 	);
 
 	private FairTradeClient() {
@@ -54,26 +59,6 @@ public final class FairTradeClient {
 
 	/** The player left the world or the server. */
 	public static void disconnected() {
-	}
-
-	/** The union tablet's screen isn't there yet: its lines go to the chat. */
-	private static void tabletInChat(UnionTabletPayload payload) {
-		var chat = Minecraft.getInstance().gui.getChat();
-		chat.addMessage(payload.village());
-		payload.notes().forEach(chat::addMessage);
-		for (UnionTabletPayload.Resident resident : payload.villagers()) {
-			chat.addMessage(Component.empty().append(resident.who()).append(", ")
-				.append(Component.translatable("fairtrade.tablet.word." + resident.tiredness().key())));
-		}
-	}
-
-	/** The order form's screen isn't there yet: what it says goes to the chat. */
-	private static void orderInChat(OrderFormPayload payload) {
-		var chat = Minecraft.getInstance().gui.getChat();
-		chat.addMessage(Component.translatable("fairtrade.order.form.master", payload.master()));
-		chat.addMessage(Component.translatable("fairtrade.order.form.goods", payload.goods()));
-		chat.addMessage(Component.translatable("fairtrade.order.form.term", payload.days()));
-		unavailable("Signing the order form");
 	}
 
 	private static void unavailable(String what) {
