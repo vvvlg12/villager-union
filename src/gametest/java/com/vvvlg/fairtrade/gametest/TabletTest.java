@@ -244,6 +244,9 @@ public class TabletTest implements FabricClientGameTest {
 		long locked = data.villagers().stream().filter(v -> v.is(UnionTabletPayload.Resident.LOCKED_UP)).count();
 		long boat = data.villagers().stream().filter(v -> v.is(UnionTabletPayload.Resident.IN_BOAT)).count();
 		long sick = data.villagers().stream().filter(v -> v.is(UnionTabletPayload.Resident.SICK)).count();
+		// Five professions, each with its sign by the head: librarian, armorer, weaponsmith, fletcher, fisherman.
+		long professions = data.villagers().stream().map(UnionTabletPayload.Resident::profession).filter(id -> id.startsWith("minecraft:")).distinct().count();
+		require(professions == 5, "the board doesn't know the villagers' professions: " + data.villagers());
 		require(data.villagers().size() == 6 && locked == 1 && boat == 1 && sick == 1,
 			"the board's villagers aren't the village's: " + data.villagers().size() + " villagers, " + locked + " locked up, " + boat + " in a boat, " + sick
 				+ " sick");

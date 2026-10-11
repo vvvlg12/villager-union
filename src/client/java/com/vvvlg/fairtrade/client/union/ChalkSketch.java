@@ -1,5 +1,7 @@
 package com.vvvlg.fairtrade.client.union;
 
+import com.vvvlg.fairtrade.union.ChalkIcons;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -86,6 +88,17 @@ final class ChalkSketch {
 	void picture(String[] rows, int x, int y, int rgb) {
 		long seed = this.seed();
 		this.marks.add(new Mark(Chalk.dots(rows), (chalk, progress) -> chalk.picture(rows, x, y, rgb, seed, progress)));
+	}
+
+	/**
+	 * A sign ({@link ChalkIcons}) this many pixels across, its top left at x, y: stroke after stroke, each a steady
+	 * line drawn from its start, as a hand draws a little picture.
+	 */
+	void icon(List<ChalkIcons.Stroke> strokes, int x, int y, int size, int rgb) {
+		for (ChalkIcons.Stroke stroke : strokes) {
+			this.line(x + ChalkIcons.scale(stroke.x0(), size), y + ChalkIcons.scale(stroke.y0(), size), x + ChalkIcons.scale(stroke.x1(), size),
+				y + ChalkIcons.scale(stroke.y1(), size), rgb);
+		}
 	}
 
 	/** A straighter stroke: a hand drawing a box takes more care. */

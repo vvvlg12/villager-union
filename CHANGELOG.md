@@ -38,7 +38,8 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   (what the nearest village holds against you this week, the causes, the petition, a boycott) and "Villagers" (who is
   tired, locked up or on sick leave). Words in survival, numbers in creative. **More** grows the board and draws two
   weeks of the village's attitude as a line with every offence, rally and forgiveness on it; hover a point to read
-  what happened, and the journal below lists it all by day.
+  what happened, and the journal below lists it all by day. Every villager has its trade's sign drawn in chalk by its head: an
+  ear of wheat, a fish, a book, a map with a star; the causes and the journal have chalk signs too.
 - **Speech bubbles.** What villagers say shows in a bubble over their heads, like a name tag, for about three seconds:
   refusals, the master's news, "sold out, I'll make more", the speech of thanks, the price explained while trading.
   Frequent lines have a few ways of saying them and never repeat twice in a row. Prefer chat? `client.speech`:
