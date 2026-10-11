@@ -1622,12 +1622,18 @@ public final class Union {
 
 	/**
 	 * Holds points against the player as if they had just done it, without the once-a-day limits of the real offences.
-	 * The villager it was about (or null) goes into the journal, and for cells and boats is the prisoner to let out.
+	 * The villager it was about (or null) goes into the journal, and for cells and boats is the prisoner to let out. The
+	 * break after the last rally is over, so the points bring a rally on at once rather than in a few days.
 	 */
 	public static boolean debugOffend(ServerLevel level, BlockPos bell, ServerPlayer player, UnionState.Reason reason, UnionState.Cause cause, int points,
 		@Nullable Villager about) {
-		if (!enabled() || at(level, bell) == null) {
+		UnionState state = enabled() ? at(level, bell) : null;
+		if (state == null) {
 			return false;
+		}
+
+		if (state.nextRallyDay() > state.day()) {
+			save(level, bell, state.withDay(state.day(), state.grievances(), state.day()));
 		}
 
 		boolean prisoner = about != null && (cause == UnionState.Cause.CELLS || cause == UnionState.Cause.BOATS);
