@@ -12,6 +12,9 @@ import com.google.gson.reflect.TypeToken;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.trader.TradeFeedback;
+import com.vvvlg.fairtrade.union.AttitudeChart;
+import com.vvvlg.fairtrade.union.JournalWords;
+import com.vvvlg.fairtrade.union.UnionJournal;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -62,6 +65,27 @@ class LangFilesTest {
 					assertTrue(en.containsKey("fairtrade.state." + state.key() + "." + i), "missing variant " + i + " of " + state);
 				}
 			}
+		}
+	}
+
+	/** The union tablet's journal: a line for every kind of entry, a word for every trend, the villagers' names in both forms. */
+	@Test
+	void everyJournalLineIsWritten() throws IOException {
+		Map<String, String> en = lang("en_us");
+		for (UnionJournal.Kind kind : UnionJournal.Kind.values()) {
+			assertTrue(en.containsKey(JournalWords.key(kind)), "missing journal line " + kind);
+		}
+
+		for (AttitudeChart.Change change : AttitudeChart.Change.values()) {
+			assertTrue(en.containsKey("fairtrade.tablet.trend." + change.key()), "missing trend " + change);
+		}
+
+		for (JournalWords.Form form : List.of(JournalWords.Form.WITH, JournalWords.Form.WHOM)) {
+			for (String who : List.of("minecraft:librarian", "minecraft:nitwit", "", UnionJournal.Entry.CHILD)) {
+				assertTrue(en.containsKey(JournalWords.whoKey(who, form)), "missing " + who + " " + form);
+			}
+
+			assertTrue(en.containsKey(JournalWords.otherKey(form)), "missing other " + form);
 		}
 	}
 

@@ -78,6 +78,8 @@ public final class Union {
 	private static final Attachment<Rallying> RALLYING = Platform.INSTANCE.attachment(FairTrade.id("rallying"), null);
 	/** On a villager (not saved): the day each player last traded with it while it was kept locked up. */
 	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), null);
+	/** On a villager (not saved): the day each player last hit it, so a hit is held against them once a day. */
+	private static final Attachment<Map<UUID, Long>> HITS = Platform.INSTANCE.attachment(FairTrade.id("hits"), null);
 	/** On a child of a village (not saved): what the union saw of it, see {@link #watchChildren}. */
 	private static final Attachment<ChildWatch> CHILD_WATCH = Platform.INSTANCE.attachment(FairTrade.id("child_watch"), null);
 	/** On a villager of the rally demo (not saved): the picture its placard shows, whatever its id would pick. */
@@ -230,21 +232,28 @@ public final class Union {
 		return level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(VILLAGE_RADIUS), v -> v.isAlive() && bell.equals(Laws.bellOf(v, level)));
 	}
 
-	// ---- Offences ----------------------------------------------------------------------------------------------------
-
-	private static void offend(ServerLevel level, BlockPos bell, UUID player, String name, UnionState.Reason reason, int points) {
-		offend(level, bell, player, name, reason, UnionState.Cause.of(reason), points);
+	/** The time of day now, for the journal: 0 to {@link UnionJournal#DAY_TICKS}. */
+	static int tick(ServerLevel level) {
+		return (int) Math.floorMod(level.getOverworldClockTime(), (long) UnionJournal.DAY_TICKS);
 	}
 
+	/** Whom an offence was about, for the journal: the villager's profession, or a child. */
+	static String who(Villager villager) {
+		return villager.isBaby() ? UnionJournal.Entry.CHILD
+			: villager.getVillagerData().profession().unwrapKey().map(key -> key.identifier().toString()).orElse("");
+	}
+
+	// ---- Offences ----------------------------------------------------------------------------------------------------
+
 	private static void offend(ServerLevel level, BlockPos bell, UUID player, String name, UnionState.Reason reason, UnionState.Cause cause,
-		int points) {
+		int points, String who) {
 		UnionState state = at(level, bell);
 		if (state == null || points <= 0) {
 			return;
 		}
 
-		save(level, bell, UnionMath.offend(state, player, name, reason, cause, points, state.day()));
-		FairTrade.debug("The village at {} holds {} against {} for {}", bell, points, name, reason.key());
+		save(level, bell, UnionMath.offend(state, player, name, reason, cause, points, state.day(), tick(level), who));
+		FairTrade.debug("The village at {} holds {} against {} for {}", bell, points, name, cause.key());
 	}
 
 	/**
@@ -270,7 +279,8 @@ public final class Union {
 		counted.put(player.getUUID(), today);
 		PRISONER_TRADES.set(villager, Map.copyOf(counted));
 		UnionState.Cause cause = assessment.penalties().contains(TraderState.IN_VEHICLE) ? UnionState.Cause.BOATS : UnionState.Cause.CELLS;
-		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.PRISONERS, cause, ConfigManager.get().rallies.prisonerPoints);
+		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.PRISONERS, cause, ConfigManager.get().rallies.prisonerPoints,
+			who(villager));
 	}
 
 	/** A living entity died or turned into another: a villager killed by a player is held against them. */
@@ -285,7 +295,30 @@ public final class Union {
 			return;
 		}
 
-		offend(level, bell, killer.getUUID(), killer.getScoreboardName(), UnionState.Reason.KILLING, ConfigManager.get().rallies.killingPoints);
+		offend(level, bell, killer.getUUID(), killer.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.KILLING,
+			ConfigManager.get().rallies.killingPoints, who(villager));
+	}
+
+	/**
+	 * Once a second for each villager: a player hit it (the villager remembers who for a few seconds) is held against
+	 * them, once a day for each villager. Counted with killings for the rally's demands: it can't be put right.
+	 */
+	private static void hit(Villager villager, ServerLevel level, BlockPos bell) {
+		int points = ConfigManager.get().rallies.hitPoints;
+		Player player = villager.getLastHurtByPlayer();
+		if (points <= 0 || player == null || villager.getLastHurtByPlayerMemoryTime() <= 0 || villager.isDeadOrDying()) {
+			return;
+		}
+
+		long today = LeisureMath.day(level.getOverworldClockTime());
+		Map<UUID, Long> counted = new HashMap<>(HITS.getOrElse(villager, Map.of()));
+		if (Objects.equals(counted.get(player.getUUID()), today)) {
+			return;
+		}
+
+		counted.put(player.getUUID(), today);
+		HITS.set(villager, Map.copyOf(counted));
+		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.HIT, points, who(villager));
 	}
 
 	/** A villager went on sick leave from exhaustion: held against the player who set the schedule it worked to. */
@@ -312,7 +345,8 @@ public final class Union {
 		}
 
 		if (who.isPresent()) {
-			offend(level, governing.bell(), who.get(), name, UnionState.Reason.OVERWORK, ConfigManager.get().rallies.overworkPoints);
+			offend(level, governing.bell(), who.get(), name, UnionState.Reason.OVERWORK, UnionState.Cause.OVERWORK,
+				ConfigManager.get().rallies.overworkPoints, who(villager));
 		}
 	}
 
@@ -371,6 +405,10 @@ public final class Union {
 		Rallying now = null;
 		if (enabled()) {
 			BlockPos bell = Laws.bellOf(villager, level);
+			if (bell != null) {
+				hit(villager, level, bell);
+			}
+
 			UnionState state = bell != null ? update(level, bell) : null;
 			Optional<UnionState.Rally> rally = state != null ? state.activeRally() : Optional.empty();
 			if (rally.isPresent()) {
@@ -505,7 +543,7 @@ public final class Union {
 
 			if (demandsMet(level, bell, r.demands())) {
 				// Put right before the villagers got going: called off.
-				UnionState forgiven = UnionMath.end(state, UnionMath.Outcome.MET, today, config);
+				UnionState forgiven = UnionMath.end(state, UnionMath.Outcome.MET, today, tick(level), config);
 				save(level, bell, forgiven);
 				tell(level, bell, r.culprit(), ServerText.tr("fairtrade.union.called_off", bell.getX(), bell.getZ()).withStyle(ChatFormatting.GREEN));
 				return forgiven;
@@ -513,7 +551,7 @@ public final class Union {
 
 			Optional<UUID> prisoner = prisoner(level, bell, r.demands());
 			UnionState.Rally going = r.started(today, prisoner);
-			UnionState started = state.withRally(Optional.of(going));
+			UnionState started = UnionMath.start(state, going, today, tick(level));
 			save(level, bell, started);
 			FairTrade.debug("The village at {} rallies against {}", bell, r.culpritName());
 			tell(level, bell, r.culprit(), ServerText.tr(going.promiseBroken() ? "fairtrade.union.started_broken" : "fairtrade.union.started", bell.getX(),
@@ -660,7 +698,8 @@ public final class Union {
 		}
 
 		FairTrade.debug("The village at {} holds {} against {} for a child locked up", bell, points, player.getScoreboardName());
-		return UnionMath.offend(state, player.getUUID(), player.getScoreboardName(), UnionState.Reason.CHILDREN, points, state.day());
+		return UnionMath.offend(state, player.getUUID(), player.getScoreboardName(), UnionState.Reason.CHILDREN, UnionState.Cause.CHILDREN, points,
+			state.day(), tick(level), UnionJournal.Entry.CHILD);
 	}
 
 	/**
@@ -691,7 +730,7 @@ public final class Union {
 		UnionState.Rally rally = state.rally().orElseThrow();
 		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
 		long today = state.day();
-		UnionState ended = UnionMath.end(state, outcome, today, config);
+		UnionState ended = UnionMath.end(state, outcome, today, tick(level), config);
 		save(level, bell, ended);
 		Breakout.end(level, bell);
 		FairTrade.debug("The rally at {} against {} ends: {}", bell, rally.culpritName(), outcome);
@@ -730,7 +769,7 @@ public final class Union {
 		for (Map.Entry<UUID, UnionState.Grievance> entry : state.grievances().entrySet()) {
 			UnionState.Grievance g = entry.getValue();
 			if (g.boycotted(state.day()) && demandsMet(level, bell, g.reasons())) {
-				state = UnionMath.forgive(state, entry.getKey());
+				state = UnionMath.forgive(state, entry.getKey(), UnionJournal.Kind.BOYCOTT_ENDED, state.day(), tick(level));
 				save(level, bell, state);
 				tell(level, bell, entry.getKey(), ServerText.tr("fairtrade.union.boycott_over", bell.getX(), bell.getZ()).withStyle(ChatFormatting.GREEN));
 			}
@@ -1223,8 +1262,8 @@ public final class Union {
 		Optional<UUID> prisoner = prisoner(level, bell, demands);
 		UnionState.Rally rally = new UnionState.Rally(culprit.getUUID(), culprit.getScoreboardName(), demands, state.day(), true, prisoner,
 			Optional.empty());
-		UnionState started = state.withRally(Optional.of(rally)).withDay(state.day(), state.grievances(), 0L).withThanks(Optional.empty(),
-			state.nextThanksDay());
+		UnionState started = UnionMath.start(state, rally, state.day(), tick(level)).withDay(state.day(), state.grievances(), 0L)
+			.withThanks(Optional.empty(), state.nextThanksDay());
 		save(level, bell, started);
 		UPDATED.remove(GlobalPos.of(level.dimension(), bell));
 		tell(level, bell, culprit.getUUID(), ServerText.tr("fairtrade.union.started", bell.getX(), bell.getZ(), rally.culpritName(), demands(demands),
@@ -1326,7 +1365,7 @@ public final class Union {
 			state = finish(level, bell, state, UnionMath.Outcome.CALLED_OFF, null);
 		}
 
-		save(level, bell, UnionMath.forgive(state, player));
+		save(level, bell, UnionMath.forgive(state, player, UnionJournal.Kind.FORGIVEN, state.day(), tick(level)));
 		return true;
 	}
 }

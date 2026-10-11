@@ -289,6 +289,8 @@ public final class FairTradeConfig {
 		public int childPoints = 6;
 		/** Points for a child born in a cell or a breeder it can't get out of, to the player nearest to it; 0: none. */
 		public int birthPoints = 1;
+		/** Points for hitting a villager of the village (once a day for each villager); 0: none. */
+		public int hitPoints = 1;
 		/** Children of the village run round their parents' rallies. */
 		public boolean childrenJoin = true;
 		/** Points from which the village plans a rally against the player. */
@@ -591,6 +593,7 @@ public final class FairTradeConfig {
 		u.overworkPoints = Math.clamp(u.overworkPoints, 0, 100);
 		u.childPoints = Math.clamp(u.childPoints, 0, 100);
 		u.birthPoints = Math.clamp(u.birthPoints, 0, 100);
+		u.hitPoints = Math.clamp(u.hitPoints, 0, 100);
 		u.threshold = Math.clamp(u.threshold, 1, 100);
 		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
 		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);

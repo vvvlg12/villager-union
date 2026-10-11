@@ -5,6 +5,8 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.network.UnionJournalPayload;
+import com.vvvlg.fairtrade.network.UnionJournalRequestPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -14,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -155,8 +158,51 @@ public final class UnionTablet {
 		}
 
 		causes.add(Math.max(0, g.points() - counted));
-		return new UnionTabletPayload(village, exact, history, List.of(TabletWords.murmurAt(config.threshold), config.threshold), causes,
+		return new UnionTabletPayload(bell, village, exact, history, List.of(TabletWords.murmurAt(config.threshold), config.threshold), causes,
 			affairs(state, player, exact, false), residents(level, bell));
+	}
+
+	/**
+	 * The player pressed "More" on the tablet: the journal of the bell's village with them, for its detail page. Only
+	 * for a bell about as near as the tablet looks for one.
+	 */
+	public static void sendJournal(ServerPlayer player, UnionJournalRequestPayload request) {
+		ServerLevel level = player.level();
+		BlockPos bell = request.bell();
+		if (!enabled() || !bell.closerThan(player.blockPosition(), BELL_RADIUS * 2.0) || !Platform.INSTANCE.canSend(player, UnionJournalPayload.TYPE)) {
+			return;
+		}
+
+		UnionState state = Union.at(level, bell);
+		if (state != null) {
+			Platform.INSTANCE.send(player, journal(state, player.getUUID(), player.isCreative(), Union.tick(level)));
+		}
+	}
+
+	/** The journal for the detail page: the figures, and each entry's line written. */
+	static UnionJournalPayload journal(UnionState state, UUID player, boolean exact, int tick) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		List<UnionJournalPayload.Line> lines = new ArrayList<>();
+		for (UnionJournal.Entry entry : state.journalOf(player).since(state.day()).entries()) {
+			lines.add(UnionJournalPayload.Line.of(entry, line(entry)));
+		}
+
+		return new UnionJournalPayload(exact, state.day(), tick, state.grievance(player).points(),
+			List.of(TabletWords.murmurAt(config.threshold), config.threshold), lines);
+	}
+
+	/** What happened, the villager named as the line needs it ({@link JournalWords}). */
+	static Component line(UnionJournal.Entry entry) {
+		JournalWords.Form form = JournalWords.form(entry.kind());
+		String key = JournalWords.key(entry.kind());
+		if (form == JournalWords.Form.NONE) {
+			return ServerText.tr(key);
+		}
+
+		String whoKey = JournalWords.whoKey(entry.who(), form);
+		Component who = whoKey != null ? ServerText.tr(whoKey)
+			: ServerText.tr(JournalWords.otherKey(form), Component.translatable(JournalWords.professionKey(entry.who())));
+		return ServerText.tr(key, who);
 	}
 
 	/** The villagers for the board: who, how tired, locked up, in a boat, sick. */

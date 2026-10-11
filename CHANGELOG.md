@@ -5,11 +5,12 @@
 For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 load as they are.
 
 ### New
-- **Rallies.** Trade with villagers kept in a cell or a boat, kill them or work them into sick leave, and their
-  village holds it against you. Push it far enough and the next working day the villagers rally: at the bell, or
-  round the prisoner's cell, and nobody in the village trades with anyone. Put things right and the rally ends (the
-  villagers like you better for it), or pay the union off: right-click the bell with 16 emeralds. Ignore three
-  rallies and the village boycotts you for three days; other players trade as usual.
+- **Rallies.** Trade with villagers kept in a cell or a boat, hit them, kill them or work them into sick leave, and
+  their village holds it against you (a hit is a point, once a day for each villager). Push it far enough and the next
+  working day the villagers rally: at the bell, or round the prisoner's cell, and nobody in the village trades with
+  anyone. Put things right and the rally ends (the villagers like you better for it), or pay the union off:
+  right-click the bell with 16 emeralds. Ignore three rallies and the village boycotts you for three days; other
+  players trade as usual.
 - **Placards.** The villagers hold up what the rally is about: a villager behind bars, children in a cage, a clock
   with too many hours, a gravestone, a slogan, now and then your own face, crossed out. The placard model is by
   martyr_1.
@@ -46,6 +47,13 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   each villager with its job, how tired it is as a hatched bar, bars over one locked up or kept in a boat, a red cross
   over one on sick leave. In survival it speaks in words ("grumbling a little", "a rally soon", "very tired"); in
   creative it shows the numbers.
+- **The tablet's detail page.** "More", in chalk under the page, grows the board to nearly the whole screen and draws
+  the village's attitude over the last two weeks: every offence, rally, petition, boycott and forgiveness is a point
+  on the line, the line going down in red where things got worse and up in green where they got better, the grumbling
+  and rally levels dashed in red near the bottom, and an arrow by the last point says whether it is getting better,
+  worse or staying level. Put the mouse on a point and a chalk bubble says what it was ("Traded with a librarian
+  locked up ×3") and what it cost: sticks counted in fives in survival, the number in creative. Under the chart the
+  journal by day, the newest first; click a line to ring its point. "Back" brings the short page back.
 - The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances, boycotts and
   thanks, and the village page says why no rally comes yet.
 - Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug` (why
@@ -77,7 +85,7 @@ New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
   `cooldown_days` 3; `payoff` 16 emeralds; `boycott_after` 3 rallies and `boycott_days` 3; `fair_work_hours` 8;
   `children_join`, `chants`; `petitions`, `petition_days` 2; `thanks`, `thanks_chance` 20 days in a hundred,
   `thanks_min_trades` 24, `thanks_cooldown_days` 7, `thanks_gift` 3 emeralds; `jailbreak`, `jailbreak_after` 1;
-  `golem_warning`, `golem_after` 2.
+  `golem_warning`, `golem_after` 2; `hit_points` 1 (hitting a villager, once a day for each villager).
 - `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55%; 0% leaves the prices to vanilla.
 - `orders.break_minutes` 1: the master's break after each round of work on an order.
 - `rallies.tablet` (on) and `rallies.tablet_price` 8: the union tablet and what the cartographer asks for it.

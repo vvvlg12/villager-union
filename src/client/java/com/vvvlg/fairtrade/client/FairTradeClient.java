@@ -19,6 +19,7 @@ import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
 
 import java.util.List;
@@ -52,7 +53,12 @@ public final class FairTradeClient {
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new PetitionScreen(payload))),
 		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
 		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
-		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new UnionTabletScreen(payload)))
+		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new UnionTabletScreen(payload))),
+		new Handler<>(UnionJournalPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().gui.screen() instanceof UnionTabletScreen tablet) {
+				tablet.receive(payload);
+			}
+		})
 	);
 
 	private FairTradeClient() {

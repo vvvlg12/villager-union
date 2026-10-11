@@ -19,6 +19,8 @@ final class Chalk {
 	/** White chalk and red chalk (0xRRGGBB); the alpha comes from the chalk. */
 	static final int WHITE = 0xEEEEE4;
 	static final int RED = 0xE2685A;
+	/** Green chalk: things got better. */
+	static final int GREEN = 0x8CD47E;
 	/** How far a stroke may wander off the straight. */
 	private static final double HAND = 1.2;
 	/** Letters: this alpha, give or take a little. */

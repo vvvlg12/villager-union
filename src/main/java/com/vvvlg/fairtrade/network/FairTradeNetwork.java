@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.market.MarketBoard;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.union.Petitions;
+import com.vvvlg.fairtrade.union.UnionTablet;
 
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -32,7 +33,8 @@ public final class FairTradeNetwork {
 		new ToClient<>(PetitionScreenPayload.TYPE, PetitionScreenPayload.CODEC),
 		new ToClient<>(PriceBreakdownPayload.TYPE, PriceBreakdownPayload.CODEC),
 		new ToClient<>(OrderQuotePayload.TYPE, OrderQuotePayload.CODEC),
-		new ToClient<>(UnionTabletPayload.TYPE, UnionTabletPayload.CODEC)
+		new ToClient<>(UnionTabletPayload.TYPE, UnionTabletPayload.CODEC),
+		new ToClient<>(UnionJournalPayload.TYPE, UnionJournalPayload.CODEC)
 	);
 	public static final List<ToServer<?>> TO_SERVER = List.of(
 		new ToServer<>(LocateTraderPayload.TYPE, LocateTraderPayload.CODEC, MarketBoard::locate),
@@ -42,7 +44,8 @@ public final class FairTradeNetwork {
 		new ToServer<>(BuildBlueprintPayload.TYPE, BuildBlueprintPayload.CODEC, BlueprintBuilder::build),
 		new ToServer<>(ShareGhostPayload.TYPE, ShareGhostPayload.CODEC, SharedGhosts::share),
 		new ToServer<>(PetitionAnswerPayload.TYPE, PetitionAnswerPayload.CODEC, Petitions::answer),
-		new ToServer<>(OrderAnswerPayload.TYPE, OrderAnswerPayload.CODEC, Orders::answer)
+		new ToServer<>(OrderAnswerPayload.TYPE, OrderAnswerPayload.CODEC, Orders::answer),
+		new ToServer<>(UnionJournalRequestPayload.TYPE, UnionJournalRequestPayload.CODEC, UnionTablet::sendJournal)
 	);
 
 	private FairTradeNetwork() {

@@ -10,6 +10,7 @@ import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
 
 import java.util.List;
@@ -37,7 +38,9 @@ public final class FairTradeClient {
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> unavailable("The petition screen")),
 		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),
 		new Handler<>(OrderQuotePayload.TYPE, payload -> { }),
-		new Handler<>(UnionTabletPayload.TYPE, FairTradeClient::tabletInChat)
+		new Handler<>(UnionTabletPayload.TYPE, FairTradeClient::tabletInChat),
+		// Asked for only by the tablet's screen, which this build doesn't have.
+		new Handler<>(UnionJournalPayload.TYPE, payload -> { })
 	);
 
 	private FairTradeClient() {

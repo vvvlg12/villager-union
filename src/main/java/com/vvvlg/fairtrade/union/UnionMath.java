@@ -66,6 +66,15 @@ public final class UnionMath {
 	/** The same, with what exactly it was for (a boat rather than a cell), for the player's tablet. */
 	public static UnionState offend(UnionState state, UUID player, String name, UnionState.Reason reason, UnionState.Cause cause, int points,
 		long today) {
+		return offend(state, player, name, reason, cause, points, today, 0, "");
+	}
+
+	/**
+	 * The same, written into the player's journal at that time of day: about whom (a villager's profession, a child, or
+	 * nobody, see {@link UnionJournal.Entry#who}).
+	 */
+	public static UnionState offend(UnionState state, UUID player, String name, UnionState.Reason reason, UnionState.Cause cause, int points,
+		long today, int tick, String who) {
 		if (points <= 0) {
 			return state;
 		}
@@ -76,8 +85,10 @@ public final class UnionMath {
 		Map<UnionState.Cause, Integer> causes = new EnumMap<>(UnionState.Cause.class);
 		causes.putAll(old.causes());
 		causes.merge(cause, points, (a, b) -> Math.min(MAX_POINTS, a + b));
-		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, Math.min(MAX_POINTS, old.points() + points), reasons, today,
-			old.ignored(), old.boycottUntil(), old.golemDay(), causes));
+		int after = Math.min(MAX_POINTS, old.points() + points);
+		UnionState offended = state.withGrievance(player, new UnionState.Grievance(name, after, reasons, today, old.ignored(), old.boycottUntil(),
+			old.golemDay(), causes));
+		offended = note(offended, player, UnionJournal.Kind.of(cause), who, old.points(), after, today, tick);
 		if (offended.thanks().isPresent()) {
 			offended = offended.withThanks(Optional.empty(), today + 1);
 		}
@@ -90,7 +101,12 @@ public final class UnionMath {
 		UnionState.Petition petition = signed.get().petition().orElseThrow();
 		UnionState.Rally broken = signed.get().postponed(today)
 			.withPetition(new UnionState.Petition(petition.id(), UnionState.Petition.Status.BROKEN, petition.deadline()));
-		return offended.withRally(Optional.of(broken));
+		return note(offended.withRally(Optional.of(broken)), player, UnionJournal.Kind.PROMISE_BROKEN, "", after, after, today, tick);
+	}
+
+	/** The thing written into the player's journal: what happened, about whom, and the points held against them before and after. */
+	public static UnionState note(UnionState state, UUID player, UnionJournal.Kind kind, String who, int before, int after, long today, int tick) {
+		return state.journaled(player, UnionJournal.Entry.of(today, tick, kind, who, after - before, after));
 	}
 
 	/**
@@ -103,17 +119,23 @@ public final class UnionMath {
 		}
 
 		Map<UUID, UnionState.Grievance> grievances = new LinkedHashMap<>();
+		Map<UUID, UnionJournal> journal = new LinkedHashMap<>(state.journal());
 		for (Map.Entry<UUID, UnionState.Grievance> entry : state.grievances().entrySet()) {
 			UnionState.Grievance g = entry.getValue();
-			long quietDays = Math.max(0L, today - Math.max(state.day(), g.lastDay()));
+			long quiet = Math.max(state.day(), g.lastDay());
+			long quietDays = Math.max(0L, today - quiet);
 			int points = (int) Math.max(0L, g.points() - quietDays * Math.max(0, config.forgivePerDay));
+			UnionJournal days = faded(state.journalOf(entry.getKey()), g.points(), quiet, today, config);
 			int ignored = g.ignored();
 			long boycottUntil = g.boycottUntil();
 			if (boycottUntil > 0L && today >= boycottUntil) {
+				days = days.add(UnionJournal.Entry.of(today, 0, UnionJournal.Kind.BOYCOTT_ENDED, "", points / 2 - points, points / 2));
 				points /= 2;
 				ignored = 0;
 				boycottUntil = 0L;
 			}
+
+			journal.put(entry.getKey(), days);
 
 			Set<UnionState.Reason> reasons = points > 0 ? g.reasons() : Set.of();
 			UnionState.Grievance faded = new UnionState.Grievance(g.name(), points, reasons, g.lastDay(), ignored, boycottUntil, g.golemDay(),
@@ -126,7 +148,28 @@ public final class UnionMath {
 		// A planned rally against a player the village no longer holds enough against is off; a promise signed holds.
 		Optional<UnionState.Rally> rally = state.rally()
 			.filter(r -> r.active() || r.promised() || grievances.getOrDefault(r.culprit(), UnionState.Grievance.NONE).points() >= config.threshold);
-		return state.withRally(rally).withDay(today, grievances, state.nextRallyDay()).withHistory(history(state, today, config));
+		// Only the last two weeks are kept.
+		journal.replaceAll((player, days) -> days.since(today));
+		journal.values().removeIf(UnionJournal::isEmpty);
+		return state.withRally(rally).withDay(today, grievances, state.nextRallyDay()).withHistory(history(state, today, config)).withJournal(journal);
+	}
+
+	/**
+	 * The quiet days from the day after the last offence (or the state's day) to today written into the journal: the
+	 * grudge fading by forgive_per_day at the start of each, while there is any; only the days of the window that ends
+	 * today.
+	 */
+	static UnionJournal faded(UnionJournal journal, int points, long quiet, long today, FairTradeConfig.Rallies config) {
+		int forgive = Math.max(0, config.forgivePerDay);
+		long first = Math.max(quiet + 1, UnionJournal.firstDay(today));
+		int left = (int) Math.max(0L, points - Math.max(0L, first - 1 - quiet) * forgive);
+		for (long day = first; day <= today && left > 0 && forgive > 0; day++) {
+			int faded = Math.max(0, left - forgive);
+			journal = journal.add(UnionJournal.Entry.of(day, 0, UnionJournal.Kind.DECAY, "", faded - left, faded));
+			left = faded;
+		}
+
+		return journal;
 	}
 
 	/**
@@ -192,10 +235,22 @@ public final class UnionMath {
 
 	/** The villagers handed the culprit of the planned rally a petition. */
 	public static UnionState handPetition(UnionState state, UUID id) {
+		return handPetition(state, id, state.day(), 0);
+	}
+
+	/** The same, written into the culprit's journal at that time of day. */
+	public static UnionState handPetition(UnionState state, UUID id, long today, int tick) {
 		return state.rally()
 			.filter(r -> !r.active())
-			.map(r -> state.withRally(Optional.of(r.withPetition(new UnionState.Petition(id, UnionState.Petition.Status.HANDED, 0L)))))
+			.map(r -> unchanged(state.withRally(Optional.of(r.withPetition(new UnionState.Petition(id, UnionState.Petition.Status.HANDED, 0L)))),
+				r.culprit(), UnionJournal.Kind.PETITION_HANDED, today, tick))
 			.orElse(state);
+	}
+
+	/** Something that changes nothing of the points written into the player's journal. */
+	static UnionState unchanged(UnionState state, UUID player, UnionJournal.Kind kind, long today, int tick) {
+		int points = state.grievance(player).points();
+		return note(state, player, kind, "", points, points, today, tick);
 	}
 
 	/**
@@ -209,20 +264,36 @@ public final class UnionMath {
 
 	/** The culprit signed the petition: the rally waits days more, till the deadline, and is off if they keep their word. */
 	public static UnionState sign(UnionState state, long today, int days) {
+		return sign(state, today, 0, days);
+	}
+
+	/** The same, written into the culprit's journal at that time of day. */
+	public static UnionState sign(UnionState state, long today, int tick, int days) {
 		return state.rally().flatMap(UnionState.Rally::petition).map(p -> {
 			long deadline = today + Math.max(1, days);
 			UnionState.Rally rally = state.rally().get();
 			UnionState.Rally signed = new UnionState.Rally(rally.culprit(), rally.culpritName(), rally.demands(), Math.max(rally.day(), deadline), false,
 				Optional.empty(), Optional.of(new UnionState.Petition(p.id(), UnionState.Petition.Status.SIGNED, deadline)));
-			return state.withRally(Optional.of(signed));
+			return unchanged(state.withRally(Optional.of(signed)), rally.culprit(), UnionJournal.Kind.PETITION_SIGNED, today, tick);
 		}).orElse(state);
 	}
 
 	/** The culprit refused the petition: the rally goes ahead as planned. */
 	public static UnionState refuse(UnionState state) {
+		return refuse(state, state.day(), 0);
+	}
+
+	/** The same, written into the culprit's journal at that time of day. */
+	public static UnionState refuse(UnionState state, long today, int tick) {
 		return state.rally().flatMap(UnionState.Rally::petition)
-			.map(p -> state.withRally(Optional.of(state.rally().get().withPetition(new UnionState.Petition(p.id(), UnionState.Petition.Status.REFUSED, 0L)))))
+			.map(p -> unchanged(state.withRally(Optional.of(state.rally().get().withPetition(new UnionState.Petition(p.id(),
+				UnionState.Petition.Status.REFUSED, 0L)))), state.rally().get().culprit(), UnionJournal.Kind.PETITION_REFUSED, today, tick))
 			.orElse(state);
+	}
+
+	/** The planned rally starts (or an operator starts one): written into the culprit's journal. */
+	public static UnionState start(UnionState state, UnionState.Rally rally, long today, int tick) {
+		return unchanged(state.withRally(Optional.of(rally)), rally.culprit(), UnionJournal.Kind.RALLY_STARTED, today, tick);
 	}
 
 	/**
@@ -244,6 +315,11 @@ public final class UnionMath {
 
 	/** Ends the rally (planned or going on) and starts the break before the next one. */
 	public static UnionState end(UnionState state, Outcome outcome, long today, FairTradeConfig.Rallies config) {
+		return end(state, outcome, today, 0, config);
+	}
+
+	/** The same, written into the culprit's journal at that time of day (an operator calling it off isn't). */
+	public static UnionState end(UnionState state, Outcome outcome, long today, int tick, FairTradeConfig.Rallies config) {
 		Optional<UnionState.Rally> rally = state.rally();
 		if (rally.isEmpty()) {
 			return state;
@@ -270,7 +346,21 @@ public final class UnionMath {
 		};
 
 		UnionState ended = state.withGrievance(culprit, after).withRally(Optional.empty());
-		return ended.withDay(ended.day(), ended.grievances(), today + Math.max(1, config.cooldownDays));
+		ended = ended.withDay(ended.day(), ended.grievances(), today + Math.max(1, config.cooldownDays));
+		UnionJournal.Kind kind = switch (outcome) {
+			case MET -> UnionJournal.Kind.RALLY_MET;
+			case KEPT -> UnionJournal.Kind.PROMISE_KEPT;
+			case PAID -> UnionJournal.Kind.RALLY_PAID;
+			case FREED -> UnionJournal.Kind.RALLY_FREED;
+			case IGNORED -> UnionJournal.Kind.RALLY_IGNORED;
+			case CALLED_OFF -> null;
+		};
+		if (kind == null) {
+			return ended;
+		}
+
+		ended = note(ended, culprit, kind, "", g.points(), after.points(), today, tick);
+		return after.boycotted(today) && !g.boycotted(today) ? unchanged(ended, culprit, UnionJournal.Kind.BOYCOTT_STARTED, today, tick) : ended;
 	}
 
 	/**
@@ -278,8 +368,20 @@ public final class UnionMath {
 	 * forgiven too.
 	 */
 	public static UnionState forgive(UnionState state, UUID player) {
+		return forgive(state, player, UnionJournal.Kind.FORGIVEN, state.day(), 0);
+	}
+
+	/**
+	 * The same, written into the player's journal at that time of day as kind ({@link UnionJournal.Kind#FORGIVEN}, or
+	 * {@link UnionJournal.Kind#BOYCOTT_ENDED} when it ends a boycott); nothing to forgive, nothing written.
+	 */
+	public static UnionState forgive(UnionState state, UUID player, UnionJournal.Kind kind, long today, int tick) {
 		UnionState.Grievance g = state.grievance(player);
 		UnionState forgiven = state.withGrievance(player, new UnionState.Grievance(g.name(), 0, Set.of(), g.lastDay(), 0, 0L, g.golemDay()));
+		if (!g.isEmpty()) {
+			forgiven = note(forgiven, player, kind, "", g.points(), 0, today, tick);
+		}
+
 		return forgiven.rally().filter(r -> r.culprit().equals(player) && !r.active()).isPresent() ? forgiven.withRally(Optional.empty()) : forgiven;
 	}
 

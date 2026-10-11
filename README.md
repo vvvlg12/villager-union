@@ -229,8 +229,8 @@ bored, and days a villager spends in unloaded chunks don't count. The ledger tel
 <!-- screenshot: the laws screen at a bell -->
 
 ### The villagers' union
-A village remembers what players do to its villagers: trading with ones kept in a cell or a boat, killing them,
-working them into sick leave with a schedule, locking up its children. Enough of it and the player is warned, and
+A village remembers what players do to its villagers: trading with ones kept in a cell or a boat, hitting or killing
+them, working them into sick leave with a schedule, locking up its children. Enough of it and the player is warned, and
 the next working day the villagers **rally**: at the bell, or round the prisoner's cell, with placards up, the
 children running round them with little flags, and nobody in the village trades with anyone. The placards show what
 it is about: a villager behind bars, children in a cage, a clock with too many hours, a gravestone, a slogan, now and
@@ -255,7 +255,9 @@ then the culprit's own face, crossed out (the placard model is by martyr_1).
   the grumbling and rally levels in red, the causes (cells, boats, overwork, killings, children) as hatched bars, and
   the petition, ignored rallies and a boycott; "Villagers" draws each villager's head with its job, how tired it is,
   bars if it is locked up or in a boat, a red cross if it is on sick leave. In survival in words, in creative in
-  numbers.
+  numbers. "More" grows the board and draws two weeks of the village's attitude to you: each thing that happened a
+  point on the line, red where it got worse and green where better, a bubble saying what it was when you point at it,
+  and the journal by day under it.
 
 Everything is in `rallies.*`, and `rallies.enabled: false` turns it off. `/fairtrade rally demo` builds a rally to
 look at next to you; `/fairtrade rally debug` says why the picketers don't break a cell open or the golem doesn't

@@ -30,9 +30,10 @@ import net.minecraft.util.StringRepresentable;
  * @param thanks         the villagers gathered at the bell to thank a player, if they are
  * @param nextThanksDay  no thanks before this day
  * @param history        by player: what the village held against them at the end of each of the last seven days
+ * @param journal        by player: what happened between them and the village over the last two weeks
  */
 public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
-	Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history) {
+	Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history, Map<UUID, UnionJournal> journal) {
 	public static final UnionState EMPTY = new UnionState(0L, Map.of(), Optional.empty(), 0L);
 
 	public static final Codec<UnionState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -44,9 +45,10 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, Patron.CODEC).optionalFieldOf("patrons", Map.of()).forGetter(UnionState::patrons),
 		Thanks.CODEC.optionalFieldOf("thanks").forGetter(UnionState::thanks),
 		Codec.LONG.optionalFieldOf("next_thanks_day", 0L).forGetter(UnionState::nextThanksDay),
-		Codec.unboundedMap(UUIDUtil.STRING_CODEC, GrievanceHistory.CODEC).optionalFieldOf("history", Map.of()).forGetter(UnionState::history)
-	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history) -> new UnionState(day, grievances, rally,
-		nextRallyDay, patrons, thanks, nextThanksDay, history)));
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, GrievanceHistory.CODEC).optionalFieldOf("history", Map.of()).forGetter(UnionState::history),
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, UnionJournal.CODEC).optionalFieldOf("journal", Map.of()).forGetter(UnionState::journal)
+	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal) -> new UnionState(day, grievances,
+		rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal)));
 
 	public UnionState {
 		// Kept in the order players gave offence, so equal grievances go to whoever started first.
@@ -54,17 +56,24 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		// Kept in the order players first traded, so equal patrons go to whoever started first.
 		patrons = Collections.unmodifiableMap(new LinkedHashMap<>(patrons));
 		history = Collections.unmodifiableMap(new LinkedHashMap<>(history));
+		journal = Collections.unmodifiableMap(new LinkedHashMap<>(journal));
 	}
 
-	/** Without the good side: nobody counted, no thanks; and no history. */
+	/** Without the good side: nobody counted, no thanks; and no history or journal. */
 	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay) {
-		this(day, grievances, rally, nextRallyDay, Map.of(), Optional.empty(), 0L, Map.of());
+		this(day, grievances, rally, nextRallyDay, Map.of(), Optional.empty(), 0L, Map.of(), Map.of());
 	}
 
-	/** Without the history of the last days (saved before it was kept). */
+	/** Without the history of the last days and the journal (saved before they were kept). */
 	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
 		Optional<Thanks> thanks, long nextThanksDay) {
-		this(day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, Map.of());
+		this(day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, Map.of(), Map.of());
+	}
+
+	/** Without the journal (saved before it was kept). */
+	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
+		Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history) {
+		this(day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history, Map.of());
 	}
 
 	public Grievance grievance(UUID player) {
@@ -74,13 +83,19 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 
 	public boolean isEmpty() {
 		return this.grievances.isEmpty() && this.rally.isEmpty() && this.patrons.isEmpty() && this.thanks.isEmpty() && this.nextThanksDay <= 0L
-			&& this.history.isEmpty();
+			&& this.history.isEmpty() && this.journal.isEmpty();
 	}
 
 	/** What the village held against the player at the end of each of the last days. */
 	public GrievanceHistory historyOf(UUID player) {
 		GrievanceHistory history = this.history.get(player);
 		return history != null ? history : GrievanceHistory.EMPTY;
+	}
+
+	/** What happened between the player and the village over the last two weeks. */
+	public UnionJournal journalOf(UUID player) {
+		UnionJournal journal = this.journal.get(player);
+		return journal != null ? journal : UnionJournal.EMPTY;
 	}
 
 	public Patron patron(UUID player) {
@@ -101,28 +116,45 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			grievances.put(player, grievance);
 		}
 
-		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history);
+		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay,
+			this.history, this.journal);
 	}
 
 	public UnionState withRally(Optional<Rally> rally) {
-		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history);
+		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay,
+			this.history, this.journal);
 	}
 
 	/** The same, brought to another day, with these grievances and the break before the next rally. */
 	public UnionState withDay(long day, Map<UUID, Grievance> grievances, long nextRallyDay) {
-		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history);
+		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history, this.journal);
 	}
 
 	public UnionState withPatrons(Map<UUID, Patron> patrons) {
-		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, patrons, this.thanks, this.nextThanksDay, this.history);
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, patrons, this.thanks, this.nextThanksDay,
+			this.history, this.journal);
 	}
 
 	public UnionState withThanks(Optional<Thanks> thanks, long nextThanksDay) {
-		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, thanks, nextThanksDay, this.history);
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, thanks, nextThanksDay,
+			this.history, this.journal);
 	}
 
 	public UnionState withHistory(Map<UUID, GrievanceHistory> history) {
-		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, history);
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, history,
+			this.journal);
+	}
+
+	public UnionState withJournal(Map<UUID, UnionJournal> journal) {
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history,
+			journal);
+	}
+
+	/** The same, with the entry written into the player's journal (see {@link UnionJournal#add}). */
+	public UnionState journaled(UUID player, UnionJournal.Entry entry) {
+		Map<UUID, UnionJournal> journal = new LinkedHashMap<>(this.journal);
+		journal.put(player, this.journalOf(player).add(entry));
+		return this.withJournal(journal);
 	}
 
 	/** What the villagers hold against a player. */
@@ -219,7 +251,9 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		/** A villager killed. */
 		KILLING("killing"),
 		/** Children locked up. */
-		CHILDREN("children");
+		CHILDREN("children"),
+		/** A villager hit (counted with killings for the rally's demands). */
+		HIT("hit");
 
 		public static final Codec<Cause> CODEC = StringRepresentable.fromEnum(Cause::values);
 

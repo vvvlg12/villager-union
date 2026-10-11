@@ -10,16 +10,19 @@ import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
 import com.vvvlg.fairtrade.union.ChalkSchedule;
 import com.vvvlg.fairtrade.union.GrievanceHistory;
 import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionJournal;
 import com.vvvlg.fairtrade.union.UnionState;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -29,7 +32,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -50,8 +55,10 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 /**
  * The union tablet's chalk board, for the eye: a village at a bell (a librarian a little tired, an armorer tired, a
  * weaponsmith locked in a glass cell, a fletcher on sick leave, a fisherman kept in a boat, a child) and a week of
- * grievances against the player. The tablet used: the board slides in and is drawn in chalk. Screenshots half drawn,
- * then "My affairs" and "Villagers" drawn in full; in survival (words) and in creative (numbers, "_creative").
+ * grievances against the player, with its journal. The player hits the librarian: one point, once a day. The tablet
+ * used: the board slides in and is drawn in chalk. Screenshots half drawn, then "My affairs" and "Villagers" drawn in
+ * full; then "More": the board grows and the journal is drawn on it, and a bubble by the hit's point; in survival
+ * (words, sticks) and in creative (numbers, "_creative").
  */
 public class TabletTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 2600);
@@ -64,9 +71,11 @@ public class TabletTest implements FabricClientGameTest {
 	/** The weaponsmith's 1x1 glass cell, two blocks high. */
 	private static final BlockPos CELL = CENTER.offset(0, 0, 8);
 	private static final BlockPos BOAT = CENTER.offset(8, 0, 6);
-	/** The end of each of the six days before today, oldest first; today the grievance's points. */
-	private static final List<Integer> WEEK = List.of(0, 2, 4, 9, 8, 6);
+	/** The end of each of the six days before today, oldest first; today the grievance's points, the hit's one in. */
+	private static final List<Integer> WEEK = List.of(0, 2, 4, 9, 8, 7);
 	private static final int TODAY = 7;
+
+	private UUID librarianId;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -77,6 +86,7 @@ public class TabletTest implements FabricClientGameTest {
 			server.runCommand("time set 243000");
 			this.build(context, server);
 			this.grievance(server);
+			this.hit(context, server);
 
 			server.runCommand("gamemode survival @a");
 			this.board(context, server, "", false);
@@ -106,12 +116,16 @@ public class TabletTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
-			tired(this.villager(level, LECTERN.east(), VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN), 22.0, false);
-			tired(this.villager(level, BLAST_FURNACE.west(), VillagerProfession.ARMORER, BLAST_FURNACE, PoiTypes.ARMORER), 50.0, false);
-			tired(this.villager(level, CELL, VillagerProfession.WEAPONSMITH, GRINDSTONE, PoiTypes.WEAPONSMITH), 30.0, false);
-			tired(this.villager(level, FLETCHING_TABLE.east(), VillagerProfession.FLETCHER, FLETCHING_TABLE, PoiTypes.FLETCHER), FatigueMath.MAX, true);
+			// The librarian lives (the union looks at a villager in its own ticks): the player hits it below.
+			Villager librarian = this.villager(level, LECTERN.east(), VillagerProfession.LIBRARIAN, LECTERN, PoiTypes.LIBRARIAN, false);
+			tired(librarian, 22.0, false);
+			this.librarianId = librarian.getUUID();
+			tired(this.villager(level, BLAST_FURNACE.west(), VillagerProfession.ARMORER, BLAST_FURNACE, PoiTypes.ARMORER, true), 50.0, false);
+			tired(this.villager(level, CELL, VillagerProfession.WEAPONSMITH, GRINDSTONE, PoiTypes.WEAPONSMITH, true), 30.0, false);
+			tired(this.villager(level, FLETCHING_TABLE.east(), VillagerProfession.FLETCHER, FLETCHING_TABLE, PoiTypes.FLETCHER, true), FatigueMath.MAX,
+				true);
 
-			Villager fisherman = this.villager(level, BOAT, VillagerProfession.FISHERMAN, BARREL, PoiTypes.FISHERMAN);
+			Villager fisherman = this.villager(level, BOAT, VillagerProfession.FISHERMAN, BARREL, PoiTypes.FISHERMAN, true);
 			Boat boat = EntityTypes.OAK_BOAT.create(level, EntitySpawnReason.COMMAND);
 			require(boat != null, "boat not created");
 			boat.snapTo(BOAT.getX() + 0.5, BOAT.getY(), BOAT.getZ() + 0.5);
@@ -130,9 +144,10 @@ public class TabletTest implements FabricClientGameTest {
 		context.waitTicks(20);
 	}
 
-	/** A villager of the bell's village at its job site, standing still. */
-	private Villager villager(ServerLevel level, BlockPos at, ResourceKey<VillagerProfession> profession, BlockPos jobSite, ResourceKey<PoiType> poi) {
-		Villager villager = Arena.spawnVillager(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, profession, jobSite, poi, true);
+	/** A villager of the bell's village at its job site; standing still without its AI. */
+	private Villager villager(ServerLevel level, BlockPos at, ResourceKey<VillagerProfession> profession, BlockPos jobSite, ResourceKey<PoiType> poi,
+		boolean noAi) {
+		Villager villager = Arena.spawnVillager(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, profession, jobSite, poi, noAi);
 		villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
 		return villager;
 	}
@@ -141,21 +156,65 @@ public class TabletTest implements FabricClientGameTest {
 		Laws.setFatigue(villager, new FatigueState(fatigue, sick, sick ? ConfigManager.get().laws.sickLeaveHours : 0.0));
 	}
 
-	/** What the village holds against the player now (by cause), and what it held at the end of each day of the week. */
+	/**
+	 * What the village holds against the player now (by cause, before the hit), what it held at the end of each day of
+	 * the week, and the journal of that week: a fisherman in a boat, the weaponsmith in its cell twice, the fletcher
+	 * worked into sick leave, the grudge fading on the quiet days.
+	 */
 	private void grievance(TestServerContext server) {
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
 			ServerPlayer player = player(s);
 			UnionState state = Union.at(level, BELL);
 			require(state != null && level.getBlockEntity(BELL) instanceof BellBlockEntity, "no bell");
-			require(state.day() >= GrievanceHistory.DAYS, "the world is too young for a week on the board: day " + state.day());
-			UnionState.Grievance grievance = new UnionState.Grievance(player.getScoreboardName(), TODAY, Set.of(UnionState.Reason.PRISONERS), state.day(),
-				0, 0L, -1L, Map.of(UnionState.Cause.CELLS, 4, UnionState.Cause.BOATS, 2));
-			GrievanceHistory history = GrievanceHistory.of(state.day() - 1, List.of(0, WEEK.get(0), WEEK.get(1), WEEK.get(2), WEEK.get(3), WEEK.get(4),
+			long today = state.day();
+			require(today >= GrievanceHistory.DAYS, "the world is too young for a week on the board: day " + today);
+			UnionState.Grievance grievance = new UnionState.Grievance(player.getScoreboardName(), TODAY - 1,
+				Set.of(UnionState.Reason.PRISONERS, UnionState.Reason.OVERWORK), today, 0, 0L, -1L,
+				Map.of(UnionState.Cause.CELLS, 6, UnionState.Cause.BOATS, 2, UnionState.Cause.OVERWORK, 3));
+			GrievanceHistory history = GrievanceHistory.of(today - 1, List.of(0, WEEK.get(0), WEEK.get(1), WEEK.get(2), WEEK.get(3), WEEK.get(4),
 				WEEK.get(5)));
-			UnionState changed = state.withGrievance(player.getUUID(), grievance).withHistory(Map.of(player.getUUID(), history));
+			UnionJournal journal = UnionJournal.EMPTY
+				.add(UnionJournal.Entry.of(today - 5, 5000, UnionJournal.Kind.BOATS, "minecraft:fisherman", 2, 2))
+				.add(UnionJournal.Entry.of(today - 4, 0, UnionJournal.Kind.DECAY, "", -1, 1))
+				.add(UnionJournal.Entry.of(today - 4, 7000, UnionJournal.Kind.CELLS, "minecraft:weaponsmith", 3, 4))
+				.add(UnionJournal.Entry.of(today - 3, 0, UnionJournal.Kind.DECAY, "", -1, 3))
+				.add(UnionJournal.Entry.of(today - 3, 4000, UnionJournal.Kind.CELLS, "minecraft:weaponsmith", 3, 6))
+				.add(UnionJournal.Entry.of(today - 3, 9000, UnionJournal.Kind.OVERWORK, "minecraft:fletcher", 3, 9))
+				.add(UnionJournal.Entry.of(today - 2, 0, UnionJournal.Kind.DECAY, "", -1, 8))
+				.add(UnionJournal.Entry.of(today - 1, 0, UnionJournal.Kind.DECAY, "", -1, 7))
+				.add(UnionJournal.Entry.of(today, 0, UnionJournal.Kind.DECAY, "", -1, 6));
+			UnionState changed = state.withGrievance(player.getUUID(), grievance).withHistory(Map.of(player.getUUID(), history))
+				.withJournal(Map.of(player.getUUID(), journal));
 			Union.STATE.set((BellBlockEntity) level.getBlockEntity(BELL), changed);
 		});
+	}
+
+	/** The player hits the librarian: a point held against them, written in the journal; hit again the same day, nothing more. */
+	private void hit(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> player(s).attack(Arena.villager(s, this.librarianId)));
+		for (int waited = 0; server.computeOnServer(s -> this.state(s).grievance(player(s).getUUID()).points()) < TODAY; waited += 5) {
+			require(waited < 100, "hitting a villager wasn't held against the player");
+			context.waitTicks(5);
+		}
+
+		server.runOnServer(s -> player(s).attack(Arena.villager(s, this.librarianId)));
+		context.waitTicks(60);
+		server.runOnServer(s -> {
+			UnionState state = this.state(s);
+			UUID player = player(s).getUUID();
+			require(state.grievance(player).points() == TODAY, "a second hit the same day was held against the player: " + state.grievance(player));
+			require(state.grievance(player).causes().getOrDefault(UnionState.Cause.HIT, 0) == 1, "the hit isn't its own cause");
+			UnionJournal.Entry last = state.journalOf(player).last();
+			require(last.kind() == UnionJournal.Kind.HIT && last.count() == 1 && last.who().equals("minecraft:librarian") && last.after() == TODAY,
+				"the hit isn't in the journal as it was: " + last);
+		});
+	}
+
+	private UnionState state(MinecraftServer server) {
+		UnionState state = Union.at(server.overworld(), BELL);
+		require(state != null, "no bell");
+		return state;
 	}
 
 	/** The tablet used by the bell: the board half drawn, "My affairs" drawn, "Villagers" drawn. */
@@ -209,6 +268,38 @@ public class TabletTest implements FabricClientGameTest {
 		});
 		context.waitTicks(2);
 		context.takeScreenshot("fairtrade_tablet_villagers" + suffix);
-		context.runOnClient(mc -> mc.gui.setScreen(null));
+
+		// "More": the board grows, the journal comes from the server and is drawn on it.
+		context.runOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).showDetail());
+		for (int waited = 0; context.computeOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).journalSize()) < 0; waited += 2) {
+			require(waited < 100, "the journal didn't come");
+			context.waitTicks(2);
+		}
+
+		UnionJournalPayload journal = context.computeOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).journal());
+		require(journal != null && journal.exact() == exact && journal.points() == TODAY, "the journal isn't the village's: " + journal);
+		List<UnionJournal.Entry> entries = journal.journal();
+		require(entries.size() == 10 && entries.getLast().kind() == UnionJournal.Kind.HIT, "the journal isn't the week's: " + entries);
+		require(journal.entries().getLast().text().getString().contains(Component.translatable("fairtrade.journal.who.librarian.whom").getString()),
+			"the hit's line doesn't name the librarian: " + journal.entries().getLast().text().getString());
+		context.runOnClient(mc -> {
+			UnionTabletScreen screen = (UnionTabletScreen) mc.gui.screen();
+			require(screen.showsDetail() && screen.animating(), "the detail page isn't drawn anew");
+			screen.skipAnimation();
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_tablet_detail" + suffix);
+
+		// The mouse on the hit's point: a bubble says what it was and what it cost.
+		context.runOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).hover(entries.size() - 1));
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_tablet_bubble" + suffix);
+		context.runOnClient(mc -> {
+			UnionTabletScreen screen = (UnionTabletScreen) mc.gui.screen();
+			screen.hover(-1);
+			screen.back();
+			require(!screen.showsDetail(), "back didn't bring the short page back");
+			mc.gui.setScreen(null);
+		});
 	}
 }

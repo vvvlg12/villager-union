@@ -681,6 +681,9 @@ class UnionMathTest {
 		assertEquals(0, state.historyOf(ALEX).at(8L));
 		state = UnionMath.newDay(state, 20L, CONFIG);
 		assertTrue(state.history().isEmpty());
+		// The journal stays two weeks.
+		assertFalse(state.isEmpty());
+		state = UnionMath.newDay(state, 30L, CONFIG);
 		assertTrue(state.isEmpty());
 	}
 
@@ -698,5 +701,104 @@ class UnionMathTest {
 		UnionState read = UnionState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
 		assertTrue(read.history().isEmpty());
 		assertEquals(state.grievances(), read.grievances());
+	}
+
+	// ---- The journal ----------------------------------------------------------------------------------------------
+
+	private static final String LIBRARIAN = "minecraft:librarian";
+
+	private static List<UnionJournal.Kind> kinds(UnionState state, UUID player) {
+		return state.journalOf(player).entries().stream().map(UnionJournal.Entry::kind).toList();
+	}
+
+	@Test
+	void offencesAreWrittenInTheJournal() {
+		UnionState state = new UnionState(4L, Map.of(), Optional.empty(), 0L);
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 3, 4L, 6000, LIBRARIAN);
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 3, 4L, 7000, LIBRARIAN);
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.KILLING, UnionState.Cause.HIT, 1, 4L, 8000, "minecraft:mason");
+		List<UnionJournal.Entry> entries = state.journalOf(ALEX).entries();
+		// The same thing twice in a row the same day: once, counted.
+		assertEquals(List.of(new UnionJournal.Entry(4L, 7000, UnionJournal.Kind.CELLS, LIBRARIAN, 2, 6, 6),
+			new UnionJournal.Entry(4L, 8000, UnionJournal.Kind.HIT, "minecraft:mason", 1, 1, 7)), entries);
+		assertEquals(Map.of(UnionState.Cause.CELLS, 6, UnionState.Cause.HIT, 1), state.grievance(ALEX).causes());
+		assertTrue(state.journalOf(STEVE).isEmpty());
+
+		// The petition handed and signed, then new offence: the promise broken.
+		state = UnionMath.plan(state, ALEX, 4L);
+		state = UnionMath.handPetition(state, PETITION, 4L, 9000);
+		state = UnionMath.sign(state, 4L, 9500, 2);
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.BOATS, 3, 4L, 10000, LIBRARIAN);
+		assertEquals(List.of(UnionJournal.Kind.CELLS, UnionJournal.Kind.HIT, UnionJournal.Kind.PETITION_HANDED, UnionJournal.Kind.PETITION_SIGNED,
+			UnionJournal.Kind.BOATS, UnionJournal.Kind.PROMISE_BROKEN), kinds(state, ALEX));
+		assertEquals(0, state.journalOf(ALEX).last().delta());
+		assertEquals(10, state.journalOf(ALEX).last().after());
+	}
+
+	@Test
+	void quietDaysFadeInTheJournal() {
+		UnionState state = offend(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, UnionState.Reason.PRISONERS, 6, 4L);
+		state = UnionMath.newDay(state, 8L, CONFIG);
+		List<UnionJournal.Entry> entries = state.journalOf(ALEX).entries();
+		assertEquals(5, entries.size());
+		assertEquals(List.of(5, 4, 3, 2), entries.subList(1, 5).stream().map(UnionJournal.Entry::after).toList());
+		assertEquals(List.of(5L, 6L, 7L, 8L), entries.subList(1, 5).stream().map(UnionJournal.Entry::day).toList());
+		assertTrue(entries.subList(1, 5).stream().allMatch(e -> e.kind() == UnionJournal.Kind.DECAY && e.delta() == -1 && e.tick() == 0));
+		assertEquals(2, state.grievance(ALEX).points());
+		// Only two weeks are kept.
+		state = UnionMath.newDay(state, 30L, CONFIG);
+		assertTrue(state.journal().isEmpty());
+		assertTrue(state.isEmpty());
+	}
+
+	@Test
+	void ralliesBoycottsAndForgivenessAreWritten() {
+		UnionState state = offend(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, UnionState.Reason.PRISONERS, 12, 4L);
+		state = UnionMath.plan(state, ALEX, 4L);
+		state = UnionMath.newDay(state, 5L, CONFIG);
+		state = UnionMath.start(state, state.rally().orElseThrow().started(5L, Optional.empty()), 5L, 6000);
+		state = UnionMath.end(state, UnionMath.Outcome.PAID, 5L, 9000, CONFIG);
+		UnionJournal journal = state.journalOf(ALEX);
+		UnionJournal.Entry started = journal.entries().get(journal.entries().size() - 2);
+		assertEquals(UnionJournal.Kind.RALLY_STARTED, started.kind());
+		assertEquals(0, started.delta());
+		assertEquals(11, started.after());
+		assertEquals(new UnionJournal.Entry(5L, 9000, UnionJournal.Kind.RALLY_PAID, "", 1, -6, 5), journal.last());
+
+		// Ignored a third time: a boycott, which ends with the days and forgives half.
+		state = UnionState.EMPTY.withGrievance(ALEX, new UnionState.Grievance("Alex", 20, Set.of(UnionState.Reason.PRISONERS), 1L, 2, 0L))
+			.withRally(Optional.of(new UnionState.Rally(ALEX, "Alex", Set.of(UnionState.Reason.PRISONERS), 1L, true, Optional.empty(), Optional.empty())));
+		state = UnionMath.end(state, UnionMath.Outcome.IGNORED, 1L, 15000, CONFIG);
+		assertEquals(List.of(UnionJournal.Kind.RALLY_IGNORED, UnionJournal.Kind.BOYCOTT_STARTED), kinds(state, ALEX));
+		state = UnionMath.newDay(state, 5L, CONFIG);
+		assertEquals(new UnionJournal.Entry(5L, 0, UnionJournal.Kind.BOYCOTT_ENDED, "", 1, -8, 8), state.journalOf(ALEX).last());
+		assertEquals(8, state.grievance(ALEX).points());
+
+		// Forgiven: everything, written as such; nothing to forgive, nothing written.
+		state = UnionMath.forgive(state, ALEX, UnionJournal.Kind.FORGIVEN, 5L, 100);
+		assertEquals(new UnionJournal.Entry(5L, 100, UnionJournal.Kind.FORGIVEN, "", 1, -8, 0), state.journalOf(ALEX).last());
+		assertEquals(state, UnionMath.forgive(state, STEVE, UnionJournal.Kind.FORGIVEN, 5L, 100));
+		// Called off by an operator: nothing.
+		UnionState planned = UnionMath.plan(offend(state, ALEX, UnionState.Reason.PRISONERS, 12, 5L), ALEX, 5L);
+		assertEquals(planned.journalOf(ALEX), UnionMath.end(planned, UnionMath.Outcome.CALLED_OFF, 5L, 0, CONFIG).journalOf(ALEX));
+	}
+
+	@Test
+	void theJournalSavedAndLoaded() {
+		UnionState state = UnionMath.offend(new UnionState(4L, Map.of(), Optional.empty(), 0L), ALEX, "Alex", UnionState.Reason.KILLING,
+			UnionState.Cause.HIT, 1, 4L, 1234, LIBRARIAN);
+		state = UnionMath.newDay(state, 6L, CONFIG);
+		var json = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
+		assertEquals(state, UnionState.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		var saved = json.getAsJsonObject().getAsJsonObject("journal").getAsJsonObject(ALEX.toString());
+		assertEquals(1, saved.get("format").getAsInt());
+		assertEquals("hit", saved.getAsJsonArray("entries").get(0).getAsJsonObject().get("kind").getAsString());
+		// Saved before the journal was kept: none, the rest as it was.
+		var old = json.getAsJsonObject().deepCopy();
+		old.remove("journal");
+		UnionState read = UnionState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+		assertTrue(read.journal().isEmpty());
+		assertEquals(state.grievances(), read.grievances());
+		assertEquals(state.history(), read.history());
 	}
 }

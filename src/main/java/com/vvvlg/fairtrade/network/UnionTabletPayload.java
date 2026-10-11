@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.union.TabletWords;
 
 import java.util.List;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -18,6 +19,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * survival the board shows the shapes and words only, in creative the numbers too); the short lines under the chart
  * come written, in words or numbers as the player's game mode says.
  *
+ * @param bell       the bell it is about, to ask for its journal ({@link UnionJournalRequestPayload})
  * @param village    which village: the bell it is about
  * @param exact      creative: the numbers are shown
  * @param history    what the village held against the player at the end of each of the last six days, then now
@@ -28,7 +30,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param notes      the mood, how far off grumbling and a rally are, the petition, ignored rallies, a boycott
  * @param villagers  the villagers of the village, nearest the bell first
  */
-public record UnionTabletPayload(Component village, boolean exact, List<Integer> history, List<Integer> limits, List<Integer> causes,
+public record UnionTabletPayload(BlockPos bell, Component village, boolean exact, List<Integer> history, List<Integer> limits, List<Integer> causes,
 	List<Component> notes, List<Resident> villagers) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<UnionTabletPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("union_tablet"));
 	/** Villagers and notes at most. */
@@ -36,6 +38,7 @@ public record UnionTabletPayload(Component village, boolean exact, List<Integer>
 	private static final int MAX_NUMBERS = 16;
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, UnionTabletPayload> CODEC = StreamCodec.composite(
+		BlockPos.STREAM_CODEC, UnionTabletPayload::bell,
 		ComponentSerialization.TRUSTED_STREAM_CODEC, UnionTabletPayload::village,
 		ByteBufCodecs.BOOL, UnionTabletPayload::exact,
 		ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_NUMBERS)), UnionTabletPayload::history,

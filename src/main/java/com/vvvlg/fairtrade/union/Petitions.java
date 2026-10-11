@@ -124,7 +124,7 @@ public final class Petitions {
 		culprit.sendSystemMessage(ServerText.tr("fairtrade.petition.handed", from, bell.getX(), bell.getZ(), ConfigManager.get().rallies.petitionDays)
 			.withStyle(ChatFormatting.GOLD));
 		FairTrade.debug("The village at {} hands {} a petition", bell, rally.culpritName());
-		return UnionMath.handPetition(state, id);
+		return UnionMath.handPetition(state, id, state.day(), Union.tick(level));
 	}
 
 	// ---- The item ----------------------------------------------------------------------------------------------------
@@ -381,7 +381,7 @@ public final class Petitions {
 		Villager near = nearestVillager(level, bell, player);
 		if (payload.sign()) {
 			int days = ConfigManager.get().rallies.petitionDays;
-			Union.save(level, bell, UnionMath.sign(state, state.day(), days));
+			Union.save(level, bell, UnionMath.sign(state, state.day(), Union.tick(level), days));
 			int[] signature = payload.signature().stream().mapToInt(Integer::intValue).toArray();
 			replace(player, stack, item(new Sheet(sheet.id(), sheet.dimension(), bell, sheet.culprit(), sheet.culpritName(), sheet.demands(),
 				UnionState.Petition.Status.SIGNED, signature)));
@@ -395,7 +395,7 @@ public final class Petitions {
 			return;
 		}
 
-		Union.save(level, bell, UnionMath.refuse(state));
+		Union.save(level, bell, UnionMath.refuse(state, state.day(), Union.tick(level)));
 		replace(player, stack, item(new Sheet(sheet.id(), sheet.dimension(), bell, sheet.culprit(), sheet.culpritName(), sheet.demands(),
 			UnionState.Petition.Status.REFUSED, new int[0])));
 		Component reply = ServerText.tr("fairtrade.petition.refusal." + (1 + level.getRandom().nextInt(REFUSAL_LINES)));
