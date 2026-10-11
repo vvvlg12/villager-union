@@ -3,7 +3,7 @@
 		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:labor_contract"] }
 	],
 	"neoforge:conditions": [
-		{ "type": "neoforge:item_exists", "item": "fairtrade:labor_contract" }
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:labor_contract" }
 	],
 	"parent": "fairtrade:root",
 	"criteria": {

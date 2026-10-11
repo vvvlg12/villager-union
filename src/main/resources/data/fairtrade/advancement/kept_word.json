@@ -3,7 +3,7 @@
 		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:ledger"] }
 	],
 	"neoforge:conditions": [
-		{ "type": "neoforge:item_exists", "item": "fairtrade:ledger" }
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:ledger" }
 	],
 	"parent": "fairtrade:root",
 	"criteria": {

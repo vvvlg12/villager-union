@@ -3,7 +3,7 @@
 		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:work_schedule"] }
 	],
 	"neoforge:conditions": [
-		{ "type": "neoforge:item_exists", "item": "fairtrade:work_schedule" }
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:work_schedule" }
 	],
 	"parent": "fairtrade:root",
 	"criteria": {

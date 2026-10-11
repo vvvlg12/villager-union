@@ -3,7 +3,7 @@
 		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:placard"] }
 	],
 	"neoforge:conditions": [
-		{ "type": "neoforge:item_exists", "item": "fairtrade:placard" }
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:placard" }
 	],
 	"parent": "fairtrade:root",
 	"criteria": {
