@@ -171,8 +171,9 @@ public final class LawActions {
 		}
 	}
 
+	/** The player is at a bell: within reach first, so a far position from a client never loads (or generates) the world there. */
 	private static boolean nearBell(ServerPlayer player, BlockPos bell) {
-		return player.level().getBlockEntity(bell) instanceof BellBlockEntity && player.distanceToSqr(Vec3.atCenterOf(bell)) <= REACH * REACH;
+		return player.distanceToSqr(Vec3.atCenterOf(bell)) <= REACH * REACH && player.level().getBlockEntity(bell) instanceof BellBlockEntity;
 	}
 
 	private static void saveBell(ServerPlayer player, BlockPos bell, WorkSchedule schedule) {

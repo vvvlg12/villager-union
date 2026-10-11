@@ -196,10 +196,14 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 	 * @param golemDay       the day the village's iron golem last warned them (-1: never)
 	 * @param causes         the points given for each cause, as they came (they fade together: see
 	 *                       {@link UnionMath#causePoints})
+	 * @param prisoners      the villagers kept locked up or in a boat they traded with (the latest {@link #MAX_PRISONERS}): the
+	 *                       ones they are to let out; empty if none, or saved before 0.3.0 kept them (then all of the village)
 	 */
 	public record Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay,
-		Map<Cause, Integer> causes) {
+		Map<Cause, Integer> causes, List<UUID> prisoners) {
 		public static final Grievance NONE = new Grievance("", 0, Set.of(), 0L, 0, 0L);
+		/** The prisoners remembered for a player, the latest. */
+		public static final int MAX_PRISONERS = 16;
 
 		public static final Codec<Grievance> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.STRING.optionalFieldOf("name", "").forGetter(Grievance::name),
@@ -209,12 +213,21 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			Codec.INT.optionalFieldOf("ignored", 0).forGetter(Grievance::ignored),
 			Codec.LONG.optionalFieldOf("boycott_until", 0L).forGetter(Grievance::boycottUntil),
 			Codec.LONG.optionalFieldOf("golem_day", -1L).forGetter(Grievance::golemDay),
-			Codec.unboundedMap(Cause.CODEC, Codec.INT).optionalFieldOf("causes", Map.of()).forGetter(Grievance::causes)
+			Codec.unboundedMap(Cause.CODEC, Codec.INT).optionalFieldOf("causes", Map.of()).forGetter(Grievance::causes),
+			UUIDUtil.CODEC.listOf().optionalFieldOf("prisoners", List.of()).forGetter(Grievance::prisoners)
 		).apply(i, Grievance::new));
 
 		public Grievance {
 			reasons = reasons.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(reasons));
 			causes = causes.isEmpty() ? Map.of() : Collections.unmodifiableMap(new EnumMap<>(causes));
+			prisoners = prisoners.size() <= MAX_PRISONERS ? List.copyOf(prisoners) : List.copyOf(prisoners.subList(prisoners.size() - MAX_PRISONERS,
+				prisoners.size()));
+		}
+
+		/** No prisoners remembered (saved before they were, or none traded with). */
+		public Grievance(String name, int points, Set<Reason> reasons, long lastDay, int ignored, long boycottUntil, long golemDay,
+			Map<Cause, Integer> causes) {
+			this(name, points, reasons, lastDay, ignored, boycottUntil, golemDay, causes, List.of());
 		}
 
 		/** Never warned by the golem, no causes counted. */

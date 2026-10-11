@@ -801,4 +801,69 @@ class UnionMathTest {
 		assertEquals(state.grievances(), read.grievances());
 		assertEquals(state.history(), read.history());
 	}
+
+	// ---- Found in the 0.3.0 review --------------------------------------------------------------------------------
+
+	@Test
+	void aRallyWhoseCulpritStaysAwayIsDropped() {
+		// Planned for day 2; the culprit doesn't come online, so it never starts and holds the village's one rally.
+		UnionState state = offend(new UnionState(1L, Map.of(), Optional.empty(), 0L), ALEX, UnionState.Reason.KILLING, 60, 1L);
+		state = UnionMath.plan(state, ALEX, 1L);
+		assertTrue(UnionMath.newDay(state, 2L + UnionMath.STALE_DAYS, CONFIG).rally().isPresent());
+		UnionState later = UnionMath.newDay(state, 3L + UnionMath.STALE_DAYS, CONFIG);
+		assertTrue(later.rally().isEmpty());
+		// Not counted as ignored: the culprit wasn't there to ignore it, and is still held to account.
+		assertEquals(0, later.grievance(ALEX).ignored());
+		assertTrue(later.grievance(ALEX).points() > 0);
+		// So another culprit can be rallied against.
+		later = offend(later, STEVE, UnionState.Reason.PRISONERS, 80, later.day());
+		assertEquals(Optional.of(STEVE), UnionMath.culprit(later, later.day(), CONFIG));
+
+		// A signed promise left unkept by a culprit who stays away doesn't hold the village forever either.
+		UnionState signed = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
+		long deadline = signed.rally().orElseThrow().day();
+		assertTrue(UnionMath.newDay(signed, deadline + UnionMath.STALE_DAYS, CONFIG).rally().isPresent());
+		assertTrue(UnionMath.newDay(signed, deadline + UnionMath.STALE_DAYS + 1, CONFIG).rally().isEmpty());
+	}
+
+	@Test
+	void aKillingDuringARallyIsDemandedToo() {
+		UnionState state = offend(UnionState.EMPTY, ALEX, UnionState.Reason.PRISONERS, 12, 1L);
+		state = UnionMath.plan(state, ALEX, 1L);
+		state = state.withRally(state.rally().map(r -> r.started(2L, Optional.of(PRISONER))));
+		assertEquals(Set.of(UnionState.Reason.PRISONERS), UnionMath.demandsNow(state, state.rally().orElseThrow()));
+		// The culprit kills the prisoner: letting nobody out now doesn't put that right.
+		state = offend(state, ALEX, UnionState.Reason.KILLING, 10, 2L);
+		assertEquals(Set.of(UnionState.Reason.PRISONERS, UnionState.Reason.KILLING), UnionMath.demandsNow(state, state.rally().orElseThrow()));
+	}
+
+	@Test
+	void prisonersAreBlamedOnWhoTradedWithThem() {
+		UUID other = UUID.fromString("00000000-0000-0000-0000-000000000c12");
+		UnionState state = UnionMath.offend(UnionState.EMPTY, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 6, 1L, 0, "", PRISONER);
+		state = UnionMath.offend(state, STEVE, "Steve", UnionState.Reason.PRISONERS, UnionState.Cause.BOATS, 6, 1L, 0, "", other);
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 6, 1L, 0, "", PRISONER);
+		assertEquals(List.of(PRISONER), state.grievance(ALEX).prisoners());
+		assertEquals(List.of(other), state.grievance(STEVE).prisoners());
+		// A killing has no prisoner to blame.
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.KILLING, UnionState.Cause.KILLING, 6, 1L, 0, "", null);
+		assertEquals(List.of(PRISONER), state.grievance(ALEX).prisoners());
+		// Only so many remembered, the latest.
+		for (int i = 0; i < UnionState.Grievance.MAX_PRISONERS + 5; i++) {
+			state = UnionMath.offend(state, STEVE, "Steve", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 1, 1L, 0, "", new UUID(7L, i));
+		}
+
+		List<UUID> remembered = state.grievance(STEVE).prisoners();
+		assertEquals(UnionState.Grievance.MAX_PRISONERS, remembered.size());
+		assertEquals(new UUID(7L, UnionState.Grievance.MAX_PRISONERS + 4), remembered.getLast());
+		// Kept while anything is held against the player, through the days, an ignored or paid rally.
+		assertEquals(List.of(PRISONER), UnionMath.newDay(state, 3L, CONFIG).grievance(ALEX).prisoners());
+		UnionState planned = UnionMath.plan(state, ALEX, 1L);
+		assertEquals(List.of(PRISONER), UnionMath.end(planned, UnionMath.Outcome.IGNORED, 2L, CONFIG).grievance(ALEX).prisoners());
+		assertEquals(List.of(PRISONER), UnionMath.end(planned, UnionMath.Outcome.PAID, 2L, CONFIG).grievance(ALEX).prisoners());
+		// Forgiven, forgotten.
+		assertTrue(UnionMath.end(planned, UnionMath.Outcome.MET, 2L, CONFIG).grievance(ALEX).prisoners().isEmpty());
+		// A prisoner gone (dead, turned) is no longer anybody's to let out.
+		assertEquals(List.of(), UnionMath.released(state, PRISONER).grievance(ALEX).prisoners());
+	}
 }

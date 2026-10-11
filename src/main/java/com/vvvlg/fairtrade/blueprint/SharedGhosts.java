@@ -27,6 +27,10 @@ import net.minecraft.server.level.ServerPlayer;
 public final class SharedGhosts {
 	/** By owner. */
 	private static final Map<UUID, Shared> SHARED = new HashMap<>();
+	/** When each player last switched the blueprint it shows (game time): every viewer gets all its blocks then. */
+	private static final Map<UUID, Long> SWITCHED = new HashMap<>();
+	/** A player switches the blueprint it shows once a second at most; moving the ghost is cheap and not limited. */
+	private static final long SWITCH_COOLDOWN = 20L;
 
 	private SharedGhosts() {
 	}
@@ -48,6 +52,19 @@ public final class SharedGhosts {
 	/** A player shows its ghost to others, moves it, or stops showing it. */
 	public static void share(ServerPlayer owner, ShareGhostPayload payload) {
 		MinecraftServer server = owner.level().getServer();
+		Shared kept = SHARED.get(owner.getUUID());
+		long now = owner.level().getGameTime();
+		Long switched = SWITCHED.get(owner.getUUID());
+		boolean switching = payload.audience() != ShareGhostPayload.ONLY_ME && (kept == null || !kept.blueprint().id().equals(payload.id()));
+		if (switching && switched != null && now >= switched && now - switched < SWITCH_COOLDOWN) {
+			// A client switching back and forth would have the server send every viewer whole blueprints each time.
+			return;
+		}
+
+		if (switching) {
+			SWITCHED.put(owner.getUUID(), now);
+		}
+
 		Shared before = SHARED.remove(owner.getUUID());
 		Optional<Blueprint> blueprint = BlueprintManager.INSTANCE.find(payload.id());
 		if (!enabled() || payload.audience() == ShareGhostPayload.ONLY_ME || blueprint.isEmpty()) {
@@ -118,6 +135,7 @@ public final class SharedGhosts {
 		}
 
 		SHARED.values().forEach(other -> other.seen().remove(player));
+		SWITCHED.remove(player);
 	}
 
 	/** Where the player's ghost stands, if it shows it to others; for tests. */
@@ -127,5 +145,6 @@ public final class SharedGhosts {
 
 	public static void clear() {
 		SHARED.clear();
+		SWITCHED.clear();
 	}
 }

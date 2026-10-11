@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.network.Signature;
 import com.vvvlg.fairtrade.order.OrderForm;
 import com.vvvlg.fairtrade.order.OrderState;
 import com.vvvlg.fairtrade.order.Orders;
+import com.vvvlg.fairtrade.order.Quality;
 import com.vvvlg.fairtrade.trader.TradeController;
 
 import java.util.ArrayList;
@@ -64,6 +65,8 @@ import net.minecraft.world.phys.AABB;
 public class OrdersTest implements FabricClientGameTest {
 	private static final BlockPos ORIGIN = new BlockPos(0, 200, 900);
 	private static final BlockPos BELL = ORIGIN.offset(0, 0, -6);
+	/** The cartographer's workshop, beside the weaponsmith's. */
+	private static final BlockPos MAPS = ORIGIN.offset(24, 0, 0);
 	/** The second weaponsmith's grindstone, in the counter beside the first one's. */
 	private static final BlockPos SECOND = ORIGIN.offset(-2, 0, 0);
 
@@ -104,6 +107,7 @@ public class OrdersTest implements FabricClientGameTest {
 			this.collect(context, server, ticket);
 			this.sharedForge(context, server);
 			this.deposit(context, server);
+			this.mapsOnlyAtTheHandOver(context, server);
 		}
 	}
 
@@ -394,6 +398,61 @@ public class OrdersTest implements FabricClientGameTest {
 		int dropped = server.computeOnServer(s -> s.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(ORIGIN).inflate(8),
 			item -> item.getItem().is(Items.EMERALD)).stream().mapToInt(item -> item.getItem().getCount()).sum());
 		require(dropped == deposit, "the dead master dropped " + dropped + " emeralds, not the deposit of " + deposit);
+	}
+
+	/**
+	 * Found in the 0.3.0 review: a cartographer's maps (a search of a hundred chunks each, and a map saved in the world)
+	 * were made when the master held the order up, so a hand-over that came to nothing (the player walked off) made them
+	 * again the next time. It holds up a blank map; the maps are made at the hand-over only.
+	 */
+	private void mapsOnlyAtTheHandOver(ClientGameTestContext context, TestServerContext server) {
+		UUID cartographer = server.computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Workshops.Workshop workshop = Workshops.ALL.stream().filter(w -> w.id().equals("cartographer")).findFirst().orElseThrow();
+			Workshops.build(level, new Workshops.Frame(MAPS, Rotation.NONE), workshop);
+			// Where the player stands, in front of the workshop and further off: not over the void.
+			for (BlockPos pos : BlockPos.betweenClosed(MAPS.offset(-1, -1, -5), MAPS.offset(1, -1, -3))) {
+				level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+			}
+
+			level.setBlockAndUpdate(MAPS.offset(0, -1, -20), Blocks.STONE.defaultBlockState());
+			BlockPos counter = MAPS.offset(Workshops.COUNTER);
+			Villager villager = Arena.spawnVillager(level, counter.getX() + 0.5, counter.getY(), counter.getZ() + 0.5, VillagerProfession.CARTOGRAPHER,
+				MAPS, PoiTypes.CARTOGRAPHER, true);
+			villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+			villager.setVillagerData(villager.getVillagerData().withLevel(5));
+			return villager.getUUID();
+		});
+		server.runCommand("tp @a " + (MAPS.getX() + 0.5) + " " + MAPS.getY() + " " + (MAPS.getZ() - 4.5));
+		context.waitTicks(20);
+		int id = server.computeOnServer(s -> {
+			Villager villager = Arena.villager(s, cartographer);
+			ServerPlayer player = Arena.player(s);
+			require(!TradeController.onVillagerTradeStart(villager, player), "the cartographer refused to trade");
+			player.getInventory().clearContent();
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			Orders.accept(player, villager, SIGNATURE);
+			OrderState order = Orders.STATE.get(villager);
+			require(order != null, "the cartographer took no order: " + Orders.report(s.overworld(), villager));
+			Orders.STATE.set(villager, order.finished(Quality.GOOD, List.of(), 1L, 0L));
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			return order.id();
+		});
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, cartographer);
+			Orders.receive(Arena.player(s), villager, id, SIGNATURE);
+			ItemStack held = villager.getMainHandItem();
+			require(held.is(Items.MAP) && !held.has(DataComponents.MAP_ID), "the cartographer holds up a map made already: " + held);
+		});
+		// The player walks off: no hand-over, and nothing was made.
+		server.runCommand("tp @a " + (MAPS.getX() + 0.5) + " " + MAPS.getY() + " " + (MAPS.getZ() - 19.5));
+		context.waitTicks(70);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, cartographer);
+			require(Orders.STATE.get(villager) != null, "the order was handed over to a player gone off");
+			require(villager.getMainHandItem().isEmpty(), "the cartographer still holds the blank map up");
+			require(count(Arena.player(s).getInventory(), new ItemStack(Items.FILLED_MAP)) == 0, "maps were given to a player gone off");
+		});
 	}
 
 	private static int count(Inventory inventory, ItemStack kind) {

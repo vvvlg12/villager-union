@@ -81,7 +81,7 @@ final class GolemWarning {
 		GlobalPos key = GlobalPos.of(level.dimension(), bell);
 		Walk walk = WALKS.get(key);
 		if (walk != null) {
-			return go(level, bell, key, walk, state);
+			return go(level, bell, key, walk, state, config);
 		}
 
 		if (!check || !config.golemWarning || level.getDifficulty() == Difficulty.PEACEFUL) {
@@ -138,10 +138,12 @@ final class GolemWarning {
 	}
 
 	/** The golem on its way: closer (its path to the player made anew each second, past its own wandering), or the hit. */
-	private static UnionState go(ServerLevel level, BlockPos bell, GlobalPos key, Walk walk, UnionState state) {
+	private static UnionState go(ServerLevel level, BlockPos bell, GlobalPos key, Walk walk, UnionState state, FairTradeConfig.Rallies config) {
 		IronGolem golem = level.getEntity(walk.golem()) instanceof IronGolem known && known.isAlive() ? known : null;
 		ServerPlayer player = level.getServer().getPlayerList().getPlayer(walk.player());
+		// Called off on its way too: the warning switched off, or the player forgiven meanwhile.
 		if (golem == null || player == null || player.level() != level || spared(player) || level.getDifficulty() == Difficulty.PEACEFUL
+			|| !config.golemWarning || !UnionMath.golemDue(state, walk.player(), state.day(), config)
 			|| golem.getTarget() != null || level.getGameTime() - walk.since() > WALK_TICKS) {
 			WALKS.remove(key);
 			RETRY.put(walk.player(), level.getGameTime() + RETRY_TICKS);

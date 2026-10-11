@@ -10,9 +10,12 @@ import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.inspect.InspectService;
+import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.network.CouncilPayload;
 import com.vvvlg.fairtrade.network.PetitionAnswerPayload;
+import com.vvvlg.fairtrade.network.SaveLawsPayload;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.RallyBehavior;
 import com.vvvlg.fairtrade.union.Union;
@@ -66,6 +69,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -112,6 +116,7 @@ public class RallyTest implements FabricClientGameTest {
 			this.ignoredRalliesEndInABoycott(context, server);
 			this.overworkIsHeldAgainstTheAuthor(server);
 			this.petitions(context, server);
+			this.reviewFindings(context, server);
 			this.childrenLockedUp(context, server);
 			this.demoShowsEverything(context, server);
 		} finally {
@@ -650,6 +655,85 @@ public class RallyTest implements FabricClientGameTest {
 			Union.stop(s.overworld(), BELL);
 			Union.forgive(s.overworld(), BELL, player(s).getUUID());
 			removePetitions(player(s));
+		});
+	}
+
+	/**
+	 * Found in the 0.3.0 review. A rally is about the culprit's own prisoners: one another player kept locked up doesn't
+	 * keep it going (it used to, and the culprit drifted into a boycott for it). A killing during a rally isn't put right
+	 * by letting the prisoner out (it used to be forgiven with everything else). A packet from the client naming a bell
+	 * far away doesn't make the server load the world there.
+	 */
+	private void reviewFindings(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			long time = level.getOverworldClockTime() % 24000L;
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "time add " + Math.floorMod(5000L - time, 24000L));
+		});
+		context.waitTicks(2);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			UUID other = FakePlayer.get(level).getUUID();
+			Union.stop(level, BELL);
+			Union.forgive(level, BELL, player.getUUID());
+			setCell(level, true);
+			UnionState state = this.state(s);
+			// The other player traded with the weaponsmith in its cell; the player with the armorer, free now.
+			state = UnionMath.offend(state, other, "Other", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 12, state.day(), 0, "", this.prisonerId);
+			state = UnionMath.offend(state, player.getUUID(), player.getScoreboardName(), UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 12,
+				state.day(), 0, "", this.armorerId);
+			Union.STATE.set((BellBlockEntity) level.getBlockEntity(BELL), state);
+			require(Union.start(level, BELL, player), "no rally started");
+			require(this.state(s).activeRally().flatMap(UnionState.Rally::prisoner).isEmpty(), "the rally pickets somebody else's prisoner");
+		});
+		this.waitFor(context, server, 200, s -> this.state(s).rally().isEmpty(), "somebody else's prisoner kept the player's rally going");
+		server.runOnServer(s -> {
+			UnionState state = this.state(s);
+			require(state.grievance(player(s).getUUID()).points() == 0, "the player's own demands met didn't forgive them");
+			require(state.grievance(FakePlayer.get(s.overworld()).getUUID()).points() > 0, "the other player was forgiven too");
+		});
+
+		// A rally for the weaponsmith; the player kills a villager during it, then lets the weaponsmith out.
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			Union.stop(level, BELL);
+			Union.forgive(level, BELL, FakePlayer.get(level).getUUID());
+			Union.forgive(level, BELL, player.getUUID());
+			UnionState state = this.state(s);
+			state = UnionMath.offend(state, player.getUUID(), player.getScoreboardName(), UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 12,
+				state.day(), 0, "", this.prisonerId);
+			Union.STATE.set((BellBlockEntity) level.getBlockEntity(BELL), state);
+			require(Union.start(level, BELL, player), "no rally started");
+			Villager victim = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			require(victim != null, "villager not created");
+			victim.snapTo(CENTER.getX() - 2.5, CENTER.getY(), CENTER.getZ() + 3.5);
+			victim.setNoAi(true);
+			level.addFreshEntity(victim);
+			victim.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+			victim.hurtServer(level, level.damageSources().playerAttack(player), 1000.0F);
+			require(victim.isDeadOrDying(), "the villager didn't die");
+			setCell(level, false);
+		});
+		context.waitTicks(20 * 10);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			UnionState state = this.state(s);
+			require(state.activeRally().isPresent() && state.grievance(player(s).getUUID()).reasons().contains(UnionState.Reason.KILLING),
+				"letting the prisoner out forgave a killing done during the rally: " + state.rally() + ", " + state.grievance(player(s).getUUID()));
+			Union.stop(level, BELL);
+			Union.forgive(level, BELL, player(s).getUUID());
+		});
+
+		// The laws' packets with a bell far off, where nothing is loaded.
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockPos far = new BlockPos(3_000_000, 64, -3_000_000);
+			require(!level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "the far chunk is there already");
+			LawActions.save(player(s), new SaveLawsPayload(far, -1, WorkSchedule.VANILLA, false));
+			LawActions.council(player(s), new CouncilPayload(far, 0, "Alex"));
+			require(!level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "a packet from the client loaded the world far away");
 		});
 	}
 

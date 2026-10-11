@@ -145,8 +145,14 @@ final class Breakout {
 		return level.getGameRules().get(GameRules.MOB_GRIEFING);
 	}
 
+	/** The blocks the picketers break or are about to; empty when none. For tests and the debug. */
+	public static List<BlockPos> targets(ServerLevel level, BlockPos bell) {
+		Job job = JOBS.get(GlobalPos.of(level.dimension(), bell));
+		return job != null ? job.targets() : List.of();
+	}
+
 	/** The prisoner got out and is on its way to the bell: the rally waits for it rather than ending as met. */
-	static boolean freeing(ServerLevel level, BlockPos bell) {
+	public static boolean freeing(ServerLevel level, BlockPos bell) {
 		Job job = JOBS.get(GlobalPos.of(level.dimension(), bell));
 		return job != null && job.freedAt() > 0L;
 	}
@@ -272,8 +278,13 @@ final class Breakout {
 		} else {
 			uncrack(level, breaker, job.targets());
 			for (BlockPos target : job.targets()) {
-				// The block itself drops, glass too (a player would need silk touch for it).
+				// The block itself drops, glass too (a player would need silk touch for it). Only one still soft: a player
+				// may have put stone or obsidian there during the blows (the cell is then looked at again, below).
 				BlockState state = level.getBlockState(target);
+				if (!soft(level, target, state)) {
+					continue;
+				}
+
 				ItemStack drop = new ItemStack(state.getBlock());
 				if (level.destroyBlock(target, false, breaker) && !drop.isEmpty()) {
 					Block.popResource(level, target, drop);

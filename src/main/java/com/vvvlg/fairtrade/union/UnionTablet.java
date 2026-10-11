@@ -13,6 +13,7 @@ import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,6 +48,15 @@ import net.minecraft.world.level.Level;
  * TabletWords}), in creative in numbers.
  */
 public final class UnionTablet {
+	/** When each player last asked for the journal (game time); not saved. */
+	private static final Map<UUID, Long> JOURNAL_ASKED = new HashMap<>();
+	private static final long JOURNAL_COOLDOWN = 20L;
+
+	/** Forgets who asked when: the server stopped. */
+	static void clear() {
+		JOURNAL_ASKED.clear();
+	}
+
 	/** The level a cartographer sells the tablet from. */
 	private static final int SELLER_LEVEL = 2;
 	/** As a level-2 trade of vanilla's: twelve times before a restock, a little experience, a little dearer with demand. */
@@ -173,7 +183,15 @@ public final class UnionTablet {
 			return;
 		}
 
-		UnionState state = Union.at(level, bell);
+		// A client asking again and again gets its answer once a second at most.
+		long now = level.getGameTime();
+		Long asked = JOURNAL_ASKED.get(player.getUUID());
+		if (asked != null && now >= asked && now - asked < JOURNAL_COOLDOWN) {
+			return;
+		}
+
+		JOURNAL_ASKED.put(player.getUUID(), now);
+		UnionState state = Union.atLoaded(level, bell);
 		if (state != null) {
 			Platform.INSTANCE.send(player, journal(state, player.getUUID(), player.isCreative(), Union.tick(level)));
 		}

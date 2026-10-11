@@ -3,8 +3,10 @@ package com.vvvlg.fairtrade.union;
 import com.google.common.collect.ImmutableMap;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.crafting.WorkAnimation;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -58,6 +60,10 @@ public final class RallyBehavior extends Behavior<Villager> {
 	private static final int TRIES = 16;
 	/** Ticks to get to its place; after that it rallies where it stands. */
 	private static final int WALK_TICKS = 20 * 30;
+	/** A place it found no path to for this long (a ring spot inside a neighbouring cell): it stays where it got to. */
+	private static final long STUCK_TICKS = 40L;
+	/** The centre (the prisoner) moving this little keeps the villager's place in the ring. */
+	private static final int CENTER_MOVES = 2;
 	/** Children run this much further out than the grown-ups stand, from place to place round the ring. */
 	private static final int CHILD_RING_EXTRA = 2;
 	private static final int CHILD_STEPS = 8;
@@ -180,6 +186,12 @@ public final class RallyBehavior extends Behavior<Villager> {
 
 	@Override
 	protected void tick(ServerLevel level, Villager villager, long timestamp) {
+		long started = ModProfiler.start();
+		this.rally(level, villager, timestamp);
+		ModProfiler.stop(ModProfiler.Section.UNION, started);
+	}
+
+	private void rally(ServerLevel level, Villager villager, long timestamp) {
 		Union.Rallying rallying = Union.rallying(villager);
 		if (rallying == null) {
 			return;
@@ -207,8 +219,8 @@ public final class RallyBehavior extends Behavior<Villager> {
 			return;
 		}
 
-		if (this.place == null || !rallying.center().equals(this.center)) {
-			// The prisoner moved, or the rally just started.
+		if (this.place == null || this.center == null || !rallying.center().closerThan(this.center, CENTER_MOVES + 0.5)) {
+			// The prisoner moved away, or the rally just started.
 			this.center = rallying.center();
 			this.place = placeFor(level, villager, rallying);
 			this.ticks = 0;
@@ -217,9 +229,12 @@ public final class RallyBehavior extends Behavior<Villager> {
 		}
 
 		if (!this.arrived) {
+			// Vanilla notes when it found no path to the walk target; asked again every tick, it would search again and
+			// again (each a big search) all the rally long.
+			Optional<Long> stuck = villager.getBrain().getMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
 			if (near(villager, this.place, 1.0)) {
 				this.arrived = true;
-			} else if (++this.ticks > WALK_TICKS) {
+			} else if (++this.ticks > WALK_TICKS || stuck.isPresent() && level.getGameTime() - stuck.get() > STUCK_TICKS) {
 				this.arrived = true;
 				this.gaveUp = true;
 			} else {

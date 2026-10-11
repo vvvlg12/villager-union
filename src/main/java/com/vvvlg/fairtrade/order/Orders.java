@@ -170,7 +170,7 @@ public final class Orders {
 	 *
 	 * @param player    to whom
 	 * @param id        the order's number
-	 * @param goods     what it made
+	 * @param goods     what it made; empty for an order made only at the hand-over (see {@link #present})
 	 * @param quality   how it came out
 	 * @param until     the game time it hands it over
 	 * @param received  the player's Received signature, for the ticket (empty from a client without the mod)
@@ -746,7 +746,7 @@ public final class Orders {
 					serverLevel.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
 				} else {
 					// Nothing to sign with: the order is handed over as it was before the forms.
-					present(serverPlayer, serverLevel, villager, held, order, new int[0]);
+					present(serverPlayer, serverLevel, villager, order, new int[0]);
 				}
 			}
 		}
@@ -771,11 +771,10 @@ public final class Orders {
 			return;
 		}
 
-		ItemStack held = findTicket(player.getInventory(), id, villager.getUUID());
-		Ticket ticket = ticket(held);
+		Ticket ticket = ticket(findTicket(player.getInventory(), id, villager.getUUID()));
 		OrderState order = ticket != null ? collectable(player, villager, ticket) : null;
 		if (order != null) {
-			present(player, level, villager, held, order, Signature.stored(signature));
+			present(player, level, villager, order, Signature.stored(signature));
 		}
 	}
 
@@ -806,29 +805,27 @@ public final class Orders {
 		return CEREMONY.has(villager) ? null : order;
 	}
 
-	/** The master makes the order and holds it up for everybody to see; it hands it over a moment later (see {@link #ceremony}). */
-	private static void present(ServerPlayer player, ServerLevel level, Villager villager, ItemStack held, OrderState order, int[] received) {
+	/**
+	 * The master makes the order and holds it up for everybody to see; it hands it over a moment later (see
+	 * {@link #ceremony}). An order that searches the world (a cartographer's maps, each a search of a hundred chunks and a
+	 * new map saved) is made only at the hand-over: a hand-over that comes to nothing (the player walked off) would
+	 * otherwise make it again and again. Meanwhile the master holds up a blank map.
+	 */
+	private static void present(ServerPlayer player, ServerLevel level, Villager villager, OrderState order, int[] received) {
 		Quality quality = order.qualityOf();
-		List<ItemStack> goods = OrderGoods.make(level, villager.blockPosition(), WorkRoutine.professionOf(villager), quality, order.flaws(), order.seed(),
-			maker(villager));
-		if (goods.isEmpty()) {
-			// Nothing could be made of it (a cartographer found nothing to draw a map to): the deposit comes back.
-			held.shrink(1);
-			STATE.remove(villager);
-			give(player, level, new ItemStack(Items.EMERALD, order.deposit()));
-			player.sendSystemMessage(ServerText.tr("fairtrade.order.nothing", villager.getDisplayName()));
-			return;
-		}
-
+		String profession = WorkRoutine.professionOf(villager);
+		List<ItemStack> goods = OrderGoods.searchesTheWorld(profession) ? List.of()
+			: OrderGoods.make(level, villager.blockPosition(), profession, quality, order.flaws(), order.seed(), maker(villager));
+		ItemStack shown = goods.isEmpty() ? new ItemStack(Items.MAP) : goods.getFirst();
 		CEREMONY.set(villager, new Ceremony(player.getUUID(), order.id(), List.copyOf(goods), quality, level.getGameTime() + CEREMONY_TICKS, received));
 		villager.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-		villager.setItemSlot(EquipmentSlot.MAINHAND, shown(goods.getFirst()));
+		villager.setItemSlot(EquipmentSlot.MAINHAND, shown(shown));
 		villager.getNavigation().stop();
 		villager.getLookControl().setLookAt(player);
 		WorkAnimation.swing(level, villager);
 		level.playSound(null, villager.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.NEUTRAL, 1.0F, 1.0F);
 		level.sendParticles(ParticleTypes.ENCHANT, villager.getX(), villager.getY() + 1.6, villager.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
-		player.sendOverlayMessage(ServerText.tr("fairtrade.order.presenting", villager.getDisplayName(), goods.getFirst().getHoverName())
+		player.sendOverlayMessage(ServerText.tr("fairtrade.order.presenting", villager.getDisplayName(), shown.getHoverName())
 			.withStyle(ChatFormatting.GOLD));
 		watch(level, villager);
 	}
@@ -886,19 +883,32 @@ public final class Orders {
 			return;
 		}
 
-		if (!stamp(player.getInventory(), ceremony.id(), villager.getUUID(), ceremony.received())) {
+		ItemStack ticket = findTicket(player.getInventory(), ceremony.id(), villager.getUUID());
+		if (ticket.isEmpty()) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.no_ticket").withStyle(ChatFormatting.RED));
 			villager.makeSound(SoundEvents.VILLAGER_NO);
 			return;
 		}
 
+		List<ItemStack> goods = ceremony.goods().isEmpty() ? OrderGoods.make(level, villager.blockPosition(), WorkRoutine.professionOf(villager),
+			ceremony.quality(), order.flaws(), order.seed(), maker(villager)) : ceremony.goods();
+		if (goods.isEmpty()) {
+			// Nothing could be made of it (a cartographer found nothing to draw a map to): the deposit comes back.
+			ticket.shrink(1);
+			STATE.remove(villager);
+			give(player, level, new ItemStack(Items.EMERALD, order.deposit()));
+			player.sendSystemMessage(ServerText.tr("fairtrade.order.nothing", villager.getDisplayName()));
+			return;
+		}
+
+		stamp(player.getInventory(), ceremony.id(), villager.getUUID(), ceremony.received());
 		STATE.remove(villager);
 		takeEmeralds(player.getInventory(), order.remainder());
-		for (ItemStack stack : ceremony.goods()) {
+		for (ItemStack stack : goods) {
 			give(player, level, stack.copy());
 		}
 
-		handedOver(villager, level, player, ceremony.goods(), ceremony.quality());
+		handedOver(villager, level, player, goods, ceremony.quality());
 	}
 
 	/** The ticket for this order in the inventory, not yet stamped DONE; EMPTY if it isn't there. */

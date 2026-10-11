@@ -6,9 +6,11 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
+import com.vvvlg.fairtrade.union.Breakout;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionState;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -80,6 +82,8 @@ public class EscalationTest implements FabricClientGameTest {
 
 			this.cellAtFaceHeight(server);
 			this.glassCellIsBrokenOpen(context, server);
+			this.freedPrisonerDies(context, server);
+			this.swappedBlockIsNotBroken(context, server);
 			this.boatIsBroken(context, server);
 			this.golemWarns(context, server);
 		}
@@ -181,6 +185,59 @@ public class EscalationTest implements FabricClientGameTest {
 			require(open == 2, "the opening is " + open + " blocks, not one side's two");
 			boolean dropped = !level.getEntitiesOfClass(ItemEntity.class, new AABB(CELL).inflate(4), item -> item.getItem().is(Items.GLASS)).isEmpty();
 			require(dropped, "the glass didn't drop as an item");
+			Arena.villager(s, this.prisonerId).discard();
+		});
+	}
+
+	/** A villager of the village shut in the 1x1 glass cell, two blocks high, anew. */
+	private void glassCell(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				level.setBlockAndUpdate(CELL.relative(side), Blocks.GLASS.defaultBlockState());
+				level.setBlockAndUpdate(CELL.relative(side).above(), Blocks.GLASS.defaultBlockState());
+			}
+
+			level.setBlockAndUpdate(CELL.above(2), Blocks.GLASS.defaultBlockState());
+			this.prisonerId = loose(level, CELL).getUUID();
+		});
+		context.waitTicks(20);
+	}
+
+	/**
+	 * Found in the 0.3.0 review: the prisoner the picketers let out dies on its way to the bell. The rally used to hang on
+	 * till the evening (waiting for it to arrive) and end as ignored; it ends as the demands stand.
+	 */
+	private void freedPrisonerDies(ClientGameTestContext context, TestServerContext server) {
+		this.glassCell(context, server);
+		this.rallyWithIgnored(server);
+		this.waitFor(context, server, 20 * 120, s -> Breakout.freeing(s.overworld(), BELL),
+			() -> "the picketers didn't let the prisoner out: " + server.computeOnServer(s -> Union.debug(s.overworld(), BELL).toString()));
+		server.runOnServer(s -> Arena.villager(s, this.prisonerId).kill(s.overworld()));
+		this.waitFor(context, server, 20 * 15, s -> this.state(s).rally().isEmpty(),
+			() -> "the rally hung on after the prisoner let out died: " + server.computeOnServer(s -> Union.debug(s.overworld(), BELL).toString()));
+	}
+
+	/**
+	 * Found in the 0.3.0 review: a player puts obsidian where the picketers are breaking the glass, during their blows.
+	 * They used to break whatever was there; only a soft block is broken.
+	 */
+	private void swappedBlockIsNotBroken(ClientGameTestContext context, TestServerContext server) {
+		this.glassCell(context, server);
+		this.rallyWithIgnored(server);
+		this.waitFor(context, server, 20 * 120, s -> !Breakout.targets(s.overworld(), BELL).isEmpty(),
+			() -> "the picketers picked nothing to break: " + server.computeOnServer(s -> Union.debug(s.overworld(), BELL).toString()));
+		List<BlockPos> targets = server.computeOnServer(s -> Breakout.targets(s.overworld(), BELL));
+		server.runOnServer(s -> targets.forEach(pos -> s.overworld().setBlockAndUpdate(pos, Blocks.OBSIDIAN.defaultBlockState())));
+		context.waitTicks(20 * 15);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (BlockPos pos : targets) {
+				require(level.getBlockState(pos).is(Blocks.OBSIDIAN), "the picketers broke the obsidian put at " + pos);
+				level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+			}
+
+			Union.stop(level, BELL);
 			Arena.villager(s, this.prisonerId).discard();
 		});
 	}

@@ -94,6 +94,9 @@ New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
 - `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55%; 0% leaves the prices to vanilla.
 - `orders.break_minutes` 1: the master's break after each round of work on an order.
 - `rallies.tablet` (on) and `rallies.tablet_price` 8: the union tablet and what the cartographer asks for it.
+- The Gentle, Standard and Strict presets now also set the price floor and how strict the union is (the points for
+  each offence, when a rally comes, the payoff, the boycott, when the picketers break a cell open and when the golem
+  comes). They never switch anything on or off.
 
 ## 0.2.1
 

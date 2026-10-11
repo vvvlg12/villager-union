@@ -88,7 +88,9 @@ public final class Petitions {
 	 * hands it over, if one is close.
 	 */
 	static UnionState hand(ServerLevel level, BlockPos bell, UnionState state, UnionState.Rally rally, ServerPlayer culprit) {
-		if (culprit.level() != level || culprit.isSpectator() || !culprit.isAlive()) {
+		// Nobody of the village can be near a culprit this far off: no need to look.
+		if (culprit.level() != level || culprit.isSpectator() || !culprit.isAlive()
+			|| !culprit.blockPosition().closerThan(bell, Union.VILLAGE_RADIUS + HAND_RADIUS)) {
 			return state;
 		}
 
@@ -288,7 +290,8 @@ public final class Petitions {
 			term = ServerText.tr("fairtrade.petition.term.closed").withStyle(ChatFormatting.DARK_GRAY);
 		}
 
-		List<Component> demands = level != null ? demandLines(level, sheet.bell(), sheet.demands()) : List.of();
+		List<UUID> blamed = state != null ? state.grievance(sheet.culprit()).prisoners() : List.of();
+		List<Component> demands = level != null ? demandLines(level, sheet.bell(), sheet.demands(), blamed) : List.of();
 		List<Integer> signature = Arrays.stream(sheet.signature()).boxed().toList();
 		return new PetitionScreenPayload(sheet.id(), ServerText.tr("fairtrade.petition.village", sheet.bell().getX(), sheet.bell().getZ()),
 			ServerText.tr("fairtrade.petition.addressee", sheet.culpritName()), demands, term, shown.ordinal(),
@@ -309,10 +312,10 @@ public final class Petitions {
 	}
 
 	/**
-	 * The demands, each on its own line and as things stand now: the prisoners by name and place, struck through once
-	 * put right. A killing can't be put right: the line promises not to again.
+	 * The demands, each on its own line and as things stand now: the prisoners by name and place (the culprit's own, if
+	 * the village knows them), struck through once put right. A killing can't be put right: the line promises not to again.
 	 */
-	private static List<Component> demandLines(ServerLevel level, BlockPos bell, Set<UnionState.Reason> demands) {
+	private static List<Component> demandLines(ServerLevel level, BlockPos bell, Set<UnionState.Reason> demands, List<UUID> blamed) {
 		FairTradeConfig config = ConfigManager.get();
 		List<Villager> villagers = Union.villagersOf(level, bell);
 		List<Component> lines = new ArrayList<>();
@@ -322,7 +325,7 @@ public final class Petitions {
 			}
 
 			List<Villager> unmet = switch (reason) {
-				case PRISONERS -> villagers.stream().filter(v -> Union.isPrisoner(v, config)).toList();
+				case PRISONERS -> villagers.stream().filter(v -> (blamed.isEmpty() || blamed.contains(v.getUUID())) && Union.isPrisoner(v, config)).toList();
 				case CHILDREN -> villagers.stream().filter(v -> Union.isLockedUpChild(v, config)).toList();
 				case OVERWORK -> villagers.stream().filter(v -> Union.overworked(v, level, config)).toList();
 				case KILLING -> List.of();
@@ -371,8 +374,10 @@ public final class Petitions {
 			return;
 		}
 
+		// Only a village already loaded: an answer from the client doesn't load the world (it comes from the player's own
+		// petition, but they can send it as often as they like).
 		BlockPos bell = sheet.bell();
-		UnionState state = Union.at(level, bell);
+		UnionState state = Union.atLoaded(level, bell);
 		if (state == null || UnionMath.answerable(state, sheet.id(), player.getUUID()).isEmpty()) {
 			player.sendSystemMessage(ServerText.tr("fairtrade.petition.too_late").withStyle(ChatFormatting.GRAY));
 			return;

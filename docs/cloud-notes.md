@@ -27,3 +27,13 @@
   `fairtrade_order_receipt`: бланк рассчитан на окно 427×240 GUI-пикселей (лист 320×~230).
 - 1.21.1: экран бланка не собирается (как и остальные экраны), пришедший бланк пишется в чат; забрать заказ на
   клиенте 1.21.1 с модом пока нельзя (нечем расписаться). Вернуть экран в задаче порта.
+
+## Задача 2: проверка 0.3.0
+
+- Итог в AUDIT.md, раздел «0.3.0: проверка перед релизом».
+- Новые игровые тесты, написанные, но не запускавшиеся: `RallyTest.reviewFindings` (свои пленники, убийство во время
+  митинга, пакеты законов с дальним колоколом и `level.hasChunk`), `EscalationTest.freedPrisonerDies` и
+  `swappedBlockIsNotBroken`, `OrdersTest.mapsOnlyAtTheHandOver` (мастерская картографа в 24 блоках от оружейника).
+- Проверить компиляцию: `Union`, `UnionMath`, `UnionState` (`Grievance` теперь с полем `prisoners`, есть
+  конструктор на 8 аргументов), `RallyBehavior`, `GolemWarning`, `Breakout` (`targets`, публичный `freeing`),
+  `Orders`, `ConfigValues`, `ModProfiler` (разделы `crafting`, `union`), `VillagerMixin`.
