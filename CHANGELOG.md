@@ -5,98 +5,60 @@
 For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 load as they are.
 
 ### New
-- **Rallies.** Trade with villagers kept in a cell or a boat, hit them, kill them or work them into sick leave, and
-  their village holds it against you (a hit is a point, once a day for each villager). Push it far enough and the next
-  working day the villagers rally: at the bell, or round the prisoner's cell, and nobody in the village trades with
-  anyone. Put things right and the rally ends (the villagers like you better for it), or pay the union off:
-  right-click the bell with 16 emeralds. Ignore three rallies and the village boycotts you for three days; other
-  players trade as usual.
-- **Placards.** The villagers hold up what the rally is about: a villager behind bars, children in a cage, a clock
-  with too many hours, a gravestone, a slogan, now and then your own face, crossed out. The placard model is by
-  martyr_1.
-- **Children** run round the rally waving little flags. A child locked up counts double, and the rally demands the
-  children out and pickets their cell. A breeder that lets the children out costs nothing.
-- **The petition.** Before a rally, a villager hands you a sheet with the demands and a deadline. Sign it with the
-  mouse and you have two days to put things right; refuse, and the villagers say "Well, that says it all". Break a
-  signed promise and the rally comes at once, and angrier.
-- **A rally of thanks.** When all is well in a village (nobody locked up or overworked, nothing held against
-  anybody), now and then the villagers gather at the bell to thank the player who trades with them most. Come to the
-  bell: one of them makes a short speech and hands you a wrapped gift. Unwrap it for emeralds, a flower and
-  something by luck, now and then something rare.
-- **Breaking out.** Ignore a rally for a prisoner, and at the next one the picketers break an opening in the cell:
-  one soft block, or both blocks of a soft wall two blocks high (wood, glass, a fence, a door, a trapdoor, never stone
-  or obsidian), or the boat the prisoner sits in. Blocks and boat drop as items. The prisoner walks to the bell and
-  the rally is over. Only with the `mobGriefing` game rule on.
-- **The iron golem's warning.** During a boycott, or after two ignored rallies, the village's iron golem walks up to
-  you once a day and hits you once: about three hearts, never below four. Not in creative or spectator mode, not on
-  peaceful. Hit it back and it fights you as golems do.
-- **A price floor.** Every discount still adds up (a cured zombie villager, reputation, Hero of the Village, a good
-  shop), but no price drops below 30% of the base one, and below 55% for a villager kept locked up or overworked.
-  Curing a villager and keeping it in a cell no longer buys things for nothing. Hover over an offer (away from its
-  items) to see how its price comes about.
-- **Special orders on a signed form.** A villager that becomes a master says so over the hotbar. Its trading screen
-  gets a Special order button, which opens a paper form: who makes it and what, the price now and on collection (the
-  price floor counted), the days of work and the terms. Sign at the bottom with the mouse and the order is placed, or
-  refuse at the top right. The ticket keeps the terms and your signature: right-click it any time to read it, with the
-  days left or "Ready, come and collect it!". Hand it to the master and the form opens again to sign "Received";
-  then the master holds the thing up with enchanting sparkles, the villagers about turn to look, and it hands it
-  over. The ticket stays with you, stamped DONE, both signatures on it. While it works on the order the master takes
-  a short break after each round of work and trades its simplest goods then. Players without the mod on their client
-  still get the order as the last trade, and its form as text in the chat.
-- **The union tablet.** A cartographer of level 2 sells it for about 8 emeralds. Right-click it and a slate board
-  in a wooden frame slides up, and the page is drawn on it in chalk, with a quiet scratch (a click or a key shows it
-  at once). "My affairs": a chart of the last week of what the village at the nearest bell held against you, with the
-  levels it grumbles and rallies from in red; the causes (cells, boats, overwork, killings, children) as little
-  pictures with hatched bars; the petition, ignored rallies and a boycott in short lines. "Villagers": a chalk head for
-  each villager with its job, how tired it is as a hatched bar, bars over one locked up or kept in a boat, a red cross
-  over one on sick leave. In survival it speaks in words ("grumbling a little", "a rally soon", "very tired"); in
-  creative it shows the numbers.
-- **The tablet's detail page.** "More", in chalk under the page, grows the board to nearly the whole screen and draws
-  the village's attitude over the last two weeks: every offence, rally, petition, boycott and forgiveness is a point
-  on the line, the line going down in red where things got worse and up in green where they got better, the grumbling
-  and rally levels dashed in red near the bottom, and an arrow by the last point says whether it is getting better,
-  worse or staying level. Put the mouse on a point and a chalk bubble says what it was ("Traded with a librarian
-  locked up ×3") and what it cost: sticks counted in fives in survival, the number in creative. Under the chart the
-  journal by day, the newest first; click a line to ring its point. "Back" brings the short page back.
-- The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances, boycotts and
-  thanks, and the village page says why no rally comes yet.
-- Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug` (why
-  the picketers don't break the cell open or the golem doesn't come, or what they are doing now), and
+- **Rallies.** Villagers remember how you treat them: trading with one kept in a cell or a boat, overworking one
+  into sick leave, killing one, and now **hitting** one (a point a day for each villager). Push it far enough and the
+  next working day the village rallies against you, at the bell or round the prisoner's cell, and nobody there trades
+  with anyone. Put things right and the rally ends (the villagers like you better for it), or pay the union off: 16
+  emeralds at the bell. Ignore three rallies and the village boycotts you for three days. A rally is only about what
+  you did: another player's prisoners don't count against you.
+- **Placards.** The villagers hold up what the rally is about: a villager behind bars, children in a cage, a clock with
+  too many hours, a gravestone, a slogan, now and then your own face, crossed out. The placard model is by martyr_1.
+- **Children** run round the rally with little flags. Locking a child up counts double, and the rally then pickets
+  the children's cell.
+- **The petition.** Before a rally a villager hands you a sheet with the demands. Sign it with the mouse and you get two
+  days to put things right; refuse, and the rally comes. Break a signed promise and the rally comes at once, angrier
+  and twice as dear to pay off.
+- **A rally of thanks.** When all is well in a village, now and then the villagers gather at the bell for the player
+  who trades with them most: a short speech, cheers and a wrapped gift.
+- **Breaking out.** Ignore a rally for a prisoner, and next time the picketers break the cell open (wood, glass,
+  fences, doors, never stone) or break the boat, and the prisoner walks to the bell. Only with `mobGriefing` on.
+- **The iron golem's warning.** During a boycott, or after two ignored rallies, the village's golem walks up to you
+  once a day and hits you once: about three hearts, never below four. Not in creative, not on peaceful.
+- **A price floor.** Every discount still adds up (curing, reputation, Hero of the Village, a good shop), but no price
+  falls below 30% of the base one, or 55% for a villager kept locked up or overworked. Hover over an offer to see how
+  its price comes about.
+- **Special orders on a signed form.** A villager that becomes a master says so. Its trading screen gets a Special
+  order button that opens a paper form: who makes what, the price now and on collection, the days of work and the
+  terms. Sign at the bottom to place the order. The ticket keeps the terms and your signature: right-click it to read
+  it, with the days left or "Ready, come and collect it!". Hand it to the master and sign "Received": the master holds
+  the thing up for everybody to see and hands it over, and the ticket stays with you, stamped DONE. While busy, the
+  master trades its simplest goods on its breaks. Players without the mod still get the order as the last trade.
+- **The union tablet.** A level 2 cartographer sells it. Right-click it and a chalk board slides up: "My affairs"
+  (what the nearest village holds against you this week, the causes, the petition, a boycott) and "Villagers" (who is
+  tired, locked up or on sick leave). Words in survival, numbers in creative. **More** grows the board and draws two
+  weeks of the village's attitude as a line with every offence, rally and forgiveness on it; hover a point to read
+  what happened, and the journal below lists it all by day.
+- The ledger's village page, `/fairtrade inspect`, the market board and Jade show rallies, grievances and boycotts.
+- Operators: `/fairtrade rally [<bell>] start|petition|thanks <player>`, `stop`, `forgive <player>`, `debug`, and
   `/fairtrade rally demo` to see a rally next to you.
 
 ### Changed
-- Special orders are no longer the master's last trade (for players with the mod) but the button and a form to
-  sign, and a master working on one trades on its breaks instead of not at all. The ticket has its own picture (with
-  the mod's content on).
-- The price of a special order has the same discounts and floor as any trade.
-
-### Fixed (found while playing the 0.3.0 builds)
-- A villager walled in only at face height (glass panes, iron bars or chains round its head, nothing at its feet)
-  didn't count as locked up. Now the villager's body has to fit through, so it does; one that can really walk out
-  still doesn't.
-- The picketers didn't break the most common cell, a 1x1 of glass or planks two blocks high: one block was no way
-  out, so they gave up. They now break both blocks of one side. A picketer that can't get right up to the cell (a
-  crowded hall, a boat on the water) works from where it got to.
-- Villagers in boats were never let out.
-- The iron golem's warning: the day was spent the moment a golem set off, so a golem held up on the way (a path
-  round a wall, its own wandering) never came back that day; and only golems the village spawned itself counted.
-  Now the day counts once it has hit, a walk that came to nothing is tried again a couple of minutes later, the path
-  is made anew every second, and a golem a player built near the village goes when the village has none of its own.
+- Special orders: a button and a form to sign instead of the master's last trade (for players with the mod). A master
+  working on one trades on its breaks instead of not at all, and the order has the same discounts and floor as any
+  trade.
 
 ### Settings
 New in `config/fairtrade.json` and on the settings screen (`/fairtrade config`):
-- `rallies.*`, a new section: `enabled`; points for each offence (`prisoner_points` 3, `killing_points` 5,
-  `overwork_points` 3, `child_points` 6, `birth_points` 1) and `threshold` 10 for a rally; `forgive_per_day` 1;
-  `cooldown_days` 3; `payoff` 16 emeralds; `boycott_after` 3 rallies and `boycott_days` 3; `fair_work_hours` 8;
-  `children_join`, `chants`; `petitions`, `petition_days` 2; `thanks`, `thanks_chance` 20 days in a hundred,
-  `thanks_min_trades` 24, `thanks_cooldown_days` 7, `thanks_gift` 3 emeralds; `jailbreak`, `jailbreak_after` 1;
-  `golem_warning`, `golem_after` 2; `hit_points` 1 (hitting a villager, once a day for each villager).
-- `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55%; 0% leaves the prices to vanilla.
+- A new section, **Rallies** (`rallies.*`): `enabled`; the points for each offence (`prisoner_points` 3,
+  `killing_points` 5, `overwork_points` 3, `child_points` 6, `birth_points` 1, `hit_points` 1) and the `threshold` 10
+  for a rally; `forgive_per_day` 1; `cooldown_days` 3; `payoff` 16; `boycott_after` 3 and `boycott_days` 3;
+  `fair_work_hours` 8; `children_join` and `chants`; `petitions` and `petition_days` 2; `thanks`, `thanks_chance` 20,
+  `thanks_min_trades` 24, `thanks_cooldown_days` 7, `thanks_gift` 3; `jailbreak` and `jailbreak_after` 1;
+  `golem_warning` and `golem_after` 2; `tablet` and `tablet_price` 8.
+- `pricing.price_floor` 30% and `pricing.price_floor_mistreated` 55% (0% leaves the prices to vanilla).
 - `orders.break_minutes` 1: the master's break after each round of work on an order.
-- `rallies.tablet` (on) and `rallies.tablet_price` 8: the union tablet and what the cartographer asks for it.
-- The Gentle, Standard and Strict presets now also set the price floor and how strict the union is (the points for
-  each offence, when a rally comes, the payoff, the boycott, when the picketers break a cell open and when the golem
-  comes). They never switch anything on or off.
+- The Gentle, Standard and Strict presets now also set the price floor and how strict the union is. They never switch
+  anything on or off.
 
 ## 0.2.1
 

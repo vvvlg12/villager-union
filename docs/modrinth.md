@@ -38,34 +38,42 @@ Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 202
 ## Screenshots to take for 0.3.0
 
 Your own, in game, 1920x1080 or wider, GUI scale 2 or 3, shaders off or mild. In order of importance (the first
-four make the gallery's first row):
+four make the gallery's first row). How to get each scene quickly (operator commands, in creative):
 
-1. **A rally at the bell**: `/fairtrade rally demo` in daylight, villagers in a ring with placards up, children with
-   flags running round. Caption: "The villagers' union rallies at the bell".
-2. **The petition**: right-click the petition, sign on the line, take it with the signature drawn. Caption: "Sign
-   the petition, or else".
-3. **The trading screen with the price breakdown**: a cured villager at a good shop, the mouse over an offer
-   (between its items) so the tooltip shows the discounts and the floor. Caption: "Every discount shows, but there
-   is a floor".
-4. **The demo street from above**: `/fairtrade demo`, high up, the 13 workshops and the bell.
-5. **A smith at the anvil**: a weaponsmith mid-round, the sword in its hands, sparks or steam if you can catch them.
-6. **The Special order button and the master's offer**: a master in a store, the button under the trades, then the
-   dialog with Accept and Decline.
-7. **The hand-over**: the master holding the order up with the enchanting sparkles, the neighbours looking at it.
-8. **A picket round a cell**: a villager locked up, the picketers round it, one placard with your face.
-9. **The breakout**: the cracks on the cell's glass or fence a moment before it breaks.
-10. **Thanks**: villagers with flags round the bell and the giver in front of you; then the chat line after
-    unwrapping the gift.
-11. **The union tablet**, the chalk board, both pages: "My affairs" with the week's chart, a few causes and a
-    petition in survival (words), and "Villagers" of a busy village (one tired, one locked up, one on sick leave). One
-    more of "My affairs" in creative, with the numbers, if you like, and a short GIF of the board sliding up and being
-    drawn in chalk. `TabletTest` takes `fairtrade_tablet_*` shots of all three to start from.
-12. **The ledger album**: a profession page, and the village tab with the traders.
-13. **A blueprint ghost**: half built, the list of materials in the corner.
-14. **The market board**: a search for "Mending" with the librarian glowing.
-15. **The laws screen** at a bell, and the settings screen open at the rallies section.
-16. Optional: the iron golem walking up to you during a boycott, and the cartographer's trade with the tablet.
+1. **A rally at the bell.** `/time set 3000`, then `/fairtrade rally demo`: a ring of villagers with every placard,
+   children with flags, a grown-up and a child in cells. Caption: "The villagers' union rallies at the bell".
+2. **The petition.** Stand near a bell with a few villagers, `/fairtrade rally ~ ~ ~ petition @p` (or the bell's
+   coordinates), right-click the sheet, sign on the line and take it with the signature drawn. Caption: "Sign the
+   petition, or else".
+3. **The special order form.** `/fairtrade demo`, then make the weaponsmith a master:
+   `/data merge entity @e[type=villager,limit=1,sort=nearest] {VillagerData:{level:5}}` while next to it. Open its
+   trades, press Special order, sign at the bottom before you press Sign. Caption: "Sign the order".
+4. **The trading screen with the price breakdown**: a librarian in the demo street, the mouse over an offer (between
+   its items) so the tooltip shows the discounts and the floor. Caption: "Every discount shows, but there is a floor".
+5. **The demo street from above**: `/fairtrade demo`, high up, the 13 workshops and the bell.
+6. **A smith at the anvil**: buy out the demo weaponsmith's swords and watch it forge, the sword in its hands.
+7. **The ticket and "Received".** Right-click the order ticket for the form with the days left. To get to the
+   collection fast, set `orders.work_days` to 0.05 in `/fairtrade config`; then give the ticket to the master, sign
+   "Received", and catch the master holding the thing up with the enchanting sparkles, the neighbours looking.
+   Afterwards the ticket reads "DONE" in green.
+8. **A picket round a cell**: wall a villager into a 1x1 glass cell next to the bell, trade with it, then
+   `/fairtrade rally ~ ~ ~ start @p`. Placards up, one with your face now and then.
+9. **The breakout**: `/gamerule mobGriefing true`, let one rally end ignored (`/time add 7000`), start another with the
+   same command, and catch the cracks on the cell's glass a moment before it breaks.
+10. **Thanks**: `/fairtrade rally ~ ~ ~ thanks @p` in working hours: villagers with flags round the bell and the giver
+    in front of you; then the chat line after unwrapping the gift.
+11. **The union tablet**: `/give @p fairtrade:union_tablet` (or buy it from a level 2 cartographer) near a village
+    with a few grievances. "My affairs" with the week's chart in survival, "Villagers" of a busy village, then More:
+    the two-week line with a bubble over a point (`TabletTest` takes `fairtrade_tablet_*` shots of all of them to
+    start from).
+12. **The iron golem's warning**, optional: get boycotted (three ignored rallies) in survival with a golem nearby;
+    `/fairtrade rally ~ ~ ~ debug` says what keeps it.
+13. **The ledger album**: a profession page, and the village tab with the traders.
+14. **A blueprint ghost**: half built, the list of materials in the corner.
+15. **The market board**: a search for "Mending" with the librarian glowing.
+16. **The laws screen** at a bell, and the settings screen open at the Rallies section.
 
 The pictures in docs/screenshots are from automated tests with the placeholder textures: fine for the README, not
-for the gallery.
-
+for the gallery. The client tests take ready-made shots to compare with: `fairtrade_order_form`,
+`fairtrade_order_ticket`, `fairtrade_order_receipt` (`OrdersTest`), `fairtrade_petition*` and `fairtrade_rally_*`
+(`RallyTest`), `fairtrade_tablet_*` (`TabletTest`).

@@ -38,19 +38,21 @@ sword comes out dull, with less durability and a red line saying why.
 **Restocks twice a day.** A morning and an afternoon delivery, not every ten minutes as in vanilla. Sold out means
 sold out for a while.
 
-**Special orders.** A villager that becomes a master says so, and its trading screen gets a Special order button.
-The master names its price in its own words, you accept, and it works on the order for three days, trading only its
-simplest goods on its breaks. Bring the ticket back and the master holds up what it made, with enchanting sparkles,
-before it hands it over: diamond gear with three to five enchantments, a book at the highest levels, maps to a
+**Special orders.** A villager that becomes a master says so, and its trading screen gets a Special order button. It
+opens a paper form with the terms: sign it with the mouse, and the master works on the order for three days, trading
+only its simplest goods on its breaks. The ticket keeps your signature and tells you the days left. Bring it back,
+sign "Received", and the master holds up what it made, with enchanting sparkles, before it hands it over: diamond gear with three to five enchantments, a book at the highest levels, maps to a
 mansion or a monument... Good, excellent or a masterwork, and you only see which when you collect it.
 
-**The villagers' union.** Trade with villagers kept in boxes, kill them or overwork them, and their village rallies:
+**The villagers' union.** Trade with villagers kept in boxes, hit them, kill them or overwork them, and their village
+rallies:
 at the bell or round the prisoner's cell, placards up (sometimes with your face on them), children running round
 with little flags, and nobody in the village trades. A villager hands you a petition to sign with the mouse first.
 Ignore the rallies and it gets worse: the picketers break the cell open themselves, the village boycotts you, and its
 iron golem comes to give you a warning. Treat the village well instead, and one day the villagers gather at the bell
-to thank you, with a speech and a wrapped gift. Buy a union tablet from a cartographer to see where you stand: what
-the village holds against you and how its villagers are doing.
+to thank you, with a speech and a wrapped gift. Buy a union tablet from a cartographer to see where you stand, drawn
+in chalk: what the village holds against you, how its villagers are doing, and two weeks of its attitude to you with
+every offence and every forgiveness on it.
 
 **Merchant's Ledger.** Right-click a villager or a workstation to see what the shop has and what it lacks.
 Right-click the air for an album: a page for every profession with its trades and what its shop needs, your village
@@ -112,14 +114,16 @@ textures are the assistant's placeholders.
 постройка, тем дешевле товар и быстрее растёт мастер, а дома, с которыми деревня появилась, уже лавки. Раскупленное
 житель делает заново у тебя на глазах: кузнец греет слиток в лаве, куёт на наковальне, закаляет и точит. Без
 станций товара нет или он выходит хуже. Пополнения дважды в день, утром и после обеда. Мастер в магазине
-принимает особые заказы по кнопке в окне торговли, и что выйдет, видно только при получении. Скидки складываются, но
+принимает особые заказы: бланк с условиями подписывается мышкой, а при получении нужна вторая подпись «Получил»;
+что выйдет, видно только тогда. Скидки складываются, но
 цена не падает ниже порога: вылеченный житель в клетке больше не торгует даром.
 
-Профсоюз жителей помнит, кто держит их в клетках, убивает или заставляет работать без отдыха. Тогда деревня
+Профсоюз жителей помнит, кто держит их в клетках, бьёт, убивает или заставляет работать без отдыха. Тогда деревня
 выходит на митинг с табличками, дети бегают с флажками, а перед митингом житель вручает петицию, которую можно
 подписать мышкой. Проигнорируешь, и пикетчики сами сломают клетку, деревня объявит бойкот, а железный голем придёт с
 предупреждением. Если же в деревне всё хорошо, жители соберутся у колокола поблагодарить лучшего партнёра и вручат
-подарок. Планшет профсоюза у картографа покажет, что деревня имеет против тебя и как дела у её жителей.
+подарок. Планшет профсоюза у картографа нарисует мелом, что деревня имеет против тебя, как дела у её жителей и
+как менялось её отношение за две недели.
 
 Ещё в моде: гроссбух с альбомом профессий, чертежи 13 мастерских с призраком постройки, который можно показать
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,
