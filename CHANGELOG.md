@@ -45,7 +45,8 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 loa
   Frequent lines have a few ways of saying them and never repeat twice in a row. Prefer chat? `client.speech`:
   bubbles, chat or both. Players without the mod get the lines in chat or over the hotbar as before.
 - **Chants.** A rally shouts its demands in big red shaking bubbles, now and then in chorus, with the villagers' cries
-  and angry puffs: "Free the librarian!", "Give the farmer the bed back!", "A promise is a promise!".
+  and angry puffs: "Free the librarian!", "Give the farmer the bed back!", "A promise is a promise!". The rallying
+  villagers face you, or the bell (the cell, on a picket) when you are out of sight.
 - **Advancements.** A "Villager Union" tab with 21 new advancements: your first stall, shop and store, a labor contract,
   a special order and a masterpiece, the first rally against you and how it ended, a petition kept (or not), a boycott,
   the golem's lesson, a village thanking you three times, a quiet week of trading, and more. Some are hidden.
