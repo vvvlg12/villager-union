@@ -25,7 +25,7 @@ public final class ConfigValues {
 	);
 	/** Chances and shares from 0 to 1, shown as 0% to 100%. */
 	private static final Set<String> CHANCES = Set.of("laws.confused_offer_chance", "laws.lose_job_chance", "laws.death_chance",
-		"leisure.gloomy_recovery");
+		"leisure.gloomy_recovery", "pricing.price_floor", "pricing.price_floor_mistreated");
 
 	private ConfigValues() {
 	}
@@ -90,11 +90,17 @@ public final class ConfigValues {
 		};
 	}
 
-	/** Sets the price changes of a preset; everything else stays as it is. */
+	/**
+	 * Sets what a preset is about: the price changes, the price floor and how hard the villagers' union is (how soon it
+	 * rallies, what the offences count, the payoff, the boycott, when the picketers break a cell open and the golem
+	 * comes). What is switched on or off, and everything else, stays as it is.
+	 */
 	public static void apply(FairTradeConfig config, Preset preset) {
 		FairTradeConfig.Pricing pricing = config.pricing;
 		FairTradeConfig.Multipliers m = new FairTradeConfig.Multipliers();
 		FairTradeConfig.TierBonus t = new FairTradeConfig.TierBonus();
+		FairTradeConfig.Pricing floors = new FairTradeConfig.Pricing();
+		FairTradeConfig.Rallies union = new FairTradeConfig.Rallies();
 		pricing.inVehicleBehavior = VehicleBehavior.REFUSE;
 		switch (preset) {
 			case SOFT -> {
@@ -104,6 +110,18 @@ public final class ConfigValues {
 				m.offHours = 1.2;
 				m.away = 1.1;
 				pricing.inVehicleBehavior = VehicleBehavior.PENALTY;
+				floors.priceFloor = 0.2;
+				floors.priceFloorMistreated = 0.4;
+				union.prisonerPoints = 2;
+				union.killingPoints = 4;
+				union.homePoints = 1;
+				union.threshold = 15;
+				union.forgivePerDay = 2;
+				union.payoff = 8;
+				union.boycottAfter = 4;
+				union.boycottDays = 2;
+				union.jailbreakAfter = 2;
+				union.golemAfter = 3;
 			}
 			case STANDARD -> {
 			}
@@ -115,11 +133,40 @@ public final class ConfigValues {
 				m.away = 1.5;
 				t.tier2 = 0.9;
 				t.tier3 = 0.8;
+				floors.priceFloor = 0.4;
+				floors.priceFloorMistreated = 0.7;
+				union.prisonerPoints = 4;
+				union.killingPoints = 8;
+				union.overworkPoints = 4;
+				union.childPoints = 8;
+				union.hitPoints = 2;
+				union.homePoints = 3;
+				union.threshold = 8;
+				union.payoff = 24;
+				union.boycottAfter = 2;
+				union.boycottDays = 5;
+				union.golemAfter = 1;
 			}
 		}
 
 		pricing.multipliers = m;
 		pricing.tierBonus = t;
+		pricing.priceFloor = floors.priceFloor;
+		pricing.priceFloorMistreated = floors.priceFloorMistreated;
+		FairTradeConfig.Rallies rallies = config.rallies;
+		rallies.prisonerPoints = union.prisonerPoints;
+		rallies.killingPoints = union.killingPoints;
+		rallies.overworkPoints = union.overworkPoints;
+		rallies.childPoints = union.childPoints;
+		rallies.hitPoints = union.hitPoints;
+		rallies.homePoints = union.homePoints;
+		rallies.threshold = union.threshold;
+		rallies.forgivePerDay = union.forgivePerDay;
+		rallies.payoff = union.payoff;
+		rallies.boycottAfter = union.boycottAfter;
+		rallies.boycottDays = union.boycottDays;
+		rallies.jailbreakAfter = union.jailbreakAfter;
+		rallies.golemAfter = union.golemAfter;
 	}
 
 	private static double round(double value) {

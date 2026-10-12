@@ -15,4 +15,7 @@ public interface AbstractContainerScreenAccessor {
 
 	@Accessor("imageWidth")
 	int fairtrade$getImageWidth();
+
+	@Accessor("imageHeight")
+	int fairtrade$getImageHeight();
 }

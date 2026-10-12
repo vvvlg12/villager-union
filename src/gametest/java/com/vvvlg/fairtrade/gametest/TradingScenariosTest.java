@@ -66,6 +66,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			server.runOnServer(s -> {
 				require(FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.ROOT), "a trade did not open the Fair Trade tab");
 				require(!FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.HONEST_BUSINESS), "Honest Business granted at a tier 1 shop");
+				AdvancementsTest.require(player(s), FairTradeAdvancements.OPEN_STALL);
 			});
 
 			server.runOnServer(s -> this.villager(s).snapTo(-5.5, 200, 0.5));
@@ -118,6 +119,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			this.trade(context, server, "at_shop_tier3", TraderState.AT_SHOP, 0.9, 1.5);
 			server.runOnServer(s -> require(FairTradeAdvancements.isDone(player(s), FairTradeAdvancements.HONEST_BUSINESS),
 				"a trade at a tier 3 shop did not grant Honest Business"));
+			server.runOnServer(s -> AdvancementsTest.require(player(s), FairTradeAdvancements.PROPER_SHOP));
 
 			// /fairtrade inspect as the player, looking at the villager and then at its lectern.
 			context.runOnClient(mc -> mc.player.connection.sendCommand("fairtrade inspect"));

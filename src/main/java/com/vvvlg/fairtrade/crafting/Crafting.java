@@ -9,6 +9,8 @@ import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
@@ -79,27 +81,28 @@ public final class Crafting {
 		FairTradeConfig config = ConfigManager.get();
 		Component item = offer.getResult().getHoverName();
 		if (state.madeToday(index) >= config.crafting.timesPerDay) {
-			tell(player, ServerText.tr("fairtrade.crafting.enough_today", item));
+			tell(villager, player, ServerText.tr("fairtrade.crafting.enough_today", item));
 			return;
 		}
 
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
 		int tier = inspection.shop() != null ? inspection.shop().tier() : 0;
 		if (tier <= 0) {
-			tell(player, ServerText.tr("fairtrade.crafting.no_shop", item));
+			tell(villager, player, ServerText.tr("fairtrade.crafting.no_shop", item));
 			return;
 		}
 
 		Lacks lacks = lacks(level, villager, offer.getResult().getItem());
 		if (lacks.key() != null) {
-			tell(player, ServerText.tr("fairtrade.crafting.cannot", item, need(lacks.key())));
+			tell(villager, player, ServerText.tr("fairtrade.crafting.cannot", item, need(lacks.key())));
 			return;
 		}
 
 		int duration = (int) Math.round(config.crafting.minutes(tier) * TICKS_PER_MINUTE);
 		STATE.set(villager, state.withJob(new CraftingState.Job(index, 0, duration)));
-		tell(player, ServerText.tr(lacks.flaws().isEmpty() ? "fairtrade.crafting.started" : "fairtrade.crafting.started_worse", item,
-			minutesLeft(state.jobs(), duration), verb(villager)));
+		int minutes = minutesLeft(state.jobs(), duration);
+		tell(villager, player, lacks.flaws().isEmpty() ? Speech.pick(SpeechLines.CRAFTING_STARTED, villager.getRandom(), item, minutes, verb(villager))
+			: ServerText.tr("fairtrade.crafting.started_worse", item, minutes, verb(villager)));
 	}
 
 	/**
@@ -230,7 +233,7 @@ public final class Crafting {
 		MerchantOffers offers = villager.getOffers();
 		CraftingState.Job last = state.jobs().getLast();
 		if (last.offer() < offers.size()) {
-			tell(player, ServerText.tr("fairtrade.crafting.busy", offers.get(last.offer()).getResult().getHoverName(),
+			tell(villager, player, Speech.pick(SpeechLines.CRAFTING_BUSY, villager.getRandom(), offers.get(last.offer()).getResult().getHoverName(),
 				minutesLeft(state.jobs(), 0)));
 		}
 	}
@@ -345,9 +348,10 @@ public final class Crafting {
 		return ServerText.fallback(key) != null ? ServerText.tr(key) : ServerText.tr("fairtrade.crafting.verb.default");
 	}
 
-	private static void tell(@Nullable ServerPlayer player, Component message) {
+	/** The villager tells the trading player (over its head, or over the hotbar). */
+	private static void tell(Villager villager, @Nullable ServerPlayer player, Component words) {
 		if (player != null && ConfigManager.get().messages.tradeFeedback) {
-			player.sendOverlayMessage(message);
+			Speech.sayTo(player, Speech.line(villager, words).overlay());
 		}
 	}
 }

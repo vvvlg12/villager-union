@@ -2,12 +2,19 @@
 // Every version compiles the shared sources in src/ plus its own few classes in versions/<version>/src
 // (whatever differs between Minecraft versions, see VersionBridge). IntelliJ shows a shared folder under one
 // of the version projects only; Gradle builds both.
-apply plugin: 'net.fabricmc.fabric-loom'
-
 def gameVersion = project.name - 'fabric-'
 def versionDir = rootProject.file("versions/$gameVersion")
 def mc = new Properties()
 new File(versionDir, 'version.properties').withInputStream { mc.load(it) }
+
+// The 26.x line is not obfuscated (plain Loom, no mappings); older versions are, and their sources are preprocessed
+// (gradle/port.gradle). See versions/<version>/version.properties.
+def ported = mc.getProperty('ported') == 'true'
+def javaRelease = Integer.parseInt(mc.getProperty('java_release', '25'))
+apply plugin: mc.getProperty('loom_plugin', 'net.fabricmc.fabric-loom')
+if (ported) {
+	apply from: rootProject.file('gradle/port.gradle')
+}
 
 version = "${rootProject.mod_version}+${gameVersion}"
 group = rootProject.group
@@ -41,23 +48,43 @@ loom {
 	}
 }
 
-fabricApi {
-	// In-game tests run in a real client with an integrated server (src/gametest, `runClientGameTest`).
-	// Dedicated-server GameTests stay off; DedicatedServerTest starts its own server instead (see below).
-	configureTests {
-		createSourceSet = true
-		modId = "fairtrade-gametest"
-		enableGameTests = false
-		enableClientGameTests = true
-		eula = false
+if (!ported) {
+	fabricApi {
+		// In-game tests run in a real client with an integrated server (src/gametest, `runClientGameTest`).
+		// Dedicated-server GameTests stay off; DedicatedServerTest starts its own server instead (see below).
+		configureTests {
+			createSourceSet = true
+			modId = "fairtrade-gametest"
+			enableGameTests = false
+			enableClientGameTests = true
+			eula = false
+		}
 	}
 }
 
 // Shared sources first, then Fabric's own (src/fabric: entry points, Fabric API), then this version's own.
-for (String name : ['main', 'client', 'gametest', 'test']) {
-	sourceSets.named(name) {
-		java.srcDirs = [rootProject.file("src/$name/java"), rootProject.file("src/fabric/$name/java"), new File(versionDir, "src/$name/java")]
-		resources.srcDirs = [rootProject.file("src/$name/resources"), rootProject.file("src/fabric/$name/resources"), new File(versionDir, "src/$name/resources")]
+// A ported version has no in-game tests (the client game test API is newer than its Fabric API).
+for (String name : (ported ? ['main', 'client', 'test'] : ['main', 'client', 'gametest', 'test'])) {
+	def shared = [rootProject.file("src/$name/java"), rootProject.file("src/fabric/$name/java")]
+	def sharedResources = [rootProject.file("src/$name/resources"), rootProject.file("src/fabric/$name/resources")]
+	if (ported) {
+		// versions/<v>/src/<set> is shared by both loaders, versions/<v>/src/fabric/<set> is Fabric only.
+		def port = portSources(name, shared, sharedResources,
+			[new File(versionDir, "src/$name/java"), new File(versionDir, "src/fabric/$name/java")],
+			[new File(versionDir, "src/$name/resources"), new File(versionDir, "src/fabric/$name/resources")], versionDir)
+		sourceSets.named(name) {
+			java.srcDirs = [port.java]
+			resources.srcDirs = [port.resources]
+		}
+		tasks.named(sourceSets.named(name).get().compileJavaTaskName) { dependsOn port.task }
+		tasks.named(sourceSets.named(name).get().processResourcesTaskName) { dependsOn port.task }
+		// The sources jar and the jar read the same directories.
+		tasks.withType(Jar).configureEach { dependsOn port.task }
+	} else {
+		sourceSets.named(name) {
+			java.srcDirs = shared + [new File(versionDir, "src/$name/java")]
+			resources.srcDirs = sharedResources + [new File(versionDir, "src/$name/resources")]
+		}
 	}
 }
 
@@ -83,7 +110,7 @@ loom.runs.matching { it.name == "clientGameTest" }.configureEach {
 // -Pfairtrade.tests=LedgerBookTest,MarketTest runs only these client game tests: the others are left out of the
 // test mod's entry points.
 def onlyTests = (project.findProperty("fairtrade.tests") ?: "").toString().split(',')*.trim().findAll { it }
-if (!onlyTests.isEmpty()) {
+if (!onlyTests.isEmpty() && !ported) {
 	tasks.named("processGametestResources") {
 		inputs.property("onlyTests", onlyTests.join(','))
 		def modJson = new File(destinationDir, "fabric.mod.json")
@@ -118,14 +145,28 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 dependencies {
 	// To change the versions see versions/<version>/version.properties and gradle.properties
 	minecraft "com.mojang:minecraft:${mc.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${mc.fabric_api_version}"
-	// Optional: the mod works without them. Compile-only, so they are never bundled or required.
-	compileOnly "maven.modrinth:modmenu:${mc.modmenu_version}"
-	compileOnly "maven.modrinth:jade:${mc.jade_version}"
-	// The in-game tests run with Jade, to check that its plugin loads and to show its tooltip.
-	gametestCompileOnly "maven.modrinth:jade:${mc.jade_version}"
-	gametestRuntimeOnly "maven.modrinth:jade:${mc.jade_version}"
+	if (ported) {
+		// Obfuscated: Mojang's names, and mods go through the remapping configurations.
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${mc.fabric_api_version}"
+		// Optional: the mod works without them. Compile-only, so they are never bundled or required.
+		modCompileOnly "maven.modrinth:modmenu:${mc.modmenu_version}"
+		modCompileOnly "maven.modrinth:jade:${mc.jade_version}"
+		// The 26.x sources annotate with JSpecify; 1.21.1 does not ship it.
+		compileOnly "org.jspecify:jspecify:1.0.0"
+		clientCompileOnly "org.jspecify:jspecify:1.0.0"
+		testCompileOnly "org.jspecify:jspecify:1.0.0"
+	} else {
+		implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${mc.fabric_api_version}"
+		// Optional: the mod works without them. Compile-only, so they are never bundled or required.
+		compileOnly "maven.modrinth:modmenu:${mc.modmenu_version}"
+		compileOnly "maven.modrinth:jade:${mc.jade_version}"
+		// The in-game tests run with Jade, to check that its plugin loads and to show its tooltip.
+		gametestCompileOnly "maven.modrinth:jade:${mc.jade_version}"
+		gametestRuntimeOnly "maven.modrinth:jade:${mc.jade_version}"
+	}
 
 	testImplementation platform("org.junit:junit-bom:${rootProject.junit_version}")
 	testImplementation "org.junit.jupiter:junit-jupiter"
@@ -156,12 +197,16 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = javaRelease
 	it.options.encoding = "UTF-8"
+	if (ported) {
+		// A port reports every missing name at once, not the first hundred.
+		it.options.compilerArgs.addAll(["-Xmaxerrs", "10000"])
+	}
 }
 
 // All versions' jars side by side in build/libs at the root: villager-union-fabric-<mod>+<minecraft>.jar
-tasks.withType(Jar).configureEach {
+tasks.withType(AbstractArchiveTask).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
 }
 
@@ -172,6 +217,6 @@ base {
 java {
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	sourceCompatibility = JavaVersion.toVersion(javaRelease)
+	targetCompatibility = JavaVersion.toVersion(javaRelease)
 }

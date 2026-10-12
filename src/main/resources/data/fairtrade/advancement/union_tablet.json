@@ -1,0 +1,19 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:union_tablet"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:union_tablet" }
+	],
+	"parent": "fairtrade:root",
+	"criteria": {
+		"has_tablet": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [{ "items": "fairtrade:union_tablet" }] } }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.union_tablet.description", "fallback": "Get a union tablet from a cartographer" },
+		"icon": { "id": "fairtrade:union_tablet" },
+		"title": { "translate": "advancements.fairtrade.union_tablet.title", "fallback": "Know Your Rights" }
+	},
+	"requirements": [["has_tablet"]],
+	"rewards": { "experience": 10 }
+}

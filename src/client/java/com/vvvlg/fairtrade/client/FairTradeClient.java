@@ -4,16 +4,28 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
+import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
+import com.vvvlg.fairtrade.client.speech.SpeechBubbles;
+import com.vvvlg.fairtrade.client.union.PetitionScreen;
+import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
+import com.vvvlg.fairtrade.network.DebugPanelPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
+import com.vvvlg.fairtrade.network.OrderFormPayload;
+import com.vvvlg.fairtrade.network.OrderQuotePayload;
+import com.vvvlg.fairtrade.network.PetitionScreenPayload;
+import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
+import com.vvvlg.fairtrade.network.SpeechPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.network.UnionJournalPayload;
+import com.vvvlg.fairtrade.network.UnionTabletPayload;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -22,8 +34,8 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The client side of the mod: what it does with each payload from the server, each tick and each frame. The mod
@@ -42,7 +54,25 @@ public final class FairTradeClient {
 				book.acceptPlan(payload);
 			}
 		}),
-		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive)
+		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive),
+		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new PetitionScreen(payload))),
+		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
+		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
+		new Handler<>(OrderFormPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new OrderFormScreen(payload))),
+		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new UnionTabletScreen(payload))),
+		new Handler<>(SpeechPayload.TYPE, SpeechBubbles::receive),
+		new Handler<>(UnionJournalPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().gui.screen() instanceof UnionTabletScreen tablet) {
+				tablet.receive(payload);
+			}
+		}),
+		new Handler<>(DebugPanelPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().gui.screen() instanceof DebugPanelScreen panel) {
+				panel.update(payload);
+			} else if (payload.open()) {
+				Minecraft.getInstance().gui.setScreen(new DebugPanelScreen(payload));
+			}
+		})
 	);
 
 	private FairTradeClient() {
@@ -54,8 +84,9 @@ public final class FairTradeClient {
 	}
 
 	/** Adds what the mod shows in the level to the frame being drawn; the pose stack is relative to the camera. */
-	public static void submitLevel(SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera) {
-		BlueprintGhost.submit(collector, poseStack, camera);
+	public static void submitLevel(SubmitNodeCollector collector, PoseStack poseStack, CameraRenderState camera) {
+		BlueprintGhost.submit(collector, poseStack, camera.pos);
+		SpeechBubbles.submit(collector, poseStack, camera);
 	}
 
 	/** Draws the mod's part of the HUD: the panel of materials a blueprint's ghost still needs. */
@@ -66,6 +97,7 @@ public final class FairTradeClient {
 	/** The player left the world or the server. */
 	public static void disconnected() {
 		BlueprintGhost.clear();
+		SpeechBubbles.clear();
 	}
 
 	/** @param handle  runs on the client thread */

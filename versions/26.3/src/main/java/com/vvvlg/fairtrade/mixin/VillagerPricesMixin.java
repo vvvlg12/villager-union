@@ -27,6 +27,6 @@ public abstract class VillagerPricesMixin {
 		)
 	)
 	private void fairtrade$applyTraderState(Player player, CallbackInfo ci) {
-		TradeController.applySession((Villager) (Object) this);
+		TradeController.applySession((Villager) (Object) this, player);
 	}
 }

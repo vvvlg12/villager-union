@@ -9,6 +9,8 @@ import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
+import com.vvvlg.fairtrade.speech.ChantSchedule;
+import com.vvvlg.fairtrade.speech.SpeechMode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +45,7 @@ public final class FairTradeConfig {
 	public Market market = new Market();
 	public Crafting crafting = new Crafting();
 	public Orders orders = new Orders();
+	public Rallies rallies = new Rallies();
 	public Blueprints blueprints = new Blueprints();
 	public Effects effects = new Effects();
 	public Messages messages = new Messages();
@@ -58,6 +61,13 @@ public final class FairTradeConfig {
 		/** Bounds of the final price change, all causes together (state, shop tier, fatigue): x0.5 to x4 by default. */
 		public double minMultiplier = 0.5;
 		public double maxMultiplier = 4.0;
+		/**
+		 * Share of an offer's base price it never drops below, all discounts together (curing, reputation, the hero, the
+		 * mod's own); 0 leaves it to vanilla.
+		 */
+		public double priceFloor = 0.3;
+		/** The same for a villager kept locked up or in a boat, or overworked: curing it doesn't make a cell pay. */
+		public double priceFloorMistreated = 0.55;
 	}
 
 	public static final class Multipliers {
@@ -249,6 +259,8 @@ public final class FairTradeConfig {
 		public int price = 48;
 		/** Days a finished order waits to be collected before the villager gives it up, and the deposit with it. */
 		public int keepDays = 10;
+		/** Minutes of a break after each round of work on an order: it trades its first level's offers then. */
+		public double breakMinutes = 1.0;
 
 		public int deposit() {
 			return Math.clamp(this.price / 2, 1, 64);
@@ -257,6 +269,96 @@ public final class FairTradeConfig {
 		public int remainder() {
 			return Math.clamp(this.price - this.deposit(), 0, 64);
 		}
+	}
+
+	/**
+	 * The union stands up for the villagers: a village holds it against a player who trades with villagers kept locked
+	 * up, kills villagers or works them into sick leave. Enough of it and the villagers rally for a working day and
+	 * trade with nobody; ignore three rallies and they boycott that player.
+	 */
+	public static final class Rallies {
+		public boolean enabled = true;
+		/** Points for trading with a villager locked up or in a boat (once a day for each villager). */
+		public int prisonerPoints = 3;
+		/** Points for killing a villager of the village. */
+		public int killingPoints = 5;
+		/** Points for a schedule that worked a villager into sick leave, to the player who set it. */
+		public int overworkPoints = 3;
+		/**
+		 * Points for a child of the village that was free and is now locked up or in a boat, to the player nearest to it
+		 * (once a day for each child): twice a prisoner's.
+		 */
+		public int childPoints = 6;
+		/** Points for a child born in a cell or a breeder it can't get out of, to the player nearest to it; 0: none. */
+		public int birthPoints = 1;
+		/** Points for hitting a villager of the village (once a day for each villager); 0: none. */
+		public int hitPoints = 1;
+		/** Breaking the bed or workstation of a villager of the village is held against the player. */
+		public boolean homes = true;
+		/** Points for it (once a day for each villager); 0: none. */
+		public int homePoints = 2;
+		/** Children of the village run round their parents' rallies. */
+		public boolean childrenJoin = true;
+		/** Points from which the village plans a rally against the player. */
+		public int threshold = 10;
+		/** Points forgiven for each day without new offence. */
+		public int forgivePerDay = 1;
+		/** Days after a rally before the next one. */
+		public int cooldownDays = 3;
+		/** Emeralds that pay the union off and end a rally (right-click the bell with them). */
+		public int payoff = 16;
+		/** Rallies ignored before the village boycotts the player. */
+		public int boycottAfter = 3;
+		/** Days the village won't trade with a player it boycotts. */
+		public int boycottDays = 3;
+		/** A law with this many work hours or fewer meets the demand for rest. */
+		public int fairWorkHours = 8;
+		/** Rallying villagers shout their demands to players nearby. */
+		public boolean chants = true;
+		/** Seconds between two chants of a rally, at least two. */
+		public int chantSeconds = 6;
+		/**
+		 * Before a rally a villager hands the player a petition: signing it promises to put things right and puts the
+		 * rally off; a promise broken makes the rally angrier.
+		 */
+		public boolean petitions = true;
+		/** Days a signed petition gives the player to put things right. */
+		public int petitionDays = 2;
+		/**
+		 * A village with nothing to complain about (nobody locked up or overworked, nothing held against anybody) now and
+		 * then gathers at the bell to thank the player who trades with it most, with a small gift.
+		 */
+		public boolean thanks = true;
+		/** Chance in a hundred that a day is a day of thanks, while all is well. */
+		public int thanksChance = 20;
+		/** Trades with the village a player needs since its last thanks to be thanked. */
+		public int thanksMinTrades = 24;
+		/** Days after a thanks before the next one. */
+		public int thanksCooldownDays = 7;
+		/** Emeralds in the gift. */
+		public int thanksGift = 3;
+		/**
+		 * Picketing a prisoner for a player who ignored rallies before, the villagers break one soft block of the cell
+		 * (wood, glass, a fence, a door, a trapdoor; never stone) or the boat, and walk the prisoner to the bell. Only with
+		 * the mobGriefing game rule on.
+		 */
+		public boolean jailbreak = true;
+		/** Rallies the player ignored before the picketers break the prisoner out. */
+		public int jailbreakAfter = 1;
+		/**
+		 * The village's iron golem walks up to a player the village boycotts (or who ignored golem_after rallies) and hits
+		 * them once, never below four hearts; once a day at most, never in creative or spectator mode or on peaceful.
+		 */
+		public boolean golemWarning = true;
+		/** Rallies the player ignored before the golem warns them, boycott or not. */
+		public int golemAfter = 2;
+		/**
+		 * The union tablet: a cartographer of level 2 sells it; it shows the player what the village at the nearest bell
+		 * holds against them, and how its villagers are doing. Needs register_content.
+		 */
+		public boolean tablet = true;
+		/** Emeralds the cartographer asks for the tablet. */
+		public int tabletPrice = 8;
 	}
 
 	/** Buildings to copy, shown in the ledger book: the mod's, data packs', and the server's own in config/fairtrade/blueprints. */
@@ -292,6 +394,8 @@ public final class FairTradeConfig {
 		public boolean hideFinishedGhost = true;
 		/** Build it now puts a building up block by block (the server's blueprints.build_seconds), not all at once. */
 		public boolean animatedBuild = true;
+		/** What villagers say: in bubbles over their heads, in chat, or both. */
+		public SpeechMode speech = SpeechMode.BUBBLES;
 	}
 
 	/** Sounds and particles. */
@@ -489,6 +593,41 @@ public final class FairTradeConfig {
 		making.shopMinutes = clamp(making.shopMinutes, 0.05, 60.0);
 		making.stallMinutes = clamp(making.stallMinutes, 0.05, 60.0);
 
+		if (this.rallies == null) {
+			this.rallies = new Rallies();
+		}
+
+		Rallies u = this.rallies;
+		u.prisonerPoints = Math.clamp(u.prisonerPoints, 0, 100);
+		u.killingPoints = Math.clamp(u.killingPoints, 0, 100);
+		u.overworkPoints = Math.clamp(u.overworkPoints, 0, 100);
+		u.childPoints = Math.clamp(u.childPoints, 0, 100);
+		u.birthPoints = Math.clamp(u.birthPoints, 0, 100);
+		u.hitPoints = Math.clamp(u.hitPoints, 0, 100);
+		u.chantSeconds = Math.clamp(u.chantSeconds, ChantSchedule.MIN_SECONDS, 120);
+		u.homePoints = Math.clamp(u.homePoints, 0, 100);
+		u.threshold = Math.clamp(u.threshold, 1, 100);
+		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
+		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);
+		u.payoff = Math.clamp(u.payoff, 1, 64);
+		u.boycottAfter = Math.clamp(u.boycottAfter, 1, 10);
+		u.boycottDays = Math.clamp(u.boycottDays, 0, 30);
+		u.fairWorkHours = Math.clamp(u.fairWorkHours, 1, 24);
+		u.petitionDays = Math.clamp(u.petitionDays, 1, 14);
+		u.thanksChance = Math.clamp(u.thanksChance, 0, 100);
+		u.thanksMinTrades = Math.clamp(u.thanksMinTrades, 1, 1000);
+		u.thanksCooldownDays = Math.clamp(u.thanksCooldownDays, 1, 60);
+		u.thanksGift = Math.clamp(u.thanksGift, 0, 64);
+		u.jailbreakAfter = Math.clamp(u.jailbreakAfter, 1, 10);
+		u.golemAfter = Math.clamp(u.golemAfter, 1, 10);
+		u.tabletPrice = Math.clamp(u.tabletPrice, 1, 64);
+
+		if (this.orders == null) {
+			this.orders = new Orders();
+		}
+
+		this.orders.breakMinutes = clamp(this.orders.breakMinutes, 0.0, 30.0);
+
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();
 		}
@@ -508,6 +647,10 @@ public final class FairTradeConfig {
 
 		if (this.client == null) {
 			this.client = new Client();
+		}
+
+		if (this.client.speech == null) {
+			this.client.speech = SpeechMode.BUBBLES;
 		}
 
 		Experience e = this.experience;
@@ -535,6 +678,8 @@ public final class FairTradeConfig {
 		p.multiplyCap = clamp(p.multiplyCap, 1.0, 64.0);
 		p.minMultiplier = clamp(p.minMultiplier, 0.01, 1.0);
 		p.maxMultiplier = clamp(p.maxMultiplier, 1.0, 64.0);
+		p.priceFloor = clamp(p.priceFloor, 0.0, 1.0);
+		p.priceFloorMistreated = clamp(p.priceFloorMistreated, 0.0, 1.0);
 		Multipliers m = p.multipliers;
 		m.inVehicle = clamp(m.inVehicle, 0.01, 64.0);
 		m.confined = clamp(m.confined, 0.01, 64.0);

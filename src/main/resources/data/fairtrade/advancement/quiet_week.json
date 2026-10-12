@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.quiet_week.description", "fallback": "Trade with a village for 7 days with nothing held against you" },
+		"frame": "challenge",
+		"icon": { "id": "minecraft:sunflower" },
+		"title": { "translate": "advancements.fairtrade.quiet_week.title", "fallback": "Seven Quiet Days" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 100 }
+}

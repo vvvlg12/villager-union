@@ -16,7 +16,7 @@ public final class WorkAnimation {
 	private WorkAnimation() {
 	}
 
-	static void swing(ServerLevel level, Villager villager) {
+	public static void swing(ServerLevel level, Villager villager) {
 		level.broadcastEntityEvent(villager, BLOW);
 	}
 }

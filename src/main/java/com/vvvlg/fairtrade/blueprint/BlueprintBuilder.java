@@ -1,9 +1,11 @@
 package com.vvvlg.fairtrade.blueprint;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.network.BuildBlueprintPayload;
+import com.vvvlg.fairtrade.network.GhostDonePayload;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
@@ -99,6 +101,40 @@ public final class BlueprintBuilder {
 		List<Cell> cells = cells(player.level(), blueprint.shape(), placement, player.position());
 		int perTick = Math.max(1, (int) Math.ceil(cells.size() / (seconds * 20.0)));
 		JOBS.add(new Job(player.getUUID(), player.level(), cells, perTick, new ArrayList<>(), new int[1]));
+	}
+
+	/**
+	 * A player's ghost says its building stands: if every block of it is there (the block, whichever way it is turned)
+	 * and the player is at it, they built a workshop from a blueprint.
+	 */
+	public static void built(ServerPlayer player, GhostDonePayload done) {
+		FairTradeConfig config = ConfigManager.get();
+		Blueprint blueprint = config.enabled && config.blueprints.enabled ? BlueprintManager.INSTANCE.find(done.id()).orElse(null) : null;
+		if (blueprint == null) {
+			return;
+		}
+
+		BlueprintShape shape = blueprint.shape();
+		BlueprintPlacement placement = BlueprintPlacement.of(done.origin(), done.rotation(), shape);
+		Vec3 middle = Vec3.atBottomCenterOf(done.origin()).add(placement.turnedWidth() / 2.0, 0, placement.turnedDepth() / 2.0);
+		if (player.position().distanceToSqr(middle) > REACH * REACH) {
+			return;
+		}
+
+		ServerLevel level = player.level();
+		for (int y = 0; y < shape.height(); y++) {
+			for (int z = 0; z < shape.depth(); z++) {
+				for (int x = 0; x < shape.width(); x++) {
+					BlockState state = shape.get(x, y, z);
+					BlockPos pos = placement.world(x, y, z);
+					if (state != null && !state.isAir() && (!level.isLoaded(pos) || !level.getBlockState(pos).is(state.getBlock()))) {
+						return;
+					}
+				}
+			}
+		}
+
+		FairTradeAdvancements.award(player, FairTradeAdvancements.BY_THE_BLUEPRINT);
 	}
 
 	/** Puts the blueprint's blocks in place; returns how many blocks changed. */

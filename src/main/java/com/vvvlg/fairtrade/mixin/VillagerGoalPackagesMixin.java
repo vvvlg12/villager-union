@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.contract.FollowEmployer;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.NoJobWhileCollapsed;
+import com.vvvlg.fairtrade.union.RallyBehavior;
 
 import java.util.function.BiPredicate;
 
@@ -99,6 +100,17 @@ public abstract class VillagerGoalPackagesMixin {
 			.addAll(original)
 			.add(Pair.of(2, StayAtShop.create(0.5F)))
 			.add(Pair.of(1, new WorkRoutine()))
+			.build();
+	}
+
+	// A rallying villager's schedule says idle (see Laws); RallyBehavior takes it to the rally, before the strolls.
+	@ModifyReturnValue(method = "getIdlePackage", at = @At("RETURN"))
+	private static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> fairtrade$addRally(
+		ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> original
+	) {
+		return ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super Villager>>>builder()
+			.addAll(original)
+			.add(Pair.of(RallyBehavior.PRIORITY, new RallyBehavior()))
 			.build();
 	}
 }

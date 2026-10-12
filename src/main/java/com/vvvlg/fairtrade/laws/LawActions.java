@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.laws;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -171,8 +172,9 @@ public final class LawActions {
 		}
 	}
 
+	/** The player is at a bell: within reach first, so a far position from a client never loads (or generates) the world there. */
 	private static boolean nearBell(ServerPlayer player, BlockPos bell) {
-		return player.level().getBlockEntity(bell) instanceof BellBlockEntity && player.distanceToSqr(Vec3.atCenterOf(bell)) <= REACH * REACH;
+		return player.distanceToSqr(Vec3.atCenterOf(bell)) <= REACH * REACH && player.level().getBlockEntity(bell) instanceof BellBlockEntity;
 	}
 
 	private static void saveBell(ServerPlayer player, BlockPos bell, WorkSchedule schedule) {
@@ -192,6 +194,7 @@ public final class LawActions {
 			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of())
 			: old.withSchedule(schedule);
 		Laws.setVillageLaws(level, bell, laws);
+		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_LAW);
 		FairTrade.debug("{} set the laws of the bell at {}: {}", player.getScoreboardName(), bell, schedule);
 		level.playSound(null, bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.0F, 1.0F);
 		// In a world of one there is nobody to own the bell against.
@@ -257,6 +260,7 @@ public final class LawActions {
 				}
 
 				target.sendSystemMessage(ServerText.tr("fairtrade.council.joined", laws.ownerName()).withStyle(ChatFormatting.GREEN));
+				FairTradeAdvancements.award(player, FairTradeAdvancements.COUNCIL);
 				yield laws.withCouncilMember(new VillageLaws.Member(target.getUUID(), target.getScoreboardName()));
 			}
 			case REMOVE -> laws.council().stream()

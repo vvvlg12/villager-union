@@ -49,7 +49,7 @@ public class ConfigScreen extends Screen {
 	private static final int ERROR = 0xFFFF5555;
 	private static final int TEXT = 0xFFE0E0E0;
 	/** Sections people change most come first, the technical ones last; anything not listed goes after these. */
-	private static final List<String> SECTION_ORDER = List.of("features", "messages", "client", "pricing", "experience", "shops", "laws", "leisure", "market", "crafting", "orders", "blueprints", "effects",
+	private static final List<String> SECTION_ORDER = List.of("features", "messages", "client", "pricing", "experience", "shops", "laws", "leisure", "market", "crafting", "orders", "rallies", "blueprints", "effects",
 		"market_board", "contract", "stay_at_shop", "commands", "detection");
 
 	private final @Nullable Screen parent;

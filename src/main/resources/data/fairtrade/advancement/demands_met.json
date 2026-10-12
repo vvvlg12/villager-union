@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:first_rally",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.demands_met.description", "fallback": "End a rally by doing what it demands" },
+		"icon": { "id": "minecraft:iron_door" },
+		"title": { "translate": "advancements.fairtrade.demands_met.title", "fallback": "Fair Enough" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 20 }
+}

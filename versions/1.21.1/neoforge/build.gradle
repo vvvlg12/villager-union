@@ -1,0 +1,2 @@
+// NeoForge build for Minecraft 1.21.1; everything is in gradle/neoforge.gradle.
+apply from: rootProject.file('gradle/neoforge.gradle')

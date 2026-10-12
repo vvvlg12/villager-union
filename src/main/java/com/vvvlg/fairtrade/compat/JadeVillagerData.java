@@ -11,6 +11,7 @@ import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -35,6 +36,7 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 	public static final String SICK_HOURS = "fairtrade_sick_hours";
 	public static final String MOOD = "fairtrade_mood";
 	public static final String DAYS_INDOORS = "fairtrade_days_indoors";
+	public static final String STRIKING = "fairtrade_striking";
 
 	private JadeVillagerData() {
 	}
@@ -50,6 +52,7 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, false);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		data.putString(STATE, assessment.primary().key());
+		data.putBoolean(STRIKING, Union.striking(villager, level));
 		data.putInt(TIER, inspection.shop() != null ? inspection.shop().tier() : 0);
 		data.putInt(PRICE, assessment.refused() ? Integer.MIN_VALUE
 			: PriceMath.percent(TradeController.totalMultiplier(assessment.multiplier(), TradeController.wellbeingMultiplier(villager, level, config.laws), config.pricing)));

@@ -9,6 +9,13 @@ def versionDir = rootProject.file("versions/$gameVersion")
 def mc = new Properties()
 new File(versionDir, 'version.properties').withInputStream { mc.load(it) }
 
+// Older versions are preprocessed from the shared sources (gradle/port.gradle), see version.properties.
+def ported = mc.getProperty('ported') == 'true'
+def javaRelease = Integer.parseInt(mc.getProperty('java_release', '25'))
+if (ported) {
+	apply from: rootProject.file('gradle/port.gradle')
+}
+
 version = "${rootProject.mod_version}+${gameVersion}"
 group = rootProject.group
 
@@ -27,15 +34,32 @@ repositories {
 	}
 }
 
-sourceSets.named('main') {
-	java.srcDirs = [
-		rootProject.file("src/main/java"), rootProject.file("src/client/java"), rootProject.file("src/neoforge/main/java"),
-		new File(versionDir, "src/main/java"), new File(versionDir, "src/client/java")
-	]
-	resources.srcDirs = [
-		rootProject.file("src/main/resources"), rootProject.file("src/client/resources"), rootProject.file("src/neoforge/main/resources"),
-		new File(versionDir, "src/main/resources"), new File(versionDir, "src/client/resources")
-	]
+if (ported) {
+	def port = portSources('main',
+		[rootProject.file("src/main/java"), rootProject.file("src/client/java"), rootProject.file("src/neoforge/main/java")],
+		[rootProject.file("src/main/resources"), rootProject.file("src/client/resources"), rootProject.file("src/neoforge/main/resources")],
+		[new File(versionDir, "src/main/java"), new File(versionDir, "src/client/java"), new File(versionDir, "src/neoforge/main/java")],
+		[new File(versionDir, "src/main/resources"), new File(versionDir, "src/client/resources"), new File(versionDir, "src/neoforge/main/resources")],
+		versionDir)
+	sourceSets.named('main') {
+		java.srcDirs = [port.java]
+		resources.srcDirs = [port.resources]
+	}
+	tasks.named('compileJava') { dependsOn port.task }
+	tasks.named('processResources') { dependsOn port.task }
+	// The sources jar and the jar read the same directories.
+	tasks.withType(Jar).configureEach { dependsOn port.task }
+} else {
+	sourceSets.named('main') {
+		java.srcDirs = [
+			rootProject.file("src/main/java"), rootProject.file("src/client/java"), rootProject.file("src/neoforge/main/java"),
+			new File(versionDir, "src/main/java"), new File(versionDir, "src/client/java")
+		]
+		resources.srcDirs = [
+			rootProject.file("src/main/resources"), rootProject.file("src/client/resources"), rootProject.file("src/neoforge/main/resources"),
+			new File(versionDir, "src/main/resources"), new File(versionDir, "src/client/resources")
+		]
+	}
 }
 
 // A dev-only mod that checks the NeoForge build on a real server; see SmokeTest.
@@ -84,6 +108,10 @@ neoForge {
 dependencies {
 	// Optional: the mod works without it. Compile-only, so it is never bundled or required.
 	compileOnly "maven.modrinth:jade:${mc.jade_neoforge_version}"
+	if (ported) {
+		// The 26.x sources annotate with JSpecify; 1.21.1 does not ship it.
+		compileOnly "org.jspecify:jspecify:1.0.0"
+	}
 }
 
 neoForge.addModdingDependenciesTo(sourceSets.smoketest)
@@ -91,8 +119,13 @@ neoForge.addModdingDependenciesTo(sourceSets.smoketest)
 // NeoForm's tools (asset download, decompiling) ask for a Java 21 toolchain; they run on the Java 25 the build uses,
 // so no second JDK has to be installed or downloaded.
 // (Matched by name: a script plugin can't see the plugin's classes.)
-tasks.matching { it.class.name.startsWith("net.neoforged.nfrtgradle.") }.configureEach {
-	javaExecutable = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.executablePath.asFile.absolutePath }
+tasks.matching { it.class.name.startsWith("net.neoforged.nfrtgradle.") }.configureEach { task ->
+	def java = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.executablePath.asFile.absolutePath }
+	javaExecutable = java
+	// The tools NeoForm runs (1.21.1 asks for Java 21 for them) are a property of their own on the artifacts task.
+	if (task.hasProperty('toolsJavaExecutable')) {
+		task.toolsJavaExecutable = java
+	}
 }
 
 // The dedicated server needs eula=true: agreeing to the Minecraft EULA (https://aka.ms/MinecraftEULA) is up to whoever
@@ -153,8 +186,12 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = javaRelease
 	it.options.encoding = "UTF-8"
+	if (ported) {
+		// A port reports every missing name at once, not the first hundred.
+		it.options.compilerArgs.addAll(["-Xmaxerrs", "10000"])
+	}
 }
 
 // Next to the Fabric jars in build/libs at the root: villager-union-neoforge-<mod>+<minecraft>.jar
@@ -169,6 +206,12 @@ base {
 java {
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	if (ported) {
+		// The mod plugin asks for a Java 21 toolchain for 1.21.1; the only JDK here is the one the build runs on, and
+		// -release 21 (above) makes the classes Java 21's.
+		toolchain.languageVersion = JavaLanguageVersion.of(25)
+	}
+
+	sourceCompatibility = JavaVersion.toVersion(javaRelease)
+	targetCompatibility = JavaVersion.toVersion(javaRelease)
 }

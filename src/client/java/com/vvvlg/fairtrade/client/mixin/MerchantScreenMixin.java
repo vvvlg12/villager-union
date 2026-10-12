@@ -1,5 +1,7 @@
 package com.vvvlg.fairtrade.client.mixin;
 
+import com.vvvlg.fairtrade.client.PriceTooltip;
+import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.TradeStock;
 
@@ -12,12 +14,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Draws the status badge and the stock left of each offer over the trading screen, the same way on every mod loader. */
+/**
+ * Draws the status badge, the stock left of each offer and the price breakdown over the trading screen, and adds the
+ * Special order button to it, the same way on every mod loader.
+ */
 @Mixin(MerchantScreen.class)
 abstract class MerchantScreenMixin {
+	@Inject(method = "init", at = @At("TAIL"))
+	private void fairtrade$addOrderButton(CallbackInfo ci) {
+		SpecialOrderButton.add((MerchantScreen) (Object) this);
+	}
+
 	@Inject(method = "extractContents", at = @At("TAIL"))
 	private void fairtrade$drawBadge(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
-		TradeStatusBadge.draw((MerchantScreen) (Object) this, graphics);
+		MerchantScreen screen = (MerchantScreen) (Object) this;
+		TradeStatusBadge.draw(screen, graphics);
+		SpecialOrderButton.update(screen);
+		PriceTooltip.draw(screen, graphics, mouseX, mouseY);
 	}
 
 	// Each offer row draws its arrow here: how many more times it can be traded goes under it.

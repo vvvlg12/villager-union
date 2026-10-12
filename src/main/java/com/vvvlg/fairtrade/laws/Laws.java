@@ -14,6 +14,7 @@ import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.util.HashSet;
 import java.util.List;
@@ -163,7 +164,16 @@ public final class Laws {
 
 	private static @Nullable Activity override(Villager villager) {
 		// The first schedule update runs inside the constructor, before the brain is assigned.
-		if (!(villager.level() instanceof ServerLevel level) || villager.getBrain() == null || !appliesTo(villager)) {
+		if (!(villager.level() instanceof ServerLevel level) || villager.getBrain() == null) {
+			return null;
+		}
+
+		// Rallying: no work, no meeting, no bed till it is over (see Union).
+		if (Union.rallying(villager) != null) {
+			return Activity.IDLE;
+		}
+
+		if (!appliesTo(villager)) {
 			return null;
 		}
 
@@ -368,6 +378,7 @@ public final class Laws {
 			return;
 		}
 
+		Union.onCollapse(villager, level);
 		boolean lostJob = villager.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE) && villager.getRandom().nextDouble() < config.loseJobChance;
 		if (lostJob) {
 			villager.releasePoi(MemoryModuleType.JOB_SITE);

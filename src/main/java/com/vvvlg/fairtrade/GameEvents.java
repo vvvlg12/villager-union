@@ -16,6 +16,11 @@ import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.union.Petitions;
+import com.vvvlg.fairtrade.union.ThanksGift;
+import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionTablet;
 
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -52,6 +57,10 @@ public final class GameEvents {
 	public static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
 		InteractionResult result = LawActions.onUseBlock(player, level, hand, hit);
 		if (result == InteractionResult.PASS) {
+			result = Union.onUseBlock(player, level, hand, hit);
+		}
+
+		if (result == InteractionResult.PASS) {
 			result = LedgerActions.onUseBlock(player, level, hand, hit);
 		}
 
@@ -82,7 +91,20 @@ public final class GameEvents {
 	 * @return PASS to let the game go on, anything else to stop it there
 	 */
 	public static InteractionResult useItem(Player player, Level level, InteractionHand hand) {
-		return LedgerActions.onUseItem(player, level, hand);
+		InteractionResult result = LedgerActions.onUseItem(player, level, hand);
+		if (result == InteractionResult.PASS) {
+			result = Petitions.onUseItem(player, level, hand);
+		}
+
+		if (result == InteractionResult.PASS) {
+			result = Orders.onUseItem(player, level, hand);
+		}
+
+		if (result == InteractionResult.PASS) {
+			result = ThanksGift.onUseItem(player, level, hand);
+		}
+
+		return result != InteractionResult.PASS ? result : UnionTablet.onUseItem(player, level, hand);
 	}
 
 	/** A player is about to break a block; false stops it. */
@@ -90,15 +112,17 @@ public final class GameEvents {
 		return LawActions.canBreak(level, player, pos, state, blockEntity);
 	}
 
-	/** A player broke a block. */
-	public static void broken(Level level, BlockPos pos) {
+	/** A player broke a block (on NeoForge just before it goes, on Fabric just after). */
+	public static void broken(Level level, Player player, BlockPos pos, BlockState state) {
 		if (level instanceof ServerLevel serverLevel) {
+			Union.onBlockBroken(player, serverLevel, pos, state);
 			JobSites.forget(serverLevel, pos);
 		}
 	}
 
 	/** A living entity died, or a mob turned into another (a villager into a witch or a zombie villager). */
 	public static void gone(Entity entity) {
+		Union.gone(entity);
 		Orders.gone(entity);
 		JobSites.release(entity);
 	}
@@ -119,6 +143,7 @@ public final class GameEvents {
 	public static void serverTick(MinecraftServer server) {
 		ShopHighlights.tick(server);
 		BlueprintBuilder.tick(server);
+		Speech.tick(server);
 		ModProfiler.onTick(server);
 	}
 
@@ -129,6 +154,8 @@ public final class GameEvents {
 		LedgerBinding.clear();
 		SharedGhosts.clear();
 		BlueprintBuilder.clear();
+		Union.clear();
+		Speech.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

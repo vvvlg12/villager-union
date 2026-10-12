@@ -82,6 +82,11 @@ public final class OrderGoods {
 		return ITEMS.containsKey(profession);
 	}
 
+	/** Whether making the profession's order searches the world (a cartographer's maps): best done once, at the hand-over. */
+	public static boolean searchesTheWorld(String profession) {
+		return "cartographer".equals(profession);
+	}
+
 	/** The kinds of things an order of this profession can turn out to be. */
 	public static List<Item> kinds(String profession) {
 		return ITEMS.getOrDefault(profession, List.of());

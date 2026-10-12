@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:first_rally",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.golem_lesson.description", "fallback": "Get a warning blow from the village's iron golem" },
+		"hidden": true,
+		"icon": { "id": "minecraft:poppy" },
+		"title": { "translate": "advancements.fairtrade.golem_lesson.title", "fallback": "Iron Argument" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 5 }
+}

@@ -1,0 +1,19 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:ledger"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:ledger" }
+	],
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.by_the_blueprint.description", "fallback": "Finish a building from a blueprint's ghost" },
+		"icon": { "id": "fairtrade:ledger" },
+		"title": { "translate": "advancements.fairtrade.by_the_blueprint.title", "fallback": "By the Blueprint" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 25 }
+}

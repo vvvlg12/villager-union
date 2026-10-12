@@ -153,6 +153,15 @@ final class LedgerPages {
 				() -> flow.text(Component.translatable("fairtrade.ledger.village.no_laws"), LedgerBookScreen.INK_MUTED));
 		}
 
+		if (!village.union().isEmpty()) {
+			flow.gap(3);
+			flow.add(new SubHeading(Component.translatable("fairtrade.ledger.village.union")));
+			for (Component line : village.union()) {
+				// The server's colours are for chat; on paper the plain ink reads better.
+				flow.text(Component.literal(line.getString()), LedgerBookScreen.INK);
+			}
+		}
+
 		village.market().ifPresent(market -> {
 			flow.gap(3);
 			flow.add(new SubHeading(Component.translatable("fairtrade.ledger.village.warehouse", market.villagers())));

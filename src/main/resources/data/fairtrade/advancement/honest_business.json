@@ -1,5 +1,5 @@
 {
-	"parent": "fairtrade:root",
+	"parent": "fairtrade:proper_shop",
 	"criteria": {
 		"fairtrade": { "trigger": "minecraft:impossible" }
 	},

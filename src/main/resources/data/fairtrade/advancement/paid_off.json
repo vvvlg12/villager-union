@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:first_rally",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.paid_off.description", "fallback": "Pay the union off at the bell" },
+		"icon": { "id": "minecraft:emerald_block" },
+		"title": { "translate": "advancements.fairtrade.paid_off.title", "fallback": "Hush Money" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 5 }
+}

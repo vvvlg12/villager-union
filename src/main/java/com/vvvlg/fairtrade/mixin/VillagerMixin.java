@@ -6,11 +6,13 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.Restocks;
+import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.trader.TradeController;
+import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -60,8 +62,13 @@ public abstract class VillagerMixin {
 	private void fairtrade$tickFatigue(ServerLevel level, CallbackInfo ci) {
 		Laws.tick((Villager) (Object) this, level);
 		Leisure.tick((Villager) (Object) this, level);
+		long started = ModProfiler.start();
 		Crafting.tick((Villager) (Object) this, level);
 		Orders.tick((Villager) (Object) this, level);
+		ModProfiler.stop(ModProfiler.Section.CRAFTING, started);
+		started = ModProfiler.start();
+		Union.tick((Villager) (Object) this, level);
+		ModProfiler.stop(ModProfiler.Section.UNION, started);
 	}
 
 	// rewardTradeXp: villagerXp += offer.getXp() -- the only getXp() call in the method.

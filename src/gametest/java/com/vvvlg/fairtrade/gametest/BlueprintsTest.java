@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.blueprint.Blueprint;
 import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
@@ -377,6 +378,8 @@ public class BlueprintsTest implements FabricClientGameTest {
 			return count;
 		});
 		require(built == total, "built at once, " + built + " of " + total + " blocks are in place");
+		// The ghost saw its building stand and said so; the server looked for itself.
+		server.runOnServer(s -> AdvancementsTest.require(Arena.player(s), FairTradeAdvancements.BY_THE_BLUEPRINT));
 		context.takeScreenshot("fairtrade_ghost_built_now");
 	}
 

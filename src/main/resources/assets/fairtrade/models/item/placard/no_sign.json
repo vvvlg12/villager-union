@@ -1,0 +1,17 @@
+{
+	"parent": "fairtrade:item/placard/base",
+	"textures": {
+		"particle": "fairtrade:block/placard/no_sign",
+		"sign": "fairtrade:block/placard/no_sign"
+	},
+	"elements": [
+		{
+			"name": "no sign over the face",
+			"from": [3, 18.5, 10.1],
+			"to": [13, 28.5, 10.1],
+			"faces": {
+				"south": {"uv": [0, 0, 16, 16], "texture": "#sign"}
+			}
+		}
+	]
+}

@@ -39,6 +39,9 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 			? Component.translatable("fairtrade.jade.at_shop", Component.translatable("fairtrade.tier." + tier), priceText)
 			: Component.translatable("fairtrade.jade.state", Component.translatable("fairtrade.state." + state), priceText);
 		tooltip.add(line.copy().withStyle(state.equals(TraderState.AT_SHOP.key()) ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+		if (data.getBooleanOr(JadeVillagerData.STRIKING, false)) {
+			tooltip.add(Component.translatable("fairtrade.board.striking").withStyle(ChatFormatting.RED));
+		}
 
 		String fatigue = data.getStringOr(JadeVillagerData.FATIGUE, FatigueMath.Level.RESTED.key());
 		if (fatigue.equals(FatigueMath.Level.COLLAPSED.key())) {

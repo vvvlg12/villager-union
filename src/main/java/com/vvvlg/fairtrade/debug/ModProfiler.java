@@ -34,7 +34,11 @@ public final class ModProfiler {
 		/** Everything that happens when a trade opens. */
 		TRADE_START("trade_start"),
 		/** Market board surveys. */
-		MARKET_BOARD("market_board");
+		MARKET_BOARD("market_board"),
+		/** Crafting what sold out and special orders, every villager. */
+		CRAFTING("crafting"),
+		/** The villagers' union: grievances, rallies, petitions, thanks, the golem's warning; and the rallying villagers' walks. */
+		UNION("union");
 
 		private final String key;
 

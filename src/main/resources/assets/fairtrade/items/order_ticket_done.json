@@ -1,0 +1,6 @@
+{
+	"model": {
+		"type": "minecraft:model",
+		"model": "fairtrade:item/order_ticket_done"
+	}
+}

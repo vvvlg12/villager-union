@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client.mixin;
 
 import com.vvvlg.fairtrade.client.crafting.BlowPose;
 import com.vvvlg.fairtrade.client.crafting.WorkBlows;
+import com.vvvlg.fairtrade.union.RallyBehavior;
 
 import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.client.renderer.entity.state.VillagerRenderState;
@@ -18,5 +19,6 @@ public abstract class VillagerRendererMixin {
 		at = @At("TAIL"))
 	private void fairtrade$blow(Villager villager, VillagerRenderState state, float partialTicks, CallbackInfo ci) {
 		((BlowPose) state).fairtrade$setLift(WorkBlows.lift(villager, partialTicks));
+		((BlowPose) state).fairtrade$setPlacard(RallyBehavior.isPlacard(villager.getMainHandItem()));
 	}
 }

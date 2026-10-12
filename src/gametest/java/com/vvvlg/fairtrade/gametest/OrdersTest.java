@@ -2,13 +2,22 @@ package com.vvvlg.fairtrade.gametest;
 
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.GameEvents;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.client.OrderFormScreen;
+import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.command.Workshops;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
+import com.vvvlg.fairtrade.network.OrderFormPayload;
+import com.vvvlg.fairtrade.network.OrderQuotePayload;
+import com.vvvlg.fairtrade.network.Signature;
+import com.vvvlg.fairtrade.order.OrderForm;
 import com.vvvlg.fairtrade.order.OrderState;
 import com.vvvlg.fairtrade.order.Orders;
+import com.vvvlg.fairtrade.order.Quality;
 import com.vvvlg.fairtrade.trader.TradeController;
 
 import java.util.ArrayList;
@@ -46,16 +55,24 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.AABB;
 
 /**
- * A special order from a master weaponsmith in the demo's weaponsmith workshop: offered as its last trade, taken for a
- * ticket, the villager sells nothing while it works on it (going round its stations), and the ticket with the rest of
- * the price gets an enchanted diamond weapon better than any trade. Then a second weaponsmith shares the forge: the two
- * never work at the same station at once. Last, a villager that dies with an order drops the deposit.
+ * A special order from a master weaponsmith in the demo's weaponsmith workshop: quoted when a trade opens (the trading
+ * screen's Special order button opens its form), signed with the mouse on the form for a ticket, the villager sells
+ * nothing while it works on it (going round its stations); the ticket reads as the form with the days left. Handed to the
+ * master with the rest of the price once ready, the form opens again to sign for it; signed, the master holds up an
+ * enchanted diamond weapon better than any trade for a moment, then hands it over, and the ticket stays, stamped DONE
+ * with both signatures. Then a second weaponsmith shares the forge: the two never work at the same station at once.
+ * Last, a villager that dies with an order drops the deposit. Screenshots: the form, the ticket and the receipt.
  */
 public class OrdersTest implements FabricClientGameTest {
 	private static final BlockPos ORIGIN = new BlockPos(0, 200, 900);
 	private static final BlockPos BELL = ORIGIN.offset(0, 0, -6);
+	/** The cartographer's workshop, beside the weaponsmith's. */
+	private static final BlockPos MAPS = ORIGIN.offset(24, 0, 0);
 	/** The second weaponsmith's grindstone, in the counter beside the first one's. */
 	private static final BlockPos SECOND = ORIGIN.offset(-2, 0, 0);
+
+	/** A signature as the client would send it. */
+	private static final List<Integer> SIGNATURE = List.of(Signature.point(4, 20, true), Signature.point(30, 6, false), Signature.point(60, 24, false));
 
 	private UUID master;
 	private UUID second;
@@ -87,10 +104,11 @@ public class OrdersTest implements FabricClientGameTest {
 			});
 			context.waitTicks(20);
 
-			ItemStack ticket = this.order(server);
+			ItemStack ticket = this.order(context, server);
 			this.collect(context, server, ticket);
 			this.sharedForge(context, server);
 			this.deposit(context, server);
+			this.mapsOnlyAtTheHandOver(context, server);
 		}
 	}
 
@@ -101,36 +119,101 @@ public class OrdersTest implements FabricClientGameTest {
 		return villager;
 	}
 
-	/** The order offer comes last in a trade with the master; bought, the master works on it and won't trade. */
-	private ItemStack order(TestServerContext server) {
-		ItemStack ticket = server.computeOnServer(s -> {
+	/**
+	 * A trade with the master quotes an order (the button, not an offer row, for a client with the mod). Unsigned or
+	 * without the deposit it isn't taken; signed on its form, the player gets the ticket with their signature, and the
+	 * master works on it and won't trade. The ticket reads as the form, with the days left.
+	 */
+	private ItemStack order(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			ServerPlayer player = Arena.player(s);
 			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade");
-			MerchantOffer offer = villager.getOffers().getLast();
-			require(Orders.isOrderOffer(offer), "the master offers no special order: " + villager.getOffers().size() + " offers");
-			villager.setTradingPlayer(player);
-			ItemStack bought = offer.getResult().copy();
-			villager.notifyTrade(offer);
-			villager.setTradingPlayer(null);
-			require(Orders.inProgress(villager) != null, "the order was not taken");
-			require(Crafting.jobs(villager).isEmpty(), "the order offer was taken for something to make again");
-			require(TradeController.onVillagerTradeStart(villager, player), "the master trades while working on the order");
-			return bought;
+			require(villager.getOffers().stream().noneMatch(Orders::isOrderOffer), "the order is an offer row for a client with the mod");
+			player.getInventory().clearContent();
+			Orders.accept(player, villager, SIGNATURE);
+			require(Orders.STATE.get(villager) == null, "the order was taken without the deposit");
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			Orders.accept(player, villager, List.of());
+			Orders.accept(player, villager, List.of(Signature.point(Signature.WIDTH + 5, 0, true)));
+			require(Orders.STATE.get(villager) == null, "the order was taken without a signature");
+			Orders.sendQuote(villager, player, 0);
 		});
+
+		// The form, from the quote the trading screen's button opens it with: signed with the mouse, then Sign.
+		for (int waited = 0; context.computeOnClient(mc -> SpecialOrderButton.current() == null); waited += 2) {
+			require(waited < 100, "no quote for the Special order button");
+			context.waitTicks(2);
+		}
+
+		context.runOnClient(mc -> {
+			OrderQuotePayload quote = SpecialOrderButton.current();
+			require(quote.available(), "the master can't take an order: " + quote.reason().getString());
+			mc.gui.setScreen(new OrderFormScreen(OrderFormPayload.draft(quote)));
+		});
+		context.waitTicks(2);
+		context.runOnClient(mc -> {
+			OrderFormScreen form = (OrderFormScreen) mc.gui.screen();
+			require(form.mode() == OrderForm.Mode.SIGN_ORDER, "the form isn't to sign: " + form.mode());
+			Arena.sign(form, form.customerX(), form.customerY());
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_order_form");
+		Arena.press(context, "fairtrade.petition.sign");
+		for (int waited = 0; !server.computeOnServer(s -> Orders.inProgress(Arena.villager(s, this.master)) != null); waited += 2) {
+			require(waited < 100, "signing the form didn't place the order");
+			context.waitTicks(2);
+		}
+
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the form stayed open after signing");
+		ItemStack ticket = server.computeOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == 64 - Orders.STATE.get(villager).deposit(), "the deposit was not taken right");
+			require(Crafting.jobs(villager).isEmpty(), "the order was taken for something to make again");
+			ItemStack taken = ItemStack.EMPTY;
+			for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+				if (Orders.isTicket(player.getInventory().getItem(slot))) {
+					taken = player.getInventory().getItem(slot).copy();
+				}
+			}
+
+			require(!taken.isEmpty(), "no ticket for the order");
+			require(!Orders.signatures(taken).getFirst().isEmpty(), "the ticket doesn't keep the signature");
+			AdvancementsTest.require(player, FairTradeAdvancements.SPECIAL_ORDER);
+			require(TradeController.onVillagerTradeStart(villager, player), "the master trades while working on the order");
+			return taken;
+		});
+
+		// Right-click with the ticket: the form to read, the days left on it.
+		server.runOnServer(s -> {
+			ServerPlayer player = Arena.player(s);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ticket.copy());
+			require(GameEvents.useItem(player, s.overworld(), InteractionHand.MAIN_HAND).consumesAction(), "using the ticket did nothing");
+		});
+		for (int waited = 0; !context.computeOnClient(mc -> mc.gui.screen() instanceof OrderFormScreen); waited += 2) {
+			require(waited < 100, "the ticket's form didn't open");
+			context.waitTicks(2);
+		}
+
+		require(context.computeOnClient(mc -> ((OrderFormScreen) mc.gui.screen()).mode() == OrderForm.Mode.READ), "the ticket's form isn't only to read");
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_order_ticket");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
 		return ticket;
 	}
 
 	/**
 	 * The last half minute of the work: the master goes round its stations meanwhile. A ticket without the rest of the
-	 * price gets nothing; with it, an enchanted diamond weapon.
+	 * price gets nothing; with it, the form to sign for the order, and nothing without the signature. Signed for, an
+	 * enchanted diamond weapon, and the ticket stays stamped DONE with both signatures.
 	 */
 	private void collect(ClientGameTestContext context, TestServerContext server, ItemStack ticket) {
 		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			OrderState order = Orders.STATE.get(villager);
 			Orders.STATE.set(villager, new OrderState(order.id(), order.orderer(), order.deposit(), order.remainder(), order.duration() - 600,
-				order.duration(), 0, 0, 0, List.of(), 0L, -1L));
+				order.duration(), 0, 0, 0, List.of(), 0L, -1L, 0L));
 		});
 
 		boolean atWork = false;
@@ -149,7 +232,8 @@ public class OrdersTest implements FabricClientGameTest {
 		require(ready, "the order is not ready: " + server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master))));
 		require(atWork, "the master didn't go round its stations while working on the order");
 
-		int remainder = ConfigManager.get().orders.remainder();
+		int remainder = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).remainder());
+		int id = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).id());
 		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			ServerPlayer player = Arena.player(s);
@@ -157,13 +241,54 @@ public class OrdersTest implements FabricClientGameTest {
 			player.getInventory().clearContent();
 			player.setItemInHand(InteractionHand.MAIN_HAND, ticket.copy());
 			require(Orders.onUseEntity(player, level, InteractionHand.MAIN_HAND, villager, null) != InteractionResult.PASS, "the ticket did nothing");
-			require(Orders.STATE.get(villager) != null && player.getMainHandItem().is(Items.PAPER), "the order was given without the rest of the price");
+			require(Orders.STATE.get(villager) != null && Orders.isTicket(player.getMainHandItem()), "the order was given without the rest of the price");
 
 			player.getInventory().add(new ItemStack(Items.EMERALD, remainder + 6));
+			// Signed for with rubbish, or not at all: nothing.
+			Orders.receive(player, villager, id, List.of());
+			Orders.receive(player, villager, id, List.of(-1));
+			require(!Orders.isShown(villager.getMainHandItem()) && Orders.STATE.get(villager) != null, "the order was handed over without a signature");
+			// The ticket handed over: the form opens to sign for it, nothing handed over yet.
 			Orders.onUseEntity(player, level, InteractionHand.MAIN_HAND, villager, null);
+			require(!Orders.isShown(villager.getMainHandItem()), "the master holds the order up before it was signed for");
+		});
+		for (int waited = 0; !context.computeOnClient(mc -> mc.gui.screen() instanceof OrderFormScreen form && form.mode() == OrderForm.Mode.SIGN_RECEIPT);
+			waited += 2) {
+			require(waited < 100, "handing the ticket over didn't open the form to sign for the order");
+			context.waitTicks(2);
+		}
+
+		context.waitTicks(2);
+		context.runOnClient(mc -> {
+			OrderFormScreen form = (OrderFormScreen) mc.gui.screen();
+			Arena.sign(form, form.receivedX(), form.receivedY());
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_order_receipt");
+		Arena.press(context, "fairtrade.petition.sign");
+		for (int waited = 0; !server.computeOnServer(s -> Orders.isShown(Arena.villager(s, this.master).getMainHandItem())); waited += 2) {
+			require(waited < 60, "signing for the order didn't start the handing over");
+			context.waitTicks(2);
+		}
+
+		// Held up for everybody to see first: nothing paid or given yet.
+		require(server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)) != null), "the order was given out at once");
+		context.waitTicks(70);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			require(!Orders.isShown(villager.getMainHandItem()), "the master still holds the order up");
 			require(Orders.STATE.get(villager) == null, "the order was not given out");
-			require(count(player.getInventory(), new ItemStack(Items.PAPER)) == 0, "the ticket was not taken");
 			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == 6, "the rest of the price was not taken right");
+			ItemStack stamped = ItemStack.EMPTY;
+			for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+				if (Orders.isTicket(player.getInventory().getItem(slot))) {
+					stamped = player.getInventory().getItem(slot);
+				}
+			}
+
+			require(Orders.isDone(stamped), "the ticket was not kept, stamped DONE");
+			require(Orders.signatures(stamped).stream().noneMatch(List::isEmpty), "the stamped ticket hasn't both signatures: " + Orders.signatures(stamped));
 			ItemStack weapon = find(player.getInventory());
 			require(!weapon.isEmpty(), "no diamond sword or axe was given");
 			ItemEnchantments enchantments = weapon.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
@@ -172,6 +297,11 @@ public class OrdersTest implements FabricClientGameTest {
 			require(weapon.getMaxDamage() >= durability * 3 / 2, "the weapon's durability " + weapon.getMaxDamage() + " is not raised from " + durability);
 			require(weapon.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().size() >= 2, "the weapon says nothing of how it came out and who made it");
 			require(TradeController.onVillagerTradeStart(villager, player) == false, "the master doesn't trade after the order");
+			// The stamped ticket is paper to the master now: the trade opens.
+			player.setItemInHand(InteractionHand.MAIN_HAND, stamped.copy());
+			require(Orders.onUseEntity(player, s.overworld(), InteractionHand.MAIN_HAND, villager, null) == InteractionResult.PASS,
+				"the stamped ticket still works on the master");
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 		});
 	}
 
@@ -260,9 +390,9 @@ public class OrdersTest implements FabricClientGameTest {
 			Crafting.STATE.remove(villager);
 			ServerPlayer player = Arena.player(s);
 			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade");
-			MerchantOffer offer = villager.getOffers().getLast();
-			require(Orders.isOrderOffer(offer), "the master offers no second order");
-			villager.notifyTrade(offer);
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			Orders.accept(player, villager, SIGNATURE);
+			require(Orders.STATE.get(villager) != null, "the master took no second order");
 		});
 		int deposit = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).deposit());
 		server.runOnServer(s -> Arena.villager(s, this.master).kill(s.overworld()));
@@ -270,6 +400,63 @@ public class OrdersTest implements FabricClientGameTest {
 		int dropped = server.computeOnServer(s -> s.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(ORIGIN).inflate(8),
 			item -> item.getItem().is(Items.EMERALD)).stream().mapToInt(item -> item.getItem().getCount()).sum());
 		require(dropped == deposit, "the dead master dropped " + dropped + " emeralds, not the deposit of " + deposit);
+	}
+
+	/**
+	 * Found in the 0.3.0 review: a cartographer's maps (a search of a hundred chunks each, and a map saved in the world)
+	 * were made when the master held the order up, so a hand-over that came to nothing (the player walked off) made them
+	 * again the next time. It holds up a blank map; the maps are made at the hand-over only.
+	 */
+	private void mapsOnlyAtTheHandOver(ClientGameTestContext context, TestServerContext server) {
+		UUID cartographer = server.computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Workshops.Workshop workshop = Workshops.ALL.stream().filter(w -> w.id().equals("cartographer")).findFirst().orElseThrow();
+			Workshops.build(level, new Workshops.Frame(MAPS, Rotation.NONE), workshop);
+			// Where the player stands, in front of the workshop and further off: not over the void.
+			for (BlockPos pos : BlockPos.betweenClosed(MAPS.offset(-1, -1, -5), MAPS.offset(1, -1, -3))) {
+				level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+			}
+
+			level.setBlockAndUpdate(MAPS.offset(0, -1, -20), Blocks.STONE.defaultBlockState());
+			BlockPos counter = MAPS.offset(Workshops.COUNTER);
+			Villager villager = Arena.spawnVillager(level, counter.getX() + 0.5, counter.getY(), counter.getZ() + 0.5, VillagerProfession.CARTOGRAPHER,
+				MAPS, PoiTypes.CARTOGRAPHER, true);
+			villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), BELL));
+			villager.setVillagerData(villager.getVillagerData().withLevel(5));
+			return villager.getUUID();
+		});
+		server.runCommand("tp @a " + (MAPS.getX() + 0.5) + " " + MAPS.getY() + " " + (MAPS.getZ() - 4.5));
+		context.waitTicks(20);
+		int id = server.computeOnServer(s -> {
+			Villager villager = Arena.villager(s, cartographer);
+			ServerPlayer player = Arena.player(s);
+			require(!TradeController.onVillagerTradeStart(villager, player), "the cartographer refused to trade");
+			player.getInventory().clearContent();
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			Orders.accept(player, villager, SIGNATURE);
+			OrderState order = Orders.STATE.get(villager);
+			require(order != null, "the cartographer took no order: " + Orders.report(s.overworld(), villager));
+			Orders.STATE.set(villager, order.finished(Quality.GOOD, List.of(), 1L, 0L));
+			player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+			return order.id();
+		});
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, cartographer);
+			Orders.receive(Arena.player(s), villager, id, SIGNATURE);
+			ItemStack held = villager.getMainHandItem();
+			require(held.is(Items.MAP) && !held.has(DataComponents.MAP_ID), "the cartographer holds up a map made already: " + held);
+		});
+		// The player walks off: no hand-over, and nothing was made. (The villager was made without a mind of its own, which
+		// would stop the hand-over from ever ending: it has one from here on.)
+		server.runOnServer(s -> Arena.villager(s, cartographer).setNoAi(false));
+		server.runCommand("tp @a " + (MAPS.getX() + 0.5) + " " + MAPS.getY() + " " + (MAPS.getZ() - 19.5));
+		context.waitTicks(70);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, cartographer);
+			require(Orders.STATE.get(villager) != null, "the order was handed over to a player gone off");
+			require(!Orders.isShown(villager.getMainHandItem()), "the cartographer still holds the blank map up");
+			require(count(Arena.player(s).getInventory(), new ItemStack(Items.FILLED_MAP)) == 0, "maps were given to a player gone off");
+		});
 	}
 
 	private static int count(Inventory inventory, ItemStack kind) {

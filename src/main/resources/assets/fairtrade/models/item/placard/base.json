@@ -1,0 +1,112 @@
+{
+	"credit": "Shape by the placard's artist (see CHANGELOG), made in Blockbench",
+	"textures": {
+		"particle": "minecraft:block/oak_planks",
+		"wood": "minecraft:block/oak_planks",
+		"stick": "minecraft:block/oak_log",
+		"bracing": "fairtrade:block/placard/bracing"
+	},
+	"elements": [
+		{
+			"name": "stick",
+			"from": [7.25, 0, 7.25],
+			"to": [8.75, 28, 8.75],
+			"faces": {
+				"north": {"uv": [0, 0, 1.5, 16], "texture": "#stick"},
+				"east": {"uv": [4, 0, 5.5, 16], "texture": "#stick"},
+				"south": {"uv": [8, 0, 9.5, 16], "texture": "#stick"},
+				"west": {"uv": [12, 0, 13.5, 16], "texture": "#stick"},
+				"up": {"uv": [0, 0, 1.5, 1.5], "texture": "#stick"},
+				"down": {"uv": [0, 0, 1.5, 1.5], "texture": "#stick"}
+			}
+		},
+		{
+			"name": "bracing low",
+			"from": [7, 20, 7],
+			"to": [9, 22, 9],
+			"faces": {
+				"north": {"uv": [0, 0, 2, 2], "texture": "#bracing"},
+				"east": {"uv": [0, 2, 2, 4], "texture": "#bracing"},
+				"south": {"uv": [2, 0, 4, 2], "texture": "#bracing"},
+				"west": {"uv": [2, 2, 4, 4], "texture": "#bracing"},
+				"up": {"uv": [0, 4, 2, 6], "texture": "#bracing"},
+				"down": {"uv": [4, 0, 6, 2], "texture": "#bracing"}
+			}
+		},
+		{
+			"name": "bracing high",
+			"from": [7, 25, 7],
+			"to": [9, 27, 9],
+			"faces": {
+				"north": {"uv": [2, 4, 4, 6], "texture": "#bracing"},
+				"east": {"uv": [4, 2, 6, 4], "texture": "#bracing"},
+				"south": {"uv": [4, 4, 6, 6], "texture": "#bracing"},
+				"west": {"uv": [0, 6, 2, 8], "texture": "#bracing"},
+				"up": {"uv": [6, 0, 8, 2], "texture": "#bracing"},
+				"down": {"uv": [2, 6, 4, 8], "texture": "#bracing"}
+			}
+		},
+		{
+			"name": "board front",
+			"from": [-1, 18, 9],
+			"to": [17, 29, 9.5],
+			"faces": {
+				"north": {"uv": [0, 2, 16, 13], "texture": "#wood"},
+				"east": {"uv": [0, 2, 0.5, 13], "texture": "#wood"},
+				"south": {"uv": [0, 0, 9, 11], "texture": "#picture"},
+				"west": {"uv": [15.5, 2, 16, 13], "texture": "#wood"},
+				"up": {"uv": [0, 0, 16, 0.5], "texture": "#wood"},
+				"down": {"uv": [0, 15.5, 16, 16], "texture": "#wood"}
+			}
+		},
+		{
+			"name": "board back",
+			"from": [-1, 18, 6.5],
+			"to": [17, 29, 7],
+			"faces": {
+				"north": {"uv": [0, 2, 16, 13], "texture": "#wood"},
+				"east": {"uv": [0, 2, 0.5, 13], "texture": "#wood"},
+				"south": {"uv": [0, 2, 16, 13], "texture": "#wood"},
+				"west": {"uv": [15.5, 2, 16, 13], "texture": "#wood"},
+				"up": {"uv": [0, 0, 16, 0.5], "texture": "#wood"},
+				"down": {"uv": [0, 15.5, 16, 16], "texture": "#wood"}
+			}
+		}
+	],
+	"display": {
+		"thirdperson_righthand": {
+			"rotation": [65.5, 0, 0],
+			"translation": [0, 3, 7],
+			"scale": [1.19, 1.19, 1.19]
+		},
+		"thirdperson_lefthand": {
+			"rotation": [-35.68, 84.69, 39.51],
+			"translation": [-0.75, 4.5, 1.5],
+			"scale": [1.16, 1.16, 1.16]
+		},
+		"firstperson_righthand": {
+			"translation": [1, 3.75, 0],
+			"scale": [1.16, 1.16, 1.16]
+		},
+		"firstperson_lefthand": {
+			"rotation": [163.36, -80.28, 172.37],
+			"translation": [0, -2, 0],
+			"scale": [1.16, 1.16, 1.16]
+		},
+		"ground": {
+			"scale": [0.5, 0.5, 0.5]
+		},
+		"head": {
+			"translation": [0, 12.5, 0],
+			"scale": [1.16, 1.16, 1.16]
+		},
+		"fixed": {
+			"rotation": [-90, 0, 0],
+			"translation": [0, 0, -20.75],
+			"scale": [4, 4, 4]
+		},
+		"on_shelf": {
+			"scale": [0.64, 0.64, 0.64]
+		}
+	}
+}

@@ -1,11 +1,15 @@
 package com.vvvlg.fairtrade.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.vvvlg.fairtrade.config.ConfigValues.Kind;
 import com.vvvlg.fairtrade.config.ConfigValues.Preset;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +46,7 @@ class ConfigValuesTest {
 	}
 
 	@Test
-	void presetsTouchOnlyPrices() {
+	void presetsSetThePricesAndLeaveTheRest() {
 		FairTradeConfig config = new FairTradeConfig();
 		config.laws.sickLeaveHours = 10.0;
 		ConfigValues.apply(config, Preset.STRICT);
@@ -59,5 +63,48 @@ class ConfigValuesTest {
 		assertEquals(defaults.pricing.multipliers.confined, config.pricing.multipliers.confined, EPS);
 		assertEquals(defaults.pricing.tierBonus.tier3, config.pricing.tierBonus.tier3, EPS);
 		assertEquals(VehicleBehavior.REFUSE, config.pricing.inVehicleBehavior);
+	}
+
+	/** 0.3.0: the presets set how hard the villagers' union and the price floor are too; never what is switched on. */
+	@Test
+	void presetsSetHowHardTheUnionIs() {
+		FairTradeConfig defaults = new FairTradeConfig();
+		FairTradeConfig soft = new FairTradeConfig();
+		soft.rallies.petitions = false;
+		soft.rallies.chants = false;
+		ConfigValues.apply(soft, Preset.SOFT);
+		FairTradeConfig strict = new FairTradeConfig();
+		ConfigValues.apply(strict, Preset.STRICT);
+		FairTradeConfig standard = new FairTradeConfig();
+		ConfigValues.apply(strict, Preset.STANDARD);
+		ConfigValues.apply(standard, Preset.STRICT);
+		ConfigValues.apply(standard, Preset.STANDARD);
+
+		// Softer: later rallies, cheaper to pay off, a lower floor; stricter the other way.
+		assertTrue(soft.rallies.threshold > defaults.rallies.threshold);
+		assertTrue(soft.rallies.payoff < defaults.rallies.payoff);
+		assertTrue(soft.rallies.boycottAfter > defaults.rallies.boycottAfter);
+		assertTrue(soft.pricing.priceFloor < defaults.pricing.priceFloor);
+		assertTrue(soft.pricing.priceFloorMistreated < defaults.pricing.priceFloorMistreated);
+		FairTradeConfig strictAgain = new FairTradeConfig();
+		ConfigValues.apply(strictAgain, Preset.STRICT);
+		assertTrue(strictAgain.rallies.threshold < defaults.rallies.threshold);
+		assertTrue(strictAgain.rallies.payoff > defaults.rallies.payoff);
+		assertTrue(strictAgain.rallies.boycottDays > defaults.rallies.boycottDays);
+		assertTrue(strictAgain.rallies.killingPoints > defaults.rallies.killingPoints);
+		assertTrue(strictAgain.pricing.priceFloor > defaults.pricing.priceFloor);
+		// Back to the standard: the defaults.
+		for (FairTradeConfig config : List.of(strict, standard)) {
+			assertEquals(defaults.rallies.threshold, config.rallies.threshold);
+			assertEquals(defaults.rallies.payoff, config.rallies.payoff);
+			assertEquals(defaults.rallies.hitPoints, config.rallies.hitPoints);
+			assertEquals(defaults.rallies.golemAfter, config.rallies.golemAfter);
+			assertEquals(defaults.pricing.priceFloor, config.pricing.priceFloor, EPS);
+		}
+
+		// What is switched on stays as it was.
+		assertFalse(soft.rallies.petitions);
+		assertFalse(soft.rallies.chants);
+		assertTrue(soft.rallies.enabled && soft.rallies.thanks && soft.rallies.jailbreak && soft.rallies.golemWarning && soft.rallies.tablet);
 	}
 }

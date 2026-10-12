@@ -1,0 +1,16 @@
+{
+	"parent": "fairtrade:thanked",
+	"criteria": {
+		"first": { "trigger": "minecraft:impossible" },
+		"second": { "trigger": "minecraft:impossible" },
+		"third": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.three_thanks.description", "fallback": "Be thanked by a village three times" },
+		"frame": "challenge",
+		"icon": { "id": "minecraft:firework_rocket" },
+		"title": { "translate": "advancements.fairtrade.three_thanks.title", "fallback": "Village Favorite" }
+	},
+	"requirements": [["first"], ["second"], ["third"]],
+	"rewards": { "experience": 100 }
+}

@@ -1,9 +1,9 @@
 # Villager Union
 
 **Villagers trade fairly when they are at work.** A villager at its workstation, in a proper shop, during work
-hours sells at the normal price. Kept in a boat or a 1x1 cell, it overcharges or refuses to trade. Decorated shops
-earn tiers and a small discount, a market board shows who sells what in the whole village, and the village bell
-sets the working day.
+hours sells at the normal price. Kept in a boat or a 1x1 cell, it overcharges or refuses to trade, and its village
+holds it against you: the villagers' union rallies at the bell. Decorated shops earn tiers and a small discount, a
+market board shows who sells what in the whole village, and the village bell sets the working day.
 
 The mod doesn't forbid trading halls. It makes a decent market with real stalls worth more than a basement full
 of villagers in boxes.
@@ -29,6 +29,11 @@ The price depends on how the villager is doing when you open the trade:
 
 The change stacks on top of vanilla discounts (reputation, curing, Hero of the Village), is removed when the trade
 closes, and is never saved into the villager's offers. A colored line over the trading screen tells you why.
+
+All discounts add up and show, but there is a **price floor**: no price drops below 30% of its base price, and below
+55% for a villager kept locked up, in a boat or overworked, so a cured villager in a cell doesn't sell for nothing
+(`pricing.price_floor`, `pricing.price_floor_mistreated`; 0% for vanilla's prices). Hover over an offer, away from
+its items, for how its price comes about: the base price, curing, reputation, the hero, the shop, demand, the floor.
 
 ![Trading badge](docs/screenshots/badge.png)
 <!-- screenshot: trading screen with the green "At the shop (tier 3, -10%)" line -->
@@ -133,15 +138,25 @@ The ledger's page of a villager, and `/fairtrade inspect`, say what it can't mak
 worse.
 
 ### Special orders
-A master (level 5) weaponsmith, armorer, toolsmith, librarian, cartographer, fletcher or mason whose shop is a store,
-with the key stations of its trade, offers a **special order** as its last trade: half the price (24 emeralds) for an
-order ticket. It then works on the order for 3 days of its work hours at its shop, going round its stations, and
-sells nothing meanwhile. Whoever brings the ticket afterwards and pays the rest (right-click the master with the ticket
-in hand) gets something better than any trade, and only then sees what it is: a diamond weapon, piece of armor or tool
-with 3 to 5 enchantments and more durability, a book of enchantments at their highest level, maps to a mansion, a
-monument or trial chambers, an enchanted bow or crossbow or a stack of strong tipped arrows, stacks of fine stone. It
-comes out good, excellent or, now and then, a masterwork: less often from a master tired or gloomy over the work, and
-a step worse for each lesser station it lacked. A master that dies with an order drops the deposit; an order left
+A weaponsmith, armorer, toolsmith, librarian, cartographer, fletcher or mason that becomes a master (level 5) says so
+over the hotbar, and its trading screen gets a **Special order** button. It opens a **form** on paper: the master and
+what it makes, the price now and on collection (the same discounts and floor as any trade, explained on hover), the
+days of work and the terms. Sign at the bottom with the mouse to place the order, or refuse at the top right. It takes
+orders in a store with the key stations of its trade; otherwise the button is greyed out and says what is missing.
+Players without the mod on their client get the order as the master's last trade instead.
+
+Signed, you pay half and get an **order ticket** with the terms and your signature; right-click it any time to read
+the form, with the days left or "Ready, come and collect it!". The master works on the order for 3 days of its work hours at its
+shop, going round its stations, with a short break after each round of the work. It trades only on its breaks and
+after work, and then only its simplest goods (its first level's); otherwise it says it is busy and to come at a
+break. Whoever brings the ticket afterwards and pays the rest (right-click the master with the ticket in hand) signs
+"Received" on the form and gets something better than any trade: the master holds it up with enchanting sparkles, the villagers about turn to look,
+and a moment later it hands it over. The ticket stays with you, stamped DONE with both signatures. Only then do you
+see what it is: a diamond weapon, piece of armor or tool with 3
+to 5 enchantments and more durability, a book of enchantments at their highest level, maps to a mansion, a monument
+or trial chambers, an enchanted bow or crossbow or a stack of strong tipped arrows, stacks of fine stone. It comes out
+good, excellent or, now and then, a masterwork: less often from a master tired or gloomy over the work, and a step
+worse for each lesser station it lacked. A master that dies with an order drops the deposit; an order left
 uncollected for 10 days is given up. The ledger shows how long it has to go. `orders.*`.
 
 ### Blueprints
@@ -215,8 +230,55 @@ bored, and days a villager spends in unloaded chunks don't count. The ledger tel
 ![Laws screen](docs/screenshots/laws.png)
 <!-- screenshot: the laws screen at a bell -->
 
+### The villagers' union
+A village remembers what players do to its villagers: trading with ones kept in a cell or a boat, hitting or killing
+them, working them into sick leave with a schedule, locking up its children, wrecking their homes (breaking the bed
+or the workstation a villager claimed; the rally then demands it gets one again). Each player answers for their own: a
+rally about prisoners is about the ones that player traded with. Enough of it and the player is warned, and
+the next working day the villagers **rally**: at the bell, or round the prisoner's cell, with placards up, the
+children running round them with little flags, and nobody in the village trades with anyone. The placards show what
+it is about: a villager behind bars, children in a cage, a clock with too many hours, a gravestone, a slogan, now and
+then the culprit's own face, crossed out (the placard model is by martyr_1).
+
+- **The petition.** Before a rally a villager hands you a sheet with the demands and a deadline. Sign it with the
+  mouse and you have two days to put things right; refuse, and the rally goes ahead. A promise broken brings the
+  rally at once, and angrier.
+- **Ending it.** Put things right (the villagers like you better for it), or pay the union off at the bell (right-click
+  it with 16 emeralds). A rally that lasts the working day is ignored; three ignored rallies and the village boycotts
+  you for three days.
+- **Escalation.** At a picket against a player who ignored a rally before, the picketers break an opening in the
+  cell (one soft block, or both blocks of a soft wall two blocks high: wood, glass, a fence, a door, a trapdoor; never
+  stone) or the boat, and walk the prisoner to the bell (only with `mobGriefing` on). During a boycott, or after two
+  ignored rallies, the village's iron golem walks up to you once a day and hits you once, never below four hearts
+  (not in creative, not on peaceful).
+- **Thanks.** When all is well in a village, now and then the villagers gather at the bell to thank the player who
+  trades with them most: one of them makes a short speech and hands over a wrapped gift with emeralds, a flower and
+  something by luck.
+- **The union tablet.** A cartographer of level 2 sells it (8 emeralds). Right-click it and a chalk board slides up
+  and is drawn on: "My affairs" charts the last week of what the village at the nearest bell held against you, with
+  the grumbling and rally levels in red, the causes (cells, boats, overwork, killings, children) as hatched bars, and
+  the petition, ignored rallies and a boycott; "Villagers" draws each villager's head with its job, how tired it is,
+  bars if it is locked up or in a boat, a red cross if it is on sick leave. In survival in words, in creative in
+  numbers. "More" grows the board and draws two weeks of the village's attitude to you: each thing that happened a
+  point on the line, red where it got worse and green where better, a bubble saying what it was when you point at it,
+  and the journal by day under it.
+
+- **Speech bubbles and chants.** What villagers say shows in a bubble over their heads for about three seconds, like a
+  name tag: refusals, a master's news, "sold out, I'll make more", the price explained. Frequent lines have a few ways
+  of saying them. A rally chants its demands in big red shaking bubbles, now and then in chorus, with the villagers'
+  cries: "Free the librarian!", "Give the farmer the bed back!" (`rallies.chant_seconds`, 6). Bubbles, chat or both:
+  `client.speech`. Players without the mod get the lines in chat or over the hotbar.
+
+Everything is in `rallies.*`, and `rallies.enabled: false` turns it off; the presets set how strict the union is. `/fairtrade rally demo` builds a rally to
+look at next to you; `/fairtrade rally debug` says why the picketers don't break a cell open or the golem doesn't
+come, or what they are doing.
+
 ### Advancements
-Exploiter, Honest Business, Union Approves, Where's My Librarian?
+A "Villager Union" tab of 25, with the mod's items as icons: Open for Business, A Roof Over the Counter and Honest
+Business (a stall, a shop, a store), Hired Hand, Made to Order and Masterpiece, They Have Placards and how a rally ends
+(Fair Enough, Hush Money, Jailbreak), Word of Honor, Hooray for You! and Village Favorite (thanked three times), Know
+Your Rights and The Fine Print (the tablet), Rule of Law and Council Meeting, By the Blueprint, Seven Quiet Days, Union
+Approves, Where's My Librarian?, and four hidden ones for the less proud moments.
 
 ## Try it
 `/fairtrade demo` (operators) builds a street of workshops around you: a store for each of the 13 professions with every
@@ -232,6 +294,10 @@ boat. It takes 81 by 27 blocks and refuses to build over existing blocks unless 
 | `/fairtrade reload` | operators | reload `config/fairtrade.json` |
 | `/fairtrade demo [force]` | operators | build the demo street of workshops |
 | `/fairtrade laws release\|clear <pos>` | operators | free a bell whose owner is gone / remove its laws |
+| `/fairtrade rally [<bell>] start\|petition\|thanks <player>` | operators | start a rally against a player, plan one with its petition, or gather the villagers to thank them |
+| `/fairtrade rally [<bell>] stop\|forgive <player>` | operators | call a rally or a thanks off / forget what the village holds against a player |
+| `/fairtrade rally [<bell>] debug` | operators | why the breakout or the golem's warning doesn't happen, or what they do now |
+| `/fairtrade rally demo [force]` | operators | build a rally to look at next to you |
 | `/fairtrade blueprint save <name> <from> <to>` | operators | save a building as a blueprint for the ledger book |
 | `/fairtrade debug perf [seconds]` | operators | how much of the server tick the mod takes |
 | `/fairtrade debug village [radius]` | operators | shop tiers of the villagers around you |
@@ -239,7 +305,7 @@ boat. It takes 81 by 27 blocks and refuses to build over existing blocks unless 
 ## Configuration
 `config/fairtrade.json`, created on first start. Every setting is also on a settings screen: `/fairtrade config`, or
 with **Mod Menu** installed, Mod Menu → Villager Union → Configure. Price changes are shown there in percent (+25%, -10%), with Gentle, Standard
-and Strict price presets and a Reset all button. Highlights:
+and Strict presets (the price changes, the price floor and how strict the union is) and a Reset all button. Highlights:
 
 - `pricing.multipliers.*`, `pricing.tier_bonus.*`: the price changes above; `combine_mode`: worst penalty or multiplied.
 - `features.*`: turn the badge, sign, ledger, board, contract or stay-at-shop behavior off.
@@ -247,6 +313,7 @@ and Strict price presets and a Reset all button. Highlights:
   hide the trading badge just for you, on any server; `client.show_stock`: the number under each offer's arrow in
   the trading screen, how many more times it can be traded before it sells out.
 - `pricing.min_multiplier`, `pricing.max_multiplier`: bounds of the final price change, all causes together.
+  `pricing.price_floor`, `pricing.price_floor_mistreated`: the lowest share of the base price any discount leaves.
 - `laws.fatigue_enabled`: laws without fatigue (they only set the hours).
 - `laws.enabled`: village laws and fatigue on or off. `laws.death_enabled`: off by default.
 - `laws.protect_owned_bells`, `laws.explosion_proof_owned_bells`: who and what may destroy an owned bell.
@@ -257,7 +324,10 @@ and Strict price presets and a Reset all button. Highlights:
 - `market.*`: the village warehouse: how many days of stock are short, plenty and full, the prices for each, the
   daily needs and how fast villagers use goods. `market.enabled: false` turns it off.
 - `crafting.*`: villagers making what sells out: the minutes it takes, the stations, the rounds. `orders.*`: special
-  orders from masters: the days of work, the price, how long a finished one waits.
+  orders from masters: the days of work, the price, the breaks, how long a finished one waits.
+- `rallies.*`: the villagers' union: points for each offence and the threshold of a rally, the payoff, the boycott,
+  the petition, the thanks, the breakout (`jailbreak`), the iron golem's warning (`golem_warning`) and the union
+  tablet (`tablet`, `tablet_price`).
 - `blueprints.enabled`, `blueprints.max_size`: the Blueprints tab of the ledger book, and the largest blueprint loaded
   (48 blocks each way by default).
 - `shops.*`: keep villagers off decoration, sending villagers with the ledger, how far, which fence gates villagers
@@ -281,6 +351,12 @@ without their own rule (modded ones included).
   spawning from gossip (villagers must have slept within a day); a law without free time slows breeding.
 - Modded professions use the `_default` shop rule and follow laws like everyone else. Wandering traders are left
   alone unless `affect_wandering_trader` is on.
+
+## How it was made
+The code was written with an AI assistant (Claude) following vvvlg12's design: the features, the decisions and the
+testing in game are theirs. The icon is vvvlg12's; the ledger texture started as the assistant's draft and was
+finished by vvvlg12 in Aseprite. The market board, shop sign and placard models are by martyr_1, with thanks. The
+other textures are the assistant's placeholders.
 
 ## License
 MIT, see [LICENSE](LICENSE).

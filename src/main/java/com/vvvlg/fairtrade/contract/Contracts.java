@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.contract;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.platform.Attachment;
@@ -92,6 +93,7 @@ public final class Contracts {
 		}
 
 		hire(villager, player);
+		FairTradeAdvancements.award(player, FairTradeAdvancements.HIRED_HAND);
 		player.sendOverlayMessage(ServerText.tr("fairtrade.contract.signed", villager.getDisplayName(), bonus));
 		if (ConfigManager.get().messages.tips) {
 			player.sendSystemMessage(ServerText.tr("fairtrade.contract.how_it_works", villager.getDisplayName()).withStyle(ChatFormatting.GRAY));

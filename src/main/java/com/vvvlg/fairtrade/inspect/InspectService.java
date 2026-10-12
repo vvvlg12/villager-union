@@ -22,6 +22,7 @@ import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 import com.vvvlg.fairtrade.trader.Workstations;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -130,6 +131,11 @@ public final class InspectService {
 		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).laws(villager, level, config).leisure(villager, config)
 			.market(villager, level, config)
 			.facts(inspection, config);
+		Component union = Union.villagerLine(villager, level);
+		if (union != null) {
+			report.line(union);
+		}
+
 		villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
 			.filter(site -> site.dimension().equals(level.dimension()))
 			.ifPresent(site -> jobSite(report, level, site.pos()));

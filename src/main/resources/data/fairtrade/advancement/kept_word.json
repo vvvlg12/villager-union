@@ -1,0 +1,19 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:ledger"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:ledger" }
+	],
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.kept_word.description", "fallback": "Sign a petition and put things right in time" },
+		"icon": { "id": "minecraft:paper", "components": { "minecraft:item_model": "fairtrade:petition" } },
+		"title": { "translate": "advancements.fairtrade.kept_word.title", "fallback": "Word of Honor" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 25 }
+}
