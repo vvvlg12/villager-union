@@ -159,6 +159,8 @@ public class DebugPanelTest implements FabricClientGameTest {
 			context.runOnClient(mc -> mc.gui.setScreen(null));
 			context.waitTicks(60);
 			require(!context.computeOnClient(mc -> mc.gui.screen() instanceof DebugPanelScreen), "the debug panel opened again after it was closed");
+			// The op list is shared by the run directory: later tests expect a player who isn't one.
+			server.runOnServer(s -> s.getPlayerList().deop(player(s).nameAndId()));
 		}
 	}
 
