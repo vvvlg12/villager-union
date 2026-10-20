@@ -98,6 +98,8 @@ final class LedgerPages {
 		List<ProfessionInfo.Scored> storeOnly = shop.scored().stream().filter(scored -> scored.fromTier() > 2).toList();
 		flow.gap(2);
 		flow.add(new SubHeading(Component.translatable("fairtrade.ledger.shop.points", tier(2), shop.tier2(), tier(3), shop.tier3())));
+		// A shop of the second tier has no must of its own, only points: say so, or it reads like a stall's list.
+		flow.text(Component.translatable("fairtrade.ledger.shop.tiers", tier(2), shop.tier2(), tier(3), shop.tier3()), LedgerBookScreen.INK_MUTED);
 		any.forEach(scored -> scoredLine(flow, scored));
 		if (!storeOnly.isEmpty()) {
 			flow.gap(2);
