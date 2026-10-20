@@ -1,16 +1,5 @@
 # Changelog
 
-## 0.3.2: fixes
-
-For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.3 load as they are.
-
-### Fixed
-- **The workstation counts for its own kind.** An armorer's blast furnace now counts as its furnace, and a
-  weaponsmith's grindstone as its grindstone. A leatherworker still needs one more cauldron and a fisherman one more
-  barrel besides the workstation, as before.
-- **Clearer shop tiers in the ledger.** A profession's page now says what each tier needs: a stall just the basics,
-  a shop enough points from any lines, a store more points and everything marked "!". Found by _gerostray_.
-
 ## 0.3.1: fixes
 
 For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.3.0 load as they are.
@@ -21,7 +10,14 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.3.0 l
 - **A workstation on the counter.** A brewing stand (or any workstation) standing on a counter of slabs, stairs or
   trapdoors now counts that counter: the shop check looks one block up and down, not only level with the workstation.
 - **No more climbing onto the counter.** The villager of such a shop stands on the floor behind the counter, instead
-  of jumping up next to its workstation. Found by _gerostray_.
+  of jumping up next to its workstation.
+- **The workstation counts for its own kind.** An armorer's blast furnace now counts as its furnace, and a
+  weaponsmith's grindstone as its grindstone. A leatherworker still needs one more cauldron and a fisherman one more
+  barrel besides the workstation, as before.
+- **Clearer shop tiers in the ledger.** A profession's page now says what each tier needs: a stall just the basics,
+  a shop enough points from any lines, a store more points and everything marked "!".
+
+Thanks to _gerostray_ for finding the shop bugs.
 
 ## 0.3.0: the villagers' union
 
