@@ -6,7 +6,7 @@
 	"scored": [
 		{ "type": "village_house", "points": 0, "grants_tier": 2 },
 		{ "type": "fluid_nearby", "fluid": "#minecraft:water", "radius": 8, "height": 2, "label": "fairtrade.label.water", "points": 2, "required_for": 3 },
-		{ "type": "block_count", "blocks": "#c:barrels", "radius": 8, "label": "fairtrade.label.barrels", "points": 1, "required_for": 3, "shared": true },
+		{ "type": "block_count", "blocks": "#c:barrels", "radius": 8, "min": 2, "label": "fairtrade.label.barrels", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "block_count", "blocks": ["#minecraft:campfires", "minecraft:smoker"], "radius": 8, "label": "fairtrade.label.smokehouse", "points": 1, "required_for": 3, "shared": true },
 		{ "type": "covered", "points": 1 },
 		{ "type": "light", "min": 8, "points": 1 },

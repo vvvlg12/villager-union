@@ -261,6 +261,15 @@ public class CounterTest implements FabricClientGameTest {
 			require(behind.equals(Optional.of(base.north())), "the place behind a raised stand is " + behind + ", expected " + base.north());
 			Holder<VillagerProfession> cleric = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.CLERIC);
 			require(passed(level, RAISED, cleric, "fairtrade.label.counter"), "the slabs under the brewing stand do not count as the counter");
+
+			// The workstation counts for its own kind.
+			level.setBlockAndUpdate(RAISED, Blocks.BLAST_FURNACE.defaultBlockState());
+			Holder<VillagerProfession> armorer = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.ARMORER);
+			require(passed(level, RAISED, armorer, "fairtrade.label.furnace"), "the armorer's blast furnace does not count as its furnace");
+			level.setBlockAndUpdate(RAISED, Blocks.GRINDSTONE.defaultBlockState());
+			Holder<VillagerProfession> weaponsmith = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.WEAPONSMITH);
+			require(passed(level, RAISED, weaponsmith, "fairtrade.label.grindstone"), "the weaponsmith's grindstone does not count as its grindstone");
+			level.setBlockAndUpdate(RAISED, Blocks.BREWING_STAND.defaultBlockState());
 		});
 		System.out.println("[fairtrade] counter: a stand on the counter, the place is on the floor behind it and the slabs count");
 	}

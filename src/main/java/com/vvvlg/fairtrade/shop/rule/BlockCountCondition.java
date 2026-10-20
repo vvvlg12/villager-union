@@ -19,8 +19,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * At least {@code min} matching blocks (and optionally {@code min_distinct} different ones) around the anchor.
- * The anchor block itself never counts, nor does a block closer to another claimed workstation, unless the blocks
- * are {@code shared} (windows and a door can serve two shops side by side).
+ * The anchor block itself counts when it matches. A block closer to another claimed workstation doesn't, unless the
+ * blocks are {@code shared} (windows and a door can serve two shops side by side).
  */
 public record BlockCountCondition(BlockMatcher blocks, int radius, int height, int min, int minDistinct, Optional<String> label, boolean shared)
 	implements ShopCondition {
@@ -47,6 +47,14 @@ public record BlockCountCondition(BlockMatcher blocks, int radius, int height, i
 	public ConditionResult test(ShopContext context) {
 		List<BlockPos> matches = new ArrayList<>();
 		Set<Block> distinct = new HashSet<>();
+		// The workstation counts for its own kind: an armorer's blast furnace is a furnace, a weaponsmith's
+		// grindstone is a grindstone.
+		BlockState own = context.level().getBlockState(context.anchor());
+		if (this.blocks.matches(own)) {
+			matches.add(context.anchor());
+			distinct.add(own.getBlock());
+		}
+
 		for (ShopContext.ScannedBlock scanned : context.scan()) {
 			if (scanned.within(this.radius, this.height) && this.blocks.matches(scanned.state())
 				&& (this.shared || context.ownsDecoration(scanned.pos(context.anchor())))) {
