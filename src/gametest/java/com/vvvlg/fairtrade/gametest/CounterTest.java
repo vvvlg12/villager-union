@@ -57,6 +57,8 @@ public class CounterTest implements FabricClientGameTest {
 	private static final BlockPos COUNTER_GATE = COUNTER.offset(2, 0, 0);
 	/** Middle of a fenced pen with a gate, 17 blocks from the lectern: farther than the shop's gates reach. */
 	private static final BlockPos PEN = CENTER.offset(-14, 0, -12);
+	/** A brewing stand on a counter of slabs, a wall three blocks behind it and walls at the counter's ends. */
+	private static final BlockPos RAISED = CENTER.offset(14, 1, -12);
 
 	private UUID librarianId;
 
@@ -86,6 +88,7 @@ public class CounterTest implements FabricClientGameTest {
 			context.waitTicks(20);
 
 			this.findsThePlace(server);
+			this.onTheCounter(server);
 			this.standsBehind(context, server);
 			this.hangingSigns(server);
 			this.doorsVillagersOpen(server);
@@ -231,6 +234,37 @@ public class CounterTest implements FabricClientGameTest {
 		throw new AssertionError(failure + " (at " + server.computeOnServer(s -> this.librarian(s).position()) + ")");
 	}
 
+	/**
+	 * A brewing stand on a counter of slabs between two walls: the slabs under it count as the counter, and the
+	 * cleric's place is on the floor behind the counter, not on the counter's top beside the stand.
+	 */
+	private void onTheCounter(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockPos base = RAISED.below();
+			for (int x = -3; x <= 3; x++) {
+				for (int z = -4; z <= 0; z++) {
+					for (int y = 0; y <= 2; y++) {
+						if (Math.abs(x) == 3 || z == -4) {
+							level.setBlockAndUpdate(base.offset(x, y, z), Blocks.STONE_BRICKS.defaultBlockState());
+						}
+					}
+				}
+			}
+
+			for (int x = -2; x <= 2; x++) {
+				level.setBlockAndUpdate(base.offset(x, 0, 0), Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState());
+			}
+
+			level.setBlockAndUpdate(RAISED, Blocks.BREWING_STAND.defaultBlockState());
+			Optional<BlockPos> behind = Counter.find(level, RAISED);
+			require(behind.equals(Optional.of(base.north())), "the place behind a raised stand is " + behind + ", expected " + base.north());
+			Holder<VillagerProfession> cleric = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.CLERIC);
+			require(passed(level, RAISED, cleric, "fairtrade.label.counter"), "the slabs under the brewing stand do not count as the counter");
+		});
+		System.out.println("[fairtrade] counter: a stand on the counter, the place is on the floor behind it and the slabs count");
+	}
+
 	/** A hanging sign above the shop's entrance, a few blocks from the lectern, counts as the shop's sign. */
 	private void hangingSigns(TestServerContext server) {
 		server.runOnServer(s -> {
@@ -271,7 +305,11 @@ public class CounterTest implements FabricClientGameTest {
 
 	private static boolean passed(ServerLevel level, String label) {
 		Holder<VillagerProfession> librarian = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.LIBRARIAN);
-		ShopEvaluation shop = ShopEvaluator.evaluate(level, COUNTER, librarian);
+		return passed(level, COUNTER, librarian, label);
+	}
+
+	private static boolean passed(ServerLevel level, BlockPos anchor, Holder<VillagerProfession> profession, String label) {
+		ShopEvaluation shop = ShopEvaluator.evaluate(level, anchor, profession);
 		return shop.scored().stream()
 			.filter(report -> report.condition() instanceof BlockCountCondition count && count.label().equals(Optional.of(label)))
 			.findFirst()

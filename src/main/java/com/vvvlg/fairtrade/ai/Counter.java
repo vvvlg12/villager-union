@@ -81,18 +81,23 @@ public final class Counter {
 	}
 
 	/**
-	 * The place behind the workstation: of the free cells beside it (level with it, or one lower for a workstation
-	 * on a counter), the one with a wall closest behind it. Ties go to the side with more room for customers in
-	 * front of the workstation.
+	 * The place behind the workstation: of the free cells beside it, the one with a wall closest behind it. Ties go
+	 * to the side with more room for customers in front of the workstation. A workstation on a counter has its
+	 * places one lower, on the floor; the cells level with it are the counter's top, not for standing on.
 	 */
 	public static Optional<BlockPos> find(ServerLevel level, BlockPos anchor) {
+		Optional<BlockPos> floor = find(level, anchor, -1);
+		return floor.isPresent() ? floor : find(level, anchor, 0);
+	}
+
+	/** The place behind the workstation among the free cells beside it this many blocks higher. */
+	private static Optional<BlockPos> find(ServerLevel level, BlockPos anchor, int dy) {
 		BlockPos best = null;
 		int bestBack = MAX_RUN;
 		int bestFront = -1;
 		for (Direction side : Direction.Plane.HORIZONTAL) {
-			BlockPos spot = standable(level, anchor.relative(side)) ? anchor.relative(side)
-				: standable(level, anchor.relative(side).below()) ? anchor.relative(side).below() : null;
-			if (spot == null) {
+			BlockPos spot = anchor.relative(side).above(dy);
+			if (!standable(level, spot)) {
 				continue;
 			}
 
