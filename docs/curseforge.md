@@ -25,14 +25,14 @@ the game version and the loader of each:
 
 | File | Game version | Loader | Required |
 |---|---|---|---|
-| `villager-union-fabric-0.3.0+26.2.jar` | 26.2 | Fabric | Fabric API |
-| `villager-union-fabric-0.3.0+26.3.jar` | 26.3 | Fabric | Fabric API |
-| `villager-union-neoforge-0.3.0+26.2.jar` | 26.2 | NeoForge | |
-| `villager-union-neoforge-0.3.0+26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
+| `villager-union-fabric-0.3.1+26.2.jar` | 26.2 | Fabric | Fabric API |
+| `villager-union-fabric-0.3.1+26.3.jar` | 26.3 | Fabric | Fabric API |
+| `villager-union-neoforge-0.3.1+26.2.jar` | 26.2 | NeoForge | |
+| `villager-union-neoforge-0.3.1+26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
 
 For each:
 - **Release type:** Beta for 0.3.0 (the union is new), then Release once players have tried it.
 - **Environment:** client and server.
-- **Changelog:** the 0.3.0 section of `CHANGELOG.md`.
+- **Changelog:** the 0.3.1 section of `CHANGELOG.md` (with 0.3.0 for players coming from 0.2).
 - **Relations:** Fabric API (required, Fabric files only), Mod Menu (optional, Fabric files only), Jade (optional).
-- **Display name:** e.g. `Villager Union 0.3.0 (Fabric 26.3)`, so players pick the right one.
+- **Display name:** e.g. `Villager Union 0.3.1 (Fabric 26.3)`, so players pick the right one.

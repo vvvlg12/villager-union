@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1: fixes
+
+For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.3.0 load as they are.
+
+### Fixed
+- **Speech bubbles with Essential.** Thin strips no longer show under the villagers' speech bubbles: the bubble now
+  draws its own background and tail, so mods that change how text backgrounds look leave it alone.
+- **A workstation on the counter.** A brewing stand (or any workstation) standing on a counter of slabs, stairs or
+  trapdoors now counts that counter: the shop check looks one block up and down, not only level with the workstation.
+- **No more climbing onto the counter.** The villager of such a shop stands on the floor behind the counter, instead
+  of jumping up next to its workstation.
+
 ## 0.3.0: the villagers' union
 
 For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.2 load as they are.
