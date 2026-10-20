@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.client.speech;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.network.SpeechPayload;
 import com.vvvlg.fairtrade.speech.BubbleMath;
@@ -17,9 +18,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -41,7 +42,11 @@ public final class SpeechBubbles {
 	private static final int FULL_BRIGHT = 0xF000F0;
 	/** The bubble a little see-through, as a name tag's background. */
 	private static final double BACKGROUND_ALPHA = 0.85;
-	private static final String TAIL = "▼";
+	/** The tail under the bubble: half its width and its height, in a name tag's pixels. */
+	private static final float TAIL_HALF = 3.0F;
+	private static final float TAIL_HIGH = 4.0F;
+	/** Depth of the bubble behind its text, as a name tag's background. */
+	private static final float BEHIND = -0.01F;
 
 	private SpeechBubbles() {
 	}
@@ -124,27 +129,33 @@ public final class SpeechBubbles {
 			widest = Math.max(widest, font.width(line));
 		}
 
-		int space = Math.max(1, font.width(" "));
+		float dx = (float) shake[0];
 		float top = -lines.size() * LINE - LINE / 2.0F + (float) shake[1];
 		for (int i = 0; i < lines.size(); i++) {
-			FormattedCharSequence line = padded(lines.get(i), (widest - font.width(lines.get(i))) / 2 / space);
-			float x = -font.width(line) / 2.0F + (float) shake[0];
-			collector.submitText(poseStack, x, top + i * LINE, line, false, Font.DisplayMode.NORMAL, FULL_BRIGHT, text, background, 0);
+			FormattedCharSequence line = lines.get(i);
+			collector.submitText(poseStack, -font.width(line) / 2.0F + dx, top + i * LINE, line, false, Font.DisplayMode.NORMAL, FULL_BRIGHT,
+				text, 0, 0);
 		}
 
-		FormattedCharSequence tail = FormattedCharSequence.forward(TAIL, Style.EMPTY);
-		collector.submitText(poseStack, -font.width(tail) / 2.0F + (float) shake[0], top + lines.size() * LINE - 2.0F, tail, false,
-			Font.DisplayMode.NORMAL, FULL_BRIGHT, background, 0, 0);
+		// The bubble and its tail are our own quads, not the text's background: mods that redraw text backgrounds
+		// (Essential does) left stray strips under it.
+		float left = -widest / 2.0F - 1.0F + dx;
+		float right = widest / 2.0F + 1.0F + dx;
+		float bottom = top + lines.size() * LINE - 1.0F;
+		collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buffer) -> {
+			quad(pose, buffer, left, top - 1.0F, right, top - 1.0F, right, bottom, left, bottom, background);
+			// A quad with two corners at the tip is the tail's triangle.
+			quad(pose, buffer, dx - TAIL_HALF, bottom, dx + TAIL_HALF, bottom, dx, bottom + TAIL_HIGH, dx, bottom + TAIL_HIGH, background);
+		});
 	}
 
-	/** The line with this many spaces on either side, so that the lines of a bubble are about as wide. */
-	private static FormattedCharSequence padded(FormattedCharSequence line, int spaces) {
-		if (spaces <= 0) {
-			return line;
-		}
-
-		FormattedCharSequence pad = FormattedCharSequence.forward(" ".repeat(spaces), Style.EMPTY);
-		return FormattedCharSequence.composite(List.of(pad, line, pad));
+	/** A quad of one color, a little behind the text as a name tag's background is; corners clockwise from the top left. */
+	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, float x0, float y0, float x1, float y1, float x2, float y2,
+		float x3, float y3, int color) {
+		buffer.addVertex(pose, x0, y0, BEHIND).setColor(color);
+		buffer.addVertex(pose, x3, y3, BEHIND).setColor(color);
+		buffer.addVertex(pose, x2, y2, BEHIND).setColor(color);
+		buffer.addVertex(pose, x1, y1, BEHIND).setColor(color);
 	}
 
 	private static long now() {
