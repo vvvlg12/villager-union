@@ -31,7 +31,7 @@ the game version and the loader of each:
 | `villager-union-neoforge-0.3.1+26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
 
 For each:
-- **Release type:** Beta for 0.3.0 (the union is new), then Release once players have tried it.
+- **Release type:** Release (from 0.3.1). Beta files stay hidden for many players: launchers and the site filter them out by default.
 - **Environment:** client and server.
 - **Changelog:** the 0.3.1 section of `CHANGELOG.md` (with 0.3.0 for players coming from 0.2).
 - **Relations:** Fabric API (required, Fabric files only), Mod Menu (optional, Fabric files only), Jade (optional).
