@@ -81,7 +81,7 @@ The humane way to move villagers.
 
 ## Compatibility
 
-- Minecraft 26.2 and 26.3, on Fabric (requires Fabric API) or NeoForge.
+- Minecraft 26.2, 26.3 and 1.21.1, on Fabric (requires Fabric API) or NeoForge.
 - Optional: **Mod Menu** on Fabric for the settings screen (on NeoForge it is the Config button in the mod list;
   `/fairtrade config` opens it anywhere), **Jade** for villager state, shop tier, price and fatigue at a glance.
 - Install it on the server. With `register_content: false` in the config, players without the mod can join too:

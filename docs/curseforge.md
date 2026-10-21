@@ -19,20 +19,23 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
   the icon and the ledger texture are vvvlg12's, and the board, sign and placard models are martyr_1's, with thanks.
 
 ## Files
-Four uploads from the folder `Готовый мод/<version>` at the root (every build puts the jars there, without the
+Six uploads from the folder `Готовый мод/<version>` at the root (every build puts the jars there, without the
 `-sources` ones), one per game version and loader. CurseForge asks for
 the game version and the loader of each:
 
 | File | Game version | Loader | Required |
 |---|---|---|---|
-| `villager-union-fabric-0.3.1+26.2.jar` | 26.2 | Fabric | Fabric API |
-| `villager-union-fabric-0.3.1+26.3.jar` | 26.3 | Fabric | Fabric API |
-| `villager-union-neoforge-0.3.1+26.2.jar` | 26.2 | NeoForge | |
-| `villager-union-neoforge-0.3.1+26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
+| `villager-union-fabric-0.3.2+26.2.jar` | 26.2 | Fabric | Fabric API |
+| `villager-union-fabric-0.3.2+26.3.jar` | 26.3 | Fabric | Fabric API |
+| `villager-union-fabric-0.3.2+1.21.1.jar` | 1.21.1 | Fabric | Fabric API |
+| `villager-union-neoforge-0.3.2+26.2.jar` | 26.2 | NeoForge | |
+| `villager-union-neoforge-0.3.2+26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
+| `villager-union-neoforge-0.3.2+1.21.1.jar` | 1.21.1 | NeoForge | |
 
 For each:
 - **Release type:** Release (from 0.3.1). Beta files stay hidden for many players: launchers and the site filter them out by default.
 - **Environment:** client and server.
-- **Changelog:** the 0.3.1 section of `CHANGELOG.md` (with 0.3.0 for players coming from 0.2).
+- **Changelog:** the 0.3.2 section of `CHANGELOG.md` (for 1.21.1 players, who never had the mod, the whole mod is new:
+  point them to the description).
 - **Relations:** Fabric API (required, Fabric files only), Mod Menu (optional, Fabric files only), Jade (optional).
-- **Display name:** e.g. `Villager Union 0.3.1 (Fabric 26.3)`, so players pick the right one.
+- **Display name:** e.g. `Villager Union 0.3.2 (Fabric 1.21.1)`, so players pick the right one.

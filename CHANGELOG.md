@@ -1,12 +1,20 @@
 # Changelog
 
-## Next version (not released yet)
+## 0.3.2: Minecraft 1.21.1
+
+For Minecraft **26.2**, **26.3** and now **1.21.1**, on Fabric and NeoForge. Worlds from 0.3.1 load as they are.
+
+### New
+- **Minecraft 1.21.1.** The whole mod on 1.21.1, Fabric and NeoForge: shops, laws, special orders, the market, the
+  union with its rallies and placards, the ledger and every screen. 1.21.1 has no wooden shelves, so the librarian's
+  and the cartographer's shop count bookshelves and lecterns only.
 
 ### Fixed
 - **Rallies stay rallies.** Villagers at a rally or a thank-you gathering no longer wander off to chat with each
   other: they keep their place in the ring and face the culprit or the bell.
-- **Each shop uses its own stations.** A villager at work only uses blocks nearer to its own workstation than to
-  another villager's: a fletcher no longer chops sticks from the logs of the shop next door.
+- **Each shop uses its own stations.** A villager at work leaves alone the blocks nearer to another trade's
+  workstation than to its own: a fletcher no longer chops sticks from the logs of the shop next door. Smiths of one
+  trade still share a forge.
 
 ## 0.3.1: fixes
 

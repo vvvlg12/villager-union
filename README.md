@@ -8,7 +8,7 @@ market board shows who sells what in the whole village, and the village bell set
 The mod doesn't forbid trading halls. It makes a decent market with real stalls worth more than a basement full
 of villagers in boxes.
 
-For Minecraft Java **26.2** and **26.3**, on **Fabric** and **NeoForge** (one jar per game version and loader).
+For Minecraft Java **26.2**, **26.3** and **1.21.1**, on **Fabric** and **NeoForge** (one jar per game version and loader).
 
 ![Market](docs/screenshots/market.png)
 <!-- screenshot: the /fairtrade demo market from above -->
@@ -202,7 +202,7 @@ A `.json` of the same name beside the file can add what the blocks don't say (al
 `{"name": "Corner library", "author": "Steve", "profession": "minecraft:librarian", "tier": 3}`. Without it, the name
 and author come from the .litematic or the file name, and the profession from the workstation in the building.
 Blueprints of older game versions are updated as the game loads them, but an older game can't read a newer file:
-save blueprints in the oldest version they are for (26.2). Blocks of mods that aren't installed are left out, with a
+save blueprints in the oldest version they are for (1.21.1 or 26.2). Blocks of mods that aren't installed are left out, with a
 warning in the log.
 
 ### Labor contract
@@ -339,9 +339,9 @@ Shop rules: `data/<namespace>/fairtrade/shop_rules/<profession>.json`, with `_de
 without their own rule (modded ones included).
 
 ## Compatibility
-- **Fabric:** Fabric Loader 0.19.5+ and Fabric API 0.161.0+. Optional: Mod Menu (settings screen).
-- **NeoForge:** 26.2.0.57+ for 26.2, 26.3.0.26-beta+ for 26.3 (still a beta NeoForge). The settings screen opens
-  from the mod list's Config button.
+- **Fabric:** Fabric Loader 0.19.5+ and Fabric API 0.161.0+ (0.116.0+ for 1.21.1). Optional: Mod Menu (settings screen).
+- **NeoForge:** 26.2.0.57+ for 26.2, 26.3.0.26-beta+ for 26.3 (still a beta NeoForge), 21.1+ for 1.21.1. The settings
+  screen opens from the mod list's Config button.
 - **Optional on both:** Jade (villager state, shop tier, price and fatigue when you look at a
   villager). WTHIT isn't available for 26.3 yet.
 - **Server:** the mod must be on the server. Players without it can join when `register_content` is off (no

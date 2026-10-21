@@ -10,12 +10,14 @@ Project settings to fill in on Modrinth:
 - Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
 - Environment: Client and server (required on the server; on the client for the screens, blocks and items)
 - License: MIT
-- Version upload, four files from `Готовый мод/<version>`, one Modrinth version each (Modrinth ties a file to its loaders and
+- Version upload, six files from `Готовый мод/<version>`, one Modrinth version each (Modrinth ties a file to its loaders and
   game versions):
-  - villager-union-fabric-0.3.1+26.2.jar: game version 26.2, loader Fabric
-  - villager-union-fabric-0.3.1+26.3.jar: game version 26.3, loader Fabric
-  - villager-union-neoforge-0.3.1+26.2.jar: game version 26.2, loader NeoForge
-  - villager-union-neoforge-0.3.1+26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
+  - villager-union-fabric-0.3.2+26.2.jar: game version 26.2, loader Fabric
+  - villager-union-fabric-0.3.2+26.3.jar: game version 26.3, loader Fabric
+  - villager-union-fabric-0.3.2+1.21.1.jar: game version 1.21.1, loader Fabric
+  - villager-union-neoforge-0.3.2+26.2.jar: game version 26.2, loader NeoForge
+  - villager-union-neoforge-0.3.2+26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
+  - villager-union-neoforge-0.3.2+1.21.1.jar: game version 1.21.1, loader NeoForge
   Dependencies: Fabric API (required, Fabric files only), Mod Menu (optional, Fabric), Jade (optional)
 - Version 0.3.0: version number `0.3.0`, release channel Beta (the union is new), changelog: the 0.3.0 section of
   CHANGELOG.md
