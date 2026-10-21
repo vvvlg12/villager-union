@@ -24,9 +24,26 @@ public final class Gfx {
 	private int tooltipX;
 	private int tooltipY;
 
+	/** The one {@link PortScreen} is drawing with, so that widgets drawing themselves can reach its deferred tooltip. */
+	private static Gfx active;
+
 	public Gfx(GuiGraphics graphics) {
 		this.graphics = graphics;
 		this.pose = new Pose(graphics);
+	}
+
+	static Gfx open(GuiGraphics graphics) {
+		active = new Gfx(graphics);
+		return active;
+	}
+
+	static void close() {
+		active = null;
+	}
+
+	/** The Gfx of the screen being drawn when it draws on these graphics, else a new one (nothing defers then). */
+	public static Gfx of(GuiGraphics graphics) {
+		return active != null && active.graphics == graphics ? active : new Gfx(graphics);
 	}
 
 	/** The 1.21.1 graphics underneath, for what draws itself (widgets). */

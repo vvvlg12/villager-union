@@ -16,10 +16,14 @@ public abstract class PortScreen extends Screen {
 
 	@Override
 	public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		Gfx gfx = new Gfx(graphics);
-		this.extractBackground(gfx, mouseX, mouseY, partialTick);
-		this.extractRenderState(gfx, mouseX, mouseY, partialTick);
-		gfx.flushTooltip();
+		Gfx gfx = Gfx.open(graphics);
+		try {
+			this.extractBackground(gfx, mouseX, mouseY, partialTick);
+			this.extractRenderState(gfx, mouseX, mouseY, partialTick);
+			gfx.flushTooltip();
+		} finally {
+			Gfx.close();
+		}
 	}
 
 	/** Drawn from {@link #render}, through {@link #extractBackground}, as on 26.x. */

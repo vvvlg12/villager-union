@@ -145,3 +145,6 @@ import net\.minecraft\.client\.renderer\.RenderPipelines;\r?\n =>
 InventoryScreen\.extractEntityInInventoryFollowsMouse\((\w+), => InventoryScreen.renderEntityInInventoryFollowsMouse($1.graphics(),
 {**/LedgerBookScreen.java} \.create\(this\.minecraft\.level, MobSpawnType\.LOAD\) => .create(this.minecraft.level)
 {**/LedgerBookScreen.java} villager\.getVillagerData\(\)\s*\.withProfession\(this\.minecraft\.level\.registryAccess\(\), => com.vvvlg.fairtrade.version.Compat.withProfession(villager.getVillagerData(),
+import net\.minecraft\.client\.gui\.components\.ObjectSelectionList; => import com.vvvlg.fairtrade.client.version.PortList;
+\bObjectSelectionList\b => PortList
+EditBox\.SEARCH_HINT_STYLE => net.minecraft.network.chat.Style.EMPTY.applyFormats(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC)
