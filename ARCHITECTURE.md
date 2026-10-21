@@ -1091,9 +1091,20 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   квитанции без компонента `item_model`, его в 1.21.1 нет.
 - JUnit: чистые классы, прогнанные через правила порта, проходят те же тесты, что и в 26.x.
 
+- Призрак чертежа (этап 4): логика, клавиши, общий показ (J, `ShareGhostScreen` через `PortScreen`) и панель материалов
+  (через `Gfx`, у него теперь `guiWidth`) из общего кода; правила для `client/blueprint`: `gui.hud.setOverlayMessage` ->
+  `gui.setOverlayMessage`, `gui.screen()` -> `screen`, `gui.setScreen` -> `setScreen`, `getProfile().id()/name()` ->
+  `getId()/getName()`, `isSolidRender(level, pos)`, категория клавиш строкой. Категория - ключ перевода
+  `key.category.fairtrade.blueprints` (`FairTradeClient.keyCategory`); клавиши регистрирует Fabric `KeyBindingHelper`,
+  NeoForge `RegisterKeyMappingsEvent`; панель - Fabric `HudRenderCallback`, NeoForge `RegisterGuiLayersEvent`.
+  Рисование - свой `GhostDrawing` версии из `FairTradeClient.renderLevel` после сущностей, как пузыри: рамки
+  `LevelRenderer.renderLineBox` (одной толщины, в 26.x 2.5 и 3), блоки `BakedModel.getQuads` с постоянным зерном и
+  `putBulkData` с альфой 0x90 и полным светом в `Sheets.translucentItemSheet()`; блоки без квадов (сундук) - формой в
+  текстуре-частице. «Строго по чертежу» снова выдаётся (`GhostDonePayload`). Заглушка `BlueprintGhost` удалена. В игре
+  не проверено.
+
 **Что пока отключено и почему.**
-- Достижение «Строго по чертежу» не выдаётся: его присылает призрак чертежа, а его в 1.21.1 нет.
-  Настройки уже из общего кода (`/fairtrade config`, Mod Menu у Fabric, кнопка «Настроить» в списке модов NeoForge):
+- Настройки уже из общего кода (`/fairtrade config`, Mod Menu у Fabric, кнопка «Настроить» в списке модов NeoForge):
   список строк с кнопками идёт через `client/version/PortContainerList` (`ContainerObjectSelectionList` 26.x: рамка
   содержимого записи берётся из вызова `render` 1.21.1, высота строк у настроек одна). Правила только для
   `ConfigScreen`: `minecraft.gui.setScreen` -> `minecraft.setScreen`, виджет рисуется `render(graphics.graphics(), ...)`,
@@ -1102,14 +1113,7 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   (см. ниже, «Список с разной высотой строк»).
   Экран законов и совета уже из общего кода: ему хватило `text` без флага тени (в 26.x это текст с тенью).
   Гроссбух уже собирается из общего кода: `Gfx` умеет `blit` (правило убирает `RenderPipelines.GUI_TEXTURED`), `item`
-  и `itemDecorations`; фото жителя через `renderEntityInInventoryFollowsMouse`. Вкладка чертежей открывается, но
-  «показать в мире» пишет в чат: `client/blueprint/BlueprintGhost` в 1.21.1 свой файл-заглушка без призрака.
-- Призрак чертежа с панелью материалов и клавишами: в 26.x он рисуется через `SubmitNodeCollector`, в 1.21.1 нужен
-  другой путь (`WorldRenderEvents` у Fabric, `RenderLevelStageEvent` у NeoForge и буферы вершин 1.21.1). Это новый
-  код рендера, его нельзя проверить без игры и исходников.
-- Поза с поднятой табличкой, анимация ударов у жителей, значок состояния торговли, подсказка цены и остаток товара:
-  это миксины в рендер жителя и в окно торговли. В 1.21.1 нет render state, цели миксинов другие, а ошибочная цель
-  роняет игру при запуске, поэтому вслепую их не переносим. Табличка при этом в руках жителя видна (выше).
+  и `itemDecorations`; фото жителя через `renderEntityInInventoryFollowsMouse`.
 - Петиция и квитанция заказа в инвентаре выглядят как бумага: у 1.21.1 нет `ITEM_MODEL`, а переопределять ванильную
   модель бумаги ради них не стоит. Планшет, договор и остальные зарегистрированные предметы со своими моделями.
 - Игровые тесты (`src/gametest`) и дымовой тест NeoForge: у Fabric API 0.116 нет клиентских GameTest'ов (они с
@@ -1120,8 +1124,8 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 заказ с квитанцией и готовой вещью, подарок деревни, достижения, реплики в чате, прилавок с мастерской.
 
 **Не проверено.** Fabric 1.21.1 в игре; Гроссбух в игре; миксины NeoForge 1.21.1 (аудит гоняется только в Fabric);
-Jade 15 (компилируется, не запускался). Следующий шаг порта: экраны законов, рынка и настроек через `Gfx`, потом
-призрак чертежа без `SubmitNodeCollector`.
+Jade 15 (компилируется, не запускался); рисование в мире этапа 4 (позы жителей, лицо виновника, призрак чертежа).
+Следующий шаг порта: полная проверка и выпуск.
 
 ### Рабочие места: декор, отправка Гроссбухом, хозяева лавок
 
@@ -1613,7 +1617,9 @@ Jade 15 (компилируется, не запускался). Следующ�
   Сверка с миром раз в 5 тиков (в режиме следования каждый тик): «на месте» = тот же блок и те же свойства формы
   (facing, axis, half, тип плиты...), горящая лампа или соединения забора не важны; воздух или заменяемый блок =
   «нет»; иначе «мешает».
-- Рисование в общем коде (`FairTradeClient.submitLevel`): Fabric `LevelRenderEvents.COLLECT_SUBMITS`, NeoForge
+- Рисование отдельно от логики, в `client/blueprint/GhostDrawing` (у 1.21.1 свой файл); призрак отдаёт ему
+  `drawn(level)`, видимые слои (`shownBottom/shownTop`), недостающие и мешающие клетки слоёв (`missingShown`,
+  `wrongShown`) и `hidesFace`. Вызов из `FairTradeClient.submitLevel`: Fabric `LevelRenderEvents.COLLECT_SUBMITS`, NeoForge
   `SubmitCustomGeometryEvent`; одинаково в 26.2 и 26.3. Рамка всей постройки и красные рамки через
   `submitShapeOutline` (`RenderTypes.lines()`); недостающие блоки через `submitCustomGeometry` с
   `Sheets.translucentBlockItemSheet()`: квады модели (`BlockStateModelSet.get(state).collectParts`) пишем сами с

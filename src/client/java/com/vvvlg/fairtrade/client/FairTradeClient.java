@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
+import com.vvvlg.fairtrade.client.blueprint.GhostDrawing;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
@@ -85,7 +86,7 @@ public final class FairTradeClient {
 
 	/** Adds what the mod shows in the level to the frame being drawn; the pose stack is relative to the camera. */
 	public static void submitLevel(SubmitNodeCollector collector, PoseStack poseStack, CameraRenderState camera) {
-		BlueprintGhost.submit(collector, poseStack, camera.pos);
+		GhostDrawing.submit(collector, poseStack, camera.pos);
 		SpeechBubbles.submit(collector, poseStack, camera);
 	}
 

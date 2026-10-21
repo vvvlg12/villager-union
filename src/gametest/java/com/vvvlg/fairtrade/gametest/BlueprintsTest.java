@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.blueprint.LitematicMath;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
+import com.vvvlg.fairtrade.client.blueprint.GhostDrawing;
 import com.vvvlg.fairtrade.client.blueprint.GhostSharing;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
@@ -332,8 +333,8 @@ public class BlueprintsTest implements FabricClientGameTest {
 		context.runOnClient(mc -> BlueprintGhost.current().setLayers(BlueprintGhost.Layers.ALL));
 
 		// A chest has no model of its own (its renderer draws it): the ghost shows its shape; a plank has a model.
-		require(context.computeOnClient(mc -> BlueprintGhost.drawnAsShape(Blocks.CHEST.defaultBlockState())
-			&& !BlueprintGhost.drawnAsShape(Blocks.OAK_PLANKS.defaultBlockState())), "the ghost draws chests from their empty models");
+		require(context.computeOnClient(mc -> GhostDrawing.drawnAsShape(Blocks.CHEST.defaultBlockState())
+			&& !GhostDrawing.drawnAsShape(Blocks.OAK_PLANKS.defaultBlockState())), "the ghost draws chests from their empty models");
 
 		// Turned, cells land where a structure turned the same way puts them.
 		for (Rotation rotation : Rotation.values()) {

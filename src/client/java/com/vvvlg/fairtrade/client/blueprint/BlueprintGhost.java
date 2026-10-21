@@ -1,7 +1,5 @@
 package com.vvvlg.fairtrade.client.blueprint;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.vvvlg.fairtrade.blueprint.BlueprintMaterials;
 import com.vvvlg.fairtrade.blueprint.BlueprintPlacement;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
@@ -24,15 +22,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,28 +30,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
 
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -78,10 +55,6 @@ public final class BlueprintGhost {
 	/** How far the ghost can be put while it follows the crosshair. */
 	private static final double REACH = 48.0;
 	private static final int CHECK_TICKS = 5;
-	private static final int GHOST_COLOR = ARGB.color(0x90, 0xFF, 0xFF, 0xFF);
-	private static final int FOLLOW_FRAME = ARGB.color(0xFF, 0xFF, 0xD3, 0x4D);
-	private static final int PLACED_FRAME = ARGB.color(0xFF, 0x6F, 0xC3, 0xFF);
-	private static final int WRONG_FRAME = ARGB.color(0xFF, 0xFF, 0x40, 0x40);
 	/** What makes two blocks the same for the check: the block and the way it faces, not whether a lamp is lit. */
 	private static final List<Property<?>> SHAPE_PROPERTIES = List.of(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.FACING,
 		BlockStateProperties.FACING_HOPPER, BlockStateProperties.AXIS, BlockStateProperties.HORIZONTAL_AXIS, BlockStateProperties.HALF,
@@ -98,7 +71,6 @@ public final class BlueprintGhost {
 	private final Component name;
 	private final BlueprintShape shape;
 	private final ResourceKey<Level> dimension;
-	private final Map<BlockState, List<BlockStateModelPart>> models = new HashMap<>();
 	private BlockPos origin = BlockPos.ZERO;
 	private Rotation rotation = Rotation.NONE;
 	private boolean following = true;
@@ -141,7 +113,7 @@ public final class BlueprintGhost {
 	}
 
 	/** A block the ghost still wants somewhere. */
-	private record Cell(BlockPos pos, BlockState state, int layer) {
+	record Cell(BlockPos pos, BlockState state, int layer) {
 	}
 
 	// ---- Showing -------------------------------------------------------------------------------------------------
@@ -643,171 +615,45 @@ public final class BlueprintGhost {
 		return true;
 	}
 
-	// ---- Drawing -------------------------------------------------------------------------------------------------
+	// ---- For the drawing (GhostDrawing, which 1.21.1 has its own file of) ----------------------------------------
 
-	/**
-	 * Draws the ghost: a frame round the layers shown, the missing blocks see-through, red frames where something is
-	 * in the way.
-	 */
-	public static void submit(SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera) {
-		Level level = Minecraft.getInstance().level;
-		if (level == null) {
-			return;
-		}
-
+	/** The ghosts to draw in this level: the player's own, and those others show it here. */
+	static List<BlueprintGhost> drawn(Level level) {
+		List<BlueprintGhost> drawn = new ArrayList<>();
 		if (current != null) {
-			submit(current, collector, poseStack, camera, level);
+			drawn.add(current);
 		}
 
 		for (BlueprintGhost shared : SHARED.values()) {
 			if (shared.dimension.equals(level.dimension())) {
-				submit(shared, collector, poseStack, camera, level);
-			}
-		}
-	}
-
-	private static void submit(BlueprintGhost ghost, SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera, Level level) {
-		BlueprintPlacement placement = ghost.placement();
-		int bottom = ghost.layers == Layers.ONLY ? ghost.layer : 0;
-		int top = ghost.layers == Layers.ALL ? ghost.shape.height() : ghost.layer + 1;
-		poseStack.pushPose();
-		poseStack.translate(ghost.origin.getX() - camera.x, ghost.origin.getY() - camera.y, ghost.origin.getZ() - camera.z);
-		VoxelShape frame = Shapes.create(0, bottom, 0, placement.turnedWidth(), top, placement.turnedDepth());
-		collector.submitShapeOutline(poseStack, frame, RenderTypes.lines(), ghost.following ? FOLLOW_FRAME : PLACED_FRAME, 2.5F, false);
-
-		List<Cell> shown = ghost.missing.stream().filter(cell -> ghost.shows(cell.layer())).toList();
-		if (!shown.isEmpty()) {
-			BlockPos origin = ghost.origin;
-			collector.submitCustomGeometry(poseStack, Sheets.translucentBlockItemSheet(), (pose, buffer) -> {
-				for (Cell cell : shown) {
-					ghost.drawBlock(pose, buffer, level, cell, cell.pos().getX() - origin.getX(), cell.pos().getY() - origin.getY(),
-						cell.pos().getZ() - origin.getZ());
-				}
-			});
-		}
-
-		for (Cell cell : ghost.wrong) {
-			if (ghost.shows(cell.layer())) {
-				poseStack.pushPose();
-				poseStack.translate(cell.pos().getX() - ghost.origin.getX(), cell.pos().getY() - ghost.origin.getY(), cell.pos().getZ() - ghost.origin.getZ());
-				collector.submitShapeOutline(poseStack, Shapes.block(), RenderTypes.lines(), WRONG_FRAME, 3.0F, false);
-				poseStack.popPose();
+				drawn.add(shared);
 			}
 		}
 
-		poseStack.popPose();
+		return drawn;
 	}
 
-	/** One block of the ghost, see-through and evenly lit; faces against another ghost block or a solid one are left out. */
-	private void drawBlock(PoseStack.Pose pose, VertexConsumer buffer, Level level, Cell cell, float x, float y, float z) {
-		List<BlockStateModelPart> parts = this.models.computeIfAbsent(cell.state(), state -> {
-			BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
-			List<BlockStateModelPart> collected = new ArrayList<>();
-			model.collectParts(RandomSource.create(42L), collected);
-			return collected;
-		});
-		int tint = 0xFF000000 | mapColor(cell.state(), level, cell.pos());
-		if (parts.stream().allMatch(BlueprintGhost::empty)) {
-			// Chests, beds, signs, banners: drawn by their own renderers, their models are empty. Their shape, in their particle texture.
-			this.drawShape(pose, buffer, cell.state(), x, y, z);
-			return;
-		}
-
-		for (BlockStateModelPart part : parts) {
-			for (Direction side : Direction.values()) {
-				BlockPos next = cell.pos().relative(side);
-				if (this.missingSolid.contains(next.asLong()) && this.shows(cell.layer() + side.getStepY()) || level.getBlockState(next).isSolidRender()) {
-					continue;
-				}
-
-				for (BakedQuad quad : part.getQuads(side)) {
-					quad(pose, buffer, quad, x, y, z, tint);
-				}
-			}
-
-			for (BakedQuad quad : part.getQuads(null)) {
-				quad(pose, buffer, quad, x, y, z, tint);
-			}
-		}
+	/** The lowest layer shown, and the one above the highest. */
+	int shownBottom() {
+		return this.layers == Layers.ONLY ? this.layer : 0;
 	}
 
-	/** The block has no model of its own to draw (a chest): the ghost draws its shape instead. For tests too. */
-	public static boolean drawnAsShape(BlockState state) {
-		List<BlockStateModelPart> parts = new ArrayList<>();
-		Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state).collectParts(RandomSource.create(42L), parts);
-		return parts.stream().allMatch(BlueprintGhost::empty);
+	int shownTop() {
+		return this.layers == Layers.ALL ? this.shape.height() : this.layer + 1;
 	}
 
-	private static boolean empty(BlockStateModelPart part) {
-		if (!part.getQuads(null).isEmpty()) {
-			return false;
-		}
-
-		for (Direction side : Direction.values()) {
-			if (!part.getQuads(side).isEmpty()) {
-				return false;
-			}
-		}
-
-		return true;
+	/** Missing blocks on the layers shown, to draw see-through. */
+	List<Cell> missingShown() {
+		return this.missing.stream().filter(cell -> this.shows(cell.layer())).toList();
 	}
 
-	/** The block's shape, box by box, each face in the block's particle texture. */
-	private void drawShape(PoseStack.Pose pose, VertexConsumer buffer, BlockState state, float x, float y, float z) {
-		TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite();
-		VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-		List<AABB> boxes = shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : shape.toAabbs();
-		Matrix4f matrix = pose.pose();
-		Vector3f position = new Vector3f();
-		for (AABB box : boxes) {
-			for (Direction side : Direction.values()) {
-				Vector3f normal = pose.transformNormal(side.getUnitVec3f(), new Vector3f());
-				float[][] corners = corners(box, side);
-				float[][] uvs = {{sprite.getU0(), sprite.getV1()}, {sprite.getU0(), sprite.getV0()}, {sprite.getU1(), sprite.getV0()}, {sprite.getU1(), sprite.getV1()}};
-				for (int vertex = 0; vertex < 4; vertex++) {
-					matrix.transformPosition(corners[vertex][0] + x, corners[vertex][1] + y, corners[vertex][2] + z, position);
-					buffer.addVertex(position.x(), position.y(), position.z(), GHOST_COLOR, uvs[vertex][0], uvs[vertex][1], OverlayTexture.NO_OVERLAY,
-						LightCoordsUtil.FULL_BRIGHT, normal.x(), normal.y(), normal.z());
-				}
-			}
-		}
+	/** Wrong blocks in the way on the layers shown, to frame in red. */
+	List<Cell> wrongShown() {
+		return this.wrong.stream().filter(cell -> this.shows(cell.layer())).toList();
 	}
 
-	/** The four corners of a box's face, counter-clockwise seen from outside. */
-	private static float[][] corners(AABB box, Direction side) {
-		float x0 = (float) box.minX;
-		float y0 = (float) box.minY;
-		float z0 = (float) box.minZ;
-		float x1 = (float) box.maxX;
-		float y1 = (float) box.maxY;
-		float z1 = (float) box.maxZ;
-		return switch (side) {
-			case DOWN -> new float[][] {{x0, y0, z1}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}};
-			case UP -> new float[][] {{x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}};
-			case NORTH -> new float[][] {{x1, y0, z0}, {x1, y1, z0}, {x0, y1, z0}, {x0, y0, z0}};
-			case SOUTH -> new float[][] {{x0, y0, z1}, {x0, y1, z1}, {x1, y1, z1}, {x1, y0, z1}};
-			case WEST -> new float[][] {{x0, y0, z0}, {x0, y1, z0}, {x0, y1, z1}, {x0, y0, z1}};
-			case EAST -> new float[][] {{x1, y0, z1}, {x1, y1, z1}, {x1, y1, z0}, {x1, y0, z0}};
-		};
-	}
-
-	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, BakedQuad quad, float x, float y, float z, int tint) {
-		// Tinted faces (grass, leaves, water) take the block's map color: close enough to the biome's for a ghost.
-		int color = quad.materialInfo().isTinted() ? ARGB.multiply(GHOST_COLOR, tint) : GHOST_COLOR;
-		Matrix4f matrix = pose.pose();
-		Vector3f normal = pose.transformNormal(quad.direction().getUnitVec3f(), new Vector3f());
-		Vector3f position = new Vector3f();
-		for (int vertex = 0; vertex < 4; vertex++) {
-			Vector3fc corner = quad.position(vertex);
-			matrix.transformPosition(corner.x() + x, corner.y() + y, corner.z() + z, position);
-			long uv = quad.packedUV(vertex);
-			buffer.addVertex(position.x(), position.y(), position.z(), color, UVPair.unpackU(uv), UVPair.unpackV(uv), OverlayTexture.NO_OVERLAY,
-				LightCoordsUtil.FULL_BRIGHT, normal.x(), normal.y(), normal.z());
-		}
-	}
-
-	private static int mapColor(BlockState state, Level level, BlockPos pos) {
-		MapColor color = state.getMapColor(level, pos);
-		return color == MapColor.NONE ? 0xFFFFFF : color.col;
+	/** A face towards this spot is hidden: a missing solid block of the ghost is drawn there. */
+	boolean hidesFace(BlockPos next, int layer) {
+		return this.missingSolid.contains(next.asLong()) && this.shows(layer);
 	}
 }

@@ -1,6 +1,10 @@
 package com.vvvlg.fairtrade.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
+import com.vvvlg.fairtrade.client.blueprint.GhostDrawing;
+import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
+import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
@@ -9,6 +13,7 @@ import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
 import com.vvvlg.fairtrade.client.speech.SpeechBubbles;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
+import com.vvvlg.fairtrade.client.version.Gfx;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
 import com.vvvlg.fairtrade.network.DebugPanelPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
@@ -29,7 +34,9 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -37,8 +44,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition, the ledger, the laws,
  * the market board, the settings, the debug panel and the special order's form and button are there (the screens through
  * client/version's Gfx, PortScreen, PortList and PortContainerList); what villagers say in bubbles drawn after the
- * entities (SpeechBubbles of this version) or in chat; the blueprint ghost is not yet (see
- * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
+ * entities (SpeechBubbles of this version) or in chat; the blueprint ghost (shared, its drawing GhostDrawing of this
+ * version) with its keys and HUD panel (see ARCHITECTURE.md, "1.21.1: what differs and what is off").
  */
 public final class FairTradeClient {
 	public static final List<Handler<?>> HANDLERS = List.of(
@@ -53,7 +60,7 @@ public final class FairTradeClient {
 				book.acceptPlan(payload);
 			}
 		}),
-		new Handler<>(SharedGhostPayload.TYPE, payload -> { }),
+		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive),
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new PetitionScreen(payload))),
 		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
 		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
@@ -79,6 +86,7 @@ public final class FairTradeClient {
 
 	/** Runs at the start of every client tick, before the game handles the mouse and keys. */
 	public static void tick(Minecraft minecraft) {
+		BlueprintGhost.tick(minecraft);
 	}
 
 	/**
@@ -86,11 +94,23 @@ public final class FairTradeClient {
 	 * the pose stack relative to the camera, the level's buffers.
 	 */
 	public static void renderLevel(PoseStack poseStack, MultiBufferSource buffers, Camera camera, float partialTick) {
+		GhostDrawing.render(poseStack, buffers, camera);
 		SpeechBubbles.render(poseStack, buffers, camera, partialTick);
+	}
+
+	/** Draws the mod's part of the HUD: the panel of materials a blueprint's ghost still needs. */
+	public static void drawHud(GuiGraphics graphics, DeltaTracker delta) {
+		MaterialsPanel.draw(new Gfx(graphics), delta);
+	}
+
+	/** The ghost keys' category in Controls: on 1.21.1 a key category is its translation key. */
+	public static String keyCategory() {
+		return "key.category." + GhostKeys.CATEGORY.getNamespace() + "." + GhostKeys.CATEGORY.getPath();
 	}
 
 	/** The player left the world or the server. */
 	public static void disconnected() {
+		BlueprintGhost.clear();
 		SpeechBubbles.clear();
 	}
 

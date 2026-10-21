@@ -1,12 +1,12 @@
 # Shared sources the 1.21.1 build does not compile (see gradle/port.gradle); globs relative to a source root.
-# The blueprint ghost and the villager render state mixins are written for 26.x's render pipeline (render states,
-# SubmitNodeCollector); they are off in the 1.21.1 build, see ARCHITECTURE.md, "1.21.1: what differs and what is off".
-# The villager model and crossed arms mixins and the speech bubbles have their own 1.21.1 files. The union tablet, the petition, the order form, the
-# ledger, the laws and the market board are compiled through client/version (Gfx, PortScreen, PortList); the
-# ledger's BlueprintGhost has its own 1.21.1 file. SpecialOrderButton has its own 1.21.1 file (loader screen events instead of the mixin).
+# The villager render state mixins are written for 26.x's render states; they are off in the 1.21.1 build, see
+# ARCHITECTURE.md, "1.21.1: what differs and what is off". The villager model and crossed arms mixins, the speech
+# bubbles and the blueprint ghost's drawing (GhostDrawing) have their own 1.21.1 files. The union tablet, the petition,
+# the order form, the ledger, the laws, the market board and the ghost's sharing screen and materials panel are
+# compiled through client/version (Gfx, PortScreen, PortList). SpecialOrderButton has its own 1.21.1 file (loader
+# screen events instead of the mixin).
 # The trading screen's badge, stock and price tooltip are compiled through Gfx and drawn by TradeOverlay from the
 # loaders' screen events; only the two accessors of the trading screen are mixins there (MerchantScreenMixin is off).
-com/vvvlg/fairtrade/client/blueprint/**
 com/vvvlg/fairtrade/client/SpecialOrderButton.java
 com/vvvlg/fairtrade/client/mixin/MerchantScreenMixin.java
 com/vvvlg/fairtrade/client/mixin/ScreenAccessor.java

@@ -102,6 +102,11 @@ public final class Gfx {
 		this.graphics.blit(texture, x, y, u, v, width, height, textureWidth, textureHeight);
 	}
 
+	/** The width of the screen in GUI pixels (the HUD's materials panel sits at its right edge). */
+	public int guiWidth() {
+		return this.graphics.guiWidth();
+	}
+
 	public void item(ItemStack stack, int x, int y) {
 		this.graphics.renderItem(stack, x, y);
 	}

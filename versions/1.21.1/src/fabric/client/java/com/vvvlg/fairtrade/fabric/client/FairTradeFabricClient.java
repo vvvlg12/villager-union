@@ -3,13 +3,16 @@ package com.vvvlg.fairtrade.fabric.client;
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.client.TradeOverlay;
+import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -20,9 +23,9 @@ import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The client side of the mod on Fabric for 1.21.1: payload receivers, the tick, the speech bubbles after the entities
- * and the Special order button on the trading screen (Fabric's screen events instead of 26.x's mixin); no key bindings
- * or HUD (the 1.21.1 build has no ghost, see FairTradeClient).
+ * The client side of the mod on Fabric for 1.21.1: payload receivers, the tick, the blueprint ghost and the speech
+ * bubbles after the entities, the ghost's keys and HUD panel, and the Special order button on the trading screen
+ * (Fabric's screen events instead of 26.x's mixin).
  */
 public final class FairTradeFabricClient implements ClientModInitializer {
 	@Override
@@ -41,6 +44,8 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 		WorldRenderEvents.AFTER_ENTITIES.register(context -> FairTradeClient.renderLevel(context.matrixStack(), context.consumers(),
 			context.camera(), context.tickCounter().getGameTimeDeltaPartialTick(false)));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FairTradeClient.disconnected());
+		HudRenderCallback.EVENT.register(FairTradeClient::drawHud);
+		GhostKeys.create(FairTradeClient.keyCategory()).forEach(KeyBindingHelper::registerKeyBinding);
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof MerchantScreen merchant) {
 				SpecialOrderButton.add(merchant, Screens.getButtons(screen)::add);
