@@ -22,6 +22,19 @@ import net.minecraft.world.level.block.Rotation;
  * (versions/1.21.1/port.java.replace); 26.x calls the game directly.
  */
 public final class Compat {
+	/**
+	 * The placard's pictures as 1.21.1's custom model data, a number (26.x selects the model by the picture's name): the
+	 * overrides of versions/1.21.1/.../models/item/placard.json, in this order, from 1. Anything else gets the fist, as
+	 * 26.x's fallback. The culprit's board has no face on it: 1.21.1's models can't draw a player's head.
+	 */
+	private static final java.util.List<String> PLACARD_PICTURES = java.util.List.of("prisoners", "overwork", "killing", "emerald", "children", "flag",
+		"culprit", "fist");
+
+	public static int placardModel(String picture) {
+		int index = PLACARD_PICTURES.indexOf(picture);
+		return index >= 0 ? index + 1 : PLACARD_PICTURES.size();
+	}
+
 	/** 1.21.1 has no codec for a Rotation. */
 	public static final StreamCodec<ByteBuf, Rotation> ROTATION_CODEC = ByteBufCodecs.idMapper(index -> Rotation.values()[index], Rotation::ordinal);
 	/** Nor for a Vec3i. */

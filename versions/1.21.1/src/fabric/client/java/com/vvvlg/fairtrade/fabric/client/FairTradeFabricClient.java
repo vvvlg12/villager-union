@@ -1,17 +1,23 @@
 package com.vvvlg.fairtrade.fabric.client;
 
 import com.vvvlg.fairtrade.client.FairTradeClient;
+import com.vvvlg.fairtrade.client.SpecialOrderButton;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The client side of the mod on Fabric for 1.21.1: payload receivers and the tick; no key bindings, HUD or level
- * drawing (the 1.21.1 build has no ghost, see FairTradeClient).
+ * The client side of the mod on Fabric for 1.21.1: payload receivers, the tick and the Special order button on the
+ * trading screen (Fabric's screen events instead of 26.x's mixin); no key bindings, HUD or level drawing (the 1.21.1
+ * build has no ghost, see FairTradeClient).
  */
 public final class FairTradeFabricClient implements ClientModInitializer {
 	@Override
@@ -19,6 +25,12 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 		FairTradeClient.HANDLERS.forEach(FairTradeFabricClient::register);
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FairTradeClient.disconnected());
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (screen instanceof MerchantScreen merchant) {
+				SpecialOrderButton.add(merchant, Screens.getButtons(screen)::add);
+				ScreenEvents.beforeRender(screen).register((shown, graphics, mouseX, mouseY, delta) -> SpecialOrderButton.update(merchant));
+			}
+		});
 	}
 
 	private static <T extends CustomPacketPayload> void register(FairTradeClient.Handler<T> handler) {

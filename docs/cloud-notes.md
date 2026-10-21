@@ -38,6 +38,27 @@
   конструктор на 8 аргументов), `RallyBehavior`, `GolemWarning`, `Breakout` (`targets`, публичный `freeing`),
   `Orders`, `ConfigValues`, `ModProfiler` (разделы `crafting`, `union`), `VillagerMixin`.
 
+## Задача 4: порт 1.21.1, этап 2
+
+- Ветка `port-1.21.1` = вся работа 0.3.0 (задачи 1–3) + этап 2 порта. Собрать `:fabric-1.21.1` и
+  `:neoforge-1.21.1` здесь нельзя (Maven закрыт), поэтому проверено так: общие экраны прогнаны через
+  `port.java.replace` (тем же порядком правил, скрипт повторяет `gradle/port.gradle`) и скомпилированы вместе с
+  `client/version` против заглушек с формой API 1.21.1; чистые классы и их JUnit-тесты тоже прогнаны через правила.
+- Сверить с исходниками 1.21.1 (`genSources`) то, что взято по памяти:
+  - `GuiGraphics`: `fill`, `renderOutline(x, y, w, h, color)`, `drawString(Font, Component|FormattedCharSequence|String,
+    x, y, color, shadow)`, `renderComponentTooltip(Font, List<Component>, x, y)`, `pose()` (`PoseStack`:
+    `pushPose/popPose/translate(x, y, z)/mulPose/scale(x, y, z)`), `com.mojang.math.Axis.ZP.rotation`;
+  - `Screen`: `render` вызывает `renderBackground`, потом виджеты; `renderBackground(GuiGraphics, int, int, float)`;
+    `mouseClicked(double, double, int)`, `mouseDragged(double, double, int, double, double)`,
+    `mouseReleased(double, double, int)`, `keyPressed(int, int, int)`;
+  - Fabric API 0.116: `ScreenEvents.AFTER_INIT`, `ScreenEvents.beforeRender(screen)` (5 аргументов), `Screens.getButtons`;
+  - NeoForge 21.1: `ScreenEvent.Init.Post#addListener`, `ScreenEvent.Render.Pre`;
+  - размер окна торговли 276×166 (`MerchantScreen`), `SimpleSoundInstance.forUI(SoundEvent, float, float)`.
+- Прогнать в игре 1.21.1: планшет (обе страницы, «Подробнее»), петиция (подпись мышью), кнопка «Особый заказ» и
+  бланк, квитанция (ПКМ), получение со второй подписью; таблички в руках митингующих.
+- Не возвращено (почему, см. ARCHITECTURE.md, «1.21.1»): остальные экраны, призрак чертежа, миксины рендера жителя и
+  окна торговли, игровые тесты (нет клиентских GameTest'ов в Fabric API 0.116, серверным нужна EULA).
+
 ## Задача 5: разрушенный дом жителя
 
 - Новый игровой тест `RallyTest.homesWrecked` (не запускался). Проверить: `Union.onBlockBroken` на обоих загрузчиках
@@ -74,3 +95,12 @@
   значок 12 пикселей между головой и текстом, у причин и в журнале 9.
 - `TabletTest` (не запускался) теперь требует пять профессий на доске; посмотреть `fairtrade_tablet_villagers` и
   `fairtrade_tablet_affairs`, `fairtrade_tablet_detail`: значки рисуются штрихами при анимации мела.
+
+## Порт 1.21.1 после задач 5-7
+
+- `port-1.21.1` = `0.3.0-sxykuf` (задачи 5-7) слиянием + отличия 1.21.1: `client/speech/**` в `port.exclude`,
+  обработчик `SpeechPayload` в своём `FairTradeClient` (строка в чат или над хотбаром), свой `masterpiece.json` без
+  `item_model`. Проверено: правила порта по чистым классам и JUnit (те же 216 тестов, 10 падают только на заглушке
+  кодека), экраны планшета с новыми значками компилируются против заглушек 1.21.1.
+- Сверить при сборке 1.21.1: `MutableComponent.withColor(int)`, `Gui.setOverlayMessage(Component, boolean)`,
+  условие `neoforge:item_exists` в NeoForge 21.1, иконка `"icon": {"id": ...}` в 1.21.1 (формат 1.20.5+).

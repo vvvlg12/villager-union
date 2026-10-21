@@ -88,7 +88,7 @@ List\.of\(Blocks\.STRUCTURE_VOID\) => Blocks.STRUCTURE_VOID
 single\.getTemplateLocation\(\)\.getPath\(\) => single.toString()
 EnchantmentHelper\.createBook\( => net.minecraft.world.item.EnchantedBookItem.createForEnchantment(
 ResolvableProfile\.createResolved\( => new ResolvableProfile(
-new CustomModelData\(List\.of\(\), List\.of\(\), List\.of\(picture\), List\.of\(\)\) => new CustomModelData(Math.abs(picture.hashCode()))
+new CustomModelData\(List\.of\(\), List\.of\(\), List\.of\(picture\), List\.of\(\)\) => new CustomModelData(com.vvvlg.fairtrade.version.Compat.placardModel(picture))
 \.setId\(\w+\)(\.useBlockDescriptionPrefix\(\))? =>
 (\w+)\.getLastHurtByPlayer\(\) => ((com.vvvlg.fairtrade.mixin.LivingEntityAccessor) $1).fairtrade\$lastHurtByPlayer()
 (\w+)\.getLastHurtByPlayerMemoryTime\(\) => ((com.vvvlg.fairtrade.mixin.LivingEntityAccessor) $1).fairtrade\$lastHurtByPlayerTime()
@@ -133,3 +133,10 @@ Items\.BANNER\.pick\( => com.vvvlg.fairtrade.version.Colors.bannerItem(
 {**/FairTradeNeoForge.java} \r?\n\t\t\t\tevent\.setNotifyClient\(true\); =>
 {**/FairTradeNeoForge.java} registrar\.playToClient\(payload\.type\(\), payload\.codec\(\)\); => registrar.playToClient(payload.type(), payload.codec(), (message, context) -> com.vvvlg.fairtrade.neoforge.ClientBridge.handle(payload.type(), message));
 builder\.serialize\(codec\.fieldOf\("value"\)\); => builder.serialize(codec.fieldOf("value").codec());
+
+# --- Client screens: 26.x's GUI calls on 1.21.1's (client/version: Gfx, PortScreen and the event records)
+import net\.minecraft\.client\.gui\.GuiGraphicsExtractor; => import com.vvvlg.fairtrade.client.version.Gfx;
+\bGuiGraphicsExtractor\b => Gfx
+import net\.minecraft\.client\.input\.MouseButtonEvent; => import com.vvvlg.fairtrade.client.version.MouseButtonEvent;
+import net\.minecraft\.client\.input\.KeyEvent; => import com.vvvlg.fairtrade.client.version.KeyEvent;
+\bextends Screen \{ => extends com.vvvlg.fairtrade.client.version.PortScreen {
