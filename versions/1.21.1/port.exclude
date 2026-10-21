@@ -1,12 +1,11 @@
 # Shared sources the 1.21.1 build does not compile (see gradle/port.gradle); globs relative to a source root.
 # The blueprint ghost, the villager render mixins and the screens not brought back yet are written for 26.x's GUI and
 # render pipeline (render states, SubmitNodeCollector, the trading screen's mixins); they are off in the 1.21.1 build,
-# see ARCHITECTURE.md, "1.21.1: what differs and what is off". The union tablet, the petition and the order form are
-# compiled through client/version (Gfx, PortScreen). SpecialOrderButton has its own 1.21.1 file (loader screen events
-# instead of the mixin).
+# see ARCHITECTURE.md, "1.21.1: what differs and what is off". The union tablet, the petition, the order form, the
+# ledger and the laws are compiled through client/version (Gfx, PortScreen); the ledger's BlueprintGhost has its own
+# 1.21.1 file. SpecialOrderButton has its own 1.21.1 file (loader screen events instead of the mixin).
 com/vvvlg/fairtrade/client/blueprint/**
 com/vvvlg/fairtrade/client/config/**
-com/vvvlg/fairtrade/client/laws/**
 com/vvvlg/fairtrade/client/market/**
 com/vvvlg/fairtrade/client/SpecialOrderButton.java
 com/vvvlg/fairtrade/client/PriceTooltip.java

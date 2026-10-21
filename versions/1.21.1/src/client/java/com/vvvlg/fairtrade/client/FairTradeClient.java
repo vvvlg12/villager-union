@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client;
 
+import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
@@ -26,9 +27,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition, the ledger and the
- * special order's form and button are there (the screens through client/version's Gfx and PortScreen); what villagers
- * say comes in chat or over the hotbar, without bubbles; the laws, the market board, the settings and the blueprint
+ * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition, the ledger, the laws
+ * and the special order's form and button are there (the screens through client/version's Gfx and PortScreen); what
+ * villagers say comes in chat or over the hotbar, without bubbles; the market board, the settings and the blueprint
  * ghost are not yet: this build answers them with a line in the chat (see
  * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
  */
@@ -36,7 +37,8 @@ public final class FairTradeClient {
 	public static final List<Handler<?>> HANDLERS = List.of(
 		new Handler<>(TraderStatusPayload.TYPE, payload -> { }),
 		new Handler<>(MarketBoardPayload.TYPE, payload -> unavailable("The market board screen")),
-		new Handler<>(LawsScreenPayload.TYPE, payload -> unavailable("The village laws screen")),
+		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new LawsScreen(payload,
+			Minecraft.getInstance().screen instanceof LawsScreen open && open.showsCouncilOf(payload)))),
 		new Handler<>(OpenConfigPayload.TYPE, payload -> unavailable("The settings screen")),
 		new Handler<>(LedgerBookPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new LedgerBookScreen(payload))),
 		new Handler<>(BlueprintPlanPayload.TYPE, payload -> {

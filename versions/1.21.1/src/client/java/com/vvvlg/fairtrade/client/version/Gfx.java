@@ -42,6 +42,19 @@ public final class Gfx {
 		this.graphics.renderOutline(x, y, width, height, color);
 	}
 
+	/** With a shadow, as 26.x's text() without the flag. */
+	public void text(Font font, Component text, int x, int y, int color) {
+		this.text(font, text, x, y, color, true);
+	}
+
+	public void text(Font font, FormattedCharSequence text, int x, int y, int color) {
+		this.text(font, text, x, y, color, true);
+	}
+
+	public void text(Font font, String text, int x, int y, int color) {
+		this.text(font, text, x, y, color, true);
+	}
+
 	public void text(Font font, Component text, int x, int y, int color, boolean shadow) {
 		this.graphics.drawString(font, text, x, y, color, shadow);
 	}
