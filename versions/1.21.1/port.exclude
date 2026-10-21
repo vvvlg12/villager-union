@@ -15,4 +15,3 @@ com/vvvlg/fairtrade/client/mixin/VillagerBlowMixin.java
 com/vvvlg/fairtrade/client/mixin/VillagerModelMixin.java
 com/vvvlg/fairtrade/client/mixin/VillagerRendererMixin.java
 com/vvvlg/fairtrade/client/mixin/VillagerRenderStateMixin.java
-com/vvvlg/fairtrade/client/speech/**

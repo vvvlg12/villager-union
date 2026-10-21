@@ -1,10 +1,12 @@
 package com.vvvlg.fairtrade.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
+import com.vvvlg.fairtrade.client.speech.SpeechBubbles;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
@@ -26,14 +28,16 @@ import com.vvvlg.fairtrade.network.UnionTabletPayload;
 import java.util.List;
 import java.util.function.Consumer;
 
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition, the ledger, the laws,
  * the market board, the settings, the debug panel and the special order's form and button are there (the screens through
- * client/version's Gfx, PortScreen, PortList and PortContainerList); what villagers say comes in chat or over the
- * hotbar, without bubbles; the blueprint ghost is not yet (see
+ * client/version's Gfx, PortScreen, PortList and PortContainerList); what villagers say in bubbles drawn after the
+ * entities (SpeechBubbles of this version) or in chat; the blueprint ghost is not yet (see
  * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
  */
 public final class FairTradeClient {
@@ -60,7 +64,7 @@ public final class FairTradeClient {
 				tablet.receive(payload);
 			}
 		}),
-		new Handler<>(SpeechPayload.TYPE, FairTradeClient::speech),
+		new Handler<>(SpeechPayload.TYPE, SpeechBubbles::receive),
 		new Handler<>(DebugPanelPayload.TYPE, payload -> {
 			if (Minecraft.getInstance().screen instanceof DebugPanelScreen panel) {
 				panel.update(payload);
@@ -77,18 +81,17 @@ public final class FairTradeClient {
 	public static void tick(Minecraft minecraft) {
 	}
 
-	/** The player left the world or the server. */
-	public static void disconnected() {
+	/**
+	 * Draws the mod's things in the level, after the entities (the loaders' level render events; 26.x's submitLevel):
+	 * the pose stack relative to the camera, the level's buffers.
+	 */
+	public static void renderLevel(PoseStack poseStack, MultiBufferSource buffers, Camera camera, float partialTick) {
+		SpeechBubbles.render(poseStack, buffers, camera, partialTick);
 	}
 
-	/** A villager said something: no bubbles in this build, so the line as a player without the mod gets it. */
-	private static void speech(SpeechPayload payload) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (payload.overlay()) {
-			minecraft.gui.setOverlayMessage(payload.line(), false);
-		} else {
-			minecraft.gui.getChat().addMessage(payload.line());
-		}
+	/** The player left the world or the server. */
+	public static void disconnected() {
+		SpeechBubbles.clear();
 	}
 
 	/** @param handle  runs on the client thread */
