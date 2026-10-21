@@ -1070,8 +1070,11 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 - Пузыри над головами жителей (`client/speech`): рисуются через `SubmitNodeCollector` и `CameraRenderState`, как
   призрак чертежа; реплики приходят в чат или над хотбаром. Настройка `client.speech` в 1.21.1 ни на что не влияет.
 - Достижение «Строго по чертежу» не выдаётся: его присылает призрак чертежа, а его в 1.21.1 нет.
-- Настройки (и Mod Menu): тот же адаптер подойдёт. Следующий этап. Пока строка в чат «... is not available in the
-  1.21.1 build yet».
+  Настройки уже из общего кода (`/fairtrade config`, Mod Menu у Fabric, кнопка «Настроить» в списке модов NeoForge):
+  список строк с кнопками идёт через `client/version/PortContainerList` (`ContainerObjectSelectionList` 26.x: рамка
+  содержимого записи берётся из вызова `render` 1.21.1, высота строк у настроек одна). Правила только для
+  `ConfigScreen`: `minecraft.gui.setScreen` -> `minecraft.setScreen`, виджет рисуется `render(graphics.graphics(), ...)`,
+  `CycleButton.builder(f, value)` -> `builder(f).withInitialValue(value)`.
   Доска рынка уже из общего кода: список торговцев с разной высотой строк идёт через `client/version/PortList`
   (см. ниже, «Список с разной высотой строк»).
   Экран законов и совета уже из общего кода: ему хватило `text` без флага тени (в 26.x это текст с тенью).

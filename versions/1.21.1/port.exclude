@@ -5,11 +5,9 @@
 # ledger, the laws and the market board are compiled through client/version (Gfx, PortScreen, PortList); the
 # ledger's BlueprintGhost has its own 1.21.1 file. SpecialOrderButton has its own 1.21.1 file (loader screen events instead of the mixin).
 com/vvvlg/fairtrade/client/blueprint/**
-com/vvvlg/fairtrade/client/config/**
 com/vvvlg/fairtrade/client/SpecialOrderButton.java
 com/vvvlg/fairtrade/client/PriceTooltip.java
 com/vvvlg/fairtrade/client/TradeStatusBadge.java
 com/vvvlg/fairtrade/client/TradeStock.java
 com/vvvlg/fairtrade/client/mixin/**
 com/vvvlg/fairtrade/client/speech/**
-com/vvvlg/fairtrade/fabric/client/ModMenuIntegration.java

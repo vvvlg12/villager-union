@@ -4,7 +4,6 @@
 "fabric-api": ">=0\.161\.0" => "fabric-api": ">=0.116.0"
 loaderVersion = "\[3,\)" => loaderVersion = "[1,)"
 iconFile = => logoFile =
-\t\t"modmenu": \[\r?\n\t\t\t"[^"]*"\r?\n\t\t\],\r?\n =>
 
 # --- Data 1.21.1 reads differently: recipes name ingredients as objects, and the pale garden (pale moss)
 # is 1.21.2+, so a tag with that entry is dropped whole. The market board model has its own 1.21.1 file (1.21.1 models

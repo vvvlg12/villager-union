@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client;
 
+import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
@@ -24,14 +25,13 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition, the ledger, the laws,
- * the market board and the special order's form and button are there (the screens through client/version's Gfx,
- * PortScreen and PortList); what villagers say comes in chat or over the hotbar, without bubbles; the settings and
- * the blueprint ghost are not yet: this build answers them with a line in the chat (see
+ * the market board, the settings and the special order's form and button are there (the screens through
+ * client/version's Gfx, PortScreen, PortList and PortContainerList); what villagers say comes in chat or over the
+ * hotbar, without bubbles; the blueprint ghost is not yet (see
  * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
  */
 public final class FairTradeClient {
@@ -40,7 +40,7 @@ public final class FairTradeClient {
 		new Handler<>(MarketBoardPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new MarketBoardScreen(payload))),
 		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new LawsScreen(payload,
 			Minecraft.getInstance().screen instanceof LawsScreen open && open.showsCouncilOf(payload)))),
-		new Handler<>(OpenConfigPayload.TYPE, payload -> unavailable("The settings screen")),
+		new Handler<>(OpenConfigPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new ConfigScreen(null))),
 		new Handler<>(LedgerBookPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new LedgerBookScreen(payload))),
 		new Handler<>(BlueprintPlanPayload.TYPE, payload -> {
 			if (Minecraft.getInstance().screen instanceof LedgerBookScreen book) {
@@ -80,10 +80,6 @@ public final class FairTradeClient {
 		} else {
 			minecraft.gui.getChat().addMessage(payload.line());
 		}
-	}
-
-	private static void unavailable(String what) {
-		Minecraft.getInstance().gui.getChat().addMessage(Component.literal(what + " is not available in the 1.21.1 build yet."));
 	}
 
 	/** @param handle  runs on the client thread */
