@@ -1,5 +1,13 @@
 # Changelog
 
+## Next version (not released yet)
+
+### Fixed
+- **Rallies stay rallies.** Villagers at a rally or a thank-you gathering no longer wander off to chat with each
+  other: they keep their place in the ring and face the culprit or the bell.
+- **Each shop uses its own stations.** A villager at work only uses blocks nearer to its own workstation than to
+  another villager's: a fletcher no longer chops sticks from the logs of the shop next door.
+
 ## 0.3.1: fixes
 
 For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.3.0 load as they are.

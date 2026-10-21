@@ -16,12 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.SkullModel;
 import net.minecraft.client.model.SkullModelBase;
+import net.minecraft.client.model.VillagerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -70,6 +72,17 @@ public abstract class CrossedArmsItemLayerMixin {
 	@Unique
 	private static final float FACE_DEPTH = 0.05F;
 
+	/**
+	 * A held item on the arms: the arms' rest tilt (VillagerModel, -0.75 round x) turned back, then from their pivot (3
+	 * pixels down, 1 forward) to vanilla's fixed point (0.4 down, 0.4 forward).
+	 */
+	@Unique
+	private static final float ARMS_TILT = 0.75F;
+	@Unique
+	private static final float ARMS_ITEM_Y = 0.4F - 3.0F / 16.0F;
+	@Unique
+	private static final float ARMS_ITEM_Z = -0.4F + 1.0F / 16.0F;
+
 	@Unique
 	private static SkullModelBase fairtrade$head;
 
@@ -104,6 +117,28 @@ public abstract class CrossedArmsItemLayerMixin {
 			fairtrade$face(villager, stack, face, poseStack, buffers, light);
 		}
 
+		poseStack.popPose();
+		ci.cancel();
+	}
+
+	// What a villager holds in its crossed arms rises with them at a blow (VillagerModelMixin), as 26.x's layer puts it
+	// on the arms: 1.21.1's puts it at a fixed point. At rest the arms' own place and tilt, undone, give that same point.
+	@Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
+		at = @At("HEAD"), cancellable = true)
+	private void fairtrade$followArms(PoseStack poseStack, MultiBufferSource buffers, int light, LivingEntity entity, float limbSwing,
+		float limbSwingAmount, float partialTicks, float ageInTicks, float headYaw, float headPitch, CallbackInfo ci) {
+		ItemStack stack = entity.getItemBySlot(EquipmentSlot.MAINHAND);
+		if (!(entity instanceof Villager villager) || stack.isEmpty() || RallyBehavior.isPlacard(stack)
+			|| !(((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof VillagerModel<?> model)) {
+			return;
+		}
+
+		poseStack.pushPose();
+		model.root().getChild("arms").translateAndRotate(poseStack);
+		poseStack.mulPose(Axis.XP.rotation(ARMS_TILT));
+		poseStack.translate(0.0F, ARMS_ITEM_Y, ARMS_ITEM_Z);
+		poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
+		this.itemInHandRenderer.renderItem(villager, stack, ItemDisplayContext.GROUND, false, poseStack, buffers, light);
 		poseStack.popPose();
 		ci.cancel();
 	}

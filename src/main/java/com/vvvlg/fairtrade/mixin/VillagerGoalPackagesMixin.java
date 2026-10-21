@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.contract.FollowEmployer;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.NoJobWhileCollapsed;
+import com.vvvlg.fairtrade.union.NotWhileRallying;
 import com.vvvlg.fairtrade.union.RallyBehavior;
 
 import java.util.function.BiPredicate;
@@ -104,13 +105,21 @@ public abstract class VillagerGoalPackagesMixin {
 	}
 
 	// A rallying villager's schedule says idle (see Laws); RallyBehavior takes it to the rally, before the strolls.
+	// Vanilla's idle behaviors (chats, strolls, trades shown, the look around) wait till the rally is over; the schedule
+	// update (99) still runs.
 	@ModifyReturnValue(method = "getIdlePackage", at = @At("RETURN"))
 	private static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> fairtrade$addRally(
 		ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> original
 	) {
-		return ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super Villager>>>builder()
-			.addAll(original)
-			.add(Pair.of(RallyBehavior.PRIORITY, new RallyBehavior()))
-			.build();
+		ImmutableList.Builder<Pair<Integer, ? extends BehaviorControl<? super Villager>>> builder = ImmutableList.builder();
+		for (Pair<Integer, ? extends BehaviorControl<? super Villager>> entry : original) {
+			if (entry.getFirst() < 99) {
+				builder.add(Pair.of(entry.getFirst(), new NotWhileRallying(entry.getSecond())));
+			} else {
+				builder.add(entry);
+			}
+		}
+
+		return builder.add(Pair.of(RallyBehavior.PRIORITY, new RallyBehavior())).build();
 	}
 }

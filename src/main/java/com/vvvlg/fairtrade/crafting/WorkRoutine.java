@@ -26,6 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -34,6 +35,8 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -320,6 +323,12 @@ public final class WorkRoutine extends Behavior<Villager> {
 			found.add(new ArrayList<>());
 		}
 
+		// Other villagers' workstations within reach of any station: a station nearer to one of them is that shop's.
+		List<BlockPos> otherShops = level.getPoiManager()
+			.getInRange(type -> type.is(PoiTypeTags.ACQUIRABLE_JOB_SITE), workstation, 2 * REACH, PoiManager.Occupancy.IS_OCCUPIED)
+			.map(PoiRecord::getPos)
+			.filter(pos -> !pos.equals(workstation))
+			.toList();
 		for (BlockPos pos : BlockPos.betweenClosed(workstation.offset(-REACH, -HEIGHT, -REACH), workstation.offset(REACH, HEIGHT, REACH))) {
 			int dx = pos.getX() - workstation.getX();
 			int dz = pos.getZ() - workstation.getZ();
@@ -328,7 +337,7 @@ public final class WorkRoutine extends Behavior<Villager> {
 			}
 
 			BlockState state = level.getBlockState(pos);
-			if (state.isAir()) {
+			if (state.isAir() || anotherShops(pos, workstation, otherShops)) {
 				continue;
 			}
 
@@ -344,6 +353,21 @@ public final class WorkRoutine extends Behavior<Villager> {
 		}
 
 		return found;
+	}
+
+	/**
+	 * Whether the block is nearer to another villager's workstation than to this one: part of that villager's shop, a
+	 * fletcher's logs no neighbour's walls, an anvil no smith next door's.
+	 */
+	private static boolean anotherShops(BlockPos pos, BlockPos workstation, List<BlockPos> otherShops) {
+		double own = pos.distSqr(workstation);
+		for (BlockPos other : otherShops) {
+			if (pos.distSqr(other) < own) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/** The workstation's step: behind the counter if the shop has one, beside the workstation if not. */

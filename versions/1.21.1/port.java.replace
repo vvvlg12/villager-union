@@ -54,7 +54,8 @@ Items\.WOOL\.white\(\) => net.minecraft.world.item.Items.WHITE_WOOL
 # --- Blocks and items 1.21.1 does not have
 Blocks\.OAK_SHELF => Blocks.BOOKSHELF
 Blocks\.IRON_CHAIN => Blocks.CHAIN
-BlockTags\.WOODEN_SHELVES => BlockTags.PLANKS
+# No shelves at all: planks in their place made every plank floor a work block villagers don't step on.
+\s*\|\| state\.is\(BlockTags\.WOODEN_SHELVES\) =>
 state\.is\(BlockTags\.CHAINS\) => state.is(Blocks.CHAIN)
 Items\.RESIN_BRICKS => Items.BRICKS
 Items\.CHISELED_RESIN_BRICKS => Items.CHISELED_STONE_BRICKS
@@ -105,6 +106,7 @@ net/minecraft/world/entity/npc/wanderingtrader/ => net/minecraft/world/entity/np
 
 # --- Behaviors: 1.21.1's BehaviorControl does not ask for required memories
 \t\t\t@Override\r?\n\t\t\tpublic Set<MemoryModuleType<\?>> getRequiredMemories\(\) \{\r?\n\t\t\t\treturn stroll\.getRequiredMemories\(\);\r?\n\t\t\t\}\r?\n\r?\n =>
+{**/NotWhileRallying.java} \t@Override\r?\n\tpublic Set<MemoryModuleType<\?>> getRequiredMemories\(\) \{\r?\n\t\treturn this\.behavior\.getRequiredMemories\(\);\r?\n\t\}\r?\n\r?\n =>
 
 # --- The shop sign block: Block.updateShape and the signal methods have other shapes
 import net\.minecraft\.world\.level\.ScheduledTickAccess;\r?\n =>
