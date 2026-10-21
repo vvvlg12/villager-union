@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client;
 
+import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
@@ -25,9 +26,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition and the special order's
- * form and button are there (the screens through client/version's Gfx and PortScreen); what villagers say comes in
- * chat or over the hotbar, without bubbles; the ledger, the laws, the market board, the settings and the blueprint
+ * The client side of the mod on 1.21.1: the payload receivers. The union tablet, the petition, the ledger and the
+ * special order's form and button are there (the screens through client/version's Gfx and PortScreen); what villagers
+ * say comes in chat or over the hotbar, without bubbles; the laws, the market board, the settings and the blueprint
  * ghost are not yet: this build answers them with a line in the chat (see
  * ARCHITECTURE.md, "1.21.1: what differs and what is off"). The server side of every feature works.
  */
@@ -37,8 +38,12 @@ public final class FairTradeClient {
 		new Handler<>(MarketBoardPayload.TYPE, payload -> unavailable("The market board screen")),
 		new Handler<>(LawsScreenPayload.TYPE, payload -> unavailable("The village laws screen")),
 		new Handler<>(OpenConfigPayload.TYPE, payload -> unavailable("The settings screen")),
-		new Handler<>(LedgerBookPayload.TYPE, payload -> unavailable("The ledger book")),
-		new Handler<>(BlueprintPlanPayload.TYPE, payload -> { }),
+		new Handler<>(LedgerBookPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new LedgerBookScreen(payload))),
+		new Handler<>(BlueprintPlanPayload.TYPE, payload -> {
+			if (Minecraft.getInstance().screen instanceof LedgerBookScreen book) {
+				book.acceptPlan(payload);
+			}
+		}),
 		new Handler<>(SharedGhostPayload.TYPE, payload -> { }),
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new PetitionScreen(payload))),
 		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),

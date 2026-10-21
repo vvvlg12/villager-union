@@ -7,7 +7,6 @@
 com/vvvlg/fairtrade/client/blueprint/**
 com/vvvlg/fairtrade/client/config/**
 com/vvvlg/fairtrade/client/laws/**
-com/vvvlg/fairtrade/client/ledger/**
 com/vvvlg/fairtrade/client/market/**
 com/vvvlg/fairtrade/client/SpecialOrderButton.java
 com/vvvlg/fairtrade/client/PriceTooltip.java
