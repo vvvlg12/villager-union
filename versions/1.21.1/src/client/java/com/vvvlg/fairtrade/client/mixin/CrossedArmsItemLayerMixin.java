@@ -20,6 +20,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.component.DataComponents;
@@ -126,8 +127,11 @@ public abstract class CrossedArmsItemLayerMixin {
 		poseStack.translate(0.5F, FACE_Y, FACE_Z);
 		poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
 		poseStack.scale(1.0F, 1.0F, FACE_DEPTH);
-		SkullBlockRenderer.renderSkull(null, 180.0F, 0.0F, poseStack, buffers, light, fairtrade$head,
-			SkullBlockRenderer.getRenderType(SkullBlock.Types.PLAYER, face));
+		// The model as it is, as 26.x's skull special renderer draws it: SkullBlockRenderer.renderSkull would move it half a
+		// block sideways and turn it over, for a block's head.
+		fairtrade$head.setupAnim(0.0F, 0.0F, 0.0F);
+		fairtrade$head.renderToBuffer(poseStack, buffers.getBuffer(SkullBlockRenderer.getRenderType(SkullBlock.Types.PLAYER, face)), light,
+			OverlayTexture.NO_OVERLAY);
 		poseStack.popPose();
 	}
 }
