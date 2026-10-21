@@ -132,9 +132,15 @@ tasks.matching { it.class.name.startsWith("net.neoforged.nfrtgradle.") }.configu
 // runs the build, by passing -Pfairtrade.acceptEula. The smoke test world is flat, for a quick start.
 def acceptEula = project.hasProperty("fairtrade.acceptEula")
 def serverRunDir = file("run/server")
+def smokeSetup = project.findProperty('fairtrade.smoke') == 'setup'
 tasks.matching { it.name == "runServer" }.configureEach {
 	doFirst {
 		serverRunDir.mkdirs()
+		// The setup phase starts from a new world: in the last run's world the lectern is still claimed by its villager.
+		if (smokeSetup) {
+			new File(serverRunDir, "world").deleteDir()
+		}
+
 		if (acceptEula) {
 			new File(serverRunDir, "eula.txt").text = "# Accepted with -Pfairtrade.acceptEula, see https://aka.ms/MinecraftEULA\neula=true\n"
 		}
