@@ -1065,8 +1065,19 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   в `Gfx` и рисуется в конце (`flushTooltip`). Приёмники `TraderStatusPayload` и `PriceBreakdownPayload` теперь
   сохраняют данные. В игре не проверено.
 - Таблички в руках митингующих видны: картинка идёт номером `CustomModelData` (`Compat.placardModel`: 1 узники ...
-  8 кулак), а `models/item/placard.json` версии выбирает по нему модель доски через `overrides`. Лицо виновника
-  1.21.1 нарисовать моделью не может: на его табличке пустая доска.
+  8 кулак), а `models/item/placard.json` версии выбирает по нему модель доски через `overrides`.
+- Жители в руках и в позе (этап 4): в 1.21.1 нет render state, модель и слой получают самого жителя, поэтому
+  `VillagerRendererMixin` и `VillagerRenderStateMixin` выключены, а `VillagerModelMixin` и `CrossedArmsItemLayerMixin` -
+  свои файлы версии. `VillagerModelMixin` на `setupAnim(Entity, FFFFF)`: у модели нет поля рук, руки берутся
+  `root.getChild("arms")` и каждый раз сначала `resetPose()` (одна модель рисует всех жителей, ваниль позу рук не
+  задаёт); подъём от удара `WorkBlows.lift(villager, ageInTicks - tickCount)`. `CrossedArmsItemLayerMixin` на
+  `render(..., LivingEntity, FFFFFF)` (с явным дескриптором: есть мост с `Entity`) заменяет весь метод для таблички:
+  поднимает её над головой и рисует сам предмет. Ребёнок в 1.21.1 - взрослая модель в половину размера, поэтому место
+  флажка своё (`FLAG_*`, на глаз, проверить в игре). Лицо виновника (`DataComponents.PROFILE`) тот же миксин рисует
+  головой игрока (`SkullBlockRenderer.renderSkull`, `SkullModel` слоя `PLAYER_HEAD`): в пространстве модели предмета
+  (её `ground`-преобразование, сдвиг на -0.5) с теми же числами, что у головы в составной модели 26.x. Знак «нет» поверх
+  лица - элемент в `models/item/placard/culprit.json` версии (доска `base` плюс квадрат `no_sign`). `VillagerBlowMixin`
+  общий, цель `Villager.handleEntityEvent` в 1.21.1 есть. В игре не проверено.
 - Разбор цены вынесен из `PriceTooltip` в `PriceLines`, чтобы бланк собирался без миксинов окна торговли.
 - Разрушенный дом, речь жителей, достижения и меловые значки (0.3.0, задачи 5-7) пришли слиянием без новых правил:
   серверная часть общая; значки профессий и причин рисует тот же `ChalkSketch`, что и планшет.

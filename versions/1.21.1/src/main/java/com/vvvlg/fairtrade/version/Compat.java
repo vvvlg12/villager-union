@@ -25,7 +25,8 @@ public final class Compat {
 	/**
 	 * The placard's pictures as 1.21.1's custom model data, a number (26.x selects the model by the picture's name): the
 	 * overrides of versions/1.21.1/.../models/item/placard.json, in this order, from 1. Anything else gets the fist, as
-	 * 26.x's fallback. The culprit's board has no face on it: 1.21.1's models can't draw a player's head.
+	 * 26.x's fallback. 1.21.1's models can't draw a player's head: the culprit's face is drawn by the 1.21.1
+	 * CrossedArmsItemLayerMixin.
 	 */
 	private static final java.util.List<String> PLACARD_PICTURES = java.util.List.of("prisoners", "overwork", "killing", "emerald", "children", "flag",
 		"culprit", "fist");

@@ -4,7 +4,10 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"AbstractContainerScreenAccessor",
-		"MerchantScreenAccessor"
+		"CrossedArmsItemLayerMixin",
+		"MerchantScreenAccessor",
+		"VillagerBlowMixin",
+		"VillagerModelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
