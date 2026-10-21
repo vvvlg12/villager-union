@@ -2,14 +2,17 @@ package com.vvvlg.fairtrade.fabric.client;
 
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -22,6 +25,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class FairTradeFabricClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		// Their models have see-through parts (the sign's chain); 1.21.1 draws a block solid unless it is in the cutout layer.
+		if (FairTradeContent.shopSign() != null) {
+			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.shopSign(), RenderType.cutout());
+		}
+
+		if (FairTradeContent.marketBoard() != null) {
+			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.marketBoard(), RenderType.cutout());
+		}
+
 		FairTradeClient.HANDLERS.forEach(FairTradeFabricClient::register);
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FairTradeClient.disconnected());
