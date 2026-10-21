@@ -88,6 +88,10 @@ public final class Gfx {
 		this.graphics.drawString(font, text, x - font.width(text) / 2, y, color, false);
 	}
 
+	public void centeredText(Font font, String text, int x, int y, int color) {
+		this.graphics.drawString(font, text, x - font.width(text) / 2, y, color, false);
+	}
+
 	public void centeredText(Font font, FormattedCharSequence text, int x, int y, int color) {
 		this.graphics.drawString(font, text, x - font.width(text) / 2, y, color, false);
 	}
@@ -118,7 +122,7 @@ public final class Gfx {
 	}
 
 	/** Draws the tooltip asked for, over everything; called by {@link PortScreen} when the screen is done. */
-	void flushTooltip() {
+	public void flushTooltip() {
 		if (this.tooltipLines != null) {
 			this.graphics.renderComponentTooltip(this.tooltipFont, this.tooltipLines, this.tooltipX, this.tooltipY);
 			this.tooltipLines = null;

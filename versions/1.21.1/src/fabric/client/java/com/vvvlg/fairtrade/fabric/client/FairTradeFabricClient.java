@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.fabric.client;
 
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
+import com.vvvlg.fairtrade.client.TradeOverlay;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -41,6 +42,7 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 			if (screen instanceof MerchantScreen merchant) {
 				SpecialOrderButton.add(merchant, Screens.getButtons(screen)::add);
 				ScreenEvents.beforeRender(screen).register((shown, graphics, mouseX, mouseY, delta) -> SpecialOrderButton.update(merchant));
+				ScreenEvents.afterRender(screen).register((shown, graphics, mouseX, mouseY, delta) -> TradeOverlay.draw(merchant, graphics, mouseX, mouseY));
 			}
 		});
 	}

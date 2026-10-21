@@ -38,7 +38,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public final class FairTradeClient {
 	public static final List<Handler<?>> HANDLERS = List.of(
-		new Handler<>(TraderStatusPayload.TYPE, payload -> { }),
+		new Handler<>(TraderStatusPayload.TYPE, TradeStatusBadge::receive),
 		new Handler<>(MarketBoardPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new MarketBoardScreen(payload))),
 		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new LawsScreen(payload,
 			Minecraft.getInstance().screen instanceof LawsScreen open && open.showsCouncilOf(payload)))),
@@ -51,7 +51,7 @@ public final class FairTradeClient {
 		}),
 		new Handler<>(SharedGhostPayload.TYPE, payload -> { }),
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new PetitionScreen(payload))),
-		new Handler<>(PriceBreakdownPayload.TYPE, payload -> { }),
+		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
 		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
 		new Handler<>(OrderFormPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new OrderFormScreen(payload))),
 		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new UnionTabletScreen(payload))),

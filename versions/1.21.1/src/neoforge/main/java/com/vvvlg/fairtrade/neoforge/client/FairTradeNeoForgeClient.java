@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.neoforge.client;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
+import com.vvvlg.fairtrade.client.TradeOverlay;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.neoforge.ClientBridge;
 
@@ -39,6 +40,11 @@ public final class FairTradeNeoForgeClient {
 		NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Pre.class, event -> {
 			if (event.getScreen() instanceof MerchantScreen merchant) {
 				SpecialOrderButton.update(merchant);
+			}
+		});
+		NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class, event -> {
+			if (event.getScreen() instanceof MerchantScreen merchant) {
+				TradeOverlay.draw(merchant, event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
 			}
 		});
 	}

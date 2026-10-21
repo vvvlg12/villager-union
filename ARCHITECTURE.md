@@ -1055,6 +1055,15 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   `ScreenEvents.AFTER_INIT` + `Screens.getButtons` и `beforeRender`, NeoForge `ScreenEvent.Init.Post#addListener` и
   `ScreenEvent.Render.Pre`; место кнопки по размеру окна торговли (276×166 по центру). Без неё клиент 1.21.1 с модом
   вообще не мог заказать (сервер не даёт ему заказ сделкой).
+- Значок состояния сделки, остаток товара и подсказка цены в окне торговли (этап 3): общий код `TradeStatusBadge`,
+  `TradeStock`, `PriceTooltip` собирается через `Gfx`. Рисует их файл версии `TradeOverlay` из событий загрузчика
+  после отрисовки окна (Fabric `ScreenEvents.afterRender`, NeoForge `ScreenEvent.Render.Post`), а не `MerchantScreenMixin`
+  (он выключен: в 1.21.1 нет `extractContents` и `extractButtonArrows`). Ряды предложений ставятся по размеру окна
+  (276×166 по центру, первый ряд на 19 пикселей от верха, шаг 20) и прокрутке; прокрутку (`scrollOff`) и отступы
+  окна отдают два акцессора `MerchantScreenAccessor` и `AbstractContainerScreenAccessor` - единственные миксины
+  клиента 1.21.1 (`fairtrade.client.mixins.json` версии), `MixinAuditTest` их применяет. Подсказка цены откладывается
+  в `Gfx` и рисуется в конце (`flushTooltip`). Приёмники `TraderStatusPayload` и `PriceBreakdownPayload` теперь
+  сохраняют данные. В игре не проверено.
 - Таблички в руках митингующих видны: картинка идёт номером `CustomModelData` (`Compat.placardModel`: 1 узники ...
   8 кулак), а `models/item/placard.json` версии выбирает по нему модель доски через `overrides`. Лицо виновника
   1.21.1 нарисовать моделью не может: на его табличке пустая доска.
