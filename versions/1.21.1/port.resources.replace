@@ -6,12 +6,12 @@ loaderVersion = "\[3,\)" => loaderVersion = "[1,)"
 iconFile = => logoFile =
 \t\t"modmenu": \[\r?\n\t\t\t"[^"]*"\r?\n\t\t\],\r?\n =>
 
-# --- Data 1.21.1 reads differently: recipes name ingredients and results as objects, 1.21.1 models only tilt in 22.5 steps,
-# and the pale garden (pale moss) is 1.21.2+, a tag with an unknown entry is dropped whole
+# --- Data 1.21.1 reads differently: recipes name ingredients and results as objects, and the pale garden (pale moss)
+# is 1.21.2+, so a tag with that entry is dropped whole. The market board model has its own 1.21.1 file (1.21.1 models
+# tilt only in 22.5 degree steps: the flyers are flat there, each at its own depth so they do not fight).
 {**/recipe/*.json} ^(\t\t"[A-Z]": )"#([a-z_:]+)" => $1{"tag": "$2"}
 {**/recipe/*.json} ^(\t\t"[A-Z]": )"([a-z_:]+)" => $1{"item": "$2"}
 {**/recipe/*.json} ^(\t\t)"#([a-z_:]+)" => $1{"tag": "$2"}
 {**/recipe/*.json} ^(\t\t)"([a-z_]+:[a-z_]+)" => $1{"item": "$2"}
 {**/recipe/*.json} "id": "(fairtrade:[a-z_]+)" => "item": "$1"
 {**/tags/block/natural_ground.json} \t\t"minecraft:pale_moss_block",\r?\n =>
-{**/models/block/market_board.json} "angle": 4\.99052 => "angle": 0
