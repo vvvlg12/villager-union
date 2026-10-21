@@ -19,6 +19,10 @@ import net.minecraft.world.item.ItemStack;
 public final class Gfx {
 	private final GuiGraphics graphics;
 	private final Pose pose;
+	private Font tooltipFont;
+	private List<Component> tooltipLines;
+	private int tooltipX;
+	private int tooltipY;
 
 	public Gfx(GuiGraphics graphics) {
 		this.graphics = graphics;
@@ -72,9 +76,23 @@ public final class Gfx {
 		this.graphics.renderItemDecorations(font, stack, x, y);
 	}
 
-	/** 1.21.1 draws the tooltip at once; the screens ask for it last, so it is over everything. */
+	/**
+	 * Kept until the screen is drawn (see {@link #flushTooltip}), as on 26.x: the screens ask for it in screen
+	 * coordinates from inside their own translated and scaled pose, which 1.21.1 would apply a second time.
+	 */
 	public void setComponentTooltipForNextFrame(Font font, List<Component> lines, int x, int y) {
-		this.graphics.renderComponentTooltip(font, lines, x, y);
+		this.tooltipFont = font;
+		this.tooltipLines = lines;
+		this.tooltipX = x;
+		this.tooltipY = y;
+	}
+
+	/** Draws the tooltip asked for, over everything; called by {@link PortScreen} when the screen is done. */
+	void flushTooltip() {
+		if (this.tooltipLines != null) {
+			this.graphics.renderComponentTooltip(this.tooltipFont, this.tooltipLines, this.tooltipX, this.tooltipY);
+			this.tooltipLines = null;
+		}
 	}
 
 	public Pose pose() {

@@ -19,6 +19,7 @@ public abstract class PortScreen extends Screen {
 		Gfx gfx = new Gfx(graphics);
 		this.extractBackground(gfx, mouseX, mouseY, partialTick);
 		this.extractRenderState(gfx, mouseX, mouseY, partialTick);
+		gfx.flushTooltip();
 	}
 
 	/** Drawn from {@link #render}, through {@link #extractBackground}, as on 26.x. */
