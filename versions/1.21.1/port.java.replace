@@ -52,7 +52,8 @@ Blocks\.WOOL\.white\(\) => net.minecraft.world.level.block.Blocks.WHITE_WOOL
 Items\.WOOL\.white\(\) => net.minecraft.world.item.Items.WHITE_WOOL
 
 # --- Blocks and items 1.21.1 does not have
-Blocks\.OAK_SHELF => Blocks.BOOKSHELF
+# The cartographer's map stand: a lectern, the only map stand 1.21.1 has (a bookshelf there left it no store and no station)
+Blocks\.OAK_SHELF => Blocks.LECTERN
 Blocks\.IRON_CHAIN => Blocks.CHAIN
 # No shelves at all: planks in their place made every plank floor a work block villagers don't step on.
 \s*\|\| state\.is\(BlockTags\.WOODEN_SHELVES\) =>

@@ -13,6 +13,17 @@ iconFile = => logoFile =
 {**/recipe/*.json} ^(\t\t)"#([a-z_:]+)" => $1{"tag": "$2"}
 {**/recipe/*.json} ^(\t\t)"([a-z_]+:[a-z_]+)" => $1{"item": "$2"}
 {**/tags/block/natural_ground.json} \t\t"minecraft:pale_moss_block",\r?\n =>
+# Block tags 1.21.1 doesn't have: chains and lanterns came in 1.21.9 (with the copper ones), shelves too. Their 1.21.1
+# blocks by name, and no shelves at all (the cartographer's map stand is the lectern there, see port.java.replace).
+{**/shop_rules/butcher.json} "#minecraft:chains" => "minecraft:chain"
+{**/shop_rules/librarian.json} "#minecraft:lanterns" => "minecraft:lantern", "minecraft:soul_lantern"
+{**/shop_rules/*.json} , "#minecraft:wooden_shelves" =>
+{**/lang/en_us.json} ("fairtrade\.label\.shelves": )"[^"]*" => $1"Chiseled bookshelf"
+{**/lang/en_us.json} ("fairtrade\.label\.map_stand": )"[^"]*" => $1"Lectern"
+{**/lang/en_us.json} ("fairtrade\.demo\.round\.cartographer\.2": )"[^"]*" => $1"lectern: atlas,"
+{**/lang/ru_ru.json} ("fairtrade\.label\.shelves": )"[^"]*" => $1"Резной книжный шкаф"
+{**/lang/ru_ru.json} ("fairtrade\.label\.map_stand": )"[^"]*" => $1"Кафедра"
+{**/lang/ru_ru.json} ("fairtrade\.demo\.round\.cartographer\.2": )"[^"]*" => $1"кафедра: атлас,"
 # 1.21.1 draws a block's model in the solid layer unless told: the sign's chain and edges are see-through (NeoForge
 # reads render_type here; on Fabric the client entrypoint puts the blocks in the cutout layer)
 {**/models/block/shop_sign_*.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n
