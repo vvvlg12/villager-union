@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.3: fixes for 1.21.1
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.3.2 load as they are.
+
+### Fixed
+- **1.21.1: the butcher can be a store again.** Its chains now count (they never did on 1.21.1, even in
+  `/fairtrade demo`), so a butcher's shop can reach the top tier and the butcher can cut meat at them.
+- **1.21.1: the cartographer can be a store again.** Its map stand is the lectern on 1.21.1, in the demo workshop and
+  in its blueprint, so the cartographer gets its top tier and its station back.
+- **1.21.1: lanterns count for the librarian**, next to candles.
+- **1.21.1: whole butcher and cartographer blueprints.** Their chains and shelf no longer turn into air: the
+  blueprints have their own 1.21.1 copies, with chains and a lectern.
+- **1.21.1: no shelves in the ledger.** Shop lines on 1.21.1 no longer ask for shelves that version doesn't have.
+- **Jar names.** The files are named like `villager-union-fabric-0.3.3-mc26.3.jar`: the old "+" in the name got
+  lost on download.
+
+### Changed
+- The mod's description in the mod list now tells about the union, links to the mod page and its issue tracker, and
+  credits martyr_1 for the models of the market board, the shop sign and the placards.
+
 ## 0.3.2: Minecraft 1.21.1
 
 For Minecraft **26.2**, **26.3** and now **1.21.1**, on Fabric and NeoForge. Worlds from 0.3.1 load as they are.
