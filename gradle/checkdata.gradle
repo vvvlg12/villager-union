@@ -1,0 +1,51 @@
+// `checkData`: the mod's data checked against the game version this project builds for (tools/CheckData.java):
+// every block, fluid, point of interest and tag in the shop rules and the mod's tags, and every block and property of
+// the shipped blueprints, has to exist in that version. Applied by gradle/fabric.gradle and gradle/neoforge.gradle.
+//
+// What the version has comes from the game itself: `dataReports` runs the vanilla server's data generator with
+// --reports (blocks.json, registries.json) once per version, and the tags are read from the vanilla server jar and the
+// project's classpath (where the loader's conventional c: tags are). The server jar is the one Fabric Loom keeps in
+// the Gradle home for each version; the Fabric project of a version downloads it.
+ext.setUpCheckData = { String gameVersion ->
+	File serverJar = new File(gradle.gradleUserHomeDir, "caches/fabric-loom/$gameVersion/minecraft-server.jar")
+	File reportsDir = layout.buildDirectory.dir("data-reports").get().asFile
+	// The data generator unpacks the vanilla server jar next to its output; its data/minecraft/tags are vanilla's tags.
+	File vanillaJar = new File(reportsDir, "versions/$gameVersion/server-${gameVersion}.jar")
+	File jarList = layout.buildDirectory.file("data-check/jars.txt").get().asFile
+	String java = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.get().executablePath.asFile.absolutePath
+
+	def dataReports = tasks.register("dataReports", Exec) {
+		group = 'verification'
+		description = "Writes Minecraft $gameVersion's own reports (blocks, registries) for checkData."
+		inputs.file(serverJar)
+		outputs.dir(reportsDir)
+		doFirst {
+			if (!serverJar.exists()) {
+				throw new GradleException("No Minecraft $gameVersion server jar at $serverJar: build :fabric-$gameVersion once first.")
+			}
+			reportsDir.deleteDir()
+			reportsDir.mkdirs()
+		}
+		workingDir reportsDir
+		executable java
+		args "-DbundlerMainClass=net.minecraft.data.Main", "-jar", serverJar.absolutePath, "--reports", "--output", "out"
+	}
+
+	def classpath = files(configurations.named('compileClasspath'), configurations.named('runtimeClasspath'))
+	File resources = sourceSets.main.output.resourcesDir
+	tasks.register("checkData", Exec) {
+		group = 'verification'
+		description = "Checks the mod's data against Minecraft $gameVersion: no blocks, tags or properties it lacks."
+		dependsOn dataReports, tasks.named('processResources')
+		inputs.files(classpath)
+		doFirst {
+			// Every jar whose data/<ns>/tags/ count as existing tags: vanilla's and the classpath's (the loader's c: tags).
+			jarList.parentFile.mkdirs()
+			jarList.text =([vanillaJar] + classpath.files.toList()).collect { it.absolutePath }.join('\n')
+		}
+		workingDir rootProject.projectDir
+		executable java
+		args "tools/CheckData.java", gameVersion, new File(reportsDir, "out/reports").absolutePath, jarList.absolutePath,
+			resources.absolutePath
+	}
+}

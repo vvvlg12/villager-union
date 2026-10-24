@@ -1,12 +1,12 @@
 ---
 name: verify
-description: Full check of Villager Union before a release or after a fix - Fabric unit and client game tests, NeoForge smoke on 26.2 and 26.3, then all jars. Use for "/verify", "проверь всё", "прогони тесты", or before /release. "/verify quick TestA,TestB" runs only those game tests; "/verify neo" only the NeoForge smoke and jars.
+description: Full check of Villager Union before a release or after a fix - data check against every game version, Fabric unit and client game tests, NeoForge smoke on 26.2 and 26.3, 1.21.1 unit tests, then all jars. Use for "/verify", "проверь всё", "прогони тесты", or before /release. "/verify quick TestA,TestB" runs only those game tests; "/verify neo" only the NeoForge smoke and jars; "/verify data" only the data check.
 ---
 
 # Verify
 
 Tell the owner (in Russian) what runs and roughly when it ends, in German time: full ~45 min, quick ~10 min per
-test set, neo ~5 min. Ask them not to click into the test game windows that pop up.
+test set, neo ~5 min, data ~2 min. Ask them not to click into the test game windows that pop up.
 
 ## Run
 
@@ -29,12 +29,17 @@ Each step also has its own log, `build/verify/<step>.log`.
 
 ## Read the result
 
+- `data exit 0`: every block, tag and property the shop rules, the mod's tags and the blueprints name exists in each
+  game version (tools/CheckData.java, `:<project>:checkData`). Not 0: `data.log` lists each problem as
+  "version  file: what". A 1.21.1 one is usually fixed by a rule in versions/1.21.1/port.resources.replace or a
+  1.21.1 copy of the file (blueprints: tools/DowngradeBlueprint.java).
+- `fabric-1.21.1 exit 0`: its unit tests passed (1.21.1 has no game tests: check it in game by hand).
 - `fabric-<mc> exit 0`: unit and game tests passed. Not 0: grep its log for `FAILED`, `AssertionError`, `[fairtrade]`.
 - `neo-<mc>-*`: the script reads the log itself, `exit smoke-failed` means a check failed: grep the log for
   `SMOKE not ok`, `SMOKE FAILED`, `step failed`. The setup phase starts from a new world each time.
-- `assemble exit 1` is expected while the 1.21.1 port doesn't compile. It is fine only if every failed task in
-  `assemble.log` (`grep "FAILED"`) is a `1.21.1` one.
-- Jars land in `<root>/Готовый мод/<mod_version>/` (four: fabric and neoforge, 26.2 and 26.3). In a worktree that is
+- `assemble exit 0`: all six jars built.
+- Jars land in `<root>/Готовый мод/<mod_version>/` (six: fabric and neoforge, 26.2, 26.3 and 1.21.1, named
+  `villager-union-<loader>-<mod>-mc<minecraft>.jar`). In a worktree that is
   the worktree's own folder: copy them to `C:\Users\vvvlg\Documents\fairtrade\Готовый мод\<mod_version>\`, the one
   the owner looks at. Never leave old jars there under the same name.
 

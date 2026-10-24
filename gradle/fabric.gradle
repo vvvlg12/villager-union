@@ -205,10 +205,15 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
-// All versions' jars side by side in build/libs at the root: villager-union-fabric-<mod>+<minecraft>.jar
+// All versions' jars side by side in build/libs at the root: villager-union-fabric-<mod>-mc<minecraft>.jar. The file
+// name has no "+" (CurseForge drops it from downloads, leaving 0.3.226.3); the mod's own version keeps <mod>+<minecraft>.
 tasks.withType(AbstractArchiveTask).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
+	archiveVersion = "${rootProject.mod_version}-mc${gameVersion}"
 }
+
+apply from: rootProject.file('gradle/checkdata.gradle')
+setUpCheckData(gameVersion)
 
 base {
 	archivesName = "villager-union-fabric"

@@ -200,10 +200,15 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
-// Next to the Fabric jars in build/libs at the root: villager-union-neoforge-<mod>+<minecraft>.jar
+// Next to the Fabric jars in build/libs at the root: villager-union-neoforge-<mod>-mc<minecraft>.jar (no "+" in the
+// file name, see gradle/fabric.gradle)
 tasks.withType(Jar).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
+	archiveVersion = "${rootProject.mod_version}-mc${gameVersion}"
 }
+
+apply from: rootProject.file('gradle/checkdata.gradle')
+setUpCheckData(gameVersion)
 
 base {
 	archivesName = "villager-union-neoforge"
