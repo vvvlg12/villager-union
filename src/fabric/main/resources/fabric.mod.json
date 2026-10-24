@@ -3,10 +3,17 @@
 	"id": "fairtrade",
 	"version": "${version}",
 	"name": "Villager Union",
-	"description": "Villagers trade fairly at real shops, not in boxes: shop tiers, villagers forging what sells out at their stations, special orders from masters, blueprints with a shared ghost, a village market and labor laws.",
+	"description": "Villagers trade fairly at real shops, not in boxes, and stand up for themselves: a villager union with grievances, petitions, rallies with placards and boycotts; shop tiers, villagers forging what sells out at their stations, special orders from masters, blueprints with a shared ghost, a village market and labor laws.",
 	"authors": [
 		"vvvlg12"
 	],
+	"contributors": [
+		"martyr_1 (models of the market board, the shop sign and the placards)"
+	],
+	"contact": {
+		"homepage": "https://www.curseforge.com/minecraft/mc-mods/villager-union",
+		"issues": "https://www.curseforge.com/minecraft/mc-mods/villager-union/issues"
+	},
 	"license": "MIT",
 	"icon": "assets/fairtrade/icon.png",
 	"environment": "*",
