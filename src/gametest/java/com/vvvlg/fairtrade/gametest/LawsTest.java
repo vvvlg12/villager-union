@@ -490,7 +490,8 @@ public class LawsTest implements FabricClientGameTest {
 		});
 		System.out.println("[fairtrade] jade: tooltip lines " + lines);
 		// Tired (+20%) on a night shift (+10%): +32% in all.
-		require(lines.size() == 2 && lines.get(0).contains("+32%") && lines.get(1).equals(Component.translatable("fairtrade.fatigue.tired").getString()),
+		require(lines.size() == 3 && lines.get(0).contains("+32%") && lines.get(1).equals(Component.translatable("fairtrade.state.night_shift").getString())
+			&& lines.get(2).equals(Component.translatable("fairtrade.fatigue.tired").getString()),
 			"unexpected Jade lines: " + lines);
 		server.runOnServer(s -> this.librarian(s).setNoAi(false));
 	}
