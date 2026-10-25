@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0 (in progress): the village calendar
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.3 load as they are: bells whose
+laws were set before keep living without the calendar until their owner turns it on.
+
+### New
+- **The village calendar.** A bell with laws keeps a calendar: a week of seven days named after the trades (the
+  seventh is Union Day), months and years. Every third day is a **market day**, every seventh a **day off** (a market
+  day wins when they fall together). The owner turns it on or off on the bell's laws screen.
+- **Market day.** In their working hours the villagers stand in a ring round the bell and trade there, 5% cheaper (the
+  price floor still holds); they make nothing meanwhile. A master on a special order stays at its shop and works on
+  it. When the market opens the bell sounds and players nearby read the news; now and then a wandering trader comes.
+- **Day off.** The villagers rest instead of working and don't trade at all ("has a day off today"); the day counts as
+  rest against fatigue, and a special order waits.
+- **Night shift.** A law with working hours between 18:00 and 06:00 costs 10% more, on top of fatigue.
+- **Shop signs** say BUY in the market hours and OFF on a day off. The **market board** shows the calendar's news
+  (today's or tomorrow's market or day off, or the night shift), the **ledger** today's date and day, **Jade** a
+  market day or day off.
+- **Wall calendar.** Craft it from paper, a stick and black dye and hang it on a wall: it shows the month, the
+  village's market days and days off, and lets the village's players mark days (the marks are kept at the bell, so
+  every calendar of the village shows them).
+- Settings: a new "Village calendar" section (week, month and year length, how often markets and days off come, the
+  market price, the wandering trader's chance, the night shift markup, the market's radius round the bell).
+- Operators: "To market day" and "To day off" in the debug panel.
+
 ## 0.3.3: fixes for 1.21.1
 
 For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.3.2 load as they are.

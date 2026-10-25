@@ -2056,6 +2056,39 @@ Jade 15 (компилируется, не запускался); рисован�
   штрихов, нет штрихов нулевой длины, у каждой причины и строки журнала значок. `TabletTest` проверяет, что на доске
   пять профессий (`fairtrade_tablet_villagers`: библиотекарь, бронник, оружейник, лучник, рыбак и ребёнок).
 
+### Календарь деревни (0.4.0)
+
+- **Математика** `core/VillageCalendar` (JUnit `VillageCalendarTest`): день = `LeisureMath.day(часы верхнего мира)`, с
+  рассвета. Дата (день недели, число, месяц, год) и тип дня: каждый `market_every`-й день рынок, каждый
+  `day_off_every`-й выходной (последний день периода), рынок важнее выходного; `next(day, type)`. Конфиг `calendar.*`.
+- **Где живёт.** Флаг `calendar` в `VillageLaws` (codec: нет поля = false, так старые колокола остаются без
+  календаря; новый захват колокола ставит его). Переключатель на экране законов колокола (`LawsScreenPayload.calendar`
+  туда, `SaveLawsPayload.calendar` обратно, сервер проверяет права как для расписания).
+- **Расписание.** `Laws.override`: слот WORK в выходной -> IDLE, в рыночный день -> MEET (мастер с особым заказом
+  остаётся на WORK в лавке). `Laws.slot` (WORK в выходной -> IDLE) для перерыва заказа; `dayType`, `dayOff`,
+  `marketHours` (рынок, слот WORK, нет заказа), `atMarket` (ещё и в `market_radius` от колокола), `nightShift`
+  (`WorkSchedule.worksAtNight`: часть рабочих часов в 18:00-06:00). Усталость: выходной весь день как отдых
+  (`condition`), рынок = MEET = бодрствование. Пропущенное время (`FatigueMath.skip`) календарь не учитывает.
+- **Торговля.** `TradeController`: выходной -> отказ («сегодня выходной»); `calendarMultiplier` = `market_price` на
+  рынке × `night_shift_price` в ночную смену, входит в `wellbeingMultiplier` (значит, в плашку, Jade и порог цены
+  `PriceFloor` как остальные). `TraderInspector`: в часы рынка `workHours` = true, `atShop` и у колокола. `Crafting.working`
+  ложно в часы рынка. Митинги идут по своему `Union.workHours` (сырое расписание): бывают и в выходной, и на рынке.
+- **Мир.** `calendar/MarketBehavior` в пакете MEET (кольцо 6 блоков, `RallyBehavior.placeNear`), ванильные встречи
+  обёрнуты `NotAtMarket` (в 1.21.1 правило порта убирает `getRequiredMemories`, как у `NotWhileRallying`).
+  `calendar/VillageDays` (из `VillagerMixin`, раз в секунду): в начале рабочих часов рынка или выходного звук колокола
+  (не настоящий удар: жители спрятались бы как от рейда), строка над хотбаром игрокам в 48 блоках, на рынке шанс
+  странствующего торговца на полдня; день хранится на колоколе (`fairtrade:calendar_day`). Вывеска: свойство `day`
+  (`ShopSignDay`: work, market = BUY, day_off = OFF; текстуры из `tools/GenerateTextures sign_days`). Доска:
+  `MarketBoardPayload.news` (`VillageNews.line`), Гроссбух: `VillageInfo.calendar` (`VillageNews.ledger`; в 1.21.1
+  свой `LedgerCatalog`), Jade: `fairtrade_day`. Отладка: `/fairtrade debug time market|day_off`.
+- **Настенный календарь** `content/CalendarBlock` (на стене, без block entity): ПКМ -> `Calendars.open` ->
+  `CalendarPayload` (день, настройки, флаги, отметки) -> `client/calendar/CalendarScreen` (месяц сеткой). Клик ->
+  `CalendarMarkPayload`; сервер проверяет расстояние 8, блок и колокол рядом (`Markets.nearestBell`, радиус доски).
+  Отметки на колоколе (`fairtrade:calendar_marks`, до 64, старше месяца отпадают), общие для деревни. Без мода
+  на клиенте дата над хотбаром. Рецепт: бумага, палка, чёрный краситель.
+- Тест `CalendarTest`: рабочий день, рынок (MEET, цена, без ремесла), выходной (IDLE, отказ), настенный календарь
+  (открылся, отметка), колокол без календаря, ночная смена. `LawsTest` учитывает ночную смену своего закона.
+
 ### Известные ограничения
 
 - «Держаться лавки» — страховка, а не главный механизм: на открытой площадке ванильный рабочий ИИ сам

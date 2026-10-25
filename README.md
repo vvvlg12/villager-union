@@ -219,6 +219,14 @@ Overworked villagers get **tired** (higher prices), then **exhausted** (they mix
 **sick leave**: a day in bed, shorter with a cleric at a shop nearby. Villagers without laws never get tired.
 Death from exhaustion exists, but only if you turn it on.
 
+### Village calendar
+A bell with laws keeps a calendar (its owner can turn it off on the laws screen). Every third day is a **market
+day**: in their working hours the villagers stand round the bell and trade there a little cheaper, the bell sounds in
+the morning, and now and then a wandering trader turns up. Every seventh day is a **day off**: the villagers rest and
+don't trade. Working into the night (18:00 to 06:00) is a **night shift** and costs a little more. Shop signs say BUY
+or OFF, the market board and the ledger tell what day it is. Craft a **wall calendar** (paper, a stick, black dye) to
+see the month and mark days for the whole village.
+
 ### Leisure
 Villagers need to get out in their free time: to the village bell, or 16 blocks away from their shop and bed (a bell
 put up inside a trading hall doesn't count: the villager has to leave its workstation and bed behind). One
