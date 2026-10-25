@@ -3,13 +3,17 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.calendar.Calendars;
+import com.vvvlg.fairtrade.client.calendar.CalendarScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.core.VillageCalendar.DayType;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.network.CalendarMarkPayload;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
@@ -23,6 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +37,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 
 /**
  * The village calendar (default settings: a market every 3 days, a day off every 7): on a market day the villagers
@@ -43,6 +49,8 @@ public class CalendarTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 0);
 	private static final BlockPos BELL = CENTER.offset(0, 0, 8);
 	private static final BlockPos LECTERN = CENTER.offset(-4, 0, -6);
+	/** A wall calendar on a stone block, facing north, near where the player stands. */
+	private static final BlockPos CALENDAR = CENTER.offset(3, 1, -3);
 	/** 9:00 on a given day: within vanilla's working hours. */
 	private static final long NINE = 3000;
 	private static final int WORK_DAY = 0;
@@ -78,6 +86,7 @@ public class CalendarTest implements FabricClientGameTest {
 			this.workingDay(context, server);
 			this.marketDay(context, server);
 			this.dayOff(context, server);
+			this.wallCalendar(context, server);
 			this.calendarOff(context, server);
 			this.nightShift(context, server);
 		}
@@ -125,6 +134,27 @@ public class CalendarTest implements FabricClientGameTest {
 			require(TradeController.onVillagerTradeStart(librarian, player(s)), "the librarian trades on its day off");
 		});
 		System.out.println("[fairtrade] calendar: day off, no work, no trading");
+	}
+
+	/** The wall calendar: its screen shows the village's calendar, a click marks a day for the village. */
+	private void wallCalendar(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(CALENDAR.south(), Blocks.STONE.defaultBlockState());
+			level.setBlockAndUpdate(CALENDAR, FairTradeContent.calendar().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
+			Calendars.open(player(s), CALENDAR);
+		});
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof CalendarScreen screen && screen.data().village() && screen.data().bell()),
+			"the wall calendar did not open with the village's calendar");
+		context.takeScreenshot("fairtrade_calendar");
+		long marked = DAY_OFF + 3;
+		server.runOnServer(s -> Calendars.mark(player(s), new CalendarMarkPayload(CALENDAR, marked)));
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof CalendarScreen screen && screen.data().marks().contains(marked)),
+			"the marked day is not on the calendar");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		System.out.println("[fairtrade] calendar: wall calendar opens and keeps a mark");
 	}
 
 	/** Laws without the calendar (older ones, or turned off): the plain schedule, whatever the day. */

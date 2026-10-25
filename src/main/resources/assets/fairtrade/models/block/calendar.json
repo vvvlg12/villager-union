@@ -1,0 +1,25 @@
+{
+	"textures": {
+		"sheet": "fairtrade:block/calendar",
+		"particle": "fairtrade:block/calendar"
+	},
+	"elements": [
+		{
+			"name": "sheet",
+			"from": [0, 0, 15],
+			"to": [16, 16, 16],
+			"faces": {
+				"north": {"uv": [0, 0, 16, 16], "texture": "#sheet"},
+				"south": {"uv": [16, 0, 0, 16], "texture": "#sheet"}
+			}
+		}
+	],
+	"display": {
+		"gui": {
+			"rotation": [0, 180, 0]
+		},
+		"fixed": {
+			"rotation": [0, 180, 0]
+		}
+	}
+}

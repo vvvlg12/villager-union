@@ -1,0 +1,20 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:calendar"] }
+	],
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"P": "minecraft:paper",
+		"D": "minecraft:black_dye",
+		"S": "minecraft:stick"
+	},
+	"pattern": [
+		" S ",
+		"PDP",
+		"PPP"
+	],
+	"result": {
+		"id": "fairtrade:calendar"
+	}
+}

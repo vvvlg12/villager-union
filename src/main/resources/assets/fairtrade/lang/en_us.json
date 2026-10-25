@@ -2,6 +2,7 @@
 	"block.fairtrade.shop_sign": "Shop Sign",
 	"item.fairtrade.ledger": "Merchant's Ledger",
 	"block.fairtrade.market_board": "Market Board",
+	"block.fairtrade.calendar": "Calendar",
 	"item.fairtrade.labor_contract": "Labor Contract",
 
 	"advancements.fairtrade.root.title": "Villager Union",
@@ -1369,6 +1370,10 @@
 	"fairtrade.calendar.day_type.market": "Market day",
 	"fairtrade.calendar.day_type.day_off": "Day off",
 	"fairtrade.calendar.today": "Today: %s",
+	"fairtrade.calendar.month_title": "%3$s %1$s to %2$s, year %4$s",
+	"fairtrade.calendar.screen.hint": "Click a day to mark it for the whole village, or to take the mark off.",
+	"fairtrade.calendar.screen.hint_no_calendar": "The bell keeps no calendar: no days off or market days. Click a day to mark it.",
+	"fairtrade.calendar.screen.no_bell": "No village bell near: the calendar only shows the date.",
 	"fairtrade.calendar.market_morning": "Market day! The villagers trade at the bell today.",
 	"fairtrade.calendar.day_off_morning": "A day off in the village: the shops are closed today.",
 	"fairtrade.calendar.news.today_market": "Market day today: the traders are at the bell",

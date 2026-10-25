@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.vvvlg.fairtrade.client.calendar.CalendarScreen;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.blueprint.GhostDrawing;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
@@ -14,6 +15,7 @@ import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
 import com.vvvlg.fairtrade.network.DebugPanelPayload;
+import com.vvvlg.fairtrade.network.CalendarPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
@@ -46,6 +48,10 @@ public final class FairTradeClient {
 	public static final List<Handler<?>> HANDLERS = List.of(
 		new Handler<>(TraderStatusPayload.TYPE, TradeStatusBadge::receive),
 		new Handler<>(MarketBoardPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new MarketBoardScreen(payload))),
+		// A calendar shown again after a mark keeps the month it showed.
+		new Handler<>(CalendarPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(
+			Minecraft.getInstance().gui.screen() instanceof CalendarScreen open && open.shows(payload) ? new CalendarScreen(payload, open.monthStart())
+				: new CalendarScreen(payload))),
 		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new LawsScreen(payload,
 			Minecraft.getInstance().gui.screen() instanceof LawsScreen open && open.showsCouncilOf(payload)))),
 		new Handler<>(OpenConfigPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new ConfigScreen(null))),

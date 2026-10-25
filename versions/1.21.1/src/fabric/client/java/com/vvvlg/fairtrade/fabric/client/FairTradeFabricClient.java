@@ -39,6 +39,10 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.marketBoard(), RenderType.cutout());
 		}
 
+		if (FairTradeContent.calendar() != null) {
+			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.calendar(), RenderType.cutout());
+		}
+
 		FairTradeClient.HANDLERS.forEach(FairTradeFabricClient::register);
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);
 		WorldRenderEvents.AFTER_ENTITIES.register(context -> FairTradeClient.renderLevel(context.matrixStack(), context.consumers(),

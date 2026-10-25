@@ -30,6 +30,8 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> LEDGER_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("ledger"));
 	public static final ResourceKey<Block> MARKET_BOARD_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("market_board"));
 	public static final ResourceKey<Item> MARKET_BOARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("market_board"));
+	public static final ResourceKey<Block> CALENDAR_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("calendar"));
+	public static final ResourceKey<Item> CALENDAR_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("calendar"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
 	public static final ResourceKey<Item> WORK_SCHEDULE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("work_schedule"));
 	/** The union tablet: a cartographer sells it; it shows what the village holds against the player. */
@@ -39,8 +41,10 @@ public final class FairTradeContent {
 
 	private static @Nullable Block shopSign;
 	private static @Nullable Block marketBoard;
+	private static @Nullable Block calendar;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
+	private static @Nullable Item calendarItem;
 	private static @Nullable Item ledger;
 	private static @Nullable Item laborContract;
 	private static @Nullable Item workSchedule;
@@ -68,18 +72,29 @@ public final class FairTradeContent {
 			.noOcclusion()
 			.ignitedByLava());
 		registry.accept(SHOP_SIGN_BLOCK, sign);
+		Block wallCalendar = new CalendarBlock(BlockBehaviour.Properties.of()
+			.setId(CALENDAR_BLOCK)
+			.mapColor(MapColor.WOOL)
+			.strength(0.5F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.noCollision()
+			.ignitedByLava());
 		registry.accept(MARKET_BOARD_BLOCK, board);
+		registry.accept(CALENDAR_BLOCK, wallCalendar);
+		calendar = wallCalendar;
 		shopSign = sign;
 		marketBoard = board;
 	}
 
 	public static void registerItems(BiConsumer<ResourceKey<Item>, Item> registry) {
-		if (shopSign == null || marketBoard == null) {
+		if (shopSign == null || marketBoard == null || calendar == null) {
 			throw new IllegalStateException("items before blocks");
 		}
 
 		signItem = new BlockItem(shopSign, new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix());
 		boardItem = new BlockItem(marketBoard, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix());
+		calendarItem = new BlockItem(calendar, new Item.Properties().setId(CALENDAR_ITEM).useBlockDescriptionPrefix());
 		ledger = new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1));
 		laborContract = new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16));
 		workSchedule = new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1));
@@ -88,6 +103,7 @@ public final class FairTradeContent {
 		registry.accept(SHOP_SIGN_ITEM, signItem);
 		registry.accept(LEDGER_ITEM, ledger);
 		registry.accept(MARKET_BOARD_ITEM, boardItem);
+		registry.accept(CALENDAR_ITEM, calendarItem);
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
 		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
 		registry.accept(PLACARD_ITEM, placard);
@@ -96,7 +112,7 @@ public final class FairTradeContent {
 
 	/** What the mod adds to a vanilla creative tab. */
 	public static List<ItemLike> creativeTab(ResourceKey<CreativeModeTab> tab) {
-		if (signItem == null || boardItem == null || ledger == null || laborContract == null || workSchedule == null || unionTablet == null) {
+		if (signItem == null || boardItem == null || calendarItem == null || ledger == null || laborContract == null || workSchedule == null || unionTablet == null) {
 			return List.of();
 		}
 
@@ -105,7 +121,7 @@ public final class FairTradeContent {
 		}
 
 		if (tab.equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
-			return List.of(signItem, boardItem);
+			return List.of(signItem, boardItem, calendarItem);
 		}
 
 		return tab.equals(CreativeModeTabs.REDSTONE_BLOCKS) ? List.of(signItem) : List.of();
@@ -121,6 +137,10 @@ public final class FairTradeContent {
 
 	public static @Nullable Block marketBoard() {
 		return marketBoard;
+	}
+
+	public static @Nullable Block calendar() {
+		return calendar;
 	}
 
 	public static boolean isLedger(ItemStack stack) {

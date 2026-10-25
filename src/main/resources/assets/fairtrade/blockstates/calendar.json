@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"facing=north": { "model": "fairtrade:block/calendar" },
+		"facing=east": { "model": "fairtrade:block/calendar", "y": 90 },
+		"facing=south": { "model": "fairtrade:block/calendar", "y": 180 },
+		"facing=west": { "model": "fairtrade:block/calendar", "y": 270 }
+	}
+}
