@@ -210,6 +210,8 @@ public final class FairTradeConfig {
 		public int marketEvery = 3;
 		/** Every this many days is a day off: no work and no trading; 0 for none. */
 		public int dayOffEvery = 7;
+		/** On a market day a villager this close to its village's bell is at the market. */
+		public int marketRadius = 12;
 		/** Price at the market, on top of the others (the price floor still holds). */
 		public double marketPrice = 0.95;
 		/** Chance that a wandering trader comes to the bell on a market day. */
@@ -604,6 +606,7 @@ public final class FairTradeConfig {
 		cal.monthsPerYear = Math.clamp(cal.monthsPerYear, 1, 24);
 		cal.marketEvery = Math.clamp(cal.marketEvery, 0, 30);
 		cal.dayOffEvery = Math.clamp(cal.dayOffEvery, 0, 30);
+		cal.marketRadius = Math.clamp(cal.marketRadius, 4, 64);
 		cal.marketPrice = clamp(cal.marketPrice, 0.01, 64.0);
 		cal.wanderingTraderChance = clamp(cal.wanderingTraderChance, 0.0, 1.0);
 		cal.nightShiftPrice = clamp(cal.nightShiftPrice, 0.01, 64.0);

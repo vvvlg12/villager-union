@@ -86,4 +86,13 @@ class WorkScheduleTest {
 		assertEquals(23, moved.with(0, -7).wakeUp());
 		assertEquals(18, moved.with(3, -7).bedtime());
 	}
+
+	@Test
+	void nightShifts() {
+		assertFalse(WorkSchedule.VANILLA.worksAtNight());
+		assertFalse(new WorkSchedule(6, 6, 18, 22).worksAtNight());
+		assertTrue(new WorkSchedule(6, 6, 19, 22).worksAtNight());
+		assertTrue(new WorkSchedule(16, 20, 4, 8).worksAtNight());
+		assertTrue(new WorkSchedule(3, 5, 9, 20).worksAtNight());
+	}
 }

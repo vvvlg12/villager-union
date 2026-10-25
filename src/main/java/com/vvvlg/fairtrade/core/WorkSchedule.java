@@ -60,6 +60,22 @@ public record WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) 
 		return HOURS_PER_DAY - this.awakeHours();
 	}
 
+	/** First and last hours of the night for night shifts: from 18:00 until 06:00. */
+	public static final int NIGHT_FROM = 18;
+	public static final int NIGHT_UNTIL = 6;
+
+	/** Some of the working hours fall in the night (18:00 to 06:00): a night shift. */
+	public boolean worksAtNight() {
+		for (int hour = NIGHT_FROM; hour < NIGHT_UNTIL + HOURS_PER_DAY; hour++) {
+			long dayTime = (long) Math.floorMod(hour - SUNRISE_HOUR, HOURS_PER_DAY) * TICKS_PER_HOUR;
+			if (this.slotAt(dayTime) == Slot.WORK) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	/** What the schedule asks for at the given day time (ticks since sunrise, any value). */
 	public Slot slotAt(long dayTime) {
 		double hour = Math.floorMod(dayTime, (long) HOURS_PER_DAY * TICKS_PER_HOUR) / (double) TICKS_PER_HOUR + SUNRISE_HOUR;

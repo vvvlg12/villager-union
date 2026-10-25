@@ -457,7 +457,7 @@ public final class Orders {
 			return false;
 		}
 
-		WorkSchedule.Slot slot = Laws.governing(villager, level).schedule().slotAt(level.getOverworldClockTime());
+		WorkSchedule.Slot slot = Laws.slot(villager, level);
 		return OrderMath.onBreak(level.getGameTime(), order.breakUntil(), slot);
 	}
 

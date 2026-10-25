@@ -87,6 +87,13 @@ public final class TradeController {
 			return true;
 		}
 
+		if (Laws.dayOff(villager, level)) {
+			villager.setUnhappyCounter(40);
+			villager.makeSound(SoundEvents.VILLAGER_NO);
+			player.sendOverlayMessage(ServerText.tr("fairtrade.calendar.day_off_refusal", villager.getDisplayName()).withStyle(ChatFormatting.BLUE));
+			return true;
+		}
+
 		if (Orders.busy(villager, player) || Union.refuses(villager, level, player)) {
 			return true;
 		}
@@ -310,9 +317,19 @@ public final class TradeController {
 		return Math.clamp(stateMultiplier * wellbeingMultiplier, pricing.minMultiplier, pricing.maxMultiplier);
 	}
 
-	/** Price change from how the villager feels: fatigue and boredom make it dearer, a content villager a little cheaper. */
+	/**
+	 * Price change from how the villager feels and works: fatigue and boredom make it dearer, a content villager a
+	 * little cheaper; a night shift dearer, the market a little cheaper (see {@link #calendarMultiplier}).
+	 */
 	public static double wellbeingMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
-		return fatigueMultiplier(villager, level, laws) * Leisure.priceMultiplier(villager);
+		return fatigueMultiplier(villager, level, laws) * Leisure.priceMultiplier(villager) * calendarMultiplier(villager, level);
+	}
+
+	/** Price change from the village calendar: market_price at the market, night_shift_price on a night shift. */
+	public static double calendarMultiplier(Villager villager, ServerLevel level) {
+		FairTradeConfig.Calendar calendar = ConfigManager.get().calendar;
+		double multiplier = Laws.atMarket(villager, level) ? calendar.marketPrice : 1.0;
+		return Laws.nightShift(villager, level) ? multiplier * calendar.nightShiftPrice : multiplier;
 	}
 
 	/** Price change from the village laws: fatigue makes it dearer, a content villager a little cheaper. */

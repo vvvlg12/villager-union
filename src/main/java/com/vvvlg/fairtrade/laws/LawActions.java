@@ -191,7 +191,9 @@ public final class LawActions {
 
 		boolean claims = old == null || !old.isOwned();
 		VillageLaws laws = claims
-			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of())
+			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(),
+				// A newly claimed bell keeps the calendar; one whose laws were set before keeps what it had.
+				old != null ? old.calendar() : true)
 			: old.withSchedule(schedule);
 		Laws.setVillageLaws(level, bell, laws);
 		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_LAW);

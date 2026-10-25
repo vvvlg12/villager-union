@@ -247,7 +247,9 @@ public class LawsTest implements FabricClientGameTest {
 		server.runOnServer(s -> Laws.setFatigue(this.librarian(s), FatigueState.of(50.0)));
 		TradeSession session = this.openTrade(context, server);
 		require(session.fatigue() == FatigueMath.Level.TIRED, "fatigue 50 is not tired: " + session.fatigue());
-		require(Math.abs(session.wellbeingMultiplier() - ConfigManager.get().laws.tiredPrice) < 1.0E-9, "tired price multiplier " + session.wellbeingMultiplier());
+		// The harsh law works till 2:00: a night shift on top.
+		double night = ConfigManager.get().calendar.nightShiftPrice;
+		require(Math.abs(session.wellbeingMultiplier() - ConfigManager.get().laws.tiredPrice * night) < 1.0E-9, "tired price multiplier " + session.wellbeingMultiplier());
 		TraderStatusPayload badge = context.computeOnClient(mc -> TradeStatusBadge.current());
 		require(badge != null && badge.fatigueLevel() == FatigueMath.Level.TIRED, "the badge does not show the fatigue");
 		context.takeScreenshot("fairtrade_laws_tired");
@@ -276,7 +278,8 @@ public class LawsTest implements FabricClientGameTest {
 		try {
 			server.runOnServer(s -> require(Laws.level(this.librarian(s)) == FatigueMath.Level.RESTED, "fatigue counts with fatigue switched off"));
 			TradeSession session2 = this.openTrade(context, server);
-			require(session2.fatigue() == FatigueMath.Level.RESTED && Math.abs(session2.wellbeingMultiplier() - 1.0) < 1.0E-9, "a tired price with fatigue off");
+			require(session2.fatigue() == FatigueMath.Level.RESTED && Math.abs(session2.wellbeingMultiplier() - ConfigManager.get().calendar.nightShiftPrice) < 1.0E-9,
+				"a tired price with fatigue off: " + session2.wellbeingMultiplier());
 			this.closeTrade(context, server);
 			server.runOnServer(s -> require(this.librarian(s).getBrain().isActive(Activity.WORK), "the law's hours stopped with fatigue off"));
 		} finally {
@@ -486,7 +489,8 @@ public class LawsTest implements FabricClientGameTest {
 			return added;
 		});
 		System.out.println("[fairtrade] jade: tooltip lines " + lines);
-		require(lines.size() == 2 && lines.get(0).contains("+20%") && lines.get(1).equals(Component.translatable("fairtrade.fatigue.tired").getString()),
+		// Tired (+20%) on a night shift (+10%): +32% in all.
+		require(lines.size() == 2 && lines.get(0).contains("+32%") && lines.get(1).equals(Component.translatable("fairtrade.fatigue.tired").getString()),
 			"unexpected Jade lines: " + lines);
 		server.runOnServer(s -> this.librarian(s).setNoAi(false));
 	}

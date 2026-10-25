@@ -19,8 +19,10 @@ import net.minecraft.core.UUIDUtil;
  * @param owner      the player who claimed the bell; they decide who sits on the council
  * @param ownerName  the owner's name when they claimed it, for display while they are offline
  * @param council    players the owner trusts: they may change the laws and schedules too
+ * @param calendar   the village keeps the calendar: days off and market days (see VillageCalendar); laws saved before
+ *                   the calendar existed read without it
  */
-public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName, List<Member> council) {
+public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName, List<Member> council, boolean calendar) {
 	/** Council size limit, so a bell's data stays small. */
 	public static final int MAX_COUNCIL = 16;
 
@@ -29,11 +31,17 @@ public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ow
 		WorkSchedule.CODEC.fieldOf("schedule").forGetter(VillageLaws::schedule),
 		UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(VillageLaws::owner),
 		Codec.STRING.optionalFieldOf("owner_name", "").forGetter(VillageLaws::ownerName),
-		Member.CODEC.listOf().optionalFieldOf("council", List.of()).forGetter(VillageLaws::council)
-	).apply(i, (format, schedule, owner, ownerName, council) -> new VillageLaws(schedule, owner, ownerName, council)));
+		Member.CODEC.listOf().optionalFieldOf("council", List.of()).forGetter(VillageLaws::council),
+		Codec.BOOL.optionalFieldOf("calendar", false).forGetter(VillageLaws::calendar)
+	).apply(i, (format, schedule, owner, ownerName, council, calendar) -> new VillageLaws(schedule, owner, ownerName, council, calendar)));
 
 	public VillageLaws {
 		council = List.copyOf(council);
+	}
+
+	/** Laws without the calendar. */
+	public VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName, List<Member> council) {
+		this(schedule, owner, ownerName, council, false);
 	}
 
 	public VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName) {
@@ -61,20 +69,24 @@ public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ow
 	}
 
 	public VillageLaws withSchedule(WorkSchedule newSchedule) {
-		return new VillageLaws(newSchedule, this.owner, this.ownerName, this.council);
+		return new VillageLaws(newSchedule, this.owner, this.ownerName, this.council, this.calendar);
+	}
+
+	public VillageLaws withCalendar(boolean on) {
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, this.council, on);
 	}
 
 	public VillageLaws withCouncilMember(Member member) {
 		List<Member> members = new ArrayList<>(this.council);
 		members.removeIf(m -> m.id().equals(member.id()));
 		members.add(member);
-		return new VillageLaws(this.schedule, this.owner, this.ownerName, members);
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, members, this.calendar);
 	}
 
 	public VillageLaws withoutCouncilMember(UUID id) {
 		List<Member> members = new ArrayList<>(this.council);
 		members.removeIf(m -> m.id().equals(id));
-		return new VillageLaws(this.schedule, this.owner, this.ownerName, members);
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, members, this.calendar);
 	}
 
 	/** Hands the bell to another player; the old owner joins the council, the new one leaves it. */
@@ -82,11 +94,11 @@ public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ow
 		List<Member> members = new ArrayList<>(this.council);
 		members.removeIf(m -> m.id().equals(newOwner.id()));
 		this.owner.ifPresent(old -> members.add(new Member(old, this.ownerName)));
-		return new VillageLaws(this.schedule, Optional.of(newOwner.id()), newOwner.name(), members);
+		return new VillageLaws(this.schedule, Optional.of(newOwner.id()), newOwner.name(), members, this.calendar);
 	}
 
 	/** Nobody owns the bell any more; the laws stay. */
 	public VillageLaws released() {
-		return new VillageLaws(this.schedule, Optional.empty(), "", List.of());
+		return new VillageLaws(this.schedule, Optional.empty(), "", List.of(), this.calendar);
 	}
 }

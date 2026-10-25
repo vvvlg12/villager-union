@@ -57,9 +57,12 @@ public final class TraderInspector {
 
 		boolean hasShop = shop != null && shop.tier() >= 1;
 		Activity scheduled = Laws.scheduledActivity(villager, level);
-		boolean workHours = scheduled == Activity.WORK;
+		// On a market day the working hours are spent at the bell: there the villager is at its shop too.
+		boolean market = Laws.marketHours(villager, level);
+		boolean workHours = scheduled == Activity.WORK || market;
 		// A villager going round the stations of its trade is at its shop, the far ones too (a library's back wall).
-		boolean atShop = distance <= config.detection.atShopRadius || WorkRoutine.atWork(villager) && distance <= Crafting.WORKPLACE;
+		boolean atShop = distance <= config.detection.atShopRadius || WorkRoutine.atWork(villager) && distance <= Crafting.WORKPLACE
+			|| market && Laws.atMarket(villager, level);
 
 		TraderFacts facts = new TraderFacts(inVehicle, confined, hasShop, hasShop ? shop.tier() : 0, workHours, atShop);
 		return new Inspection(facts, anchor, shop, distance, scheduled);

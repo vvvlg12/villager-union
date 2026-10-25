@@ -5,9 +5,11 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
@@ -37,6 +39,7 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import org.jspecify.annotations.Nullable;
 
@@ -186,7 +189,89 @@ public final class Laws {
 			return null;
 		}
 
-		return activity(governing.schedule().slotAt(level.getOverworldClockTime()));
+		WorkSchedule.Slot slot = governing.schedule().slotAt(level.getOverworldClockTime());
+		if (slot == WorkSchedule.Slot.WORK) {
+			switch (dayType(level, governing.village())) {
+				case DAY_OFF -> {
+					return Activity.IDLE;
+				}
+				// To the bell, but a master on a special order stays at its shop and keeps working on it.
+				case MARKET -> {
+					return Orders.inProgress(villager) != null ? Activity.WORK : Activity.MEET;
+				}
+				default -> {
+				}
+			}
+		}
+
+		return activity(slot);
+	}
+
+	/** What kind of day it is at a village: a working day unless its laws keep the calendar. */
+	public static VillageCalendar.DayType dayType(ServerLevel level, @Nullable VillageLaws village) {
+		FairTradeConfig config = ConfigManager.get();
+		if (village == null || !village.calendar() || !config.calendar.enabled) {
+			return VillageCalendar.DayType.WORK;
+		}
+
+		return config.calendar.math().type(VillageCalendar.day(level.getOverworldClockTime()));
+	}
+
+	/** What kind of day it is for the villager: its village's, when the laws apply to it. */
+	public static VillageCalendar.DayType dayType(Villager villager, ServerLevel level) {
+		return appliesTo(villager) ? dayType(level, governing(villager, level).village()) : VillageCalendar.DayType.WORK;
+	}
+
+	/**
+	 * The villager's schedule slot right now, with the calendar: a day off has no work (its working hours are free
+	 * time). A market day keeps WORK: the villager works at the bell.
+	 */
+	public static WorkSchedule.Slot slot(Villager villager, ServerLevel level) {
+		Governing governing = governing(villager, level);
+		WorkSchedule.Slot slot = governing.schedule().slotAt(level.getOverworldClockTime());
+		boolean dayOff = appliesTo(villager) && dayType(level, governing.village()) == VillageCalendar.DayType.DAY_OFF;
+		return slot == WorkSchedule.Slot.WORK && dayOff ? WorkSchedule.Slot.IDLE : slot;
+	}
+
+	/** It is the villager's day off: it doesn't work and doesn't trade. */
+	public static boolean dayOff(Villager villager, ServerLevel level) {
+		return dayType(villager, level) == VillageCalendar.DayType.DAY_OFF;
+	}
+
+	/**
+	 * The villager trades at the market now: a market day, its working hours, and no special order keeping it at its
+	 * shop.
+	 */
+	public static boolean marketHours(Villager villager, ServerLevel level) {
+		if (dayType(villager, level) != VillageCalendar.DayType.MARKET || Orders.inProgress(villager) != null) {
+			return false;
+		}
+
+		return governing(villager, level).schedule().slotAt(level.getOverworldClockTime()) == WorkSchedule.Slot.WORK;
+	}
+
+	/** In its market hours and at the market: within market_radius of its village's bell. */
+	public static boolean atMarket(Villager villager, ServerLevel level) {
+		if (!marketHours(villager, level)) {
+			return false;
+		}
+
+		BlockPos bell = bellOf(villager, level);
+		int radius = ConfigManager.get().calendar.marketRadius;
+		return bell != null && villager.position().distanceToSqr(Vec3.atCenterOf(bell)) <= (double) radius * radius;
+	}
+
+	/**
+	 * The villager's working hours under a law reach into the night (18:00 to 06:00): a night shift, which costs
+	 * night_shift_price more.
+	 */
+	public static boolean nightShift(Villager villager, ServerLevel level) {
+		if (!appliesTo(villager) || !ConfigManager.get().calendar.enabled) {
+			return false;
+		}
+
+		Governing governing = governing(villager, level);
+		return governing.source() != Source.DEFAULT && governing.schedule().worksAtNight();
 	}
 
 	/** What the villager's schedule asks for right now, laws included. */
@@ -283,7 +368,7 @@ public final class Laws {
 			value = math.step(value, hasBed ? FatigueMath.Condition.SLEEPING : FatigueMath.Condition.RESTING,
 				Math.min(skipped, WorkSchedule.HOURS_PER_DAY * WorkSchedule.TICKS_PER_HOUR) / (double) WorkSchedule.TICKS_PER_HOUR);
 		} else {
-			FatigueMath.Condition condition = condition(villager);
+			FatigueMath.Condition condition = condition(villager, level);
 			boolean recovering = condition == FatigueMath.Condition.RESTING || condition == FatigueMath.Condition.SLEEPING;
 			long lived = recovering ? real : Math.clamp(passed, 0L, real);
 			value = math.step(state.value(), condition, lived / (double) WorkSchedule.TICKS_PER_HOUR);
@@ -352,10 +437,11 @@ public final class Laws {
 		}
 	}
 
-	private static FatigueMath.Condition condition(Villager villager) {
+	private static FatigueMath.Condition condition(Villager villager, ServerLevel level) {
 		if (villager.isSleeping()) {
 			return FatigueMath.Condition.SLEEPING;
-		} else if (villager.getBrain().isActive(Activity.REST)) {
+		} else if (villager.getBrain().isActive(Activity.REST) || dayOff(villager, level)) {
+			// A day off rests, awake or not.
 			return FatigueMath.Condition.RESTING;
 		}
 

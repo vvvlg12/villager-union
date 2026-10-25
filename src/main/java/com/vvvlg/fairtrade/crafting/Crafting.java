@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
@@ -310,7 +311,9 @@ public final class Crafting {
 	public static boolean working(Villager villager, ServerLevel level) {
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, ConfigManager.get(), false);
 		TraderFacts facts = inspection.facts();
-		return facts.workHours() && facts.hasShop() && !facts.inVehicle() && !facts.confined() && inspection.distance() <= WORKPLACE;
+		// At the market a villager sells, it doesn't make anything.
+		return facts.workHours() && facts.hasShop() && !facts.inVehicle() && !facts.confined() && inspection.distance() <= WORKPLACE
+			&& !Laws.marketHours(villager, level);
 	}
 
 	private static void finished(Villager villager, ServerLevel level) {

@@ -14,6 +14,7 @@
 			"com.vvvlg.fairtrade.gametest.DemoTest",
 			"com.vvvlg.fairtrade.gametest.LawsTest",
 			"com.vvvlg.fairtrade.gametest.LeisureTest",
+			"com.vvvlg.fairtrade.gametest.CalendarTest",
 			"com.vvvlg.fairtrade.gametest.MarketTest",
 			"com.vvvlg.fairtrade.gametest.LedgerBookTest",
 			"com.vvvlg.fairtrade.gametest.BlueprintsTest",
