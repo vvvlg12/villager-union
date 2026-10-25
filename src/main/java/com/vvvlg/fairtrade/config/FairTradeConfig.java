@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
+import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
 import com.vvvlg.fairtrade.speech.ChantSchedule;
 import com.vvvlg.fairtrade.speech.SpeechMode;
@@ -42,6 +43,7 @@ public final class FairTradeConfig {
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
 	public Leisure leisure = new Leisure();
+	public Calendar calendar = new Calendar();
 	public Market market = new Market();
 	public Crafting crafting = new Crafting();
 	public Orders orders = new Orders();
@@ -194,6 +196,29 @@ public final class FairTradeConfig {
 
 		public LeisureMath math() {
 			return new LeisureMath(this.gloomyAfterDays);
+		}
+	}
+
+	/** The village calendar at bells with laws: a day off and a market day at the bell, night shifts. */
+	public static final class Calendar {
+		/** Bells with laws keep a calendar, unless the owner turns it off on the laws screen (bells whose laws are older start with it off). */
+		public boolean enabled = true;
+		public int daysPerWeek = 7;
+		public int daysPerMonth = 30;
+		public int monthsPerYear = 12;
+		/** Every this many days is a market day at the bell; 0 for none. A market day wins over a day off. */
+		public int marketEvery = 3;
+		/** Every this many days is a day off: no work and no trading; 0 for none. */
+		public int dayOffEvery = 7;
+		/** Price at the market, on top of the others (the price floor still holds). */
+		public double marketPrice = 0.95;
+		/** Chance that a wandering trader comes to the bell on a market day. */
+		public double wanderingTraderChance = 0.25;
+		/** Price while the villager's working hours under the law reach into the night (18:00 to 06:00). */
+		public double nightShiftPrice = 1.1;
+
+		public VillageCalendar math() {
+			return new VillageCalendar(this.daysPerWeek, this.daysPerMonth, this.monthsPerYear, this.marketEvery, this.dayOffEvery);
 		}
 	}
 
@@ -568,6 +593,20 @@ public final class FairTradeConfig {
 		r.gloomyPrice = clamp(r.gloomyPrice, 0.01, 64.0);
 		r.gloomyRestocksPerDay = Math.clamp(r.gloomyRestocksPerDay, 1, 2);
 		r.gloomyRecovery = clamp(r.gloomyRecovery, 0.1, 1.0);
+
+		if (this.calendar == null) {
+			this.calendar = new Calendar();
+		}
+
+		Calendar cal = this.calendar;
+		cal.daysPerWeek = Math.clamp(cal.daysPerWeek, 2, 30);
+		cal.daysPerMonth = Math.clamp(cal.daysPerMonth, 7, 100);
+		cal.monthsPerYear = Math.clamp(cal.monthsPerYear, 1, 24);
+		cal.marketEvery = Math.clamp(cal.marketEvery, 0, 30);
+		cal.dayOffEvery = Math.clamp(cal.dayOffEvery, 0, 30);
+		cal.marketPrice = clamp(cal.marketPrice, 0.01, 64.0);
+		cal.wanderingTraderChance = clamp(cal.wanderingTraderChance, 0.0, 1.0);
+		cal.nightShiftPrice = clamp(cal.nightShiftPrice, 0.01, 64.0);
 
 		if (this.market == null) {
 			this.market = new Market();
