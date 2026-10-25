@@ -67,6 +67,15 @@ public final class TradeStatusBadge {
 			text.append(" · ").append(Component.translatable("fairtrade.mood." + mood.key()));
 		}
 
+		// What the village calendar adds, so a price that changed at night or at the market says why.
+		if ((status.calendar() & TraderStatusPayload.MARKET) != 0) {
+			text.append(" · ").append(Component.translatable("fairtrade.state.market"));
+		}
+
+		if ((status.calendar() & TraderStatusPayload.NIGHT_SHIFT) != 0) {
+			text.append(" · ").append(Component.translatable("fairtrade.state.night_shift"));
+		}
+
 		return text;
 	}
 

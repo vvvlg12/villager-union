@@ -129,6 +129,26 @@ final class InspectReport {
 		return this;
 	}
 
+	/** What the village calendar does to its prices and its day: a market, a day off, a night shift. */
+	InspectReport calendar(Villager villager, ServerLevel level, FairTradeConfig config) {
+		if (!Laws.appliesTo(villager) || !config.calendar.enabled) {
+			return this;
+		}
+
+		switch (Laws.dayType(villager, level)) {
+			case DAY_OFF -> this.lines.add(ServerText.tr("fairtrade.inspect.calendar.day_off").withStyle(ChatFormatting.BLUE));
+			case MARKET -> this.lines.add(ServerText.tr("fairtrade.inspect.calendar.market", PriceMath.percentText(config.calendar.marketPrice)).withStyle(ChatFormatting.GOLD));
+			default -> {
+			}
+		}
+
+		if (Laws.nightShift(villager, level)) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.calendar.night_shift", PriceMath.percentText(config.calendar.nightShiftPrice)).withStyle(ChatFormatting.GOLD));
+		}
+
+		return this;
+	}
+
 	/** Whether the villager goes out in its free time, and what boredom does to it if not. */
 	InspectReport leisure(Villager villager, FairTradeConfig config) {
 		if (!Leisure.appliesTo(villager)) {

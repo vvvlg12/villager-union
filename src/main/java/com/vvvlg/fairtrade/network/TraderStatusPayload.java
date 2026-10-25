@@ -23,8 +23,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param xpPercent     experience bonus in percent, e.g. 25
  * @param fatigue       {@link FatigueMath.Level} ordinal
  * @param mood          {@link LeisureMath.Mood} ordinal
+ * @param calendar      what the village calendar adds to the price: {@link #MARKET} and/or {@link #NIGHT_SHIFT}
  */
-public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue, int mood) implements CustomPacketPayload {
+public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue, int mood, int calendar) implements CustomPacketPayload {
+	/** Bits of {@link #calendar}. */
+	public static final int MARKET = 1;
+	public static final int NIGHT_SHIFT = 2;
+
 	public static final CustomPacketPayload.Type<TraderStatusPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("trader_status"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, TraderStatusPayload> CODEC = StreamCodec.composite(
@@ -35,10 +40,11 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 		ByteBufCodecs.VAR_INT, TraderStatusPayload::xpPercent,
 		ByteBufCodecs.VAR_INT, TraderStatusPayload::fatigue,
 		ByteBufCodecs.VAR_INT, TraderStatusPayload::mood,
+		ByteBufCodecs.VAR_INT, TraderStatusPayload::calendar,
 		TraderStatusPayload::new
 	);
 
-	public static TraderStatusPayload of(int containerId, TradeSession session) {
+	public static TraderStatusPayload of(int containerId, TradeSession session, int calendar) {
 		return new TraderStatusPayload(
 			containerId,
 			session.assessment().primary().ordinal(),
@@ -46,7 +52,8 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 			PriceMath.percent(session.multiplier()),
 			PriceMath.percent(session.xpMultiplier()),
 			session.fatigue().ordinal(),
-			session.mood().ordinal()
+			session.mood().ordinal(),
+			calendar
 		);
 	}
 

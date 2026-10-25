@@ -168,7 +168,7 @@ public final class TradeController {
 		}
 
 		if (player.containerMenu instanceof MerchantMenu menu && Platform.INSTANCE.canSend(player, TraderStatusPayload.TYPE)) {
-			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session));
+			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session, calendarFlags(trader)));
 		}
 	}
 
@@ -323,6 +323,15 @@ public final class TradeController {
 	 */
 	public static double wellbeingMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
 		return fatigueMultiplier(villager, level, laws) * Leisure.priceMultiplier(villager) * calendarMultiplier(villager, level);
+	}
+
+	/** What the calendar adds to this trader's prices now, as {@link TraderStatusPayload#calendar} bits. */
+	private static int calendarFlags(AbstractVillager trader) {
+		if (!(trader instanceof Villager villager) || !(villager.level() instanceof ServerLevel level)) {
+			return 0;
+		}
+
+		return (Laws.atMarket(villager, level) ? TraderStatusPayload.MARKET : 0) | (Laws.nightShift(villager, level) ? TraderStatusPayload.NIGHT_SHIFT : 0);
 	}
 
 	/** Price change from the village calendar: market_price at the market, night_shift_price on a night shift. */
