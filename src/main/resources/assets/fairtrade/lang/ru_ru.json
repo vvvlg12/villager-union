@@ -1370,7 +1370,7 @@
 	"fairtrade.calendar.day_type.market": "Рыночный день",
 	"fairtrade.calendar.day_type.day_off": "Выходной",
 	"fairtrade.calendar.today": "Сегодня: %s",
-	"fairtrade.calendar.month_title": "%1$s–%2$s %3$s, год %4$s",
+	"fairtrade.calendar.month_title": "%1$s-%2$s %3$s, год %4$s",
 	"fairtrade.calendar.screen.hint": "Нажми на день, чтобы отметить его для всей деревни или снять отметку.",
 	"fairtrade.calendar.screen.hint_no_calendar": "У колокола нет календаря: нет выходных и рыночных дней. Нажми на день, чтобы отметить его.",
 	"fairtrade.calendar.screen.no_bell": "Рядом нет колокола деревни: календарь показывает только дату.",
