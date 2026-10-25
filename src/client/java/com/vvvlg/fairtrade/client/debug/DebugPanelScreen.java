@@ -50,6 +50,8 @@ public class DebugPanelScreen extends Screen {
 			new Action("fairtrade.debug.button.evening", "fairtrade debug time evening"),
 			new Action("fairtrade.debug.button.night", "fairtrade debug time night"),
 			new Action("fairtrade.debug.button.to_rally", "fairtrade debug time rally"),
+			new Action("fairtrade.debug.button.to_market", "fairtrade debug time market"),
+			new Action("fairtrade.debug.button.to_day_off", "fairtrade debug time day_off"),
 			new Action("fairtrade.debug.button.finish_order", "fairtrade debug order finish"))),
 		RALLY("fairtrade.debug.tab.rally", "fairtrade.debug.hint.rally", List.of(
 			new Action("fairtrade.debug.button.petition", "fairtrade rally petition @s"),

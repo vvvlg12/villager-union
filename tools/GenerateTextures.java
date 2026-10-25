@@ -52,6 +52,11 @@ public class GenerateTextures {
 					write(board(PAPER), "block/placard/culprit.png");
 					write(noSign(), "block/placard/no_sign.png");
 				}
+				case "sign_days" -> {
+					write(signWord("block/shop_sign.png", "BUY", 0xFFF2C14E, 0xFFB8862A), "block/shop_sign_market.png");
+					write(signWord("block/shop_sign.png", "OFF", 0xFF8AB4FF, 0xFF5A7FC4), "block/shop_sign_day_off.png");
+				}
+				case "calendar" -> write(calendar(), "block/calendar.png");
 				default -> System.out.println("unknown texture " + name);
 			}
 		}
@@ -469,6 +474,66 @@ public class GenerateTextures {
 		},
 				'o', 0xFF2B1D12, 'L', 0xFFB07A48, 'W', 0xFF8E5F35, 'w', 0xFF6B4423, 'B', 0xFF2F3B36,
 				'b', 0xFF46544D, 'C', 0xFFE8EDE6, 'c', 0xFFAAB5AE, 'R', 0xFFE07A6E, 'k', 0xFFF4F4EE);
+	}
+
+	/** 3x5 chalk letters for the shop sign's day words. */
+	private static final java.util.Map<Character, String[]> LETTERS = java.util.Map.of(
+		'B', new String[] {"##.", "#.#", "##.", "#.#", "##."},
+		'U', new String[] {"#.#", "#.#", "#.#", "#.#", "###"},
+		'Y', new String[] {"#.#", "#.#", ".#.", ".#.", ".#."},
+		'O', new String[] {"###", "#.#", "#.#", "#.#", "###"},
+		'F', new String[] {"###", "#..", "##.", "#..", "#.."}
+	);
+
+	/**
+	 * The shop sign with a three-letter word on its OPEN board (16x10 at 0,10 of the drawn 64x64 texture): the board's
+	 * chalk letters wiped off with its own dark slate, the word chalked on in two shades.
+	 */
+	private static BufferedImage signWord(String source, String word, int light, int dark) throws IOException {
+		BufferedImage image = ImageIO.read(new File(ROOT + source));
+		// The letters sit in rows 12 to 16; the slate rows just above and below them are clean.
+		for (int y = 12; y <= 16; y++) {
+			for (int x = 1; x <= 14; x++) {
+				image.setRGB(x, y, image.getRGB(x, y % 2 == 0 ? 11 : 17));
+			}
+		}
+
+		for (int i = 0; i < word.length(); i++) {
+			String[] rows = LETTERS.get(word.charAt(i));
+			for (int y = 0; y < 5; y++) {
+				for (int x = 0; x < 3; x++) {
+					if (rows[y].charAt(x) == '#') {
+						image.setRGB(2 + i * 4 + x, 12 + y, (x + y) % 3 == 0 ? dark : light);
+					}
+				}
+			}
+		}
+
+		return image;
+	}
+
+	/** The wall calendar: a sheet on a nail, a red band with the month on top, a grid of days, two marked. */
+	private static BufferedImage calendar() {
+		return art(new String[] {
+				".......nn.......",
+				"..oooooNNooooo..",
+				"..oRRRRRRRRRRo..",
+				"..oRrrRRRRrrRo..",
+				"..oRRRRRRRRRRo..",
+				"..oPPPPPPPPPPo..",
+				"..oPgPgPgPgPPo..",
+				"..oPPPPPPPPPPo..",
+				"..oPgPxPgPgPPo..",
+				"..oPPPPPPPPPPo..",
+				"..oPgPgPgPbPPo..",
+				"..oPPPPPPPPPPo..",
+				"..oPgPgPxPgPPo..",
+				"..oPPPPPPPPPPo..",
+				"..oooooooooooo..",
+				"................",
+		},
+				'n', 0xFF6B6B6B, 'N', 0xFF9A9A9A, 'o', 0xFF5C3A24, 'R', 0xFFC0392B, 'r', 0xFFF1EAD6, 'P', 0xFFF1EAD6,
+				'g', 0xFF8C8577, 'x', 0xFFC0392B, 'b', 0xFF3A6FC4);
 	}
 
 	private static void write(BufferedImage image, String path) throws IOException {

@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -38,6 +39,8 @@ import org.jspecify.annotations.Nullable;
 public class ShopSignBlock extends HorizontalDirectionalBlock {
 	public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
 	public static final IntegerProperty TIER = IntegerProperty.create("tier", 0, 3);
+	/** The calendar's day at the shop's village: a market day or a day off shows on the board instead of OPEN. */
+	public static final EnumProperty<ShopSignDay> DAY = EnumProperty.create("day", ShopSignDay.class);
 	/** Ticks between updates: 1.5 seconds. */
 	public static final int UPDATE_INTERVAL = 30;
 
@@ -49,7 +52,8 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 		this.registerDefaultState(this.stateDefinition.any()
 			.setValue(FACING, Direction.NORTH)
 			.setValue(OPEN, false)
-			.setValue(TIER, 0));
+			.setValue(TIER, 0)
+			.setValue(DAY, ShopSignDay.WORK));
 	}
 
 	/** Minecraft 26.2 asks every block for a codec of its type; in 26.3 this overrides nothing. */
@@ -59,7 +63,7 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, OPEN, TIER);
+		builder.add(FACING, OPEN, TIER, DAY);
 	}
 
 	@Override

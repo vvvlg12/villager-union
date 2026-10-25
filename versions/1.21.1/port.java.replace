@@ -18,6 +18,7 @@ net\.minecraft\.world\.level\.gamerules\.GameRules => net.minecraft.world.level.
 \.snapTo\( => .moveTo(
 \.entityTags\(\) => .getTags()
 \.create\(level, MobSpawnType\.COMMAND\) => .create(level)
+\.create\(level, MobSpawnType\.EVENT\) => .create(level)
 EntityType\.OAK_BOAT => EntityType.BOAT
 \.startRiding\((\w+), true, true\) => .startRiding($1, true)
 \b(player|serverPlayer)\.level\(\) => $1.serverLevel()
@@ -108,6 +109,7 @@ net/minecraft/world/entity/npc/wanderingtrader/ => net/minecraft/world/entity/np
 # --- Behaviors: 1.21.1's BehaviorControl does not ask for required memories
 \t\t\t@Override\r?\n\t\t\tpublic Set<MemoryModuleType<\?>> getRequiredMemories\(\) \{\r?\n\t\t\t\treturn stroll\.getRequiredMemories\(\);\r?\n\t\t\t\}\r?\n\r?\n =>
 {**/NotWhileRallying.java} \t@Override\r?\n\tpublic Set<MemoryModuleType<\?>> getRequiredMemories\(\) \{\r?\n\t\treturn this\.behavior\.getRequiredMemories\(\);\r?\n\t\}\r?\n\r?\n =>
+{**/NotAtMarket.java} \t@Override\r?\n\tpublic Set<MemoryModuleType<\?>> getRequiredMemories\(\) \{\r?\n\t\treturn this\.behavior\.getRequiredMemories\(\);\r?\n\t\}\r?\n\r?\n =>
 
 # --- The shop sign block: Block.updateShape and the signal methods have other shapes
 import net\.minecraft\.world\.level\.ScheduledTickAccess;\r?\n =>

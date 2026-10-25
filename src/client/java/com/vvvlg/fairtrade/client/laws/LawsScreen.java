@@ -14,6 +14,7 @@ import java.util.Locale;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -41,6 +42,9 @@ public class LawsScreen extends Screen {
 
 	private final LawsScreenPayload data;
 	private WorkSchedule schedule;
+	/** Bell screen: the village keeps the calendar. */
+	private boolean calendar;
+	private @Nullable Button calendarButton;
 	private boolean councilPage;
 	private final List<Button> arrows = new ArrayList<>();
 	private @Nullable Button save;
@@ -52,6 +56,7 @@ public class LawsScreen extends Screen {
 		super(data.title());
 		this.data = data;
 		this.schedule = data.schedule();
+		this.calendar = data.calendar();
 		this.councilPage = councilPage && this.hasCouncil();
 	}
 
@@ -72,6 +77,7 @@ public class LawsScreen extends Screen {
 	protected void init() {
 		this.arrows.clear();
 		this.save = null;
+		this.calendarButton = null;
 		this.nameBox = null;
 		this.confirming = null;
 		if (this.councilPage) {
@@ -94,6 +100,14 @@ public class LawsScreen extends Screen {
 		}
 
 		int buttonsY = top + 34 + FIELDS.length * ROW_HEIGHT + 74;
+		if (this.data.isBell()) {
+			// Days off and market days: a switch of the village laws, kept by Save.
+			this.calendarButton = this.addRenderableWidget(Button.builder(this.calendarLabel(), button -> this.toggleCalendar())
+				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.calendar.tooltip")))
+				.bounds(left, buttonsY, PANEL_WIDTH, 20).build());
+			buttonsY += 24;
+		}
+
 		boolean villagerWithOwn = !this.data.isBell() && this.data.lawSource() == Laws.Source.PERSONAL;
 		boolean third = villagerWithOwn || this.hasCouncil();
 		int buttonWidth = third ? 84 : 126;
@@ -202,14 +216,39 @@ public class LawsScreen extends Screen {
 		if (this.save != null) {
 			this.save.active = this.data.rights().canEdit() && this.schedule.isValid();
 		}
+
+		if (this.calendarButton != null) {
+			this.calendarButton.active = this.data.rights().canEdit();
+			this.calendarButton.setMessage(this.calendarLabel());
+		}
 	}
 
 	private void send(boolean reset) {
 		if (ClientPlatform.INSTANCE.canSend(SaveLawsPayload.TYPE)) {
-			ClientPlatform.INSTANCE.send(new SaveLawsPayload(this.data.bell(), this.data.entityId(), this.schedule, reset));
+			ClientPlatform.INSTANCE.send(new SaveLawsPayload(this.data.bell(), this.data.entityId(), this.schedule, reset, this.calendar));
 		}
 
 		this.onClose();
+	}
+
+	private void toggleCalendar() {
+		this.calendar = !this.calendar;
+		this.updateButtons();
+	}
+
+	private Component calendarLabel() {
+		return Component.translatable(this.calendar ? "fairtrade.laws.calendar.on" : "fairtrade.laws.calendar.off");
+	}
+
+	/** Whether the screen keeps the calendar, for tests. */
+	public boolean calendar() {
+		return this.calendar;
+	}
+
+	/** Turns the calendar on or off as its button would, for tests. */
+	public void setCalendar(boolean on) {
+		this.calendar = on;
+		this.updateButtons();
 	}
 
 	/** The schedule currently shown, for tests. */

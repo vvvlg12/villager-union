@@ -8,6 +8,8 @@ import com.mojang.datafixers.util.Pair;
 import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.ai.StayAtShop;
+import com.vvvlg.fairtrade.calendar.MarketBehavior;
+import com.vvvlg.fairtrade.calendar.NotAtMarket;
 import com.vvvlg.fairtrade.contract.FollowEmployer;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.jobsite.JobSites;
@@ -102,6 +104,20 @@ public abstract class VillagerGoalPackagesMixin {
 			.add(Pair.of(2, StayAtShop.create(0.5F)))
 			.add(Pair.of(1, new WorkRoutine()))
 			.build();
+	}
+
+	// On a market day the schedule says meet in the working hours (see Laws); MarketBehavior takes the villager to its
+	// stall round the bell, and vanilla's meeting behaviors (walk to the bell, chats) wait; the schedule update (99) runs.
+	@ModifyReturnValue(method = "getMeetPackage", at = @At("RETURN"))
+	private static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> fairtrade$addMarket(
+		ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> original
+	) {
+		ImmutableList.Builder<Pair<Integer, ? extends BehaviorControl<? super Villager>>> builder = ImmutableList.builder();
+		for (Pair<Integer, ? extends BehaviorControl<? super Villager>> entry : original) {
+			builder.add(entry.getFirst() < 99 ? Pair.of(entry.getFirst(), new NotAtMarket(entry.getSecond())) : entry);
+		}
+
+		return builder.add(Pair.of(MarketBehavior.PRIORITY, new MarketBehavior())).build();
 	}
 
 	// A rallying villager's schedule says idle (see Laws); RallyBehavior takes it to the rally, before the strolls.

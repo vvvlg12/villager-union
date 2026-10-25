@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
@@ -384,12 +385,12 @@ public final class RallyBehavior extends Behavior<Villager> {
 		return placeNear(villager, rallying.center(), rallying.picket() ? PICKET_RING : BELL_RING, startAngle(villager), 2);
 	}
 
-	private static double startAngle(Villager villager) {
+	public static double startAngle(Villager villager) {
 		return (villager.getUUID().getLeastSignificantBits() & 0xFFFF) / 65536.0 * Mth.TWO_PI;
 	}
 
 	/** The first cell the villager can stand in on the ring, going round both ways from the angle; or the middle. */
-	private static BlockPos placeNear(Villager villager, BlockPos center, int radius, double start, int climb) {
+	public static BlockPos placeNear(Mob mob, BlockPos center, int radius, double start, int climb) {
 		for (int i = 0; i < TRIES; i++) {
 			// Round both ways from its own angle: 0, +1, -1, +2...
 			int step = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
@@ -401,7 +402,7 @@ public final class RallyBehavior extends Behavior<Villager> {
 				}
 
 				BlockPos pos = column.above(dy);
-				if (WalkNodeEvaluator.getPathTypeStatic(villager, pos) == PathType.WALKABLE) {
+				if (WalkNodeEvaluator.getPathTypeStatic(mob, pos) == PathType.WALKABLE) {
 					return pos;
 				}
 			}

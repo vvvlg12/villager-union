@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.debug.ModProfiler;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 import com.vvvlg.fairtrade.trader.Workstations;
 
@@ -54,7 +55,16 @@ public final class ShopSigns {
 		TraderInspector.Inspection inspection = TraderInspector.inspect(owner, level, config, false);
 		int tier = inspection.shop() != null ? inspection.shop().tier() : 0;
 		boolean open = StateResolver.resolve(inspection.facts(), config.pricingSettings()).atShop();
-		return state.setValue(ShopSignBlock.OPEN, open).setValue(ShopSignBlock.TIER, tier);
+		return state.setValue(ShopSignBlock.OPEN, open).setValue(ShopSignBlock.TIER, tier).setValue(ShopSignBlock.DAY, day(owner, level));
+	}
+
+	/** The owner's day: OFF all day off, BUY in the market hours of a market day (it sells at the bell then). */
+	private static ShopSignDay day(Villager owner, ServerLevel level) {
+		if (Laws.dayOff(owner, level)) {
+			return ShopSignDay.DAY_OFF;
+		}
+
+		return Laws.marketHours(owner, level) ? ShopSignDay.MARKET : ShopSignDay.WORK;
 	}
 
 	/** The nearest claimed job site within {@link #LINK_RADIUS} of the sign. */
@@ -66,6 +76,6 @@ public final class ShopSigns {
 	}
 
 	private static BlockState closed(BlockState state, int tier) {
-		return state.setValue(ShopSignBlock.OPEN, false).setValue(ShopSignBlock.TIER, tier);
+		return state.setValue(ShopSignBlock.OPEN, false).setValue(ShopSignBlock.TIER, tier).setValue(ShopSignBlock.DAY, ShopSignDay.WORK);
 	}
 }

@@ -37,6 +37,7 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 	public static final String MOOD = "fairtrade_mood";
 	public static final String DAYS_INDOORS = "fairtrade_days_indoors";
 	public static final String STRIKING = "fairtrade_striking";
+	public static final String DAY = "fairtrade_day";
 
 	private JadeVillagerData() {
 	}
@@ -60,6 +61,7 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 			FatigueState fatigue = Laws.fatigue(villager);
 			data.putString(FATIGUE, Laws.level(villager).key());
 			data.putInt(SICK_HOURS, (int) Math.ceil(fatigue.sickHoursLeft()));
+			data.putString(DAY, Laws.dayType(villager, level).key());
 		}
 
 		if (Leisure.appliesTo(villager)) {

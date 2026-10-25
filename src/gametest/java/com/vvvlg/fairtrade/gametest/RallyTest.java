@@ -743,7 +743,7 @@ public class RallyTest implements FabricClientGameTest {
 			ServerLevel level = s.overworld();
 			BlockPos far = new BlockPos(3_000_000, 64, -3_000_000);
 			require(!level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "the far chunk is there already");
-			LawActions.save(player(s), new SaveLawsPayload(far, -1, WorkSchedule.VANILLA, false));
+			LawActions.save(player(s), new SaveLawsPayload(far, -1, WorkSchedule.VANILLA, false, true));
 			LawActions.council(player(s), new CouncilPayload(far, 0, "Alex"));
 			require(!level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "a packet from the client loaded the world far away");
 		});

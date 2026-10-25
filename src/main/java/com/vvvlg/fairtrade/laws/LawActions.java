@@ -97,7 +97,9 @@ public final class LawActions {
 			(laws != null ? Laws.Source.VILLAGE : Laws.Source.DEFAULT).ordinal(),
 			rights(player, laws, Ownership.canEdit(player, laws), laws != null && laws.isOwned() ? laws.ownerName() : ""),
 			LawsScreenPayload.Fatigue.NONE,
-			config.laws.fatigue()
+			config.laws.fatigue(),
+			// A bell without laws gets the calendar when they are saved.
+			laws == null || laws.calendar()
 		));
 		return true;
 	}
@@ -137,7 +139,8 @@ public final class LawActions {
 				(int) Math.ceil(fatigue.sickHoursLeft()),
 				fatigue.collapsed() && Laws.hasCleric(villager, level, config.laws)
 			),
-			config.laws.fatigue()
+			config.laws.fatigue(),
+			village != null && village.calendar()
 		));
 	}
 
@@ -166,7 +169,7 @@ public final class LawActions {
 		}
 
 		if (payload.entityId() < 0) {
-			saveBell(player, payload.bell(), payload.schedule());
+			saveBell(player, payload.bell(), payload.schedule(), payload.calendar());
 		} else if (player.level().getEntity(payload.entityId()) instanceof Villager villager) {
 			saveVillager(player, villager, payload);
 		}
@@ -177,7 +180,7 @@ public final class LawActions {
 		return player.distanceToSqr(Vec3.atCenterOf(bell)) <= REACH * REACH && player.level().getBlockEntity(bell) instanceof BellBlockEntity;
 	}
 
-	private static void saveBell(ServerPlayer player, BlockPos bell, WorkSchedule schedule) {
+	private static void saveBell(ServerPlayer player, BlockPos bell, WorkSchedule schedule, boolean calendar) {
 		ServerLevel level = player.level();
 		if (!nearBell(player, bell)) {
 			return;
@@ -191,10 +194,8 @@ public final class LawActions {
 
 		boolean claims = old == null || !old.isOwned();
 		VillageLaws laws = claims
-			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(),
-				// A newly claimed bell keeps the calendar; one whose laws were set before keeps what it had.
-				old != null ? old.calendar() : true)
-			: old.withSchedule(schedule);
+			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(), calendar)
+			: old.withSchedule(schedule).withCalendar(calendar);
 		Laws.setVillageLaws(level, bell, laws);
 		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_LAW);
 		FairTrade.debug("{} set the laws of the bell at {}: {}", player.getScoreboardName(), bell, schedule);

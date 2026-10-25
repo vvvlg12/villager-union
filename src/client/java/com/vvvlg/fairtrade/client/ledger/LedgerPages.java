@@ -140,6 +140,11 @@ final class LedgerPages {
 	 */
 	static void village(LedgerBookScreen screen, Flow flow, VillageInfo village) {
 		flow.add(new Heading(Component.translatable("fairtrade.ledger.tab.village")));
+		// Today in the calendar: the date, and at a bell that keeps the calendar what day it is and what comes.
+		for (Component line : village.calendar()) {
+			flow.text(Component.literal(line.getString()), LedgerBookScreen.INK);
+		}
+
 		if (village.bell().isEmpty()) {
 			flow.text(Component.translatable("fairtrade.ledger.village.no_bell"), LedgerBookScreen.INK_MUTED);
 		} else {

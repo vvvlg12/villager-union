@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.market;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.calendar.VillageNews;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
@@ -106,7 +107,8 @@ public final class MarketBoard {
 		FairTrade.debug("{} opened the market board at {}: {} traders, tier 3 professions {}",
 			player.getScoreboardName(), board, survey.listings().size(), survey.topTierProfessions());
 		Platform.INSTANCE.send(player, new MarketBoardPayload(board, config.marketBoard.radius, survey.listings(),
-			Optional.ofNullable(Markets.view(level, board, config))));
+			Optional.ofNullable(Markets.view(level, board, config)),
+			Optional.ofNullable(VillageNews.line(level, Markets.nearestBell(level, board, config.marketBoard.bellRadius)))));
 		level.playSound(null, board, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
 		if (survey.topTierProfessions().size() >= UNION_PROFESSIONS) {
 			FairTradeAdvancements.award(player, FairTradeAdvancements.UNION_APPROVES);

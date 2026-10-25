@@ -126,7 +126,9 @@ public class MarketBoardScreen extends Screen {
 
 		this.data.market().ifPresent(market -> this.market(graphics, market, mouseX, mouseY));
 
-		graphics.centeredText(this.font, HINT, this.width / 2, this.height - LIST_BOTTOM_MARGIN + 2, GRAY);
+		// The village calendar's news, when there is some, in the hint's place.
+		Component bottom = this.data.news().orElse(HINT);
+		graphics.centeredText(this.font, bottom, this.width / 2, this.height - LIST_BOTTOM_MARGIN + 2, this.data.news().isPresent() ? GOLD : GRAY);
 	}
 
 	@Override

@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.vvvlg.fairtrade.calendar.VillageDays;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.Restocks;
 import com.vvvlg.fairtrade.debug.ModProfiler;
@@ -68,6 +69,7 @@ public abstract class VillagerMixin {
 		ModProfiler.stop(ModProfiler.Section.CRAFTING, started);
 		started = ModProfiler.start();
 		Union.tick((Villager) (Object) this, level);
+		VillageDays.tick((Villager) (Object) this, level);
 		ModProfiler.stop(ModProfiler.Section.UNION, started);
 	}
 

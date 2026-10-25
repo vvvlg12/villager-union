@@ -25,9 +25,10 @@ import net.minecraft.network.codec.StreamCodec;
  * @param market     the bell's warehouse, if the market is on
  * @param union      what the union at the bell is up to: its rally, what it holds against whom
  * @param villagers  the traders around the player, nearest first
+ * @param calendar   today in the village calendar: the date, and at a bell that keeps it the kind of day and the news
  */
 public record VillageInfo(Optional<BlockPos> bell, String owner, List<String> council, Optional<WorkSchedule> laws, Optional<MarketView> market,
-	List<Component> union, List<Villager> villagers) {
+	List<Component> union, List<Villager> villagers, List<Component> calendar) {
 	public static final StreamCodec<RegistryFriendlyByteBuf, VillageInfo> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.optional(BlockPos.STREAM_CODEC), VillageInfo::bell,
 		ByteBufCodecs.STRING_UTF8, VillageInfo::owner,
@@ -36,10 +37,11 @@ public record VillageInfo(Optional<BlockPos> bell, String owner, List<String> co
 		ByteBufCodecs.optional(MarketView.STREAM_CODEC), VillageInfo::market,
 		ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageInfo::union,
 		Villager.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageInfo::villagers,
+		ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list()), VillageInfo::calendar,
 		VillageInfo::new
 	);
 
-	public static final VillageInfo EMPTY = new VillageInfo(Optional.empty(), "", List.of(), Optional.empty(), Optional.empty(), List.of(), List.of());
+	public static final VillageInfo EMPTY = new VillageInfo(Optional.empty(), "", List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
 
 	/**
 	 * One trader.

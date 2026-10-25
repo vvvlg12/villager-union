@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.ledger;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.blueprint.BlueprintSummary;
+import com.vvvlg.fairtrade.calendar.VillageNews;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.PriceMath;
@@ -103,7 +104,8 @@ public final class LedgerCatalog {
 			laws != null ? Optional.of(laws.schedule()) : Optional.empty(),
 			Optional.ofNullable(Markets.view(level, pos, config)),
 			bell != null ? Union.report(level, bell) : List.of(),
-			villagers
+			villagers,
+			VillageNews.ledger(level, bell)
 		);
 	}
 

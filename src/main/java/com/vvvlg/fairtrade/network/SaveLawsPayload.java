@@ -16,8 +16,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param entityId  the villager of a villager screen, or -1 for a bell
  * @param schedule  the new working day
  * @param reset     villager screen only: drop its own schedule and follow the village laws again
+ * @param calendar  bell screen only: the village keeps the calendar
  */
-public record SaveLawsPayload(BlockPos bell, int entityId, WorkSchedule schedule, boolean reset) implements CustomPacketPayload {
+public record SaveLawsPayload(BlockPos bell, int entityId, WorkSchedule schedule, boolean reset, boolean calendar) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<SaveLawsPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("save_laws"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, SaveLawsPayload> CODEC = StreamCodec.composite(
@@ -25,6 +26,7 @@ public record SaveLawsPayload(BlockPos bell, int entityId, WorkSchedule schedule
 		ByteBufCodecs.VAR_INT, SaveLawsPayload::entityId,
 		LawsScreenPayload.SCHEDULE_CODEC, SaveLawsPayload::schedule,
 		ByteBufCodecs.BOOL, SaveLawsPayload::reset,
+		ByteBufCodecs.BOOL, SaveLawsPayload::calendar,
 		SaveLawsPayload::new
 	);
 

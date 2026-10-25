@@ -29,6 +29,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param rights           who owns the bell and what the viewer may do
  * @param fatigue          the villager's fatigue, or {@link Fatigue#NONE} for a bell
  * @param fatigueMath      the server's fatigue rates, to show what a schedule will do while it is being edited
+
+ * @param calendar         the village keeps the calendar (days off, market days); a bell without laws would get it
  */
 public record LawsScreenPayload(
 	BlockPos bell,
@@ -39,7 +41,8 @@ public record LawsScreenPayload(
 	int source,
 	Rights rights,
 	Fatigue fatigue,
-	FatigueMath fatigueMath
+	FatigueMath fatigueMath,
+	boolean calendar
 ) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<LawsScreenPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("laws_screen"));
 
@@ -113,6 +116,7 @@ public record LawsScreenPayload(
 		Rights.CODEC, LawsScreenPayload::rights,
 		Fatigue.CODEC, LawsScreenPayload::fatigue,
 		FATIGUE_MATH_CODEC, LawsScreenPayload::fatigueMath,
+		ByteBufCodecs.BOOL, LawsScreenPayload::calendar,
 		LawsScreenPayload::new
 	);
 

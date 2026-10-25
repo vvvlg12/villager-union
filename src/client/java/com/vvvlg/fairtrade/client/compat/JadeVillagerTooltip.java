@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
+import com.vvvlg.fairtrade.core.VillageCalendar;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -41,6 +42,12 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 		tooltip.add(line.copy().withStyle(state.equals(TraderState.AT_SHOP.key()) ? ChatFormatting.GREEN : ChatFormatting.GOLD));
 		if (data.getBooleanOr(JadeVillagerData.STRIKING, false)) {
 			tooltip.add(Component.translatable("fairtrade.board.striking").withStyle(ChatFormatting.RED));
+		}
+
+		// A market day or a day off at its village.
+		String day = data.getStringOr(JadeVillagerData.DAY, VillageCalendar.DayType.WORK.key());
+		if (!day.equals(VillageCalendar.DayType.WORK.key())) {
+			tooltip.add(Component.translatable("fairtrade.calendar.day_type." + day).withStyle(day.equals(VillageCalendar.DayType.MARKET.key()) ? ChatFormatting.GOLD : ChatFormatting.BLUE));
 		}
 
 		String fatigue = data.getStringOr(JadeVillagerData.FATIGUE, FatigueMath.Level.RESTED.key());

@@ -7,6 +7,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
@@ -95,7 +96,11 @@ final class DebugCommands {
 				.then(Commands.literal("night")
 					.executes(ctx -> skipTo(ctx.getSource(), schedule(ctx.getSource()).bedtime())))
 				.then(Commands.literal("rally")
-					.executes(ctx -> skipToRally(ctx.getSource()))))
+					.executes(ctx -> skipToRally(ctx.getSource())))
+				.then(Commands.literal("market")
+					.executes(ctx -> skipToDay(ctx.getSource(), VillageCalendar.DayType.MARKET)))
+				.then(Commands.literal("day_off")
+					.executes(ctx -> skipToDay(ctx.getSource(), VillageCalendar.DayType.DAY_OFF))))
 			.then(Commands.literal("union")
 				.then(points)
 				.then(Commands.literal("threshold")
@@ -262,6 +267,32 @@ final class DebugCommands {
 			: String.format(Locale.ROOT, "%.1f", ticks / (double) WorkSchedule.TICKS_PER_HOUR);
 		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.time.skipped", hours, LeisureMath.day(clock), clockText(clock)), false);
 		return 1;
+	}
+
+	/**
+	 * Moves the clock on to the start of the working hours of the nearest bell's next market day or day off (today's, if
+	 * its working hours haven't begun yet).
+	 */
+	private static int skipToDay(CommandSourceStack source, VillageCalendar.DayType type) {
+		ServerLevel level = source.getLevel();
+		Optional<BlockPos> bell = FairTradeCommand.nearestBell(source);
+		VillageLaws laws = bell.map(pos -> Laws.villageLaws(level, pos)).orElse(null);
+		if (laws == null || !laws.calendar() || !ConfigManager.get().calendar.enabled) {
+			source.sendFailure(ServerText.tr("fairtrade.debug.time.no_calendar"));
+			return 0;
+		}
+
+		VillageCalendar calendar = ConfigManager.get().calendar.math();
+		long clock = level.getOverworldClockTime();
+		long today = VillageCalendar.day(clock);
+		long start = hourTick(laws.schedule().workStart()) + MARGIN_TICKS;
+		long day = calendar.type(today) == type && Math.floorMod(clock, (long) DAY_TICKS) < start ? today : calendar.next(today, type);
+		if (day < 0) {
+			source.sendFailure(ServerText.tr("fairtrade.debug.time.no_such_day"));
+			return 0;
+		}
+
+		return skip(source, day * DAY_TICKS + start - clock);
 	}
 
 	/** Moves the clock on to the start of the working day the rally planned at the nearest bell begins on. */
