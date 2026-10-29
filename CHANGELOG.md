@@ -24,6 +24,11 @@ laws were set before keep living without the calendar until their owner turns it
 - Settings: a new "Village calendar" section (week, month and year length, how often markets and days off come, the
   market price, the wandering trader's chance, the night shift markup, the market's radius round the bell).
 - Operators: "To market day" and "To day off" in the debug panel.
+- **Blueprints picked with a stick.** Operators right-click one corner of a building with a stick, then the opposite
+  corner: a frame shows the area (green when it fits a blueprint, red when it is too big), and
+  `/fairtrade blueprint save <name>` saves it without typing coordinates. `/fairtrade blueprint clear` drops the
+  corners. The old command with coordinates still works; for other players a stick stays a stick. Settings: on/off and
+  the two frame colours.
 
 ## 0.3.3: fixes for 1.21.1
 

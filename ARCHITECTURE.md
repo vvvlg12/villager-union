@@ -1358,6 +1358,17 @@ Jade 15 (компилируется, не запускался); рисован�
   рабочему месту в постройке (`PoiTypes.forState` + `heldJobSite`; если мест нескольких профессий, берём то, что
   стоит в одном экземпляре). `BlueprintMaterials`: предметы для блоков (двойная плита = 2, дверь один раз, горшок с
   папоротником = горшок + папоротник, вода = ведро; огонь и порталы ничего).
+- Выделение палкой (0.4.0, `blueprint/BlueprintSelection`): первым в цепочке `GameEvents.useBlock`, на обеих
+  сторонах. Только основная рука, обычная палка, не наблюдатель, `blueprints.stick_selection` и право
+  `COMMANDS_GAMEMASTER` (как у `/fairtrade blueprint`); тогда SUCCESS, и блок (дверь, колокол) не срабатывает, у
+  остальных PASS. Клик приходит обычным пакетом использования, его расстояние проверяет сам сервер. Углы по кругу:
+  первый, второй, снова первый; повторный клик по последнему углу (зажатая кнопка) ничего не меняет. Углы в памяти
+  сервера по UUID, в мир не пишутся, забываются при выходе. Клиенту `SelectionFramePayload` (измерение, углы, цвет
+  ARGB: сервер сам решает, влезает ли область в `max_size`), `client/blueprint/SelectionFrame` хранит его,
+  `GhostDrawing` (и файл 1.21.1) рисует рамку. `/fairtrade blueprint save <имя>` без координат берёт углы (то же
+  измерение, оба угла загружены), `/fairtrade blueprint clear` сбрасывает. Размер и лимит считают
+  `BlueprintSelection.size/fits`, ими же пользуется `BlueprintManager.save`. Цвета `selection_color` и
+  `selection_too_big_color` строками #RRGGBB. Тесты: `BlueprintSelectionTest`, `BlueprintsTest.stickSelection`.
 - Сеть: список (`BlueprintSummary`: имя, автор, профессия, размер, материалы) едет в `LedgerBookPayload`; блоки
   отдельно по запросу при открытии чертежа (`BlueprintRequestPayload` → `BlueprintPlanPayload`, клетки сжаты
   повторами, не чаще раза в 5 тиков на игрока).

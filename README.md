@@ -193,8 +193,9 @@ Blueprints come from three places:
 
 - the mod itself;
 - data packs: `data/<namespace>/fairtrade/blueprints/<name>.nbt` or `.litematic`;
-- the server's own folder `config/fairtrade/blueprints/`. Operators save a building there with
-  `/fairtrade blueprint save <name> <from> <to>`, or drop in files: a structure block's `.nbt` (from
+- the server's own folder `config/fairtrade/blueprints/`. Operators save a building there by right-clicking two
+  opposite corners with a stick (a frame shows the area: green fits, red is too big) and typing
+  `/fairtrade blueprint save <name>`, or with `/fairtrade blueprint save <name> <from> <to>`, or drop in files: a structure block's `.nbt` (from
   `saves/<world>/generated/minecraft/structure/`) or a Litematica schematic `.litematic` (from `schematics/`).
   `/fairtrade reload` picks up new files.
 
@@ -306,7 +307,8 @@ boat. It takes 81 by 27 blocks and refuses to build over existing blocks unless 
 | `/fairtrade rally [<bell>] stop\|forgive <player>` | operators | call a rally or a thanks off / forget what the village holds against a player |
 | `/fairtrade rally [<bell>] debug` | operators | why the breakout or the golem's warning doesn't happen, or what they do now |
 | `/fairtrade rally demo [force]` | operators | build a rally to look at next to you |
-| `/fairtrade blueprint save <name> <from> <to>` | operators | save a building as a blueprint for the ledger book |
+| `/fairtrade blueprint save <name> [<from> <to>]` | operators | save a building as a blueprint for the ledger book (without coordinates: the corners picked with a stick) |
+| `/fairtrade blueprint clear` | operators | drop the corners picked with a stick |
 | `/fairtrade debug perf [seconds]` | operators | how much of the server tick the mod takes |
 | `/fairtrade debug village [radius]` | operators | shop tiers of the villagers around you |
 
