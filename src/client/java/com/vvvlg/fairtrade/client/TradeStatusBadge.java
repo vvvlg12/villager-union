@@ -76,6 +76,11 @@ public final class TradeStatusBadge {
 			text.append(" · ").append(Component.translatable("fairtrade.state.night_shift"));
 		}
 
+		// A shop only through its village house: why its discount is missing.
+		if ((status.calendar() & TraderStatusPayload.VILLAGE_HOUSE) != 0) {
+			text.append(" · ").append(Component.translatable("fairtrade.state.village_house"));
+		}
+
 		return text;
 	}
 

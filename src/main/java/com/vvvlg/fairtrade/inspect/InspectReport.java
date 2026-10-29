@@ -73,6 +73,11 @@ final class InspectReport {
 		}
 
 		this.lines.add(ServerText.tr("fairtrade.inspect.state", state, price));
+		if (assessment.villageHousePrice()) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.village_house_price", tierName(assessment.shopTier()), tierName(assessment.pricedTier()))
+				.withStyle(ChatFormatting.DARK_AQUA));
+		}
+
 		if (assessment.penalties().size() > 1) {
 			MutableComponent others = Component.empty();
 			boolean first = true;

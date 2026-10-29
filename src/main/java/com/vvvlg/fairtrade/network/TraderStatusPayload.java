@@ -23,12 +23,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param xpPercent     experience bonus in percent, e.g. 25
  * @param fatigue       {@link FatigueMath.Level} ordinal
  * @param mood          {@link LeisureMath.Mood} ordinal
- * @param calendar      what the village calendar adds to the price: {@link #MARKET} and/or {@link #NIGHT_SHIFT}
+ * @param calendar      what the village calendar adds to the price: {@link #MARKET} and/or {@link #NIGHT_SHIFT}, and
+ *                      {@link #VILLAGE_HOUSE} when the shop's tier gives no discount
  */
 public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue, int mood, int calendar) implements CustomPacketPayload {
 	/** Bits of {@link #calendar}. */
 	public static final int MARKET = 1;
 	public static final int NIGHT_SHIFT = 2;
+	/** The shop's tier comes from the village house only: its experience, not its discount. */
+	public static final int VILLAGE_HOUSE = 4;
 
 	public static final CustomPacketPayload.Type<TraderStatusPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("trader_status"));
 
@@ -53,7 +56,7 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 			PriceMath.percent(session.xpMultiplier()),
 			session.fatigue().ordinal(),
 			session.mood().ordinal(),
-			calendar
+			calendar | (session.assessment().villageHousePrice() ? VILLAGE_HOUSE : 0)
 		);
 	}
 
