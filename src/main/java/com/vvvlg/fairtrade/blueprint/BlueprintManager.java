@@ -36,7 +36,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -49,6 +51,7 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -319,9 +322,11 @@ public final class BlueprintManager extends SimplePreparableReloadListener<List<
 		StructureTemplate template = new StructureTemplate();
 		template.fillFromWorld(level, min, size, false, List.of(Blocks.STRUCTURE_VOID));
 		template.setAuthor(author);
+		CompoundTag saved = template.save(new CompoundTag());
+		dropMarkers(saved, List.of(from.subtract(min), to.subtract(min)));
 		Path folder = ownFolder();
 		Files.createDirectories(folder);
-		NbtIo.writeCompressed(template.save(new CompoundTag()), folder.resolve(name + ".nbt"));
+		NbtIo.writeCompressed(saved, folder.resolve(name + ".nbt"));
 		// Saved again over an older one: its notes (name, profession) stay, only the author is new.
 		Path notesFile = folder.resolve(name + ".json");
 		JsonObject notes = new JsonObject();
@@ -341,5 +346,46 @@ public final class BlueprintManager extends SimplePreparableReloadListener<List<
 		Identifier id = ownId(name);
 		return this.own.stream().filter(blueprint -> blueprint.id().equals(id)).findFirst()
 			.orElseThrow(() -> new IOException("The saved blueprint didn't load, see the log"));
+	}
+
+	/**
+	 * Leaves out a marker block (blueprints.marker_blocks) standing on one of the two corners the area was picked by:
+	 * a builder marks the corners to click them. Left out, the cell keeps whatever stands there when it is placed.
+	 *
+	 * @param corners  the two corners, from the area's lowest corner
+	 */
+	private static void dropMarkers(CompoundTag structure, List<BlockPos> corners) {
+		Set<Block> markers = new HashSet<>();
+		for (String id : ConfigManager.get().blueprints.markerBlocks) {
+			Identifier key = Identifier.tryParse(id);
+			if (key != null && BuiltInRegistries.BLOCK.containsKey(key)) {
+				markers.add(BuiltInRegistries.BLOCK.getValue(key));
+			}
+		}
+
+		if (markers.isEmpty()) {
+			return;
+		}
+
+		ListTag palette = structure.getListOrEmpty("palette");
+		Set<Integer> markerStates = new HashSet<>();
+		for (int i = 0; i < palette.size(); i++) {
+			if (markers.contains(NbtUtils.readBlockState(BuiltInRegistries.BLOCK, palette.getCompoundOrEmpty(i)).getBlock())) {
+				markerStates.add(i);
+			}
+		}
+
+		if (markerStates.isEmpty()) {
+			return;
+		}
+
+		ListTag blocks = structure.getListOrEmpty("blocks");
+		blocks.removeIf(entry -> entry instanceof CompoundTag block && markerStates.contains(block.getIntOr("state", -1))
+			&& corners.stream().anyMatch(corner -> isAt(block.getListOrEmpty("pos"), corner)));
+	}
+
+	private static boolean isAt(ListTag pos, BlockPos corner) {
+		return pos.getIntOr(0, Integer.MIN_VALUE) == corner.getX() && pos.getIntOr(1, Integer.MIN_VALUE) == corner.getY()
+			&& pos.getIntOr(2, Integer.MIN_VALUE) == corner.getZ();
 	}
 }

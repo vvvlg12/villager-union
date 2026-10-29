@@ -406,6 +406,8 @@ public final class FairTradeConfig {
 		public String selectionColor = "#55FF55";
 		/** The frame's colour (#RRGGBB) when the area is too big for one. */
 		public String selectionTooBigColor = "#FF5555";
+		/** Blocks a builder marks the corners with: on a clicked corner, they are left out of the saved blueprint. */
+		public List<String> markerBlocks = new ArrayList<>(List.of("minecraft:lime_concrete"));
 	}
 
 	/** Messages the mod sends to players. */
@@ -692,6 +694,10 @@ public final class FairTradeConfig {
 
 		if (BlueprintSelection.color(this.blueprints.selectionTooBigColor, 0) == 0) {
 			this.blueprints.selectionTooBigColor = "#FF5555";
+		}
+
+		if (this.blueprints.markerBlocks == null) {
+			this.blueprints.markerBlocks = new ArrayList<>(List.of("minecraft:lime_concrete"));
 		}
 
 		if (this.effects == null) {

@@ -63,6 +63,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -86,6 +87,8 @@ public class BlueprintsTest implements FabricClientGameTest {
 	private static final Identifier SAVED = FairTrade.id("own/test_library");
 	private static final Identifier SCHEMATIC = FairTrade.id("own/test_rooms");
 	private static final Identifier STICK_SAVED = FairTrade.id("own/test_stick");
+	/** A small marked block of planks for the corner markers, high above the demo, in the player's chunk. */
+	private static final BlockPos MARKERS = new BlockPos(2, 240, 2);
 	private static final Identifier LIBRARIAN = Identifier.withDefaultNamespace("librarian");
 	/** Where the blueprints are built for the tier check, one after another eastwards, far from the demo's bell. */
 	private static final BlockPos TRIALS = new BlockPos(200, 200, 0);
@@ -164,8 +167,9 @@ public class BlueprintsTest implements FabricClientGameTest {
 
 	/**
 	 * The same library picked with a stick: two corners (the second given first, as the player may), a frame on the
-	 * client, green while it fits and red when too big, and /fairtrade blueprint save without coordinates saves it.
-	 * Without a stick, in the off hand or once cleared, nothing is picked.
+	 * client, green while it fits and red when too big, and /fairtrade blueprint save without coordinates saves it and
+	 * drops the corners, so a second save can't take the same building. Marker blocks on the picked corners are left
+	 * out. Without a stick, in the off hand, without the right or once cleared, nothing is picked.
 	 */
 	private void stickSelection(ClientGameTestContext context, TestServerContext server, BlockPos from, BlockPos to) {
 		server.runOnServer(s -> {
@@ -195,8 +199,37 @@ public class BlueprintsTest implements FabricClientGameTest {
 			Blueprint saved = BlueprintManager.INSTANCE.find(STICK_SAVED).orElseThrow(() -> new AssertionError("the stick's blueprint is not loaded"));
 			require(saved.profession().equals(Optional.of(LIBRARIAN)), "the stick's library is for " + saved.profession());
 			sameAsWorld(s.overworld(), saved.shape(), BlockPos.min(from, to));
+			require(BlueprintSelection.area(Arena.player(s)).isEmpty(), "the corners stayed after saving: the next save would take the same building");
+		});
+		context.waitTicks(5);
+		require(context.computeOnClient(mc -> SelectionFrame.drawn(mc.level).isEmpty()), "the frame stayed after saving");
+		server.runCommand("execute as @p run fairtrade blueprint save test_again");
+		context.waitTicks(5);
+		require(server.computeOnServer(s -> BlueprintManager.INSTANCE.find(FairTrade.id("own/test_again")).isEmpty()),
+			"a save without new corners saved the same building again");
 
-			// A third click starts again; a far corner makes it too big.
+		// Lime concrete marks the corners to click; there it is left out, inside the building it stays.
+		BlockPos low = MARKERS;
+		BlockPos high = MARKERS.offset(2, 2, 2);
+		server.runCommand("fill " + xyz(low) + " " + xyz(high) + " minecraft:oak_planks");
+		server.runCommand("setblock " + xyz(low) + " minecraft:lime_concrete");
+		server.runCommand("setblock " + xyz(high) + " minecraft:lime_concrete");
+		server.runCommand("setblock " + xyz(low.offset(1, 1, 1)) + " minecraft:lime_concrete");
+		context.waitTicks(2);
+		server.runOnServer(s -> {
+			require(this.click(s, InteractionHand.MAIN_HAND, high) == InteractionResult.SUCCESS, "the stick did not pick the marked corner");
+			require(this.click(s, InteractionHand.MAIN_HAND, low) == InteractionResult.SUCCESS, "the stick did not pick the other marked corner");
+		});
+		server.runCommand("execute as @p run fairtrade blueprint save test_markers");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			BlueprintShape shape = BlueprintManager.INSTANCE.find(FairTrade.id("own/test_markers"))
+				.orElseThrow(() -> new AssertionError("the marked area is not saved")).shape();
+			require(shape.get(0, 0, 0) == null && shape.get(2, 2, 2) == null, "the corner markers are in the blueprint");
+			require(shape.get(1, 1, 1) != null && shape.get(1, 1, 1).is(Blocks.CONCRETE.pick(DyeColor.LIME)), "lime concrete inside the building was left out");
+			require(shape.get(1, 0, 0) != null && shape.get(1, 0, 0).is(Blocks.OAK_PLANKS), "the planks next to a corner were left out");
+
+			// Picked again from the start; a far corner makes it too big.
 			require(this.click(s, InteractionHand.MAIN_HAND, to) == InteractionResult.SUCCESS, "the third click did nothing");
 			require(BlueprintSelection.area(Arena.player(s)).isEmpty(), "the third click did not start again");
 			require(this.click(s, InteractionHand.MAIN_HAND, to.offset(60, 0, 0)) == InteractionResult.SUCCESS, "the far corner was not picked");

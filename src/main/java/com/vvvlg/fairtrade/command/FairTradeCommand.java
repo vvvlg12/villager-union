@@ -251,7 +251,14 @@ public final class FairTradeCommand {
 			return 0;
 		}
 
-		return saveBlueprint(source, name, selection.first(), second);
+		int saved = saveBlueprint(source, name, selection.first(), second);
+		// Saved: the corners go, so the next save can't take the same building again under another name.
+		if (saved > 0) {
+			BlueprintSelection.clear(player);
+			source.sendSuccess(() -> ServerText.tr("fairtrade.command.blueprint.pick_next"), false);
+		}
+
+		return saved;
 	}
 
 	private static int clearSelection(CommandSourceStack source) throws CommandSyntaxException {
