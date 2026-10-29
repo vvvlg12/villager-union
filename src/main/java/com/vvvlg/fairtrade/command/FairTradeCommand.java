@@ -7,6 +7,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.blueprint.Blueprint;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
+import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.debug.ModProfiler;
@@ -21,6 +22,7 @@ import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.Union;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import net.minecraft.commands.CommandBuildContext;
@@ -39,7 +41,7 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
  * /fairtrade inspect [target], config, reload, demo [force], laws release|clear &lt;bell&gt;,
- * rally [bell] [start &lt;player&gt;|stop|debug|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; &lt;from&gt; &lt;to&gt;,
+ * rally [bell] [start &lt;player&gt;|stop|debug|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; [&lt;from&gt; &lt;to&gt;] (without them, the corners picked with a stick), blueprint clear,
  * debug village [radius], debug perf [seconds], and the debug panel's commands (see {@link DebugCommands}).
  */
 public final class FairTradeCommand {
@@ -118,8 +120,12 @@ public final class FairTradeCommand {
 							.executes(ctx -> rallyForgive(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))))
 			.then(Commands.literal("blueprint")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("clear")
+					.executes(ctx -> clearSelection(ctx.getSource())))
 				.then(Commands.literal("save")
 					.then(Commands.argument("name", StringArgumentType.word())
+						// Without coordinates: the corners picked with a stick.
+						.executes(ctx -> saveSelection(ctx.getSource(), StringArgumentType.getString(ctx, "name")))
 						.then(Commands.argument("from", BlockPosArgument.blockPos())
 							.then(Commands.argument("to", BlockPosArgument.blockPos())
 								.executes(ctx -> saveBlueprint(ctx.getSource(), StringArgumentType.getString(ctx, "name"),
@@ -222,6 +228,36 @@ public final class FairTradeCommand {
 		}
 
 		return 0;
+	}
+
+	/** Saves what lies between the two corners the player picked with a stick. */
+	private static int saveSelection(CommandSourceStack source, String name) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		Optional<BlueprintSelection.Selection> area = BlueprintSelection.area(player);
+		if (area.isEmpty()) {
+			source.sendFailure(ServerText.tr("fairtrade.command.blueprint.select_first"));
+			return 0;
+		}
+
+		BlueprintSelection.Selection selection = area.get();
+		BlockPos second = Objects.requireNonNull(selection.second());
+		if (!selection.dimension().equals(source.getLevel().dimension())) {
+			source.sendFailure(ServerText.tr("fairtrade.command.blueprint.other_level"));
+			return 0;
+		}
+
+		if (!source.getLevel().isLoaded(selection.first()) || !source.getLevel().isLoaded(second)) {
+			source.sendFailure(ServerText.tr("fairtrade.command.blueprint.not_loaded"));
+			return 0;
+		}
+
+		return saveBlueprint(source, name, selection.first(), second);
+	}
+
+	private static int clearSelection(CommandSourceStack source) throws CommandSyntaxException {
+		boolean had = BlueprintSelection.clear(source.getPlayerOrException());
+		source.sendSuccess(() -> ServerText.tr(had ? "fairtrade.command.blueprint.cleared" : "fairtrade.command.blueprint.nothing_selected"), false);
+		return had ? 1 : 0;
 	}
 
 	/** Measures the mod's share of the server tick for a while and reports it to whoever asked. */

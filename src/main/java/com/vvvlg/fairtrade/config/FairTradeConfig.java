@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.config;
 
 import com.vvvlg.fairtrade.ai.GatePolicy;
+import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -399,6 +400,12 @@ public final class FairTradeConfig {
 		public double buildSeconds = 5.0;
 		/** Players may show their blueprint ghosts to others (everyone, or the ones they choose). */
 		public boolean shareGhosts = true;
+		/** Operators pick a building to save by right-clicking two corners with a stick; a frame shows the area. */
+		public boolean stickSelection = true;
+		/** The frame's colour (#RRGGBB) when the area fits a blueprint (max_size each way). */
+		public String selectionColor = "#55FF55";
+		/** The frame's colour (#RRGGBB) when the area is too big for one. */
+		public String selectionTooBigColor = "#FF5555";
 	}
 
 	/** Messages the mod sends to players. */
@@ -677,6 +684,14 @@ public final class FairTradeConfig {
 		this.blueprints.maxSize = Math.clamp(this.blueprints.maxSize, 8, 64);
 		if (this.blueprints.buildNow == null) {
 			this.blueprints.buildNow = InstantBuild.CREATIVE;
+		}
+
+		if (BlueprintSelection.color(this.blueprints.selectionColor, 0) == 0) {
+			this.blueprints.selectionColor = "#55FF55";
+		}
+
+		if (BlueprintSelection.color(this.blueprints.selectionTooBigColor, 0) == 0) {
+			this.blueprints.selectionTooBigColor = "#FF5555";
 		}
 
 		if (this.effects == null) {

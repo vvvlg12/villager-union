@@ -31,6 +31,7 @@ public final class FairTradeNetwork {
 		new ToClient<>(LedgerBookPayload.TYPE, LedgerBookPayload.CODEC),
 		new ToClient<>(BlueprintPlanPayload.TYPE, BlueprintPlanPayload.CODEC),
 		new ToClient<>(SharedGhostPayload.TYPE, SharedGhostPayload.CODEC),
+		new ToClient<>(SelectionFramePayload.TYPE, SelectionFramePayload.CODEC),
 		new ToClient<>(PetitionScreenPayload.TYPE, PetitionScreenPayload.CODEC),
 		new ToClient<>(PriceBreakdownPayload.TYPE, PriceBreakdownPayload.CODEC),
 		new ToClient<>(OrderQuotePayload.TYPE, OrderQuotePayload.CODEC),

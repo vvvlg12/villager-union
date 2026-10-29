@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
+import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
@@ -55,7 +56,12 @@ public final class GameEvents {
 	 * @return PASS to let the game go on, anything else to stop it there
 	 */
 	public static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
-		InteractionResult result = LawActions.onUseBlock(player, level, hand, hit);
+		// First: a corner picked with a stick may be a bell or a workstation.
+		InteractionResult result = BlueprintSelection.onUseBlock(player, level, hand, hit);
+		if (result == InteractionResult.PASS) {
+			result = LawActions.onUseBlock(player, level, hand, hit);
+		}
+
 		if (result == InteractionResult.PASS) {
 			result = Union.onUseBlock(player, level, hand, hit);
 		}
@@ -137,6 +143,7 @@ public final class GameEvents {
 	public static void playerLeft(MinecraftServer server, Player player) {
 		Ownership.seen(server, player.getUUID());
 		SharedGhosts.left(server, player.getUUID());
+		BlueprintSelection.left(player.getUUID());
 	}
 
 	/** The end of every server tick. */
@@ -153,6 +160,7 @@ public final class GameEvents {
 		ShopHighlights.clear();
 		LedgerBinding.clear();
 		SharedGhosts.clear();
+		BlueprintSelection.clear();
 		BlueprintBuilder.clear();
 		Union.clear();
 		Speech.clear();

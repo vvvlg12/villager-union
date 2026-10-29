@@ -311,10 +311,8 @@ public final class BlueprintManager extends SimplePreparableReloadListener<List<
 	 */
 	public Blueprint save(ServerLevel level, BlockPos from, BlockPos to, String name, String author) throws IOException {
 		BlockPos min = BlockPos.min(from, to);
-		BlockPos max = BlockPos.max(from, to);
-		Vec3i size = new Vec3i(max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1);
-		int limit = ConfigManager.get().blueprints.maxSize;
-		if (size.getX() > limit || size.getY() > limit || size.getZ() > limit) {
+		Vec3i size = BlueprintSelection.size(from, to);
+		if (!BlueprintSelection.fits(size, ConfigManager.get().blueprints.maxSize)) {
 			throw new IllegalArgumentException(size.getX() + "x" + size.getY() + "x" + size.getZ());
 		}
 
