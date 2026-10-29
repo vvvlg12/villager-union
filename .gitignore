@@ -44,3 +44,6 @@ logs/
 
 # finished jars for playing and uploading, not sources
 /Готовый мод/
+
+# the friend's house blueprints, converted per game version; not committed until he says yes
+/Дома друга/

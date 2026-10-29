@@ -479,6 +479,19 @@ src/main/resources/
 └── assets/fairtrade/{lang,blockstates,models,items,textures}/...  [P1/P2]
 
 tools/GenerateTextures.java             [P2] плейсхолдер-текстуры 16×16: java tools/GenerateTextures.java
+tools/ConvertBlueprints.java            (0.4.0) папка .nbt из новой игры для старой: java tools/ConvertBlueprints.java
+                                        <откуда> <куда> <26.3|26.2|1.21.1> [--markers minecraft:lime_concrete].
+                                        26.2: DataVersion 4903 и Name/Properties; 1.21.1 (из 26.2): 3955 и замены
+                                        (iron_chain→chain, *_shelf→lectern как подставка для карт, bush→short_grass),
+                                        данные заменённого блока выкидываются. Метки на восьми углах коробки
+                                        выкидываются (клетка пустая). Каждый блок, свойство и значение сверяется с
+                                        отчётом самой игры (versions/<mc>/fabric/build/data-reports/out/reports/blocks.json,
+                                        `:fabric-<mc>:dataReports`); чего нет, печатается «файл: что», выход 1.
+                                        Пользуется Nbt.java, DowngradeBlueprint.Swap и CheckData.Json. Дома друга
+                                        (5 биомов × 13 профессий × 2 уровня) переведены в папку «Дома друга»
+                                        (не в git, до его разрешения); каждый файл прочитан BlueprintReader'ом
+                                        26.3, 26.2 и 1.21.1 без неизвестных блоков, кроме fairtrade:shop_sign (в
+                                        юнит-тесте блоков мода нет).
 
 src/test/java/...                       [P1] JUnit: StateResolver, PriceMath, ShopScoring, переводы,
                                              разбор всех JSON-правил настоящим кодеком (Minecraft bootstrap)
