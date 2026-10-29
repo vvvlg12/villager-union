@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.client.calendar.CalendarScreen;
 import com.vvvlg.fairtrade.client.blueprint.BlueprintGhost;
 import com.vvvlg.fairtrade.client.blueprint.GhostDrawing;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
+import com.vvvlg.fairtrade.client.blueprint.SelectionFrame;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
@@ -24,6 +25,7 @@ import com.vvvlg.fairtrade.network.OrderFormPayload;
 import com.vvvlg.fairtrade.network.OrderQuotePayload;
 import com.vvvlg.fairtrade.network.PetitionScreenPayload;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
+import com.vvvlg.fairtrade.network.SelectionFramePayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.network.SpeechPayload;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
@@ -62,6 +64,7 @@ public final class FairTradeClient {
 			}
 		}),
 		new Handler<>(SharedGhostPayload.TYPE, BlueprintGhost::receive),
+		new Handler<>(SelectionFramePayload.TYPE, SelectionFrame::receive),
 		new Handler<>(PetitionScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new PetitionScreen(payload))),
 		new Handler<>(PriceBreakdownPayload.TYPE, PriceTooltip::receive),
 		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
@@ -104,6 +107,7 @@ public final class FairTradeClient {
 	/** The player left the world or the server. */
 	public static void disconnected() {
 		BlueprintGhost.clear();
+		SelectionFrame.clear();
 		SpeechBubbles.clear();
 	}
 

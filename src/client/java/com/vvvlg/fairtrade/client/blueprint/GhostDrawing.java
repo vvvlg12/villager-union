@@ -64,6 +64,16 @@ public final class GhostDrawing {
 		for (BlueprintGhost ghost : BlueprintGhost.drawn(level)) {
 			submit(ghost, collector, poseStack, camera, level);
 		}
+
+		SelectionFrame.drawn(level).ifPresent(frame -> {
+			BlockPos min = frame.min();
+			BlockPos max = frame.max();
+			poseStack.pushPose();
+			poseStack.translate(min.getX() - camera.x, min.getY() - camera.y, min.getZ() - camera.z);
+			VoxelShape box = Shapes.create(0, 0, 0, max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1);
+			collector.submitShapeOutline(poseStack, box, RenderTypes.lines(), frame.color(), 3.0F, false);
+			poseStack.popPose();
+		});
 	}
 
 	private static void submit(BlueprintGhost ghost, SubmitNodeCollector collector, PoseStack poseStack, Vec3 camera, Level level) {

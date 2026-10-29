@@ -59,6 +59,16 @@ public final class GhostDrawing {
 		for (BlueprintGhost ghost : BlueprintGhost.drawn(level)) {
 			render(ghost, poseStack, buffers, camera.getPosition(), level);
 		}
+
+		SelectionFrame.drawn(level).ifPresent(frame -> {
+			Vec3 at = camera.getPosition();
+			BlockPos min = frame.min();
+			BlockPos max = frame.max();
+			int color = frame.color();
+			LevelRenderer.renderLineBox(poseStack, buffers.getBuffer(RenderType.lines()), min.getX() - at.x, min.getY() - at.y, min.getZ() - at.z,
+				max.getX() + 1 - at.x, max.getY() + 1 - at.y, max.getZ() + 1 - at.z,
+				(color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F, 1.0F);
+		});
 	}
 
 	private static void render(BlueprintGhost ghost, PoseStack poseStack, MultiBufferSource buffers, Vec3 camera, Level level) {
