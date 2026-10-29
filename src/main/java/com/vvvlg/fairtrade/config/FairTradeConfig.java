@@ -454,6 +454,8 @@ public final class FairTradeConfig {
 	public static final class Shops {
 		/** A workstation that a working villager's shop counts as decoration (a barrel for storage) isn't taken by other villagers. */
 		public boolean protectDecor = true;
+		/** A rich village's house built as a stall or a shop (its template ends in _tier1 or _tier2) gives no higher tier: a store is the player's to build. */
+		public boolean villageHouseCeiling = true;
 		/** Shift+right-click a workstation, then a villager, with the ledger: the villager works there. */
 		public boolean ledgerBinding = true;
 		/** How far from the workstation the villager may be; vanilla gives a job site up beyond ~100 blocks. */

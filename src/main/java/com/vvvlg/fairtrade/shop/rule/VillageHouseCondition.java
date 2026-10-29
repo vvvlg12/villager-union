@@ -4,8 +4,12 @@ import com.mojang.serialization.MapCodec;
 import com.vvvlg.fairtrade.shop.ShopContext;
 import com.vvvlg.fairtrade.text.ServerText;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -49,6 +53,32 @@ public record VillageHouseCondition() implements ShopCondition {
 
 		return ConditionResult.of(false);
 	}
+
+	/**
+	 * The tier a rich village's house was built as, which its shop doesn't rise above: a house template whose name
+	 * ends in {@code _tier1} or {@code _tier2} (fairtrade:village/plains/houses/plains_armorer_tier1). 0 for any other
+	 * place, a vanilla house among them.
+	 */
+	public static int ceiling(ServerLevel level, BlockPos anchor) {
+		StructureStart village = level.structureManager().getStructureWithPieceAt(anchor, StructureTags.VILLAGE);
+		if (!village.isValid()) {
+			return 0;
+		}
+
+		for (StructurePiece piece : village.getPieces()) {
+			if (piece.getBoundingBox().isInside(anchor) && piece instanceof PoolElementStructurePiece pooled
+				&& pooled.getElement() instanceof SinglePoolElement single) {
+				Matcher built = BUILT_AS.matcher(single.getTemplateLocation().getPath());
+				if (built.matches()) {
+					return Integer.parseInt(built.group(1));
+				}
+			}
+		}
+
+		return 0;
+	}
+
+	private static final Pattern BUILT_AS = Pattern.compile(".*/houses/.*_tier([12])");
 
 	@Override
 	public Component describe() {

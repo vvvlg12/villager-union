@@ -1,10 +1,12 @@
 package com.vvvlg.fairtrade.shop;
 
+import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.core.ShopScoring;
 import com.vvvlg.fairtrade.shop.rule.ConditionResult;
 import com.vvvlg.fairtrade.shop.rule.ShopCondition;
 import com.vvvlg.fairtrade.shop.rule.ShopRule;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
+import com.vvvlg.fairtrade.shop.rule.VillageHouseCondition;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,8 +55,9 @@ public final class ShopEvaluator {
 				entry.requiredFor(), entry.fromTier(), entry.grantsTier()));
 		}
 
+		int ceiling = ConfigManager.get().shops.villageHouseCeiling ? VillageHouseCondition.ceiling(level, anchor) : 0;
 		ShopScoring.Score score = ShopScoring.score(requiredMet, points, tier2Points, rule.maxPoints(), rule.maxTier2Points(),
-			rule.thresholds().tier2(), rule.thresholds().tier3(), lockedTier, grantedTier);
+			rule.thresholds().tier2(), rule.thresholds().tier3(), lockedTier, grantedTier, ceiling);
 		return new ShopEvaluation(professionId, resolved.id(), anchor.immutable(), required, scored, score, level.getGameTime());
 	}
 }

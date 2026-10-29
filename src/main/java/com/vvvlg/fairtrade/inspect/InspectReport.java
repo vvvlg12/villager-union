@@ -269,6 +269,8 @@ final class InspectReport {
 
 		if (score.tier() == 0) {
 			this.lines.add(ServerText.tr("fairtrade.inspect.not_a_shop").withStyle(ChatFormatting.RED));
+		} else if (score.atCeiling() && score.tier() < ShopScoring.MAX_TIER) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.house_ceiling", tierName(score.ceilingTier()), tierName(ShopScoring.MAX_TIER)).withStyle(ChatFormatting.DARK_AQUA));
 		} else if (score.nextTier() < 0) {
 			this.lines.add(ServerText.tr("fairtrade.inspect.max_tier").withStyle(ChatFormatting.GREEN));
 		} else if (!score.nextTierReachable()) {

@@ -1205,6 +1205,12 @@ Jade 15 (компилируется, не запускался); рисован�
   `TradingScenariosTest.villageHouse` (маленький дом равнин через `/place template`, а кусок деревни записан в чанк
   вручную: `/place` его не записывает; `VersionBridge.templates` — менеджер шаблонов, в 26.2 и 26.3 он называется
   по-разному).
+- Потолок дома богатой деревни (0.4.0): `VillageHouseCondition.ceiling` — уровень, которым построен дом деревни, по
+  имени шаблона куска `.../houses/..._tier1|_tier2` (иначе 0). `ShopEvaluator` передаёт его в
+  `ShopScoring.score(..., ceilingTier)` (при `shops.village_house_ceiling`, по умолчанию вкл.): уровень и
+  `earnedTier` не выше потолка, применяется последним. `Score.atCeiling()` гасит «следующий уровень» (`nextTier` −1,
+  нет очков до него), `/fairtrade inspect` пишет `fairtrade.inspect.house_ceiling`. Магазин (3) строит игрок сам.
+  Тест: `ShopScoringTest.ceilingHoldsTheTierDown`.
 - Тесты: `Stores.room` — комната магазина для игровых тестов; лавка библиотекаря в `TradingScenariosTest` и пять
   лавок `MarketBoardTest` — магазины. JUnit: `ShopScoringTest` (замок, очки постройки), `DefaultRulesTest` (у каждой
   профессии есть фирменное и постройка, запас очков, лавка достижима без постройки).

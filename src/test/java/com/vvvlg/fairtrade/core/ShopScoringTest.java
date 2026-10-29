@@ -111,6 +111,29 @@ class ShopScoringTest {
 		assertEquals(plain.tier(), plain.earnedTier());
 	}
 
+	/** A rich village's house built as a stall or a shop holds its shop there, however much is in it. */
+	@Test
+	void ceilingHoldsTheTierDown() {
+		ShopScoring.Score stall = ShopScoring.score(true, 14, 8, 16, 8, 5, 13, 0, 2, 1);
+		assertEquals(1, stall.tier());
+		assertEquals(1, stall.earnedTier());
+		assertTrue(stall.atCeiling());
+		assertEquals(-1, stall.nextTier());
+		assertEquals(0, stall.pointsToNextTier());
+		assertFalse(stall.nextTierReachable());
+
+		ShopScoring.Score shop = ShopScoring.score(true, 14, 8, 16, 8, 5, 13, 0, 0, 2);
+		assertEquals(2, shop.tier());
+		assertTrue(shop.atCeiling());
+
+		// Below its ceiling a shop climbs as any other; a ceiling raises nothing.
+		ShopScoring.Score bare = ShopScoring.score(true, 1, 1, 16, 8, 5, 13, 0, 0, 2);
+		assertEquals(1, bare.tier());
+		assertFalse(bare.atCeiling());
+		assertEquals(2, bare.nextTier());
+		assertEquals(0, ShopScoring.score(false, 14, 8, 16, 8, 5, 13, 0, 0, 2).tier());
+	}
+
 	@Test
 	void invertedThresholdsAreNormalized() {
 		ShopScoring.Score s = ShopScoring.score(true, 4, 8, 5, 3);

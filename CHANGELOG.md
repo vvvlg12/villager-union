@@ -12,6 +12,10 @@ laws were set before keep living without the calendar until their owner turns it
   done up by a player to a shop or a store, it keeps that tier's discount (through the price floor as before). The
   trade badge says "Village house: no discount" and /fairtrade inspect explains it. Setting: "Village houses give the
   shop discount" (pricing), off by default; on brings the old prices back.
+- **Rich village houses keep their tier.** A house of a rich village is built as a stall or a shop, and its shop goes
+  no higher however it is done up: a store is the player's to build. /fairtrade inspect says so. Setting: "Rich
+  village houses keep their tier" (shops), on by default. Data packs get it with a house template whose name ends in
+  `_tier1` or `_tier2`.
 
 ### New
 - **The village calendar.** A bell with laws keeps a calendar: a week of seven days named after the trades (the
