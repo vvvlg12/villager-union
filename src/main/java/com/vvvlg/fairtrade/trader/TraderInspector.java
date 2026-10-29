@@ -64,7 +64,9 @@ public final class TraderInspector {
 		boolean atShop = distance <= config.detection.atShopRadius || WorkRoutine.atWork(villager) && distance <= Crafting.WORKPLACE
 			|| market && Laws.atMarket(villager, level);
 
-		TraderFacts facts = new TraderFacts(inVehicle, confined, hasShop, hasShop ? shop.tier() : 0, workHours, atShop);
+		int tier = hasShop ? shop.tier() : 0;
+		int pricedTier = hasShop && !config.pricing.villageHouseDiscount ? shop.score().earnedTier() : tier;
+		TraderFacts facts = new TraderFacts(inVehicle, confined, hasShop, tier, workHours, atShop, pricedTier);
 		return new Inspection(facts, anchor, shop, distance, scheduled);
 	}
 

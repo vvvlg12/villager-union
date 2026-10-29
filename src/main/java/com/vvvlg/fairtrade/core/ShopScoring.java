@@ -44,15 +44,17 @@ public final class ShopScoring {
 			tier = points >= tier3 ? 3 : 2;
 		}
 
+		int earned = tier;
 		if (requiredMet) {
 			tier = Math.max(tier, grantedTier);
 		}
 
 		if (lockedTier > 0) {
 			tier = Math.min(tier, lockedTier - 1);
+			earned = Math.min(earned, lockedTier - 1);
 		}
 
-		return new Score(tier, points, tier2Points, maxPoints, maxTier2Points, tier2Threshold, tier3, lockedTier, grantedTier);
+		return new Score(tier, points, tier2Points, maxPoints, maxTier2Points, tier2Threshold, tier3, lockedTier, grantedTier, earned);
 	}
 
 	/**
@@ -65,9 +67,16 @@ public final class ShopScoring {
 	 * @param tier3Threshold  points needed for tier 3
 	 * @param lockedTier      the lowest tier a failed "required_for" condition bars, 0 if none
 	 * @param grantedTier     the tier a met "grants_tier" condition gives, 0 if none
+	 * @param earnedTier      the tier the points and musts give alone, without a granted one: what was built for the
+	 *                        shop, not the village house it stands in
 	 */
 	public record Score(int tier, int points, int tier2Points, int maxPoints, int maxTier2Points, int tier2Threshold, int tier3Threshold,
-		int lockedTier, int grantedTier) {
+		int lockedTier, int grantedTier, int earnedTier) {
+		/** Whether the shop owes its tier to a condition that grants it (a village house) rather than to what is built. */
+		public boolean grantedOnly() {
+			return this.tier > this.earnedTier;
+		}
+
 		/** Next tier to aim for, or -1 when already at the top. */
 		public int nextTier() {
 			return this.tier >= MAX_TIER ? -1 : this.tier + 1;

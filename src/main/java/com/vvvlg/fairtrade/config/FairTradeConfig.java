@@ -60,6 +60,11 @@ public final class FairTradeConfig {
 		public VehicleBehavior inVehicleBehavior = VehicleBehavior.REFUSE;
 		public Multipliers multipliers = new Multipliers();
 		public TierBonus tierBonus = new TierBonus();
+		/**
+		 * A house the village was built with gives its shop's discount. Off: such a shop keeps its tier for the
+		 * villager experience, but the prices only get the discount of the tier built for it (its own points).
+		 */
+		public boolean villageHouseDiscount = false;
 		public boolean affectWanderingTrader = false;
 		/** Bounds of the final price change, all causes together (state, shop tier, fatigue): x0.5 to x4 by default. */
 		public double minMultiplier = 0.5;

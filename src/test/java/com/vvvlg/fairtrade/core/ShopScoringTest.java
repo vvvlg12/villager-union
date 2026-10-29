@@ -88,6 +88,29 @@ class ShopScoringTest {
 		assertEquals(1, ShopScoring.score(true, 1, 1, 16, 8, 5, 13, 2, 2).tier());
 	}
 
+	/** The tier built for the shop, without the village house: what its discount goes by. */
+	@Test
+	void earnedTierLeavesTheVillageHouseOut() {
+		ShopScoring.Score house = ShopScoring.score(true, 1, 1, 16, 8, 5, 13, 0, 2);
+		assertEquals(2, house.tier());
+		assertEquals(1, house.earnedTier());
+		assertTrue(house.grantedOnly());
+
+		// Done up by the player to a shop or a store, it is earned: the house adds nothing.
+		ShopScoring.Score built = ShopScoring.score(true, 7, 6, 16, 8, 5, 13, 0, 2);
+		assertEquals(2, built.earnedTier());
+		assertFalse(built.grantedOnly());
+		ShopScoring.Score store = ShopScoring.score(true, 14, 8, 16, 8, 5, 13, 0, 2);
+		assertEquals(3, store.earnedTier());
+		assertFalse(store.grantedOnly());
+
+		// A lock holds the earned tier down as well; no grant means earned is the tier.
+		assertEquals(2, ShopScoring.score(true, 14, 8, 16, 8, 5, 13, 3, 2).earnedTier());
+		assertEquals(0, ShopScoring.score(false, 1, 1, 16, 8, 5, 13, 0, 2).earnedTier());
+		ShopScoring.Score plain = ShopScoring.score(true, 7, 6, 16, 8, 5, 13, 0);
+		assertEquals(plain.tier(), plain.earnedTier());
+	}
+
 	@Test
 	void invertedThresholdsAreNormalized() {
 		ShopScoring.Score s = ShopScoring.score(true, 4, 8, 5, 3);

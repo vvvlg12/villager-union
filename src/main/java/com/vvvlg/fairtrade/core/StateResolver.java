@@ -33,13 +33,14 @@ public final class StateResolver {
 
 		if (penalties.isEmpty()) {
 			int tier = Math.max(1, facts.shopTier());
-			return new TraderAssessment(TraderState.AT_SHOP, penalties, settings.tierBonus(tier), false, tier);
+			int priced = Math.clamp(facts.pricedTier(), 1, tier);
+			return new TraderAssessment(TraderState.AT_SHOP, penalties, settings.tierBonus(priced), false, tier, priced);
 		}
 
 		// EnumSet iterates in declaration order, which is worst-first.
 		TraderState primary = penalties.iterator().next();
 		boolean refused = penalties.contains(TraderState.IN_VEHICLE) && settings.vehicleBehavior() == VehicleBehavior.REFUSE;
-		return new TraderAssessment(primary, penalties, combine(penalties, settings), refused, facts.shopTier());
+		return new TraderAssessment(primary, penalties, combine(penalties, settings), refused, facts.shopTier(), facts.pricedTier());
 	}
 
 	static double combine(Set<TraderState> penalties, PricingSettings settings) {

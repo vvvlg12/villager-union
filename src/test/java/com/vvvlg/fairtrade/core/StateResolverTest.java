@@ -35,6 +35,24 @@ class StateResolverTest {
 		assertEquals(0.9, StateResolver.resolve(facts(false, false, true, 3, true, true), DEFAULTS).multiplier(), EPS);
 	}
 
+	/** A shop only through its village house: the tier stays (the experience goes by it), the price is a stall's. */
+	@Test
+	void villageHouseShopGetsTheBuiltTiersDiscount() {
+		TraderAssessment house = StateResolver.resolve(new TraderFacts(false, false, true, 2, true, true, 1), DEFAULTS);
+		assertEquals(2, house.shopTier());
+		assertEquals(1, house.pricedTier());
+		assertEquals(DEFAULTS.tierBonus(1), house.multiplier(), EPS);
+		assertTrue(house.villageHousePrice());
+
+		TraderAssessment built = StateResolver.resolve(new TraderFacts(false, false, true, 2, true, true, 2), DEFAULTS);
+		assertEquals(DEFAULTS.tierBonus(2), built.multiplier(), EPS);
+		assertFalse(built.villageHousePrice());
+
+		// Away from the shop there is no discount to miss; a priced tier above the shop's never counts.
+		assertFalse(StateResolver.resolve(new TraderFacts(false, false, true, 2, true, false, 1), DEFAULTS).villageHousePrice());
+		assertEquals(DEFAULTS.tierBonus(2), StateResolver.resolve(new TraderFacts(false, false, true, 2, true, true, 3), DEFAULTS).multiplier(), EPS);
+	}
+
 	@Test
 	void vehicleRefusesByDefault() {
 		TraderAssessment a = StateResolver.resolve(facts(true, false, true, 3, true, true), DEFAULTS);
