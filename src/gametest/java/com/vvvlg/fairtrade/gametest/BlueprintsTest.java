@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.blueprint.Blueprint;
 import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
+import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.BlueprintShape;
 import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.blueprint.LitematicMath;
@@ -16,6 +17,7 @@ import com.vvvlg.fairtrade.client.blueprint.GhostDrawing;
 import com.vvvlg.fairtrade.client.blueprint.GhostSharing;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
+import com.vvvlg.fairtrade.client.blueprint.SelectionFrame;
 import com.vvvlg.fairtrade.client.blueprint.ShareGhostScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.command.DemoBuilder;
@@ -42,6 +44,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -52,10 +55,16 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -63,6 +72,8 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Blueprints: a building saved with /fairtrade blueprint save reads back block for block, a hand-made .litematic
@@ -74,6 +85,7 @@ public class BlueprintsTest implements FabricClientGameTest {
 	private static final Identifier DEMO_LIBRARY = FairTrade.id("demo_library");
 	private static final Identifier SAVED = FairTrade.id("own/test_library");
 	private static final Identifier SCHEMATIC = FairTrade.id("own/test_rooms");
+	private static final Identifier STICK_SAVED = FairTrade.id("own/test_stick");
 	private static final Identifier LIBRARIAN = Identifier.withDefaultNamespace("librarian");
 	/** Where the blueprints are built for the tier check, one after another eastwards, far from the demo's bell. */
 	private static final BlockPos TRIALS = new BlockPos(200, 200, 0);
@@ -103,6 +115,7 @@ public class BlueprintsTest implements FabricClientGameTest {
 				sameAsWorld(s.overworld(), saved.shape(), from);
 			});
 
+			this.stickSelection(context, server, from, to);
 			server.runOnServer(s -> schematic());
 
 			// Every blueprint of the mod, and the saved one, built on its own next to a bell: a shop of its tier.
@@ -147,6 +160,62 @@ public class BlueprintsTest implements FabricClientGameTest {
 
 			this.ghost(context, server);
 		}
+	}
+
+	/**
+	 * The same library picked with a stick: two corners (the second given first, as the player may), a frame on the
+	 * client, green while it fits and red when too big, and /fairtrade blueprint save without coordinates saves it.
+	 * Without a stick, in the off hand or once cleared, nothing is picked.
+	 */
+	private void stickSelection(ClientGameTestContext context, TestServerContext server, BlockPos from, BlockPos to) {
+		server.runOnServer(s -> {
+			ServerPlayer player = Arena.player(s);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			require(this.click(s, InteractionHand.MAIN_HAND, to) == InteractionResult.PASS, "a click with an empty hand picked a corner");
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+			// The test world has no cheats: its player may not save blueprints, so a stick stays a stick.
+			((IntegratedServer) s).setWorldAllowCommands(false);
+			require(this.click(s, InteractionHand.MAIN_HAND, to) == InteractionResult.PASS, "a player who may not save blueprints picked a corner");
+			((IntegratedServer) s).setWorldAllowCommands(true);
+			require(this.click(s, InteractionHand.OFF_HAND, to) == InteractionResult.PASS, "the off hand picked a corner");
+			require(this.click(s, InteractionHand.MAIN_HAND, to) == InteractionResult.SUCCESS, "the stick did not pick the first corner");
+			require(BlueprintSelection.area(player).isEmpty(), "one corner made an area");
+			require(this.click(s, InteractionHand.MAIN_HAND, from) == InteractionResult.SUCCESS, "the stick did not pick the second corner");
+			require(BlueprintSelection.area(player).isPresent(), "two corners made no area");
+		});
+		context.waitTicks(5);
+		require(context.computeOnClient(mc -> SelectionFrame.drawn(mc.level)
+			.filter(frame -> frame.min().equals(BlockPos.min(from, to)) && frame.max().equals(BlockPos.max(from, to)) && frame.color() == 0xFF55FF55)
+			.isPresent()), "the client draws no green frame round the picked area");
+		context.takeScreenshot("fairtrade_blueprint_stick_selection");
+
+		server.runCommand("execute as @p run fairtrade blueprint save test_stick");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			Blueprint saved = BlueprintManager.INSTANCE.find(STICK_SAVED).orElseThrow(() -> new AssertionError("the stick's blueprint is not loaded"));
+			require(saved.profession().equals(Optional.of(LIBRARIAN)), "the stick's library is for " + saved.profession());
+			sameAsWorld(s.overworld(), saved.shape(), BlockPos.min(from, to));
+
+			// A third click starts again; a far corner makes it too big.
+			require(this.click(s, InteractionHand.MAIN_HAND, to) == InteractionResult.SUCCESS, "the third click did nothing");
+			require(BlueprintSelection.area(Arena.player(s)).isEmpty(), "the third click did not start again");
+			require(this.click(s, InteractionHand.MAIN_HAND, to.offset(60, 0, 0)) == InteractionResult.SUCCESS, "the far corner was not picked");
+		});
+		context.waitTicks(5);
+		require(context.computeOnClient(mc -> SelectionFrame.drawn(mc.level).map(frame -> frame.color() == 0xFFFF5555).orElse(false)),
+			"the frame round a too big area is not red");
+
+		server.runCommand("execute as @p run fairtrade blueprint clear");
+		context.waitTicks(5);
+		require(server.computeOnServer(s -> BlueprintSelection.area(Arena.player(s)).isEmpty()), "clear kept the corners");
+		require(context.computeOnClient(mc -> SelectionFrame.drawn(mc.level).isEmpty()), "clear kept the frame");
+		server.runOnServer(s -> Arena.player(s).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+		// Taking the cheats away put the player back into the world's game mode.
+		server.runCommand("gamemode creative @a");
+	}
+
+	private InteractionResult click(MinecraftServer server, InteractionHand hand, BlockPos pos) {
+		return BlueprintSelection.onUseBlock(Arena.player(server), server.overworld(), hand, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
 	}
 
 	/**
