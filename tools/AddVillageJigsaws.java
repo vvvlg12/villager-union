@@ -21,6 +21,8 @@ import java.util.TreeSet;
  *   A house with an open front (no door leads out) gets it where its dirt path leads out instead.
  * - Villager: a floor cell inside (a roof within six blocks above) next to the workstation, two cells free above it;
  *   the jigsaw takes the floor block's place, facing up, as vanilla's do.
+ * - First the sides of the box with nothing built on them (air, grass, flowers) are cut off: a street gives a house
+ *   only the room left in its own 16 by 16 piece, so a strip of grass round a house keeps it out of most villages.
  * - The air at the ground and below (a stick selection takes a ring of it round a house on flat ground) is left out,
  *   so the house keeps the terrain round it instead of cutting a trench.
  * Prints a line per house; a house without a found entrance or villager spot is marked "CHECK" and written without
@@ -49,9 +51,11 @@ public class AddVillageJigsaws {
 		int checks = 0;
 		for (Path file : files) {
 			String name = file.getFileName().toString();
-			House house = new House(Nbt.read(file));
+			Map<String, Nbt.Tag> root = Nbt.read(file);
+			String cropped = crop(root);
+			House house = new House(root);
 			String biome = name.substring(0, name.indexOf('_'));
-			StringBuilder line = new StringBuilder(String.format("%-34s %2dx%2dx%2d", name, house.sx, house.sy, house.sz));
+			StringBuilder line = new StringBuilder(String.format("%-34s %2dx%2dx%2d%s", name, house.sx, house.sy, house.sz, cropped));
 
 			int[] spot = house.villagerSpot();
 			int[] entrance = house.entrance();
@@ -81,6 +85,92 @@ public class AddVillageJigsaws {
 		}
 
 		System.out.println(files.size() + " houses, " + checks + " CHECK");
+	}
+
+	/** What may stand on a side cut off the box: nothing built, only air and the plants growing round the house. */
+	static boolean loose(String name) {
+		String block = name.replace("minecraft:", "");
+		return block.equals("air") || block.equals("short_grass") || block.equals("tall_grass") || block.equals("fern") || block.equals("large_fern")
+			|| block.equals("bush") || block.equals("dead_bush") || block.equals("dandelion") || block.equals("poppy") || block.endsWith("_tulip")
+			|| block.equals("cornflower") || block.equals("oxeye_daisy") || block.equals("azure_bluet") || block.equals("allium");
+	}
+
+	/**
+	 * Cuts off the sides of the box (west, east, north, south) that hold nothing built: a stick selection takes a strip of
+	 * grass round a house, and a village street gives a house only so much room (inside its own 16 by 16 piece), so a
+	 * smaller box fits in more places. The blocks and entities move with the cut. " (was AxBxC)" when anything was cut.
+	 */
+	static String crop(Map<String, Nbt.Tag> root) {
+		List<Nbt.Tag> size = root.get("size").list().items();
+		int[] max = {(Integer) size.get(0).value() - 1, 0, (Integer) size.get(2).value() - 1};
+		int[] min = {0, 0, 0};
+		List<Nbt.Tag> palette = root.get("palette").list().items();
+		List<Nbt.Tag> blocks = root.get("blocks").list().items();
+		boolean cut = true;
+		while (cut) {
+			cut = false;
+			for (int axis : new int[] {0, 2}) {
+				for (boolean low : new boolean[] {true, false}) {
+					if (max[axis] - min[axis] < 4) {
+						continue;
+					}
+
+					int at = low ? min[axis] : max[axis];
+					boolean empty = blocks.stream().allMatch(block -> {
+						int c = (Integer) block.compound().get("pos").list().items().get(axis).value();
+						return c != at || loose(Nbt.blockName(palette.get((Integer) block.compound().get("state").value()).compound()));
+					});
+					if (empty) {
+						if (low) {
+							min[axis]++;
+						} else {
+							max[axis]--;
+						}
+
+						cut = true;
+					}
+				}
+			}
+		}
+
+		int oldX = (Integer) size.get(0).value();
+		int oldZ = (Integer) size.get(2).value();
+		int newX = max[0] - min[0] + 1;
+		int newZ = max[2] - min[2] + 1;
+		if (newX == oldX && newZ == oldZ) {
+			return "";
+		}
+
+		blocks.removeIf(block -> {
+			List<Nbt.Tag> pos = block.compound().get("pos").list().items();
+			int x = (Integer) pos.get(0).value(), z = (Integer) pos.get(2).value();
+			return x < min[0] || x > max[0] || z < min[2] || z > max[2];
+		});
+		for (Nbt.Tag block : blocks) {
+			List<Nbt.Tag> pos = block.compound().get("pos").list().items();
+			pos.set(0, Nbt.Tag.of((Integer) pos.get(0).value() - min[0]));
+			pos.set(2, Nbt.Tag.of((Integer) pos.get(2).value() - min[2]));
+		}
+
+		if (root.get("entities") != null) {
+			root.get("entities").list().items().removeIf(entity -> {
+				List<Nbt.Tag> pos = entity.compound().get("blockPos").list().items();
+				int x = (Integer) pos.get(0).value(), z = (Integer) pos.get(2).value();
+				return x < min[0] || x > max[0] || z < min[2] || z > max[2];
+			});
+			for (Nbt.Tag entity : root.get("entities").list().items()) {
+				List<Nbt.Tag> blockPos = entity.compound().get("blockPos").list().items();
+				blockPos.set(0, Nbt.Tag.of((Integer) blockPos.get(0).value() - min[0]));
+				blockPos.set(2, Nbt.Tag.of((Integer) blockPos.get(2).value() - min[2]));
+				List<Nbt.Tag> pos = entity.compound().get("pos").list().items();
+				pos.set(0, new Nbt.Tag(Nbt.DOUBLE, (Double) pos.get(0).value() - min[0]));
+				pos.set(2, new Nbt.Tag(Nbt.DOUBLE, (Double) pos.get(2).value() - min[2]));
+			}
+		}
+
+		size.set(0, Nbt.Tag.of(newX));
+		size.set(2, Nbt.Tag.of(newZ));
+		return String.format(" (was %dx%d)", oldX, oldZ);
 	}
 
 	static final class House {
@@ -200,10 +290,7 @@ public class AddVillageJigsaws {
 				}
 			}
 
-			if (steps == 0) {
-				return null;
-			}
-
+			// A door on the edge itself (its side cut off, nothing in front of it): the street meets it right there.
 			// The ground at the edge: the topmost solid block below the feet.
 			int gy = Math.max(0, feet - 1);
 			for (int yy = feet - 1; yy >= 0; yy--) {
