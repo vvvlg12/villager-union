@@ -54,7 +54,8 @@ Three tiers:
 
 The houses and farms a village is built with are shops as they stand (a house while its roof is there); otherwise
 the building counts for a store only. Shops and stores give a small discount
-and **level the villager up faster** (×1.25 / ×1.5 experience). The ledger lists what is there, what is missing and
+and **level the villager up faster** (×1.25 / ×1.5 experience). A village house as it stands only gives the faster
+levels: the discount is for what is built for the shop (setting `pricing.village_house_discount` brings it back). The ledger lists what is there, what is missing and
 what is a must. Rules for every profession live in a datapack and reload with `/reload`.
 
 With a wall behind the workstation, the villager **stands behind its counter** to work, customers in front of

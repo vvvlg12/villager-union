@@ -1182,6 +1182,16 @@ Jade 15 (компилируется, не запускался); рисован�
   для магазина по-прежнему свои. Гроссбух показывает вместо очков название уровня, отчёт «(уже лавка)». Замер на тех
   же 25 деревнях (`VillageSurveyTest`): 162 из 165 мест — лавки, ларьками остались мясники и рыбак со станком под
   открытым небом.
+- «Честный тир» (0.4.0): `ShopScoring.Score.earnedTier` — уровень по очкам и замкам без `grants_tier`
+  (`grantedOnly()`, когда уровень выше заработанного). `TraderInspector` кладёт его в `TraderFacts.pricedTier`
+  (при `pricing.village_house_discount` выкл., по умолчанию), `StateResolver` берёт скидку `tierBonus(pricedTier)`,
+  а `shopTier` остаётся полным: от него опыт (`experience.forTier`), значок, заказы, достижения. Скидка по-прежнему
+  проходит через нижнюю границу цены. `TraderAssessment.villageHousePrice()` → бит `TraderStatusPayload.VILLAGE_HOUSE`
+  («Дом деревни: без скидки» на значке) и строка `fairtrade.inspect.village_house_price`. Данные в мире не менялись.
+  Тесты: `ShopScoringTest.earnedTierLeavesTheVillageHouseOut`, `StateResolverTest.villageHouseShopGetsTheBuiltTiersDiscount`,
+  `TradingScenariosTest.villageHouse` (маленький дом равнин через `/place template`, а кусок деревни записан в чанк
+  вручную: `/place` его не записывает; `VersionBridge.templates` — менеджер шаблонов, в 26.2 и 26.3 он называется
+  по-разному).
 - Тесты: `Stores.room` — комната магазина для игровых тестов; лавка библиотекаря в `TradingScenariosTest` и пять
   лавок `MarketBoardTest` — магазины. JUnit: `ShopScoringTest` (замок, очки постройки), `DefaultRulesTest` (у каждой
   профессии есть фирменное и постройка, запас очков, лавка достижима без постройки).

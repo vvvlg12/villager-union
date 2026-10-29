@@ -5,6 +5,14 @@
 For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.3 load as they are: bells whose
 laws were set before keep living without the calendar until their owner turns it on.
 
+### Changed
+- **Honest shop tier: a village house gives no discount by itself.** A house the village was built with still makes
+  its villager's workplace a shop (the experience is a shop's, x1.25), but the prices only get the discount of the
+  tier built for it by the rules. A plain village house now trades at a stall's price, about 5% dearer than before;
+  done up by a player to a shop or a store, it keeps that tier's discount (through the price floor as before). The
+  trade badge says "Village house: no discount" and /fairtrade inspect explains it. Setting: "Village houses give the
+  shop discount" (pricing), off by default; on brings the old prices back.
+
 ### New
 - **The village calendar.** A bell with laws keeps a calendar: a week of seven days named after the trades (the
   seventh is Union Day), months and years. Every third day is a **market day**, every seventh a **day off** (a market
