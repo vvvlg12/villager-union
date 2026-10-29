@@ -195,7 +195,8 @@ Blueprints come from three places:
 - data packs: `data/<namespace>/fairtrade/blueprints/<name>.nbt` or `.litematic`;
 - the server's own folder `config/fairtrade/blueprints/`. Operators save a building there by right-clicking two
   opposite corners with a stick (a frame shows the area: green fits, red is too big) and typing
-  `/fairtrade blueprint save <name>`, or with `/fairtrade blueprint save <name> <from> <to>`, or drop in files: a structure block's `.nbt` (from
+  `/fairtrade blueprint save <name>` (the corners are cleared after it; lime concrete on a clicked corner is left
+  out, so you can mark corners with it), or with `/fairtrade blueprint save <name> <from> <to>`, or drop in files: a structure block's `.nbt` (from
   `saves/<world>/generated/minecraft/structure/`) or a Litematica schematic `.litematic` (from `schematics/`).
   `/fairtrade reload` picks up new files.
 

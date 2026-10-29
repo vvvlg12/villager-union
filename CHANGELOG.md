@@ -28,7 +28,9 @@ laws were set before keep living without the calendar until their owner turns it
   corner: a frame shows the area (green when it fits a blueprint, red when it is too big), and
   `/fairtrade blueprint save <name>` saves it without typing coordinates. `/fairtrade blueprint clear` drops the
   corners. The old command with coordinates still works; for other players a stick stays a stick. Settings: on/off and
-  the two frame colours.
+  the two frame colours. After a save the corners are cleared, so the next save can't take the same building again by
+  mistake. Lime concrete (setting: marker blocks) standing on a picked corner is left out of the blueprint, so the
+  marks you click don't end up in the house.
 
 ## 0.3.3: fixes for 1.21.1
 

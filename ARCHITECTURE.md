@@ -1366,7 +1366,11 @@ Jade 15 (компилируется, не запускался); рисован�
   сервера по UUID, в мир не пишутся, забываются при выходе. Клиенту `SelectionFramePayload` (измерение, углы, цвет
   ARGB: сервер сам решает, влезает ли область в `max_size`), `client/blueprint/SelectionFrame` хранит его,
   `GhostDrawing` (и файл 1.21.1) рисует рамку. `/fairtrade blueprint save <имя>` без координат берёт углы (то же
-  измерение, оба угла загружены), `/fairtrade blueprint clear` сбрасывает. Размер и лимит считают
+  измерение, оба угла загружены) и после удачного сохранения сбрасывает углы (иначе следующее сохранение под другим
+  именем брало тот же дом: так у друга появлялись дубли), `/fairtrade blueprint clear` сбрасывает вручную.
+  `BlueprintManager.save` выкидывает из NBT (`blocks`) блок-метку (`blueprints.marker_blocks`, по умолчанию лаймовый
+  бетон) только на двух углах, по которым выбрана область: клетка становится пустой (structure void), а не воздухом,
+  чтобы угол на уровне земли не вырезал ямку при генерации. Размер и лимит считают
   `BlueprintSelection.size/fits`, ими же пользуется `BlueprintManager.save`. Цвета `selection_color` и
   `selection_too_big_color` строками #RRGGBB. Тесты: `BlueprintSelectionTest`, `BlueprintsTest.stickSelection`.
 - Сеть: список (`BlueprintSummary`: имя, автор, профессия, размер, материалы) едет в `LedgerBookPayload`; блоки
