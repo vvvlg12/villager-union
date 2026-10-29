@@ -5,13 +5,18 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.network.TraderStatusPayload;
+import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
+import com.vvvlg.fairtrade.version.VersionBridge;
 
+import java.util.List;
 import java.util.UUID;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -20,6 +25,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,8 +40,23 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
  * Real trades against a real villager in an integrated server: each scenario opens the trading screen through
@@ -46,6 +68,9 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	static final BlockPos VILLAGER_SPOT = BASE;
 	static final BlockPos LECTERN = BASE.offset(0, 0, 1);
 	static final BlockPos BELL = BASE.offset(8, 0, 0);
+	/** A small house of a plains village, near enough to the bell (32 blocks). */
+	private static final String VILLAGE_HOUSE = "village/plains/houses/plains_small_house_1";
+	private static final BlockPos HOUSE = BASE.offset(40, 0, 0);
 
 	private UUID villagerId;
 
@@ -133,6 +158,8 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("fairtrade_inspect_lectern");
 
+			this.villageHouse(context, server);
+
 			// Smoke-test the other commands; errors would be thrown on the server thread.
 			server.runCommand("fairtrade inspect @e[type=minecraft:villager,limit=1]");
 			server.runCommand("fairtrade debug village 32");
@@ -147,7 +174,92 @@ public class TradingScenariosTest implements FabricClientGameTest {
 		server.runCommand("time set 3000");
 	}
 
-	private void trade(ClientGameTestContext context, TestServerContext server, String name, TraderState state, double multiplier, double xpMultiplier) {
+	/**
+	 * A weaponsmith in a vanilla village house (a small plains house, put down as the village would and registered as
+	 * one of its pieces): the house makes it a shop, so the experience is a shop's, but nothing was built for the shop,
+	 * so the price is a stall's and the badge says why. With pricing.village_house_discount on, the shop's discount too.
+	 */
+	private void villageHouse(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("place template minecraft:" + VILLAGE_HOUSE + " " + HOUSE.getX() + " " + HOUSE.getY() + " " + HOUSE.getZ());
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockPos[] spot = registerVillageHouse(level);
+			level.setBlockAndUpdate(spot[0], Blocks.GRINDSTONE.defaultBlockState());
+		});
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			BlockPos[] spot = houseSpot(level);
+			this.villagerId = Arena.spawnVillager(level, spot[1].getX() + 0.5, spot[1].getY(), spot[1].getZ() + 0.5, VillagerProfession.WEAPONSMITH,
+				spot[0], PoiTypes.WEAPONSMITH, true).getUUID();
+			ShopRegistry.INSTANCE.clear();
+			ShopEvaluation shop = ShopRegistry.INSTANCE.get(level, spot[0], this.villager(s).getVillagerData().profession(), true);
+			require(shop.tier() == 2 && shop.score().earnedTier() == 1, "the village house is tier " + shop.tier() + ", built for it "
+				+ shop.score().earnedTier() + " (expected a shop through the house, a stall by its own points)");
+		});
+		// In the house next to the villager: a trading screen closes when the player stands too far off.
+		BlockPos stand = server.computeOnServer(s -> houseSpot(s.overworld())[1]);
+		server.runCommand("tp @a " + (stand.getX() + 0.5) + " " + stand.getY() + " " + (stand.getZ() + 0.5) + " 0 0");
+		context.waitTicks(10);
+
+		TraderStatusPayload house = this.trade(context, server, "village_house", TraderState.AT_SHOP, 1.0, 1.25);
+		require((house.calendar() & TraderStatusPayload.VILLAGE_HOUSE) != 0, "the badge doesn't say the village house gives no discount");
+
+		FairTradeConfig.Pricing pricing = ConfigManager.get().pricing;
+		pricing.villageHouseDiscount = true;
+		try {
+			TraderStatusPayload discounted = this.trade(context, server, "village_house_discount", TraderState.AT_SHOP, 0.95, 1.25);
+			require((discounted.calendar() & TraderStatusPayload.VILLAGE_HOUSE) == 0, "the badge says no discount though the house gives it");
+		} finally {
+			pricing.villageHouseDiscount = false;
+		}
+	}
+
+	/**
+	 * Makes the house put down by /place template a piece of a plains village, as world generation would: /place
+	 * doesn't record a structure in the chunks, and the village_house condition looks there.
+	 *
+	 * @return {@link #houseSpot}
+	 */
+	private static BlockPos[] registerVillageHouse(ServerLevel level) {
+		StructureTemplateManager templates = VersionBridge.templates(level.getServer());
+		StructureTemplate template = templates.getOrCreate(Identifier.withDefaultNamespace(VILLAGE_HOUSE));
+		BoundingBox box = template.getBoundingBox(new StructurePlaceSettings(), HOUSE);
+		SinglePoolElement element = StructurePoolElement.single("minecraft:" + VILLAGE_HOUSE).apply(StructureTemplatePool.Projection.RIGID);
+		PoolElementStructurePiece piece = new PoolElementStructurePiece(templates, element, HOUSE, 0, Rotation.NONE, box,
+			LiquidSettings.APPLY_WATERLOGGING);
+		Structure village = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS).value();
+		ChunkPos startChunk = ChunkPos.containing(HOUSE);
+		level.getChunk(startChunk.x(), startChunk.z()).setStartForStructure(village, new StructureStart(village, startChunk, 0, new PiecesContainer(List.of(piece))));
+		for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) {
+			for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) {
+				level.getChunk(x, z).addReferenceForStructure(village, startChunk.pack());
+			}
+		}
+
+		return houseSpot(level);
+	}
+
+	/** Two cells side by side on the house's floor, free up to the ceiling: the workstation's and the villager's. */
+	private static BlockPos[] houseSpot(ServerLevel level) {
+		for (int x = 1; x <= 5; x++) {
+			for (int z = 1; z <= 4; z++) {
+				BlockPos station = HOUSE.offset(x, 1, z);
+				BlockPos stand = station.south();
+				boolean free = (level.getBlockState(station).isAir() || level.getBlockState(station).is(Blocks.GRINDSTONE))
+					&& level.getBlockState(station.above()).isAir() && level.getBlockState(stand).isAir() && level.getBlockState(stand.above()).isAir()
+					&& level.getBlockState(station.below()).isSolid() && level.getBlockState(stand.below()).isSolid();
+				if (free) {
+					return new BlockPos[] {station, stand};
+				}
+			}
+		}
+
+		throw new AssertionError("no free floor in the village house at " + HOUSE);
+	}
+
+	private TraderStatusPayload trade(ClientGameTestContext context, TestServerContext server, String name, TraderState state, double multiplier, double xpMultiplier) {
 		server.runOnServer(s -> {
 			ShopRegistry.INSTANCE.clear();
 			this.villager(s).mobInteract(player(s), InteractionHand.MAIN_HAND);
@@ -192,6 +304,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 			requireNoSpecialPrices(villager, name);
 		});
 		context.waitTicks(5);
+		return badge;
 	}
 
 	private void refusedTrade(ClientGameTestContext context, TestServerContext server, String name) {

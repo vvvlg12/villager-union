@@ -9,6 +9,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.TradeSet;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
  * The few calls that differ between the Minecraft versions the mod is built for. Every version has its own copy
@@ -45,5 +47,10 @@ public final class VersionBridge {
 	/** Shows the item with one of the mod's models (only with the mod's content on: every client has the models then). */
 	public static void itemModel(ItemStack stack, Identifier model) {
 		stack.set(DataComponents.ITEM_MODEL, model);
+	}
+
+	/** The structure templates (structure blocks' .nbt) the server knows. */
+	public static StructureTemplateManager templates(MinecraftServer server) {
+		return server.getStructureTemplateManager();
 	}
 }

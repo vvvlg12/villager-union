@@ -7,12 +7,14 @@ import java.util.function.Function;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
  * The few calls that differ between the Minecraft versions the mod is built for. Every version has its own copy
@@ -35,5 +37,10 @@ public final class VersionBridge {
 
 	/** 1.21.1 has no item model component (1.21.2+): the item keeps the model of its kind (paper). */
 	public static void itemModel(ItemStack stack, ResourceLocation model) {
+	}
+
+	/** The structure templates (structure blocks' .nbt) the server knows. */
+	public static StructureTemplateManager templates(MinecraftServer server) {
+		return server.getStructureManager();
 	}
 }
