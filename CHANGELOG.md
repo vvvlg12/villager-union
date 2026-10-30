@@ -11,6 +11,8 @@ laws were set before keep living without the calendar until their owner turns it
   its updates.
 - 1.21.1: the advancements "Special order", "Kept word" and "Broken promise" did not load (their icon named a model
   component that 1.21.1 lacks), and "Masterpiece" under "Special order" went with them. They show a plain paper icon there.
+- 1.21.1: the "Villager Union" tab of the advancements screen had a purple and black checkerboard for a background (the
+  texture's path is written differently there).
 - 1.21.1: a rich village's house could become a store, as if the setting "Rich village houses keep their tier" were
   off (1.21.1 names a village piece differently, and the house's tier wasn't found in the name).
 - NeoForge 1.21.1: another mod's machine acting as a player (Create's deployer, a ComputerCraft turtle) that used a

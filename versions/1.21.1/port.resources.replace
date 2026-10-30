@@ -32,3 +32,6 @@ iconFile = => logoFile =
 # 1.21.1 has no item_model component (1.21.2+): an advancement icon with one is dropped whole, with the advancements under
 # it. The icon is plain paper there. (masterpiece used to have a file of its own for this.)
 {**/advancement/*.json} , "components": \{ "minecraft:item_model": "[^"]*" \} =>
+# The advancement tab's background: 1.21.1 wants the texture file's path (26.x, 1.21.2+, the texture's id). Without it the tab is
+# the purple and black checkerboard.
+{**/advancement/root.json} "background": "minecraft:gui/advancements/backgrounds/adventure" => "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png"
