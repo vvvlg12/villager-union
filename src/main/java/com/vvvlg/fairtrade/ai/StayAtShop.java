@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.ai;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.content.Showcases;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.shop.rule.ShopRuleManager;
@@ -46,6 +47,11 @@ public final class StayAtShop {
 				}
 
 				FairTradeConfig config = ConfigManager.get();
+				// On its way to lay out or pack its showcase's goods: the counter waits.
+				if (Showcases.onErrand(villager, timestamp)) {
+					return false;
+				}
+
 				if (!config.enabled || !config.features.stayAtShop) {
 					return false;
 				}

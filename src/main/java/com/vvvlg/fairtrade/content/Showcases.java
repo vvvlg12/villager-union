@@ -3,12 +3,16 @@ package com.vvvlg.fairtrade.content;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.trader.Workstations;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -46,6 +50,10 @@ public final class Showcases {
 	private static final float SPEED = 0.5F;
 	/** How often, in ticks, an errand looks whether the shopkeeper got there. */
 	private static final int ERRAND_TICKS = 10;
+	/** How long an errand keeps the counter waiting after its last look, in ticks: longer than ERRAND_TICKS. */
+	private static final int ERRAND_HOLD = 40;
+	/** Shopkeepers on their way to a showcase, by the game time their errand holds until. */
+	private static final Map<UUID, Long> ERRANDS = new HashMap<>();
 
 	private Showcases() {
 	}
@@ -122,17 +130,36 @@ public final class Showcases {
 		if (keeper == null || there || time - showcase.errandSince > config.shops.showcaseErrandSeconds * 20L) {
 			showcase.open = working;
 			showcase.errandSince = -1;
-			if (there) {
+			if (keeper != null) {
+				ERRANDS.remove(keeper.getUUID());
+			}
+
+			// Heard only when there was something to lay out or pack.
+			if (there && (working ? !goods(keeper, config.shops.showcaseItems).isEmpty() : !showcase.shown().stream().allMatch(ItemStack::isEmpty))) {
 				level.playSound(null, pos, working ? SoundEvents.ITEM_FRAME_ADD_ITEM : SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.NEUTRAL, 0.8F, 1.0F);
 			}
 
 			return;
 		}
 
-		if (keeper.getTradingPlayer() == null) {
+		// Making something at its stations, it finishes first (the errand's time runs meanwhile); otherwise the walk to
+		// the showcase goes before standing behind the counter (see StayAtShop).
+		if (keeper.getTradingPlayer() == null && !WorkRoutine.atWork(keeper)) {
+			ERRANDS.put(keeper.getUUID(), time + ERRAND_HOLD);
 			keeper.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(front, SPEED, 0));
 			keeper.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(pos));
 		}
+	}
+
+	/** Whether the villager is on its way to lay out or pack a showcase's goods: its counter waits. */
+	public static boolean onErrand(Villager villager, long time) {
+		Long until = ERRANDS.get(villager.getUUID());
+		return until != null && time < until;
+	}
+
+	/** Forgets the errands: a new world. */
+	public static void clear() {
+		ERRANDS.clear();
 	}
 
 	/** The look for a profession (a trade of another mod: the plain one). */
@@ -161,16 +188,25 @@ public final class Showcases {
 		return !offer.isOutOfStock() && !offer.getResult().isEmpty() && !offer.getResult().is(Items.EMERALD);
 	}
 
-	/** The first goods the villager sells now (see {@link #sells}). */
-	static List<ItemStack> goods(Villager villager, int count) {
-		List<ItemStack> goods = new ArrayList<>(count);
+	/**
+	 * The first goods the villager sells now (see {@link #sells}). A novice that only buys yet shows what it buys
+	 * instead, so its showcase still says what the shop deals in.
+	 */
+	public static List<ItemStack> goods(Villager villager, int count) {
+		int slots = Math.min(count, ShowcaseBlockEntity.SLOTS);
+		List<ItemStack> goods = new ArrayList<>(slots);
 		for (MerchantOffer offer : villager.getOffers()) {
-			if (goods.size() >= Math.min(count, ShowcaseBlockEntity.SLOTS)) {
-				break;
-			}
-
-			if (sells(offer)) {
+			if (goods.size() < slots && sells(offer)) {
 				goods.add(offer.getResult().copyWithCount(1));
+			}
+		}
+
+		if (goods.isEmpty()) {
+			for (MerchantOffer offer : villager.getOffers()) {
+				ItemStack wanted = offer.getBaseCostA();
+				if (goods.size() < slots && !offer.isOutOfStock() && !wanted.isEmpty() && !wanted.is(Items.EMERALD)) {
+					goods.add(wanted.copyWithCount(1));
+				}
 			}
 		}
 

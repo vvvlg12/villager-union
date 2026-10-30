@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
 import com.vvvlg.fairtrade.content.ShopHighlights;
+import com.vvvlg.fairtrade.content.Showcases;
 import com.vvvlg.fairtrade.contract.ContractActions;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.debug.ModProfiler;
@@ -166,6 +167,7 @@ public final class GameEvents {
 		Union.clear();
 		Speech.clear();
 		Competition.clear();
+		Showcases.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

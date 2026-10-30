@@ -28,6 +28,7 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -198,9 +199,19 @@ public class ShowcaseTest implements FabricClientGameTest {
 	/** What the shopkeeper's showcase should show: its first goods on sale. */
 	private static List<ItemStack> expected(Villager keeper) {
 		List<ItemStack> goods = new ArrayList<>();
+		int slots = Math.min(ConfigManager.get().shops.showcaseItems, ShowcaseBlockEntity.SLOTS);
 		for (MerchantOffer offer : keeper.getOffers()) {
-			if (goods.size() < Math.min(ConfigManager.get().shops.showcaseItems, ShowcaseBlockEntity.SLOTS) && Showcases.sells(offer)) {
+			if (goods.size() < slots && Showcases.sells(offer)) {
 				goods.add(offer.getResult());
+			}
+		}
+
+		// A novice that only buys: what it buys.
+		if (goods.isEmpty()) {
+			for (MerchantOffer offer : keeper.getOffers()) {
+				if (goods.size() < slots && !offer.isOutOfStock() && !offer.getBaseCostA().is(Items.EMERALD)) {
+					goods.add(offer.getBaseCostA());
+				}
 			}
 		}
 

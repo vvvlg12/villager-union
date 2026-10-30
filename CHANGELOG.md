@@ -23,7 +23,8 @@ laws were set before keep living without the calendar until their owner turns it
   hay for the farmer, a rack for the smiths, wool for the shepherd...) and shows up to three things the shopkeeper
   sells, so the street can see what a shop has. The goods are only shown: nothing can be taken or dropped. The
   shopkeeper lays them out at the start of its working day, walking to the front of the showcase, and packs them at
-  the end; at night and on a day off the showcase stands empty, its look stays. A sold out offer leaves it. The shop
+  the end (its counter waits meanwhile); at night and on a day off the showcase stands empty, its look stays. A sold
+  out offer leaves it; a novice that only buys yet shows what it buys. The shop
   houses (tier 2) of the rich villages have one by the door. Settings under shops (showcase, reach, goods, update,
   laying out).
 - **Shop competition.** Shops of the same trade at one bell bring each other's prices down: 3% for each rival, 10% at
