@@ -9,6 +9,16 @@ laws were set before keep living without the calendar until their owner turns it
 - Shop signs the world put up (the rich villages' shops) stayed CLOSED: a sign now reaches its workstation 5 blocks
   away (it was 3, too short for a sign over the door; setting shops.sign_radius), and the shopkeeper at work starts
   its updates.
+- 1.21.1: the advancements "Special order", "Kept word" and "Broken promise" did not load (their icon named a model
+  component that 1.21.1 lacks), and "Masterpiece" under "Special order" went with them. They show a plain paper icon there.
+- 1.21.1: a rich village's house could become a store, as if the setting "Rich village houses keep their tier" were
+  off (1.21.1 names a village piece differently, and the house's tier wasn't found in the name).
+- NeoForge 1.21.1: another mod's machine acting as a player (Create's deployer, a ComputerCraft turtle) that used a
+  villager crashed the server; the mod now sends nothing to such fake players, on every version and loader.
+- A showcase counts as a counter in the shop rules (with slabs, stairs and trapdoors).
+- A shop with two showcases: its keeper was pulled between them; it now lays out and packs one after the other. A
+  shopkeeper off to a rally or fainted from overwork no longer sets out to pack its showcase: the goods go at once.
+- The mod list in the game (Mod Menu, NeoForge's mods screen) credits `_gerostray_` for the rich villages' houses too.
 
 ### Changed
 - **Honest shop tier: a village house gives no discount by itself.** A house the village was built with still makes
@@ -23,6 +33,10 @@ laws were set before keep living without the calendar until their owner turns it
   `_tier1` or `_tier2`.
 
 ### New
+- **Creative tab.** Everything of the mod on a tab of its own, "Villager Union", with a showcase in each trade's look
+  ready to put up (it serves only a shop of that trade). The items stay on the vanilla tabs too.
+- **Hints.** Every item and block of the mod says in a grey line under its name what it is for, and the ledger's guide
+  has two new chapters: the village calendar, and showcases and rival shops.
 - **Getting goods ready.** With nothing to make, a villager at work now and then goes round the stations of its trade
   anyway (about every minute and a half, for 25 seconds) while a player is near: a shop looks busy even before anyone
   buys. Only looks. Settings: crafting.idle_rounds, idle_round_seconds, idle_round_pause_seconds.

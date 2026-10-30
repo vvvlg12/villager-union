@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.trader.Workstations;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,8 +53,12 @@ public final class Showcases {
 	private static final int ERRAND_TICKS = 10;
 	/** How long an errand keeps the counter waiting after its last look, in ticks: longer than ERRAND_TICKS. */
 	private static final int ERRAND_HOLD = 40;
-	/** Shopkeepers on their way to a showcase, by the game time their errand holds until. */
-	private static final Map<UUID, Long> ERRANDS = new HashMap<>();
+	/** A shopkeeper's way to a showcase, held until a game time. */
+	private record Errand(BlockPos showcase, long until) {
+	}
+
+	/** Shopkeepers on their way to a showcase: one at a time, when a shop has more than one. */
+	private static final Map<UUID, Errand> ERRANDS = new HashMap<>();
 
 	private Showcases() {
 	}
@@ -110,8 +115,8 @@ public final class Showcases {
 
 	/**
 	 * The goods should be out (working) and aren't, or the other way round: the shopkeeper goes to the front of the
-	 * showcase and lays them out or packs them there. Without a shopkeeper, or when it can't get there in time, it
-	 * happens at once.
+	 * showcase and lays them out or packs them there. Without a shopkeeper that can come (none, at a rally, fainted), or
+	 * when it can't get there in time, it happens at once.
 	 */
 	private static void errand(ServerLevel level, BlockPos pos, BlockState state, ShowcaseBlockEntity showcase, @Nullable Villager keeper,
 		boolean working, FairTradeConfig config) {
@@ -126,11 +131,13 @@ public final class Showcases {
 		}
 
 		BlockPos front = pos.relative(state.getValue(ShowcaseBlock.FACING));
-		boolean there = keeper != null && keeper.position().closerThan(Vec3.atBottomCenterOf(front), ARRIVED);
-		if (keeper == null || there || time - showcase.errandSince > config.shops.showcaseErrandSeconds * 20L) {
+		// Off to a rally, or fainted from overwork, it doesn't come: the goods go at once.
+		boolean comes = keeper != null && Union.rallying(keeper) == null && Laws.level(keeper) != FatigueMath.Level.COLLAPSED;
+		boolean there = comes && keeper.position().closerThan(Vec3.atBottomCenterOf(front), ARRIVED);
+		if (!comes || there || time - showcase.errandSince > config.shops.showcaseErrandSeconds * 20L) {
 			showcase.open = working;
 			showcase.errandSince = -1;
-			if (keeper != null) {
+			if (keeper != null && ERRANDS.get(keeper.getUUID()) instanceof Errand sent && sent.showcase().equals(pos)) {
 				ERRANDS.remove(keeper.getUUID());
 			}
 
@@ -143,9 +150,12 @@ public final class Showcases {
 		}
 
 		// Making something at its stations, it finishes first (the errand's time runs meanwhile); otherwise the walk to
-		// the showcase goes before standing behind the counter (see StayAtShop).
-		if (keeper.getTradingPlayer() == null && !WorkRoutine.atWork(keeper)) {
-			ERRANDS.put(keeper.getUUID(), time + ERRAND_HOLD);
+		// the showcase goes before standing behind the counter (see StayAtShop). On its way to another showcase of the
+		// shop, it goes there first.
+		Errand other = ERRANDS.get(keeper.getUUID());
+		boolean elsewhere = other != null && time < other.until() && !other.showcase().equals(pos);
+		if (!elsewhere && keeper.getTradingPlayer() == null && !WorkRoutine.atWork(keeper)) {
+			ERRANDS.put(keeper.getUUID(), new Errand(pos.immutable(), time + ERRAND_HOLD));
 			keeper.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(front, SPEED, 0));
 			keeper.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(pos));
 		}
@@ -153,8 +163,8 @@ public final class Showcases {
 
 	/** Whether the villager is on its way to lay out or pack a showcase's goods: its counter waits. */
 	public static boolean onErrand(Villager villager, long time) {
-		Long until = ERRANDS.get(villager.getUUID());
-		return until != null && time < until;
+		Errand errand = ERRANDS.get(villager.getUUID());
+		return errand != null && time < errand.until();
 	}
 
 	/** Forgets the errands: a new world. */

@@ -13,6 +13,7 @@ import java.util.List;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -65,6 +66,7 @@ public final class FairTradeFabric implements ModInitializer {
 			FairTradeContent.registerItems((key, item) -> Registry.register(BuiltInRegistries.ITEM, key, item));
 			FairTradeContent.registerBlockEntities((key, type) -> Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, key, type));
 			FairTradeContent.registerMapDecorations((key, type) -> Registry.register(BuiltInRegistries.MAP_DECORATION_TYPE, key, type));
+			FairTradeContent.registerCreativeTab(FabricCreativeModeTab.builder(), (key, tab) -> Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, key, tab));
 			for (ResourceKey<CreativeModeTab> tab : TABS) {
 				CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> FairTradeContent.creativeTab(tab).forEach(output::accept));
 			}

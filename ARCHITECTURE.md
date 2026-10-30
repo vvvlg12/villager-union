@@ -1142,9 +1142,23 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 **Проверено в игре (NeoForge 1.21.1, 2026-10-21).** Планшет, график и журнал, петиция, митинг с плакатами, особый
 заказ с квитанцией и готовой вещью, подарок деревни, достижения, реплики в чате, прилавок с мастерской.
 
-**Не проверено.** Fabric 1.21.1 в игре; Гроссбух в игре; миксины NeoForge 1.21.1 (аудит гоняется только в Fabric);
-Jade 15 (компилируется, не запускался); рисование в мире этапа 4 (позы жителей, лицо виновника, призрак чертежа).
-Следующий шаг порта: полная проверка и выпуск.
+**Не проверено.** Fabric 1.21.1 в игре; Гроссбух в игре; Jade 15 (компилируется, не запускался); рисование в мире
+этапа 4 (позы жителей, лицо виновника, призрак чертежа).
+
+**Smoke-тест NeoForge и в 1.21.1 (0.4.0).** `src/neoforge/smoketest` для `ported` проходит те же правила порта
+(`gradle/neoforge.gradle`, набор `smoketest`; свои правила `{**/SmokeTest*.java}` в конце `port.java.replace`:
+`interactOn` без точки, `minecraft.screen`, `teleportTo` без набора, `getMainRenderTarget`). Значит, и для 1.21.1 есть
+`runServer -Pfairtrade.smoke=setup|reload` и `runClient -Pfairtrade.smoke=client`, с аудитом миксинов NeoForge. Он
+нашёл падение: в NeoForge 21.1 `connection.hasChannel` у фейкового игрока (`FakePlayer`, им ходят машины других
+модов) бросает NPE, поэтому `canSend`/`send` обеих платформ фейковым игрокам ничего не шлют.
+- Ловушка правил порта: `single.getTemplateLocation().getPath()` в 1.21.1 заменён на `single.toString()`
+  («`Single[Left[ns:путь]]`»), поэтому имя шаблона ищется `find()`, а не целиком (`VillageHouseCondition.builtAs`,
+  `VillageHouseConditionTest`): из-за `matches()` потолок домов богатых деревень в 1.21.1 не работал.
+- Нашлось запуском сервера Fabric 1.21.1 (лог: «Parsing error loading custom advancement»): в 1.21.1 нет компонента
+  `item_model`, иконка достижения с ним роняет достижение и всё под ним; правило в `port.resources.replace` убирает
+  компонент (иконка - бумага). Лови такое в логах запуска: `Loaded N advancements` не должно быть меньше, чем у NeoForge.
+- `tools/CheckData` проверяет и шаблоны построек (`data/*/structure/**.nbt`, дома богатых деревень) против блоков
+  каждой версии, не только чертежи.
 
 ### Рабочие места: декор, отправка Гроссбухом, хозяева лавок
 
@@ -1206,7 +1220,7 @@ Jade 15 (компилируется, не запускался); рисован�
   вручную: `/place` его не записывает; `VersionBridge.templates` — менеджер шаблонов, в 26.2 и 26.3 он называется
   по-разному).
 - Потолок дома богатой деревни (0.4.0): `VillageHouseCondition.ceiling` — уровень, которым построен дом деревни, по
-  имени шаблона куска `.../houses/..._tier1|_tier2` (иначе 0). `ShopEvaluator` передаёт его в
+  имени шаблона куска `.../houses/..._tier1|_tier2` (иначе 0; `builtAs` ищет в тексте, см. «1.21.1»). `ShopEvaluator` передаёт его в
   `ShopScoring.score(..., ceilingTier)` (при `shops.village_house_ceiling`, по умолчанию вкл.): уровень и
   `earnedTier` не выше потолка, применяется последним. `Score.atCeiling()` гасит «следующий уровень» (`nextTier` −1,
   нет очков до него), `/fairtrade inspect` пишет `fairtrade.inspect.house_ceiling`. Магазин (3) строит игрок сам.
@@ -1324,7 +1338,12 @@ Jade 15 (компилируется, не запускался); рисован�
 - События — `GameEvents` (клик по блоку/сущности, ломание, смерть/превращение, вход/выход игрока, тик, остановка
   сервера, команды): порядок обработчиков задан там, платформы только подключают свои события. Пакеты —
   `network/FairTradeNetwork` (сервер) и `client/FairTradeClient.HANDLERS` (клиент); на NeoForge они `optional()`.
-  Блоки/предметы — `FairTradeContent.registerBlocks/registerItems/creativeTab`. Плашка над торговлей рисуется
+  Блоки/предметы — `FairTradeContent.registerBlocks/registerItems/creativeTab`. Своя вкладка творческого режима
+  (0.4.0) — `registerCreativeTab(builder, registry)`: строитель даёт загрузчик (Fabric 26.x
+  `FabricCreativeModeTab.builder()`, Fabric 1.21.1 `FabricItemGroup.builder()`, NeoForge `CreativeModeTab.builder()
+  .withTabsBefore(SPAWN_EGGS)`), в ней все вещи мода и витрина каждого ремесла (`showcase(trade)`: компонент
+  `BLOCK_STATE` с `trade` и имя «Витрина: <профессия>»). Подсказка под именем каждой вещи — компонент `LORE` по
+  умолчанию (`hint`, ключи `<item|block>.fairtrade.<id>.hint`). Плашка над торговлей рисуется
   миксином `MerchantScreenMixin`, а не событием экрана.
 - NeoForge: ломание — `BreakBlockEvent` (решает сервер, клиенту возвращается блок), «после» — тот же event с
   `LOWEST` без отменённых; смерть — `LivingDeathEvent` `LOWEST`; превращение — `LivingConversionEvent.Post`.

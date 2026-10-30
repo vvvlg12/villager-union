@@ -12,6 +12,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.Level;
 
 import net.neoforged.bus.api.EventPriority;
@@ -46,6 +48,9 @@ public final class FairTradeNeoForge {
 				event.register(Registries.ITEM, helper -> FairTradeContent.registerItems(helper::register));
 				event.register(Registries.BLOCK_ENTITY_TYPE, helper -> FairTradeContent.registerBlockEntities(helper::register));
 				event.register(Registries.MAP_DECORATION_TYPE, helper -> FairTradeContent.registerMapDecorations(helper::register));
+				// After the vanilla tabs.
+				event.register(Registries.CREATIVE_MODE_TAB,
+					helper -> FairTradeContent.registerCreativeTab(CreativeModeTab.builder().withTabsBefore(CreativeModeTabs.SPAWN_EGGS), helper::register));
 			});
 			modBus.addListener(BuildCreativeModeTabContentsEvent.class, event -> FairTradeContent.creativeTab(event.getTabKey()).forEach(event::accept));
 		}

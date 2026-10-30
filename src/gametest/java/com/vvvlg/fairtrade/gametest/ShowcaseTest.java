@@ -21,23 +21,33 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Showcases: one in front of a shop of each of the 13 trades takes that trade's look and shows the first goods its
  * shopkeeper sells; a sold out offer leaves; the shopkeeper gone, it keeps the look and stands empty; away from any
- * shop it is a plain counter. Screenshots of all thirteen.
+ * shop it is a plain counter. Screenshots of all thirteen. The mod's creative tab, and a showcase from it in a trade's look.
  */
 public class ShowcaseTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 0);
@@ -185,6 +195,27 @@ public class ShowcaseTest implements FabricClientGameTest {
 				ShowcaseBlockEntity showcase = update(level, showcase(librarian));
 				require(level.getBlockState(showcase(librarian)).getValue(ShowcaseBlock.TRADE) == ShowcaseTrade.LIBRARIAN, "the librarian gone, the look changed");
 				require(showcase.shown().stream().allMatch(ItemStack::isEmpty), "the librarian gone, its goods are still on show: " + showcase.shown());
+			});
+
+			// The mod's creative tab: its things, then a showcase in each trade's look, which goes up in that look and
+			// keeps it far from any shop of that trade.
+			context.runOnClient(client -> {
+				CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(FairTradeContent.TAB);
+				require(tab != null, "the mod has no creative tab");
+				tab.buildContents(new CreativeModeTab.ItemDisplayParameters(client.level.enabledFeatures(), true, client.level.registryAccess()));
+				require(tab.getDisplayItems().size() == 8 + SHOPS.size(), "the creative tab holds " + tab.getDisplayItems());
+			});
+			BlockPos placed = LONELY.east(3);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				ItemStack stack = FairTradeContent.showcase(ShowcaseTrade.LIBRARIAN);
+				require(stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().size() == 1, "the showcase has no hint: " + stack.get(DataComponents.LORE));
+				InteractionResult result = ((BlockItem) stack.getItem()).place(new BlockPlaceContext(level, null, InteractionHand.MAIN_HAND, stack,
+					new BlockHitResult(Vec3.atCenterOf(placed.below()), Direction.UP, placed.below(), false)));
+				require(result.consumesAction(), "the librarian's showcase from the creative tab can't be put up: " + result);
+				update(level, placed);
+				require(level.getBlockState(placed).getValue(ShowcaseBlock.TRADE) == ShowcaseTrade.LIBRARIAN,
+					"the librarian's showcase went up as " + level.getBlockState(placed));
 			});
 		}
 	}

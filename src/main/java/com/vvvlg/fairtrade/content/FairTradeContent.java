@@ -3,21 +3,28 @@ package com.vvvlg.fairtrade.content;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.version.VersionBridge;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -49,6 +56,8 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> UNION_TABLET_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("union_tablet"));
 	/** What rallying villagers hold up; not for players, so in no creative tab. */
 	public static final ResourceKey<Item> PLACARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("placard"));
+	/** The mod's own creative tab, besides what it adds to vanilla's. */
+	public static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB, FairTrade.id("villager_union"));
 
 	private static @Nullable Block shopSign;
 	private static @Nullable Block marketBoard;
@@ -115,15 +124,15 @@ public final class FairTradeContent {
 			throw new IllegalStateException("items before blocks");
 		}
 
-		signItem = new BlockItem(shopSign, new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix());
-		boardItem = new BlockItem(marketBoard, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix());
-		calendarItem = new BlockItem(calendar, new Item.Properties().setId(CALENDAR_ITEM).useBlockDescriptionPrefix());
-		showcaseItem = new BlockItem(showcase, new Item.Properties().setId(SHOWCASE_ITEM).useBlockDescriptionPrefix());
-		ledger = new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1));
-		laborContract = new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16));
-		workSchedule = new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1));
+		signItem = new BlockItem(shopSign, hint(new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix(), "block.fairtrade.shop_sign.hint"));
+		boardItem = new BlockItem(marketBoard, hint(new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix(), "block.fairtrade.market_board.hint"));
+		calendarItem = new BlockItem(calendar, hint(new Item.Properties().setId(CALENDAR_ITEM).useBlockDescriptionPrefix(), "block.fairtrade.calendar.hint"));
+		showcaseItem = new BlockItem(showcase, hint(new Item.Properties().setId(SHOWCASE_ITEM).useBlockDescriptionPrefix(), "block.fairtrade.showcase.hint"));
+		ledger = new Item(hint(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1), "item.fairtrade.ledger.hint"));
+		laborContract = new Item(hint(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16), "item.fairtrade.labor_contract.hint"));
+		workSchedule = new Item(hint(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1), "item.fairtrade.work_schedule.hint"));
 		placard = new Item(new Item.Properties().setId(PLACARD_ITEM).stacksTo(1));
-		unionTablet = new Item(new Item.Properties().setId(UNION_TABLET_ITEM).stacksTo(1));
+		unionTablet = new Item(hint(new Item.Properties().setId(UNION_TABLET_ITEM).stacksTo(1), "item.fairtrade.union_tablet.hint"));
 		registry.accept(SHOP_SIGN_ITEM, signItem);
 		registry.accept(LEDGER_ITEM, ledger);
 		registry.accept(MARKET_BOARD_ITEM, boardItem);
@@ -134,6 +143,13 @@ public final class FairTradeContent {
 		registry.accept(PLACARD_ITEM, placard);
 		registry.accept(UNION_TABLET_ITEM, unionTablet);
 	}
+
+	/** A grey line under the item's name that says what it is for. */
+	private static Item.Properties hint(Item.Properties properties, String key) {
+		return properties.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(key).withStyle(HINT))));
+	}
+
+	private static final Style HINT = Style.EMPTY.withColor(ChatFormatting.GRAY).withItalic(false);
 
 	/** The market map's shop icons (textures/map/decorations), by trade; other_trade for a trade of another mod. */
 	public static final List<String> MAP_ICONS = List.of("armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
@@ -171,6 +187,52 @@ public final class FairTradeContent {
 
 	public static @Nullable Block showcase() {
 		return showcase;
+	}
+
+	/**
+	 * Registers the mod's own creative tab, made with the loader's builder (Fabric's pages it, NeoForge's places it):
+	 * everything a player may use, then a showcase in each trade's look.
+	 */
+	public static void registerCreativeTab(CreativeModeTab.Builder builder, BiConsumer<ResourceKey<CreativeModeTab>, CreativeModeTab> registry) {
+		registry.accept(TAB, builder
+			.title(Component.translatable("itemGroup.fairtrade"))
+			.icon(() -> ledger != null ? new ItemStack(ledger) : ItemStack.EMPTY)
+			.displayItems((parameters, output) -> ownTab().forEach(output::accept))
+			.build());
+	}
+
+	/** The mod's tab: the items, the blocks, and a showcase in each trade's look. */
+	private static List<ItemStack> ownTab() {
+		if (signItem == null || boardItem == null || calendarItem == null || showcaseItem == null || ledger == null || laborContract == null
+			|| workSchedule == null || unionTablet == null) {
+			return List.of();
+		}
+
+		List<ItemStack> stacks = new ArrayList<>();
+		for (ItemLike item : List.of(ledger, unionTablet, laborContract, workSchedule, signItem, boardItem, calendarItem, showcaseItem)) {
+			stacks.add(new ItemStack(item));
+		}
+
+		for (ShowcaseTrade trade : ShowcaseTrade.values()) {
+			if (trade != ShowcaseTrade.NONE) {
+				stacks.add(showcase(trade));
+			}
+		}
+
+		return stacks;
+	}
+
+	/** A showcase that is put up in a trade's look: it serves only a shop of that trade (see {@link Showcases}). */
+	public static ItemStack showcase(ShowcaseTrade trade) {
+		if (showcaseItem == null) {
+			return ItemStack.EMPTY;
+		}
+
+		ItemStack stack = new ItemStack(showcaseItem);
+		stack.set(DataComponents.BLOCK_STATE, new BlockItemStateProperties(Map.of(ShowcaseBlock.TRADE.getName(), trade.getSerializedName())));
+		stack.set(DataComponents.ITEM_NAME, Component.translatable("block.fairtrade.showcase.trade",
+			Component.translatable("entity.minecraft.villager." + trade.getSerializedName())));
+		return stack;
 	}
 
 	/** What the mod adds to a vanilla creative tab. */
