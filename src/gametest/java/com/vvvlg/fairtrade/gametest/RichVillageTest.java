@@ -4,6 +4,8 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.mojang.datafixers.util.Pair;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.content.ShowcaseBlock;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.shop.rule.VillageHouseCondition;
@@ -13,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -31,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -50,6 +54,8 @@ public class RichVillageTest implements FabricClientGameTest {
 	private static final int SEARCH_CHUNKS = 160;
 	private static final int VILLAGE_RADIUS = 112;
 	private static final int CHUNK_RADIUS = SectionPos.blockToSectionCoord(VILLAGE_RADIUS) + 1;
+	/** Showcases found in the shop houses (tier 2) of all the villages. */
+	private static final AtomicInteger SHOWCASES = new AtomicInteger();
 
 	/** One of the friend's houses as it stands in the world. */
 	private record House(String template, BoundingBox box) {
@@ -122,6 +128,11 @@ public class RichVillageTest implements FabricClientGameTest {
 			}
 		}
 
+		System.out.println("[rich village] " + SHOWCASES.get() + " showcases in the shop houses");
+		if (SHOWCASES.get() == 0) {
+			problems.add("no showcase in any shop house");
+		}
+
 		require(problems.isEmpty(), "rich villages: " + String.join("; ", problems));
 	}
 
@@ -147,10 +158,23 @@ public class RichVillageTest implements FabricClientGameTest {
 	private static List<String> check(ServerLevel level, House house) {
 		List<String> problems = new ArrayList<>();
 		BoundingBox box = house.box();
+		String trade = house.template().substring(house.template().lastIndexOf('/') + 1).replaceAll("^[a-z]+_|_tier[12]$", "");
 		for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-			if (level.getBlockState(pos).is(Blocks.JIGSAW)) {
+			BlockState state = level.getBlockState(pos);
+			if (state.is(Blocks.JIGSAW)) {
 				problems.add(house.template() + ": a jigsaw block left at " + pos.toShortString());
-				break;
+			}
+
+			// A shop house has its showcase by the door, in its own trade's look.
+			if (state.getBlock() == FairTradeContent.showcase()) {
+				SHOWCASES.incrementAndGet();
+				if (!state.getValue(ShowcaseBlock.TRADE).getSerializedName().equals(trade)) {
+					problems.add(house.template() + ": a showcase looking like " + state.getValue(ShowcaseBlock.TRADE).getSerializedName());
+				}
+
+				if (house.template().endsWith("_tier1")) {
+					problems.add(house.template() + ": a stall house with a showcase");
+				}
 			}
 		}
 

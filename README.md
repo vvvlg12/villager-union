@@ -60,7 +60,8 @@ what is a must. Rules for every profession live in a datapack and reload with `/
 
 **Showcase:** a block (glass panes, an emerald and planks) for the front of a shop. It takes the look of the shop's
 trade (a glass case of books for a librarian, ice for a butcher, hay for a farmer, a rack for the smiths...) and shows
-up to three things the shopkeeper sells. The goods are only drawn: nobody can take them.
+up to three things the shopkeeper sells. The goods are only drawn: nobody can take them. The shopkeeper lays them out
+in the morning and packs them in the evening; the shops of the rich villages have one by the door.
 
 **Shop competition:** shops of the same trade at one bell bring each other's prices down, 3% for each rival, 10% at
 most, while their keepers are at work there (a librarian locked in a cage is no rival). A market street pays better

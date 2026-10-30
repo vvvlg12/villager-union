@@ -1655,17 +1655,26 @@ Jade 15 (компилируется, не запускался); рисован�
   — `ShowcaseTrade`, 13 профессий и `none`) и первый в моде блок-сущность `ShowcaseBlockEntity`: три `ItemStack` на
   показ. Не контейнер, в мир не сохраняется (`saveAdditional` не пишет), приходит клиенту только в
   `getUpdateTag`/`getUpdatePacket`, поэтому товары нельзя взять, и при поломке они не выпадают.
-- Сервер (`Showcases.tick`, тикер только на сервере, раз в `shops.showcase_update_seconds` со сдвигом по позиции):
-  ближайший занятый рабочий блок (`PoiManager.findClosest`, `IS_OCCUPIED`, `shops.showcase_radius`) даёт вид по
-  профессии (`Workstations.professionFor` → `ShowcaseTrade.of`); товары — первые `shops.showcase_items` сделок жителя
-  с этим `JOB_SITE` в `shops.showcase_keeper_radius`, где он продаёт (`Showcases.sells`: не распродано, результат не
-  изумруд). Смена вида — `setBlock`, смена товаров — `sendBlockUpdated`.
+- Сервер (`Showcases.tick`, тикер только на сервере, раз в `shops.showcase_update_seconds` со сдвигом по позиции,
+  во время поручения раз в 10 тиков): простая витрина (`trade=none`) берёт вид ближайшего занятого рабочего блока
+  (`PoiManager.findClosest`, `IS_OCCUPIED`, `shops.showcase_radius`) навсегда; витрина с видом служит только лавке своей
+  профессии и сохраняет вид без неё (сломать и поставить — снова простая). Товары — первые `shops.showcase_items`
+  сделок хозяина (`JOB_SITE`, `shops.showcase_keeper_radius`), где он продаёт (`Showcases.sells`: не распродано,
+  результат не изумруд), и только пока выложены (`open`).
+- Выкладка: `working` = рабочие часы по расписанию (`Laws.scheduledActivity == WORK` или рынок), не выходной, не
+  больничный. Расходится с `open` — поручение: хозяину `WALK_TARGET` на клетку перед витриной (`FACING`) и
+  `LOOK_TARGET` на неё; дошёл (1.8 блока) — `open` меняется, звук рамки; не дошёл за `shops.showcase_errand_seconds`
+  или хозяина нет — меняется сам. Только что поставленная/загруженная витрина (`settled`) берёт состояние сразу.
+  Поля `open`, `settled`, `errandSince` не сохраняются.
+- Генерация: `tools/AddVillageJigsaws` ставит в дома `_tier2` витрину у входа (`showcaseSpot`: край рядом с
+  соединителем, затем ряд-два внутрь под открытым небом; земля под ней, место над ней), `facing` наружу, `trade` из
+  имени файла. В 60 из 65 домов есть место. `RichVillageTest` проверяет вид витрин и что у `_tier1` их нет.
 - Клиент: `ShowcaseRenderer` (26.x — render state и `ItemStackRenderState`, `PoseBridge.rotate`; 1.21.1 — свой файл с
-  `ItemRenderer.renderStatic`), товары стоят рядом лицом к `facing` на высоте `ShowcaseTrade.surface()`.
+  `ItemRenderer.renderStatic`), товары лежат в ряд вдоль `facing` на высоте `ShowcaseTrade.surface()`, каждый чуть повёрнут.
   Регистрация: `BlockEntityRenderers.register` (Fabric), `EntityRenderersEvent.RegisterRenderers` (NeoForge); тип —
   `FairTradeContent.registerBlockEntities` (в 1.21.1 через `BlockEntityType.Builder`, правило порта).
 - Модели: 14 моделей `models/block/showcase_<trade>.json` из ванильных текстур (стекло, лёд, бочка, сено, шерсть,
-  железные прутья...), блокстейт на 56 вариантов; в 1.21.1 `render_type: cutout` правилом ресурсов и
+  железные прутья...; у шкафов библиотекаря и клерика стеклянный верх), блокстейт на 56 вариантов; в 1.21.1 `render_type: cutout` правилом ресурсов и
   `BlockRenderLayerMap` на Fabric. Тест `ShowcaseTest`: 13 лавок, вид и товары каждой, распроданное уходит, хозяин
   ушёл — пусто, без лавки — простой прилавок, три скриншота.
 

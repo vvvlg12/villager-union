@@ -69,6 +69,16 @@ public class AddVillageJigsaws {
 				line.append(String.format("  %d air at the ground left out", voided));
 				house.setJigsaw(entrance, SIDES[entrance[3]][0] + "_up", "minecraft:building_entrance", "minecraft:building_entrance",
 					"minecraft:village/" + biome + "/streets", "aligned");
+				if (name.endsWith("_tier2.nbt")) {
+					int[] showcase = house.showcaseSpot(entrance);
+					if (showcase == null) {
+						line.append("  no room for a showcase");
+					} else {
+						String trade = name.substring(name.indexOf('_') + 1, name.lastIndexOf("_tier2"));
+						house.setBlock(showcase, "fairtrade:showcase", Map.of("facing", SIDES[entrance[3]][0], "trade", trade));
+						line.append(String.format("  showcase at %d,%d,%d", showcase[0], showcase[1], showcase[2]));
+					}
+				}
 				line.append(String.format("  entrance %s at %d,%d,%d (ground y%d, walk %d, on %s)", SIDES[entrance[3]][0], entrance[0], entrance[1],
 					entrance[2], entrance[4], entrance[5], ground == null ? "nothing" : ground.replace("minecraft:", "")));
 			}
@@ -226,7 +236,7 @@ public class AddVillageJigsaws {
 				return true;
 			}
 
-			return block.equals("air") || block.endsWith("_door") || block.equals("snow") || block.endsWith("carpet") || block.contains("grass")
+			return block.equals("air") || block.endsWith("_door") || block.equals("snow") || block.endsWith("carpet") || block.endsWith("grass") && !block.equals("grass_block")
 				|| block.contains("fern") || block.endsWith("flower") || block.endsWith("_tulip") || block.equals("dandelion") || block.equals("poppy")
 				|| block.equals("bush") || block.endsWith("torch") || block.endsWith("button") || block.endsWith("pressure_plate")
 				|| block.endsWith("_sign") || block.endsWith("_banner") || block.equals("rail") || block.equals("dead_bush") || block.endsWith("sapling")
@@ -363,6 +373,57 @@ public class AddVillageJigsaws {
 			}
 
 			return false;
+		}
+
+		/**
+		 * A place for the shop's showcase by the entrance: on the box edge beside it, a step or two along the front, with
+		 * ground under it and room above it, so it stands outside facing the street. Null if the front has none.
+		 */
+		int[] showcaseSpot(int[] entrance) {
+			int side = entrance[3];
+			int dx = Integer.parseInt(SIDES[side][1]), dz = Integer.parseInt(SIDES[side][2]);
+			int px = dz != 0 ? 1 : 0;
+			int pz = px == 0 ? 1 : 0;
+			// On the edge first; then a row or two in from it, only under the open sky (the yard, not inside the house).
+			for (int depth = 0; depth <= 2; depth++) {
+				for (int k : new int[] {1, -1, 2, -2, 3, -3}) {
+					int x = entrance[0] - dx * depth + px * k, y = entrance[1], z = entrance[2] - dz * depth + pz * k;
+					if (this.inside(x, y, z) && this.inside(x, y + 1, z) && y > 0 && this.free(x, y, z) && this.free(x, y + 1, z)
+						&& this.solid(x, y - 1, z) && (depth == 0 || !this.roofed(x, y + 2, z))) {
+						return new int[] {x, y, z};
+					}
+				}
+			}
+
+			return null;
+		}
+
+		/** Nothing built there: left out, air or a plant. */
+		boolean free(int x, int y, int z) {
+			String name = this.name(x, y, z);
+			return name == null || name.equals("minecraft:air") || AddVillageJigsaws.loose(name);
+		}
+
+		/** Puts a block at the cell, replacing what is there. */
+		void setBlock(int[] at, String name, Map<String, String> properties) {
+			Map<String, Nbt.Tag> props = new LinkedHashMap<>();
+			properties.forEach((key, value) -> props.put(key, Nbt.Tag.of(value)));
+			Map<String, Nbt.Tag> state = new LinkedHashMap<>();
+			state.put(this.newFormat ? "id" : "Name", Nbt.Tag.of(name));
+			state.put(this.newFormat ? "properties" : "Properties", new Nbt.Tag(Nbt.COMPOUND, props));
+			int index = this.palette.size();
+			this.palette.add(new Nbt.Tag(Nbt.COMPOUND, state));
+			Map<String, Nbt.Tag> block = this.blocks.get(key(at[0], at[1], at[2]));
+			if (block == null) {
+				block = new LinkedHashMap<>();
+				List<Nbt.Tag> pos = new ArrayList<>(List.of(Nbt.Tag.of(at[0]), Nbt.Tag.of(at[1]), Nbt.Tag.of(at[2])));
+				block.put("pos", new Nbt.Tag(Nbt.LIST, new Nbt.ListTag(Nbt.INT, pos)));
+				this.root.get("blocks").list().items().add(new Nbt.Tag(Nbt.COMPOUND, block));
+				this.blocks.put(key(at[0], at[1], at[2]), block);
+			}
+
+			block.put("state", Nbt.Tag.of(index));
+			block.remove("nbt");
 		}
 
 		/** Puts a jigsaw at the cell, the block there (if any) its final state. */
