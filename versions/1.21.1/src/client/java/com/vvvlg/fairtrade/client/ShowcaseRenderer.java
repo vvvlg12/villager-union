@@ -24,7 +24,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * (1.21.1: renderers draw straight away, without a render state).
  */
 public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity> {
-	private static final float SCALE = 0.45F;
+	private static final float SCALE = 0.4F;
+	/** Each good turned a little its own way, so the row looks laid out by hand, in degrees. */
+	private static final float[] TURN = {-12.0F, 7.0F, 16.0F};
+	/** Just above the surface, so the goods don't sink into it. */
+	private static final float LIFT = 0.02F;
 	/** Between the goods in the row, in blocks. */
 	private static final float SPACING = 0.3F;
 	private final ItemRenderer itemRenderer;
@@ -49,10 +53,12 @@ public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity
 		int seed = (int) showcase.getBlockPos().asLong();
 		for (int i = 0; i < goods.size(); i++) {
 			poseStack.pushPose();
-			poseStack.translate(0.5F, surface + SCALE / 2.0F, 0.5F);
-			// The goods face the front, the side the customers stand on.
+			// Lying on the surface, the row along the front, the side the customers stand on.
+			poseStack.translate(0.5F, surface + LIFT, 0.5F);
 			poseStack.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
 			poseStack.translate((i - (goods.size() - 1) / 2.0F) * SPACING, 0.0F, 0.0F);
+			poseStack.mulPose(Axis.YP.rotationDegrees(TURN[i % TURN.length]));
+			poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
 			poseStack.scale(SCALE, SCALE, SCALE);
 			this.itemRenderer.renderStatic(goods.get(i), ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, poseStack, buffers, showcase.getLevel(), seed + i);
 			poseStack.popPose();

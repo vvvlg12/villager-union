@@ -477,13 +477,15 @@ public final class FairTradeConfig {
 		/** A showcase near a shop takes its trade's look and shows what the shopkeeper sells. */
 		public boolean showcase = true;
 		/** A showcase belongs to the nearest claimed workstation this many blocks away. */
-		public int showcaseRadius = 6;
+		public int showcaseRadius = 10;
 		/** How many goods a showcase shows (1 to 3). */
 		public int showcaseItems = 3;
 		/** The shopkeeper farther than this from its workstation: the showcase stands empty. */
 		public int showcaseKeeperRadius = 32;
 		/** How often a showcase looks at its shop again. */
 		public int showcaseUpdateSeconds = 3;
+		/** The shopkeeper lays the goods out at the start of its working day and packs them at the end; if it can't get to the showcase in this long, it happens anyway. */
+		public int showcaseErrandSeconds = 30;
 	}
 
 	public static final class Contract {
@@ -592,6 +594,7 @@ public final class FairTradeConfig {
 		this.shops.showcaseItems = Math.clamp(this.shops.showcaseItems, 1, 3);
 		this.shops.showcaseKeeperRadius = Math.clamp(this.shops.showcaseKeeperRadius, 4, 128);
 		this.shops.showcaseUpdateSeconds = Math.clamp(this.shops.showcaseUpdateSeconds, 1, 60);
+		this.shops.showcaseErrandSeconds = Math.clamp(this.shops.showcaseErrandSeconds, 5, 300);
 		if (this.shops.villagersOpenGates == null) {
 			this.shops.villagersOpenGates = GatePolicy.OWN_SHOP;
 		}

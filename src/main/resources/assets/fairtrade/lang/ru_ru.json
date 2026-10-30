@@ -1200,6 +1200,8 @@
 	"fairtrade.config.shops.showcase_keeper_radius.tooltip": "Если хозяин дальше этого от рабочего блока, витрина пустая.",
 	"fairtrade.config.shops.showcase_update_seconds": "Обновление витрины (секунды)",
 	"fairtrade.config.shops.showcase_update_seconds.tooltip": "Как часто витрина заново смотрит на свою лавку.",
+	"fairtrade.config.shops.showcase_errand_seconds": "Выкладка товара (секунды)",
+	"fairtrade.config.shops.showcase_errand_seconds.tooltip": "Хозяин выкладывает товар в начале рабочего дня и убирает в конце. Если он не дойдёт до витрины за это время, товар появится или исчезнет сам.",
 	"fairtrade.config.section.laws": "Законы деревни и усталость",
 	"fairtrade.config.section.effects": "Звуки и частицы",
 	"fairtrade.config.enabled": "Мод работает",

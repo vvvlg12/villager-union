@@ -12,6 +12,6 @@
 		{ "from": [0, 8, 15], "to": [16, 15, 16], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
 		{ "from": [0, 8, 1], "to": [1, 15, 15], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
 		{ "from": [15, 8, 1], "to": [16, 15, 15], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
-		{ "from": [0, 15, 0], "to": [16, 16, 16], "faces": { "north": {"texture": "#purpur_pillar_top"}, "south": {"texture": "#purpur_pillar_top"}, "east": {"texture": "#purpur_pillar_top"}, "west": {"texture": "#purpur_pillar_top"}, "up": {"texture": "#purpur_pillar_top"}, "down": {"texture": "#purpur_pillar_top"} } }
+		{ "from": [0, 15, 0], "to": [16, 16, 16], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } }
 	]
 }

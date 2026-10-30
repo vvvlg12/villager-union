@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.trader.Workstations;
 
 import java.util.ArrayList;
@@ -12,51 +14,81 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a showcase shows. Every shops.showcase_update_seconds it looks for the nearest workstation a villager has
- * claimed (shops.showcase_radius): it takes that trade's look, and shows the first goods that villager sells now (its
- * buying offers and the sold out ones left out), shops.showcase_items of them. Without a shop nearby it is a plain counter; with the
- * shopkeeper gone (farther than shops.showcase_keeper_radius) it keeps the look and shows nothing.
+ * claimed (shops.showcase_radius) and takes that trade's look for good: from then on it serves the nearest shop of
+ * that trade only, and keeps the look without one (broken and put up again, it is plain again). Its goods are
+ * out in the shopkeeper's working hours: at the start of them the shopkeeper walks to the front of the showcase and
+ * lays them out, at the end it comes back and packs them (shops.showcase_errand_seconds: if it can't get there, it
+ * happens anyway). While out it shows the first goods the shopkeeper sells now, shops.showcase_items of them.
  */
 public final class Showcases {
+	/** Close enough to the front of the showcase to reach its goods. */
+	private static final double ARRIVED = 1.8;
+	private static final float SPEED = 0.5F;
+	/** How often, in ticks, an errand looks whether the shopkeeper got there. */
+	private static final int ERRAND_TICKS = 10;
+
 	private Showcases() {
 	}
 
 	static void tick(ServerLevel level, BlockPos pos, BlockState state, ShowcaseBlockEntity showcase) {
 		FairTradeConfig config = ConfigManager.get();
-		if ((level.getGameTime() + pos.asLong()) % (config.shops.showcaseUpdateSeconds * 20L) != 0) {
-			return;
+		long time = level.getGameTime();
+		boolean due = (time + pos.asLong()) % (config.shops.showcaseUpdateSeconds * 20L) == 0;
+		boolean errand = showcase.errandSince >= 0 && time % ERRAND_TICKS == 0;
+		if (due || errand) {
+			update(level, pos, state, showcase, config);
 		}
-
-		update(level, pos, state, showcase, config);
 	}
 
-	/** Works out the look and the goods now. */
+	/** Works out the look, whether the goods are out (sending the shopkeeper on its errand), and the goods now. */
 	public static void update(ServerLevel level, BlockPos pos, BlockState state, ShowcaseBlockEntity showcase, FairTradeConfig config) {
-		ShowcaseTrade trade = ShowcaseTrade.NONE;
-		List<ItemStack> goods = List.of();
+		ShowcaseTrade trade = state.getValue(ShowcaseBlock.TRADE);
+		Villager keeper = null;
 		if (config.enabled && config.shops.showcase) {
+			// A plain one takes the trade of the nearest shop; one with a trade's look serves only a shop of that trade.
+			ShowcaseTrade look = trade;
 			PoiManager pois = level.getPoiManager();
-			Optional<BlockPos> station = pois.findClosest(type -> Workstations.professionFor(type).isPresent(), pos, config.shops.showcaseRadius,
-				PoiManager.Occupancy.IS_OCCUPIED);
+			Optional<BlockPos> station = pois.findClosest(type -> Workstations.professionFor(type).map(Showcases::trade)
+					.filter(shop -> look == ShowcaseTrade.NONE || shop == look).isPresent(),
+				pos, config.shops.showcaseRadius, PoiManager.Occupancy.IS_OCCUPIED);
 			if (station.isPresent()) {
-				Optional<Holder<VillagerProfession>> profession = pois.getType(station.get()).flatMap(Workstations::professionFor);
-				trade = profession.flatMap(Holder::unwrapKey).map(key -> ShowcaseTrade.of(key.identifier().getPath())).orElse(ShowcaseTrade.NONE);
-				goods = keeper(level, station.get(), config).map(villager -> goods(villager, config.shops.showcaseItems)).orElse(List.of());
+				if (trade == ShowcaseTrade.NONE) {
+					trade = pois.getType(station.get()).flatMap(Workstations::professionFor).map(Showcases::trade).orElse(trade);
+				}
+
+				keeper = keeper(level, station.get(), config).orElse(null);
 			}
 		}
 
+		boolean working = keeper != null && working(keeper, level);
+		if (!showcase.settled) {
+			// Just placed or loaded: as things are, no errand.
+			showcase.open = working;
+			showcase.settled = true;
+		}
+
+		errand(level, pos, state, showcase, keeper, working, config);
+		List<ItemStack> goods = showcase.open && keeper != null ? goods(keeper, config.shops.showcaseItems) : List.of();
 		if (state.getValue(ShowcaseBlock.TRADE) != trade) {
 			state = state.setValue(ShowcaseBlock.TRADE, trade);
 			level.setBlock(pos, state, Block.UPDATE_ALL);
@@ -66,6 +98,55 @@ public final class Showcases {
 			showcase.setChanged();
 			level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
 		}
+	}
+
+	/**
+	 * The goods should be out (working) and aren't, or the other way round: the shopkeeper goes to the front of the
+	 * showcase and lays them out or packs them there. Without a shopkeeper, or when it can't get there in time, it
+	 * happens at once.
+	 */
+	private static void errand(ServerLevel level, BlockPos pos, BlockState state, ShowcaseBlockEntity showcase, @Nullable Villager keeper,
+		boolean working, FairTradeConfig config) {
+		if (working == showcase.open) {
+			showcase.errandSince = -1;
+			return;
+		}
+
+		long time = level.getGameTime();
+		if (showcase.errandSince < 0) {
+			showcase.errandSince = time;
+		}
+
+		BlockPos front = pos.relative(state.getValue(ShowcaseBlock.FACING));
+		boolean there = keeper != null && keeper.position().closerThan(Vec3.atBottomCenterOf(front), ARRIVED);
+		if (keeper == null || there || time - showcase.errandSince > config.shops.showcaseErrandSeconds * 20L) {
+			showcase.open = working;
+			showcase.errandSince = -1;
+			if (there) {
+				level.playSound(null, pos, working ? SoundEvents.ITEM_FRAME_ADD_ITEM : SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.NEUTRAL, 0.8F, 1.0F);
+			}
+
+			return;
+		}
+
+		if (keeper.getTradingPlayer() == null) {
+			keeper.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(front, SPEED, 0));
+			keeper.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(pos));
+		}
+	}
+
+	/** The look for a profession (a trade of another mod: the plain one). */
+	private static ShowcaseTrade trade(Holder<VillagerProfession> profession) {
+		return profession.unwrapKey().map(key -> ShowcaseTrade.of(key.identifier().getPath())).orElse(ShowcaseTrade.NONE);
+	}
+
+	/** In its working hours (a market day's too), not on a day off or sick leave. */
+	static boolean working(Villager keeper, ServerLevel level) {
+		if (Laws.dayOff(keeper, level) || Laws.level(keeper) == FatigueMath.Level.COLLAPSED) {
+			return false;
+		}
+
+		return Laws.scheduledActivity(keeper, level) == Activity.WORK || Laws.marketHours(keeper, level);
 	}
 
 	/** The villager working at the station, if it is near. */

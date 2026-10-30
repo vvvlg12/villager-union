@@ -1200,6 +1200,8 @@
 	"fairtrade.config.shops.showcase_keeper_radius.tooltip": "With the shopkeeper farther than this from its workstation, the showcase stands empty.",
 	"fairtrade.config.shops.showcase_update_seconds": "Showcase update (seconds)",
 	"fairtrade.config.shops.showcase_update_seconds.tooltip": "How often a showcase looks at its shop again.",
+	"fairtrade.config.shops.showcase_errand_seconds": "Laying out the goods (seconds)",
+	"fairtrade.config.shops.showcase_errand_seconds.tooltip": "The shopkeeper lays out the goods at the start of its working day and packs them at the end. If it can't get to the showcase in this long, it happens anyway.",
 	"fairtrade.config.section.laws": "Village laws and fatigue",
 	"fairtrade.config.section.effects": "Sounds and particles",
 	"fairtrade.config.enabled": "Mod active",

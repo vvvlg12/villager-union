@@ -26,9 +26,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** Draws a showcase's goods standing in a row on its counter (or its shelf behind the glass), facing the customers. */
+/** Draws a showcase's goods lying in a row on its counter (or its shelf behind the glass), facing the customers. */
 public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity, ShowcaseRenderer.State> {
-	private static final float SCALE = 0.45F;
+	private static final float SCALE = 0.4F;
+	/** Each good turned a little its own way, so the row looks laid out by hand, in degrees. */
+	private static final float[] TURN = {-12.0F, 7.0F, 16.0F};
+	/** Just above the surface, so the goods don't sink into it. */
+	private static final float LIFT = 0.02F;
 	/** Between the goods in the row, in blocks. */
 	private static final float SPACING = 0.3F;
 	private final ItemModelResolver itemModelResolver;
@@ -72,10 +76,12 @@ public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity
 		int count = state.goods.size();
 		for (int i = 0; i < count; i++) {
 			poseStack.pushPose();
-			poseStack.translate(0.5F, state.surface + SCALE / 2.0F, 0.5F);
-			// The goods face the front, the side the customers stand on.
+			// Lying on the surface, the row along the front, the side the customers stand on.
+			poseStack.translate(0.5F, state.surface + LIFT, 0.5F);
 			PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(-state.facing.toYRot()));
 			poseStack.translate((i - (count - 1) / 2.0F) * SPACING, 0.0F, 0.0F);
+			PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(TURN[i % TURN.length]));
+			PoseBridge.rotate(poseStack, Axis.XP.rotationDegrees(90.0F));
 			poseStack.scale(SCALE, SCALE, SCALE);
 			state.goods.get(i).submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
 			poseStack.popPose();

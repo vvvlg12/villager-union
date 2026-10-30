@@ -22,6 +22,12 @@ import net.minecraft.world.level.storage.ValueInput;
 public class ShowcaseBlockEntity extends BlockEntity {
 	public static final int SLOTS = 3;
 	private final NonNullList<ItemStack> shown = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+	/** The goods are out: the shopkeeper laid them out at the start of its working day. */
+	boolean open;
+	/** Whether open was set since the showcase was placed or loaded (then at once, without an errand). */
+	boolean settled;
+	/** The game time the shopkeeper was sent to lay out or pack the goods, -1 if it wasn't. */
+	long errandSince = -1;
 
 	public ShowcaseBlockEntity(BlockPos pos, BlockState state) {
 		super(FairTradeContent.showcaseEntity(), pos, state);

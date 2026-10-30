@@ -79,16 +79,13 @@ public class ShowcaseTest implements FabricClientGameTest {
 			server.runOnServer(s -> {
 				ServerLevel level = s.overworld();
 				Arena.build(level, CENTER, 30, false);
-				BlockState counter = FairTradeContent.showcase().defaultBlockState().setValue(ShowcaseBlock.FACING, Direction.SOUTH);
 				for (int i = 0; i < SHOPS.size(); i++) {
 					level.setBlockAndUpdate(showcase(i).north(2), SHOPS.get(i).station().defaultBlockState());
-					level.setBlockAndUpdate(showcase(i), counter);
 				}
-
-				// One far from any shop.
-				level.setBlockAndUpdate(LONELY, counter);
 			});
 			context.waitTicks(5);
+			// The shopkeepers first, at work: a showcase put up in their working hours shows their goods at once (one
+			// put up before them waits for its shopkeeper to come and lay them out).
 			server.runOnServer(s -> {
 				ServerLevel level = s.overworld();
 				for (int i = 0; i < SHOPS.size(); i++) {
@@ -97,6 +94,14 @@ public class ShowcaseTest implements FabricClientGameTest {
 					Villager keeper = Arena.spawnVillager(level, station.getX() + 0.5, station.getY(), station.getZ() - 0.5, shop.profession(), station, shop.poi(), true);
 					this.keepers.add(keeper.getUUID());
 				}
+
+				BlockState counter = FairTradeContent.showcase().defaultBlockState().setValue(ShowcaseBlock.FACING, Direction.SOUTH);
+				for (int i = 0; i < SHOPS.size(); i++) {
+					level.setBlockAndUpdate(showcase(i), counter);
+				}
+
+				// One far from any shop.
+				level.setBlockAndUpdate(LONELY, counter);
 			});
 			context.waitTicks(5);
 
@@ -126,6 +131,36 @@ public class ShowcaseTest implements FabricClientGameTest {
 				context.waitTicks(10);
 				context.takeScreenshot("fairtrade_showcases_" + (shot + 2));
 			}
+
+			// Evening: the butcher packs its goods once it stands at the front of its showcase; morning: lays them out again.
+			int butcher = 1;
+			require(SHOPS.get(butcher).trade() == ShowcaseTrade.BUTCHER, "the butcher is not the second shop");
+			server.runCommand("time set 13000");
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				require(!update(level, showcase(butcher)).shown().stream().allMatch(ItemStack::isEmpty), "the goods went before the butcher came to pack them");
+				Villager keeper = Arena.villager(s, this.keepers.get(butcher));
+				BlockPos front = showcase(butcher).south();
+				keeper.teleportTo(front.getX() + 0.5, front.getY(), front.getZ() + 0.5);
+			});
+			context.waitTicks(2);
+			server.runOnServer(s -> require(update(s.overworld(), showcase(butcher)).shown().stream().allMatch(ItemStack::isEmpty),
+				"the butcher at its showcase in the evening, the goods are still out"));
+			server.runCommand("time set 3000");
+			server.runOnServer(s -> require(!update(s.overworld(), showcase(butcher)).shown().stream().allMatch(ItemStack::isEmpty),
+				"the butcher at its showcase in the morning, no goods laid out"));
+
+			// The fisherman's barrel broken: the showcase keeps the fisherman's look, without goods.
+			int fisherman = 5;
+			require(SHOPS.get(fisherman).trade() == ShowcaseTrade.FISHERMAN, "the fisherman is not the sixth shop");
+			server.runOnServer(s -> s.overworld().destroyBlock(showcase(fisherman).north(2), false));
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				ShowcaseBlockEntity showcase = update(level, showcase(fisherman));
+				require(level.getBlockState(showcase(fisherman)).getValue(ShowcaseBlock.TRADE) == ShowcaseTrade.FISHERMAN, "the shop gone, the look went too");
+				require(showcase.shown().stream().allMatch(ItemStack::isEmpty), "the shop gone, goods still on show");
+			});
 
 			// The librarian's first offer sold out leaves the showcase; the librarian gone, the look stays and the goods go.
 			int librarian = 8;
