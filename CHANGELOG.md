@@ -18,6 +18,11 @@ laws were set before keep living without the calendar until their owner turns it
   `_tier1` or `_tier2`.
 
 ### New
+- **Shop competition.** Shops of the same trade at one bell bring each other's prices down: 3% for each rival, 10% at
+  most, through the price floor. A rival counts while it is a real shop with its keeper at work there: a villager
+  locked up, in a boat, off work or on sick leave is no rival, so a street of shops pays and a cellar of caged
+  librarians doesn't. The trade badge says "Rivals: 2", /fairtrade inspect and Jade show the price. Settings under
+  shops: competition, rival_discount, max_rival_discount, rival_recount_seconds.
 - **Rich villages.** Every village biome (plains, desert, savanna, snowy, taiga) has a rarer rich variant (about a
   quarter as often as the ordinary ones, never right next to one) whose houses are mixed with shops built for the
   mod's rules: each of the 13 trades as a stall and as a shop, in the biome's own style.

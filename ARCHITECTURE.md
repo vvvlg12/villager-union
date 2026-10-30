@@ -1649,6 +1649,23 @@ Jade 15 (компилируется, не запускался); рисован�
   «Получил» рядом, кнопки под подписью. Скриншоты в `OrdersTest`: `fairtrade_order_form`, `fairtrade_order_ticket`,
   `fairtrade_order_receipt`.
 
+### Конкуренция лавок (0.4.0)
+
+- `CompetitionMath.multiplier(rivals, perRival, max)` (`core`, JUnit `CompetitionMathTest`): `1 − min(rivals × perRival,
+  max)`. `trader/Competition.rivals(villager, level, config)`: жители того же колокола (`Union.villagersOf`, по
+  `Laws.bellOf`) той же профессии, не дети, не на больничном (`COLLAPSED`), у которых оценка (`TraderInspector.inspect`
+  + `StateResolver`) — `atShop()` и уровень ≥ 1, то есть не в клетке, не в лодке, в рабочие часы (на рынке тоже), у
+  лавки. Сам житель не считается. Набор UUID хранится на (колокол, профессия) `shops.rival_recount_seconds`
+  (кэш `COUNTS`, чистится в `GameEvents.serverStopped`).
+- Цена: `TradeController.competitionMultiplier` (1.0, если житель не у лавки) входит в часть сессии рядом с
+  самочувствием и календарём (`wellbeingSession`), значит проходит через `min/max_multiplier` и порог цены; Jade
+  считает так же. Значок: число конкурентов в битах `TraderStatusPayload.calendar` начиная с `RIVALS_SHIFT` (8), формат
+  пакета прежний, старый клиент читает только младшие биты; `fairtrade.state.rivals`. Inspect: строка
+  `fairtrade.inspect.rivals` (`InspectReport.rivals`).
+- Настройки в `shops`: `competition`, `rival_discount` 0.03, `max_rival_discount` 0.1, `rival_recount_seconds` 5.
+  Игровой тест `CompetitionTest`: три ларька библиотекарей у колокола (по 2 конкурента, −6%), один в стеклянной клетке
+  (у остальных по 1, −3%), мясник не в счёт, настройка выкл. — 0.
+
 ### Порог цены
 
 - `PriceFloor` (`core`, без Minecraft, JUnit `PriceFloorTest`). Все скидки складываются и видны, но цена сделки не

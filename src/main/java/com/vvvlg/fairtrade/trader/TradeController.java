@@ -168,7 +168,9 @@ public final class TradeController {
 		}
 
 		if (player.containerMenu instanceof MerchantMenu menu && Platform.INSTANCE.canSend(player, TraderStatusPayload.TYPE)) {
-			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session, calendarFlags(trader)));
+			int rivals = trader instanceof Villager villager && villager.level() instanceof ServerLevel level && session.assessment().atShop()
+				? Competition.rivals(villager, level, ConfigManager.get()) : 0;
+			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session, calendarFlags(trader), rivals));
 		}
 	}
 
@@ -341,6 +343,11 @@ public final class TradeController {
 		return Laws.nightShift(villager, level) ? multiplier * calendar.nightShiftPrice : multiplier;
 	}
 
+	/** Price change from the rival shops of the trade at the villager's bell (see {@link Competition}); only at its shop. */
+	public static double competitionMultiplier(Villager villager, ServerLevel level, TraderAssessment assessment, FairTradeConfig config) {
+		return assessment.atShop() ? Competition.multiplier(Competition.rivals(villager, level, config), config) : 1.0;
+	}
+
 	/** Price change from the village laws: fatigue makes it dearer, a content villager a little cheaper. */
 	public static double fatigueMultiplier(Villager villager, ServerLevel level, FairTradeConfig.Laws laws) {
 		return switch (Laws.level(villager)) {
@@ -360,7 +367,8 @@ public final class TradeController {
 		LeisureMath.Mood mood = Leisure.mood(villager);
 		FairTradeConfig.Laws laws = config.laws;
 		// This part of the change, cut back if the total would leave the configured bounds.
-		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws), config.pricing) / assessment.multiplier();
+		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws) * competitionMultiplier(villager, level, assessment, config),
+			config.pricing) / assessment.multiplier();
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
 		List<TradeSession.Confusion> confused = new ArrayList<>();

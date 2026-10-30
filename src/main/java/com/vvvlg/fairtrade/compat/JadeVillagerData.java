@@ -57,7 +57,8 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 		data.putBoolean(STRIKING, Union.striking(villager, level));
 		data.putInt(TIER, inspection.shop() != null ? inspection.shop().tier() : 0);
 		data.putInt(PRICE, assessment.refused() ? Integer.MIN_VALUE
-			: PriceMath.percent(TradeController.totalMultiplier(assessment.multiplier(), TradeController.wellbeingMultiplier(villager, level, config.laws), config.pricing)));
+			: PriceMath.percent(TradeController.totalMultiplier(assessment.multiplier(), TradeController.wellbeingMultiplier(villager, level, config.laws)
+				* TradeController.competitionMultiplier(villager, level, assessment, config), config.pricing)));
 		if (Laws.appliesTo(villager)) {
 			FatigueState fatigue = Laws.fatigue(villager);
 			data.putString(FATIGUE, Laws.level(villager).key());

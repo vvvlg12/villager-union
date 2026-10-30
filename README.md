@@ -58,6 +58,10 @@ and **level the villager up faster** (×1.25 / ×1.5 experience). A village hous
 levels: the discount is for what is built for the shop (setting `pricing.village_house_discount` brings it back). The ledger lists what is there, what is missing and
 what is a must. Rules for every profession live in a datapack and reload with `/reload`.
 
+**Shop competition:** shops of the same trade at one bell bring each other's prices down, 3% for each rival, 10% at
+most, while their keepers are at work there (a librarian locked in a cage is no rival). A market street pays better
+than a cellar. The trade badge shows the rivals, `/fairtrade inspect` the discount (settings under shops).
+
 With a wall behind the workstation, the villager **stands behind its counter** to work, customers in front of
 it, instead of roaming around the workstation and climbing onto it (`stay_at_shop.behind_counter`). Villagers open
 the fence gates of their own shop, such as a gate in the counter; pens and farms fenced with gates farther away

@@ -17,6 +17,7 @@ import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.market.VillageMarket;
 import com.vvvlg.fairtrade.shop.ShopEvaluation;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trader.Competition;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
@@ -95,6 +96,17 @@ final class InspectReport {
 			}
 
 			this.lines.add(ServerText.tr("fairtrade.inspect.also", others).withStyle(ChatFormatting.GRAY));
+		}
+
+		return this;
+	}
+
+	/** Rival shops of the trade at the bell, and what they take off the price; only at the villager's shop. */
+	InspectReport rivals(Villager villager, ServerLevel level, TraderAssessment assessment, FairTradeConfig config) {
+		int rivals = assessment.atShop() ? Competition.rivals(villager, level, config) : 0;
+		if (rivals > 0) {
+			this.lines.add(ServerText.tr("fairtrade.inspect.rivals", rivals, PriceMath.percentText(Competition.multiplier(rivals, config)))
+				.withStyle(ChatFormatting.DARK_AQUA));
 		}
 
 		return this;

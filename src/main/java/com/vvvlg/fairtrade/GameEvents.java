@@ -18,6 +18,7 @@ import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.trader.Competition;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
 import com.vvvlg.fairtrade.union.Union;
@@ -164,6 +165,7 @@ public final class GameEvents {
 		BlueprintBuilder.clear();
 		Union.clear();
 		Speech.clear();
+		Competition.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

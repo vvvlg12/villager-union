@@ -128,7 +128,7 @@ public final class InspectService {
 
 		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, true);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
-		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).laws(villager, level, config).leisure(villager, config)
+		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).rivals(villager, level, assessment, config).laws(villager, level, config).leisure(villager, config)
 			.calendar(villager, level, config)
 			.market(villager, level, config)
 			.facts(inspection, config);

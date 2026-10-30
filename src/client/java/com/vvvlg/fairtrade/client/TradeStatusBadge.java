@@ -76,6 +76,11 @@ public final class TradeStatusBadge {
 			text.append(" · ").append(Component.translatable("fairtrade.state.night_shift"));
 		}
 
+		// Rival shops of the trade at the bell: why the price is lower than the tier's.
+		if (status.rivals() > 0) {
+			text.append(" · ").append(Component.translatable("fairtrade.state.rivals", status.rivals()));
+		}
+
 		// A shop only through its village house: why its discount is missing.
 		if ((status.calendar() & TraderStatusPayload.VILLAGE_HOUSE) != 0) {
 			text.append(" · ").append(Component.translatable("fairtrade.state.village_house"));

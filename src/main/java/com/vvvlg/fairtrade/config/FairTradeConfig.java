@@ -466,6 +466,14 @@ public final class FairTradeConfig {
 		public GatePolicy villagersOpenGates = GatePolicy.OWN_SHOP;
 		/** With OWN_SHOP: gates this many blocks from the villager's workstation are its shop's. */
 		public int gateRadius = 12;
+		/** Shops of the same trade at the same bell, with their keepers at work, bring each other's prices down. */
+		public boolean competition = true;
+		/** Price drop for each rival shop. */
+		public double rivalDiscount = 0.03;
+		/** The most the rivals together take off the price. */
+		public double maxRivalDiscount = 0.1;
+		/** How long the count of a village's rivals of one trade is kept before it is made again. */
+		public int rivalRecountSeconds = 5;
 	}
 
 	public static final class Contract {
@@ -567,6 +575,9 @@ public final class FairTradeConfig {
 
 		this.shops.bindRadius = Math.clamp(this.shops.bindRadius, 4, 64);
 		this.shops.gateRadius = Math.clamp(this.shops.gateRadius, 2, 32);
+		this.shops.rivalDiscount = clamp(this.shops.rivalDiscount, 0.0, 1.0);
+		this.shops.maxRivalDiscount = clamp(this.shops.maxRivalDiscount, 0.0, 1.0);
+		this.shops.rivalRecountSeconds = Math.clamp(this.shops.rivalRecountSeconds, 1, 60);
 		if (this.shops.villagersOpenGates == null) {
 			this.shops.villagersOpenGates = GatePolicy.OWN_SHOP;
 		}

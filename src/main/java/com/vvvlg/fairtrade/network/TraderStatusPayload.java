@@ -24,7 +24,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param fatigue       {@link FatigueMath.Level} ordinal
  * @param mood          {@link LeisureMath.Mood} ordinal
  * @param calendar      what the village calendar adds to the price: {@link #MARKET} and/or {@link #NIGHT_SHIFT}, and
- *                      {@link #VILLAGE_HOUSE} when the shop's tier gives no discount
+ *                      {@link #VILLAGE_HOUSE} when the shop's tier gives no discount, and from bit {@link #RIVALS_SHIFT} on
+ *                      how many rival shops bring the price down (an older client reads the low bits only)
  */
 public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue, int mood, int calendar) implements CustomPacketPayload {
 	/** Bits of {@link #calendar}. */
@@ -32,6 +33,9 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 	public static final int NIGHT_SHIFT = 2;
 	/** The shop's tier comes from the village house only: its experience, not its discount. */
 	public static final int VILLAGE_HOUSE = 4;
+	/** The rival shops' count sits in {@link #calendar} from this bit on. */
+	public static final int RIVALS_SHIFT = 8;
+	private static final int MAX_RIVALS = 255;
 
 	public static final CustomPacketPayload.Type<TraderStatusPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("trader_status"));
 
@@ -48,6 +52,10 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 	);
 
 	public static TraderStatusPayload of(int containerId, TradeSession session, int calendar) {
+		return of(containerId, session, calendar, 0);
+	}
+
+	public static TraderStatusPayload of(int containerId, TradeSession session, int calendar, int rivals) {
 		return new TraderStatusPayload(
 			containerId,
 			session.assessment().primary().ordinal(),
@@ -56,8 +64,13 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 			PriceMath.percent(session.xpMultiplier()),
 			session.fatigue().ordinal(),
 			session.mood().ordinal(),
-			calendar | (session.assessment().villageHousePrice() ? VILLAGE_HOUSE : 0)
+			calendar | (session.assessment().villageHousePrice() ? VILLAGE_HOUSE : 0) | Math.clamp(rivals, 0, MAX_RIVALS) << RIVALS_SHIFT
 		);
+	}
+
+	/** Rival shops that bring the price down, 0 if none. */
+	public int rivals() {
+		return this.calendar >>> RIVALS_SHIFT & MAX_RIVALS;
 	}
 
 	public FatigueMath.Level fatigueLevel() {
