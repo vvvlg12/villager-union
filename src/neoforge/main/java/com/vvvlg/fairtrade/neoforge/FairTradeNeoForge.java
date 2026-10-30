@@ -45,6 +45,7 @@ public final class FairTradeNeoForge {
 				event.register(Registries.BLOCK, helper -> FairTradeContent.registerBlocks(helper::register));
 				event.register(Registries.ITEM, helper -> FairTradeContent.registerItems(helper::register));
 				event.register(Registries.BLOCK_ENTITY_TYPE, helper -> FairTradeContent.registerBlockEntities(helper::register));
+				event.register(Registries.MAP_DECORATION_TYPE, helper -> FairTradeContent.registerMapDecorations(helper::register));
 			});
 			modBus.addListener(BuildCreativeModeTabContentsEvent.class, event -> FairTradeContent.creativeTab(event.getTabKey()).forEach(event::accept));
 		}

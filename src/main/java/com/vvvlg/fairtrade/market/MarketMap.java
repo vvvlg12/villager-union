@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.market;
 
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 
 import java.util.ArrayList;
@@ -27,39 +28,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.saveddata.maps.MapDecorationType;
-import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The market map: an empty map used on a market board becomes a map of the village round its bell with a flag on
- * every shop, a colour for each trade, and the legend in its tooltip. The flags are set when the map is made; a new
- * shop needs a new map.
+ * The market map: an empty map used on a market board becomes a map of the village round its bell with an icon on
+ * every shop (a book for a librarian, a fish for a fisherman...) and the list of shops in its tooltip. The icons are set
+ * when the map is made; a new shop needs a new map.
  */
 public final class MarketMap {
-	/** A trade's flag, and the colour's name for the legend. */
-	private record Flag(Holder<MapDecorationType> banner, String colour) {
-	}
-
-	private static final Map<String, Flag> FLAGS = Map.ofEntries(
-		Map.entry("armorer", new Flag(MapDecorationTypes.GRAY_BANNER, "gray")),
-		Map.entry("butcher", new Flag(MapDecorationTypes.RED_BANNER, "red")),
-		Map.entry("cartographer", new Flag(MapDecorationTypes.WHITE_BANNER, "white")),
-		Map.entry("cleric", new Flag(MapDecorationTypes.PURPLE_BANNER, "purple")),
-		Map.entry("farmer", new Flag(MapDecorationTypes.YELLOW_BANNER, "yellow")),
-		Map.entry("fisherman", new Flag(MapDecorationTypes.LIGHT_BLUE_BANNER, "light_blue")),
-		Map.entry("fletcher", new Flag(MapDecorationTypes.LIME_BANNER, "lime")),
-		Map.entry("leatherworker", new Flag(MapDecorationTypes.BROWN_BANNER, "brown")),
-		Map.entry("librarian", new Flag(MapDecorationTypes.BLUE_BANNER, "blue")),
-		Map.entry("mason", new Flag(MapDecorationTypes.CYAN_BANNER, "cyan")),
-		Map.entry("shepherd", new Flag(MapDecorationTypes.PINK_BANNER, "pink")),
-		Map.entry("toolsmith", new Flag(MapDecorationTypes.ORANGE_BANNER, "orange")),
-		Map.entry("weaponsmith", new Flag(MapDecorationTypes.BLACK_BANNER, "black"))
-	);
-	/** A trade of another mod. */
-	private static final Flag OTHER = new Flag(MapDecorationTypes.MAGENTA_BANNER, "magenta");
-
 	private MarketMap() {
 	}
 
@@ -86,14 +64,18 @@ public final class MarketMap {
 				continue;
 			}
 
-			MapItemSavedData.addTargetDecoration(map, site.get().pos(), "fairtrade_shop_" + marked++, flag(profession).banner());
+			Holder<MapDecorationType> icon = FairTradeContent.mapIcon(trade(profession));
+			if (icon != null) {
+				MapItemSavedData.addTargetDecoration(map, site.get().pos(), "fairtrade_shop_" + marked++, icon);
+			}
+
 			shops.merge(profession, 1, Integer::sum);
 		}
 
 		List<Component> legend = new ArrayList<>();
 		legend.add(Component.translatable(shops.isEmpty() ? "fairtrade.map.no_shops" : "fairtrade.map.legend").withStyle(ChatFormatting.GRAY));
 		shops.forEach((profession, count) -> legend.add(Component.translatable("fairtrade.map.flag",
-			Component.translatable("color.minecraft." + flag(profession).colour()), profession.value().name(), count).withStyle(ChatFormatting.GRAY)));
+			profession.value().name(), count).withStyle(ChatFormatting.GRAY)));
 		map.set(DataComponents.LORE, new ItemLore(legend));
 		map.set(DataComponents.ITEM_NAME, Component.translatable("fairtrade.map.name"));
 
@@ -112,8 +94,9 @@ public final class MarketMap {
 		return true;
 	}
 
-	private static Flag flag(Holder<VillagerProfession> profession) {
-		return profession.unwrapKey().map(key -> FLAGS.getOrDefault(key.identifier().getPath(), OTHER)).orElse(OTHER);
+	/** A profession's id path (minecraft:librarian: "librarian"), the name of its icon. */
+	private static String trade(Holder<VillagerProfession> profession) {
+		return profession.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
 	}
 
 	private static double horizontalDistanceSqr(Vec3 a, Vec3 b) {

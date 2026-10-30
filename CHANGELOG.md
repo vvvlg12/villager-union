@@ -6,7 +6,9 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
 laws were set before keep living without the calendar until their owner turns it on.
 
 ### Fixed
-- Shop signs the world put up (the rich villages' shops) stayed CLOSED: they now start switching on their own.
+- Shop signs the world put up (the rich villages' shops) stayed CLOSED: a sign now reaches its workstation 5 blocks
+  away (it was 3, too short for a sign over the door; setting shops.sign_radius), and the shopkeeper at work starts
+  its updates.
 
 ### Changed
 - **Honest shop tier: a village house gives no discount by itself.** A house the village was built with still makes
@@ -22,8 +24,10 @@ laws were set before keep living without the calendar until their owner turns it
 
 ### New
 - **Market map.** Right-click the market board with an empty map: it becomes a map of the village round the bell with
-  a flag on every shop, a colour for each trade, and the legend in its tooltip. Settings: market_board.map, map_scale.
-- **Redstone.** A comparator by the market board reads how many shops round it are open now (0 to 15); one by a bell
+  an icon on every shop (a book for a librarian, a fish for a fisherman, a sword for a weaponsmith...) and the list of
+  shops in its tooltip. Settings: market_board.map, map_scale.
+- **Redstone.** A comparator by the market board reads how many shops round it are open (0 to 15: shopkeepers in their
+  working day); one by a bell
   reads the time of its village's day: 1 free time, 2 work, 3 gathering, 4 sleep, 5 day off, 6 market hours (by the
   bell's laws and calendar, or vanilla's day without them). Settings: market_board.signal, calendar.bell_signal.
 - **Showcase.** A new block (glass panes, an emerald and planks) for the front of a shop. It takes the look of the trade

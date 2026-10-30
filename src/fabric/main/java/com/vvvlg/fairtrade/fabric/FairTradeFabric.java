@@ -64,6 +64,7 @@ public final class FairTradeFabric implements ModInitializer {
 			FairTradeContent.registerBlocks((key, block) -> Registry.register(BuiltInRegistries.BLOCK, key, block));
 			FairTradeContent.registerItems((key, item) -> Registry.register(BuiltInRegistries.ITEM, key, item));
 			FairTradeContent.registerBlockEntities((key, type) -> Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, key, type));
+			FairTradeContent.registerMapDecorations((key, type) -> Registry.register(BuiltInRegistries.MAP_DECORATION_TYPE, key, type));
 			for (ResourceKey<CreativeModeTab> tab : TABS) {
 				CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> FairTradeContent.creativeTab(tab).forEach(output::accept));
 			}

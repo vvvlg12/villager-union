@@ -1653,9 +1653,12 @@ Jade 15 (компилируется, не запускался); рисован�
 
 - `MarketMap.make`: ПКМ пустой картой по доске (`MarketBoardBlock.useWithoutItem` смотрит на обе руки, так обходится
   разница `useItemOn` 26.x/1.21.1) → `MapItem.create` с центром у ближайшего колокола (`market_board.map_scale`), на
-  рабочий блок каждой лавки (торговцы доски, уровень ≥ 1) флажок `MapItemSavedData.addTargetDecoration` цвета профессии
-  (`FLAGS`, чужая профессия — пурпурный), легенда в `LORE`, имя `fairtrade.map.name`. Метки ставятся один раз.
-- `BoardSignal`: доска считает открытые лавки (торговцы в `market_board.radius`, оценка `atShop()` и уровень ≥ 1) по
+  рабочий блок каждой лавки (торговцы доски, уровень ≥ 1) свой значок профессии `MapItemSavedData.addTargetDecoration`:
+  14 типов `MapDecorationType` мода (`FairTradeContent.registerMapDecorations`, `fairtrade:shop_<профессия>`, чужая
+  профессия — `other_trade`; `VersionBridge.mapDecoration`: в 26.3 у типа 3 поля, в 26.2 и 1.21.1 — 5), рисунки 8×8 в
+  `textures/map/decorations` (атлас карт берёт их сам). Список лавок в `LORE`, имя `fairtrade.map.name`. Метки один раз.
+- `BoardSignal`: доска считает открытые лавки (торговцы в `market_board.radius` с лавкой в свой рабочий день, не в
+  клетке, не в выходной и не на больничном; стоять у станка не нужно, иначе сигнал мигает) по
   своему тику раз в `market_board.signal_seconds` (`onPlace` запускает, случайный тик подхватывает доску из генерации),
   счёт в кэше, `updateNeighbourForOutputSignal` при смене; `getAnalogOutputSignal` только читает кэш.
 - `BellSignal` + `BellPhase` (`core`, JUnit `BellPhaseTest`): фаза дня колокола по `VillageLaws.schedule()` (без законов
@@ -1663,8 +1666,10 @@ Jade 15 (компилируется, не запускался); рисован�
   рынка. Миксины `BellBlockMixin` (добавляет `hasAnalogOutputSignal`/`getAnalogOutputSignal` ванильному колоколу) и
   `BellBlockEntityMixin` (`serverTick`, раз в секунду: сменилась фаза — обновить соседей). В 1.21.1 сигнатура
   `getAnalogOutputSignal` без `Direction` — правило порта. Настройка `calendar.bell_signal`.
-- Табличка лавки из генерации (`ShopSignBlock`) не получала `onPlace` и не запускала свой круг тиков: случайный тик
-  (`isRandomlyTicking`) запускает его, если тик не запланирован. Тест `MarketExtrasTest`, табличка — в `RichVillageTest`.
+- Табличка лавки из генерации (`ShopSignBlock`) не получала `onPlace` и не запускала свой круг тиков: её запускает
+  хозяин на работе (`StayAtShop`, раз в 20 с `ShopSigns.wake` вокруг рабочего блока) и случайный тик
+  (`isRandomlyTicking`), если тик не запланирован; дальность связи с рабочим блоком `shops.sign_radius` (5: табличка над
+  дверью). Тест `MarketExtrasTest` (со скриншотом карты), табличка — в `RichVillageTest`.
 
 ### Витрина (0.4.0)
 

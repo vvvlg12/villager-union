@@ -1,11 +1,16 @@
 package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.version.VersionBridge;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
@@ -19,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 
 import org.jspecify.annotations.Nullable;
 
@@ -127,6 +133,25 @@ public final class FairTradeContent {
 		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
 		registry.accept(PLACARD_ITEM, placard);
 		registry.accept(UNION_TABLET_ITEM, unionTablet);
+	}
+
+	/** The market map's shop icons (textures/map/decorations), by trade; other_trade for a trade of another mod. */
+	public static final List<String> MAP_ICONS = List.of("armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
+		"leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith", "other_trade");
+	private static final Map<String, MapDecorationType> mapIcons = new HashMap<>();
+
+	public static void registerMapDecorations(BiConsumer<ResourceKey<MapDecorationType>, MapDecorationType> registry) {
+		for (String trade : MAP_ICONS) {
+			MapDecorationType type = VersionBridge.mapDecoration(FairTrade.id(trade));
+			registry.accept(ResourceKey.create(Registries.MAP_DECORATION_TYPE, FairTrade.id("shop_" + trade)), type);
+			mapIcons.put(trade, type);
+		}
+	}
+
+	/** The market map's icon for a trade (a profession's id path), or null with the mod's content off. */
+	public static @Nullable Holder<MapDecorationType> mapIcon(String trade) {
+		MapDecorationType type = mapIcons.getOrDefault(trade, mapIcons.get("other_trade"));
+		return type != null ? BuiltInRegistries.MAP_DECORATION_TYPE.wrapAsHolder(type) : null;
 	}
 
 	/** Registers the block entity types, after the blocks they belong to. */

@@ -86,7 +86,12 @@ public class MarketExtrasTest implements FabricClientGameTest {
 				require(flags.decorations().size() == LECTERNS.size(), "the market map has " + flags.decorations().size() + " flags, not " + LECTERNS.size());
 				require(map.getOrDefault(DataComponents.LORE, net.minecraft.world.item.component.ItemLore.EMPTY).lines().size() == 2,
 					"the market map's legend: " + map.get(DataComponents.LORE));
+				player.setItemInHand(InteractionHand.MAIN_HAND, map.copy());
 			});
+			// The map in hand, looked at from above the board: an icon on each stall.
+			server.runCommand("tp @a 0 210 0 0 90");
+			context.waitTicks(60);
+			context.takeScreenshot("fairtrade_market_map");
 
 			// The signals: by day the board counts both stalls open and the bell says work; at night none and sleep.
 			server.runCommand("time set " + MORNING);

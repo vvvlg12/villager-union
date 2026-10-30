@@ -9,6 +9,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -52,5 +53,10 @@ public final class VersionBridge {
 	/** The structure templates (structure blocks' .nbt) the server knows. */
 	public static StructureTemplateManager templates(MinecraftServer server) {
 		return server.getStructureManager();
+	}
+
+	/** A map icon of the mod: drawn on item frames too, not counted. */
+	public static MapDecorationType mapDecoration(Identifier asset) {
+		return new MapDecorationType(asset, true, -1, false, false);
 	}
 }

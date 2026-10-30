@@ -138,7 +138,7 @@ public final class FairTradeConfig {
 		/** A comparator by the board reads how many shops round it are open now (0 to 15). */
 		public boolean signal = true;
 		/** How often the board counts its open shops again. */
-		public int signalSeconds = 5;
+		public int signalSeconds = 2;
 	}
 
 	public static final class Laws {
@@ -476,6 +476,8 @@ public final class FairTradeConfig {
 		public GatePolicy villagersOpenGates = GatePolicy.OWN_SHOP;
 		/** With OWN_SHOP: gates this many blocks from the villager's workstation are its shop's. */
 		public int gateRadius = 12;
+		/** A shop sign belongs to the nearest claimed workstation this many blocks away. */
+		public int signRadius = 5;
 		/** Shops of the same trade at the same bell, with their keepers at work, bring each other's prices down. */
 		public boolean competition = true;
 		/** Price drop for each rival shop. */
@@ -599,6 +601,7 @@ public final class FairTradeConfig {
 
 		this.shops.bindRadius = Math.clamp(this.shops.bindRadius, 4, 64);
 		this.shops.gateRadius = Math.clamp(this.shops.gateRadius, 2, 32);
+		this.shops.signRadius = Math.clamp(this.shops.signRadius, 1, 8);
 		this.shops.rivalDiscount = clamp(this.shops.rivalDiscount, 0.0, 1.0);
 		this.shops.maxRivalDiscount = clamp(this.shops.maxRivalDiscount, 0.0, 1.0);
 		this.shops.rivalRecountSeconds = Math.clamp(this.shops.rivalRecountSeconds, 1, 60);

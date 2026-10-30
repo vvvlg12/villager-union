@@ -2,8 +2,9 @@ package com.vvvlg.fairtrade.market;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.core.StateResolver;
-import com.vvvlg.fairtrade.core.TraderAssessment;
+import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.TraderFacts;
+import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.trader.TraderInspector;
 
 import java.util.HashMap;
@@ -18,8 +19,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A market board's comparator signal: how many shops round it are open now (0 to 15), a shop with its keeper at work
- * there, as its sign shows OPEN. Counted again every market_board.signal_seconds, not when a comparator asks.
+ * A market board's comparator signal: how many shops round it are open now (0 to 15): a shop whose keeper is in its
+ * working day, not locked up, not on a day off or sick leave. Counted again every market_board.signal_seconds, not
+ * when a comparator asks.
  */
 public final class BoardSignal {
 	public static final int MAX = 15;
@@ -57,8 +59,11 @@ public final class BoardSignal {
 				continue;
 			}
 
-			TraderAssessment assessment = StateResolver.resolve(TraderInspector.inspect(villager, level, config, false).facts(), config.pricingSettings());
-			if (assessment.atShop() && assessment.shopTier() >= 1) {
+			// Open all its working day, as long as it isn't locked up: not only while it stands at its workstation, or the
+			// signal would flicker as the shopkeeper walks about the shop.
+			TraderFacts facts = TraderInspector.inspect(villager, level, config, false).facts();
+			if (facts.hasShop() && facts.workHours() && !facts.confined() && !facts.inVehicle() && !Laws.dayOff(villager, level)
+				&& Laws.level(villager) != FatigueMath.Level.COLLAPSED) {
 				open++;
 			}
 		}

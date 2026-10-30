@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.ai;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.content.ShopSigns;
 import com.vvvlg.fairtrade.content.Showcases;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
@@ -31,6 +32,8 @@ public final class StayAtShop {
 	private static final int CHECK_INTERVAL = 20;
 	/** After a failed path, leave the villager alone for 10 seconds. */
 	private static final long UNREACHABLE_BACKOFF = 200L;
+	/** Every 20 seconds a villager at work wakes the shop signs round its workstation that the world put up. */
+	private static final int WAKE_SIGNS_INTERVAL = 400;
 
 	private StayAtShop() {
 	}
@@ -42,6 +45,10 @@ public final class StayAtShop {
 				i.registered(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
 			)
 			.apply(i, (walkTarget, jobSite, cantReachSince) -> (level, villager, timestamp) -> ModProfiler.time(ModProfiler.Section.STAY_AT_SHOP, () -> {
+				if ((timestamp + villager.getId()) % WAKE_SIGNS_INTERVAL == 0 && i.<GlobalPos>get(jobSite).dimension().equals(level.dimension())) {
+					ShopSigns.wake(level, i.<GlobalPos>get(jobSite).pos());
+				}
+
 				if ((timestamp + villager.getId()) % CHECK_INTERVAL != 0) {
 					return false;
 				}
