@@ -1,9 +1,9 @@
 #!/bin/bash
 # Verification of the mod, one line per step in build/verify/verify.log, then DONE.
-#   verify.sh            full: data check, Fabric unit + client game tests, NeoForge smoke, 1.21.1 unit tests,
+#   verify.sh            full: data check, Fabric unit + client game tests, NeoForge smoke (1.21.1 too), 1.21.1 unit tests,
 #                        then all jars (~45 min)
 #   verify.sh quick A,B  only these client game tests, on Fabric 26.3 and 26.2
-#   verify.sh neo        only the NeoForge smoke on both versions, then all jars
+#   verify.sh neo        only the NeoForge smoke on all three versions, then all jars
 #   verify.sh data       only the data check (blocks, tags, blueprints against each game version)
 # Run it hidden (see SKILL.md): a visible console freezes when clicked into.
 cd "$(dirname "$0")/../../.." || exit 1
@@ -37,7 +37,7 @@ case "$1" in
 		done
 		;;
 	neo)
-		for mc in 26.2 26.3; do neo $mc; done
+		for mc in 26.2 26.3 1.21.1; do neo $mc; done
 		step assemble assemble --continue
 		;;
 	data)
@@ -50,6 +50,7 @@ case "$1" in
 			neo $mc
 		done
 		step fabric-1.21.1 :fabric-1.21.1:test
+		neo 1.21.1
 		step assemble assemble --continue
 		;;
 esac

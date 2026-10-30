@@ -16,6 +16,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -60,12 +61,15 @@ public final class NeoForgePlatform implements Platform {
 
 	@Override
 	public boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
-		return player.connection.hasChannel(type);
+		// Another mod's machine (a deployer, a turtle) acting as a player has no channel: on 1.21.1 asking throws.
+		return !(player instanceof FakePlayer) && player.connection.hasChannel(type);
 	}
 
 	@Override
 	public void send(ServerPlayer player, CustomPacketPayload payload) {
-		PacketDistributor.sendToPlayer(player, payload);
+		if (!(player instanceof FakePlayer)) {
+			PacketDistributor.sendToPlayer(player, payload);
+		}
 	}
 
 	/** Entities, block entities and levels are attachment holders on NeoForge. */

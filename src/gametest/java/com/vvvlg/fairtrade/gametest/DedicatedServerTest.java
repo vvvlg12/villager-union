@@ -22,6 +22,7 @@ import com.vvvlg.fairtrade.network.TraderStatusPayload;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.UUID;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -54,6 +55,7 @@ public class DedicatedServerTest implements FabricClientGameTest {
 	private static final BlockPos LECTERN = CENTER.offset(-3, 0, 0);
 	private static final BlockPos BOARD = CENTER.offset(3, 0, 0);
 	private static final WorkSchedule LAW = new WorkSchedule(6, 7, 17, 21);
+	private static final int PORT = 25591;
 
 	private UUID librarianId;
 
@@ -65,7 +67,10 @@ public class DedicatedServerTest implements FabricClientGameTest {
 			return;
 		}
 
-		try (TestDedicatedServerContext server = context.worldBuilder().createServer()) {
+		// A port of its own: a Minecraft server running on this computer (25565) doesn't stop the test.
+		Properties properties = new Properties();
+		properties.setProperty("server-port", String.valueOf(PORT));
+		try (TestDedicatedServerContext server = context.worldBuilder().createServer(properties)) {
 			server.runCommand("gamerule advance_time false");
 			server.runCommand("gamerule spawn_mobs false");
 			server.runCommand("time set 3000");

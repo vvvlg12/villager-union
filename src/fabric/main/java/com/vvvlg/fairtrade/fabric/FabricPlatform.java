@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -43,12 +44,15 @@ public final class FabricPlatform implements Platform {
 
 	@Override
 	public boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
-		return ServerPlayNetworking.canSend(player, type);
+		// Another mod's machine (a deployer, a turtle) acting as a player has no client to send to.
+		return !(player instanceof FakePlayer) && ServerPlayNetworking.canSend(player, type);
 	}
 
 	@Override
 	public void send(ServerPlayer player, CustomPacketPayload payload) {
-		ServerPlayNetworking.send(player, payload);
+		if (!(player instanceof FakePlayer)) {
+			ServerPlayNetworking.send(player, payload);
+		}
 	}
 
 	/** Fabric API adds {@link AttachmentTarget} to entities, block entities and levels. */

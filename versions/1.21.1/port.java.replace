@@ -172,3 +172,10 @@ new BlockEntityType<>\(ShowcaseBlockEntity::new, Set\.of\(showcase\)\) => BlockE
 
 # --- Comparator signals: 1.21.1 asks without the side
 getAnalogOutputSignal\(BlockState state, Level level, BlockPos pos, Direction direction\) => getAnalogOutputSignal(BlockState state, Level level, BlockPos pos)
+
+# --- The NeoForge smoke test (src/neoforge/smoketest), ported like the mod
+{**/SmokeTest.java} \.interactOn\((\w+), InteractionHand\.MAIN_HAND, \w+\.position\(\)\) => .interactOn($1, InteractionHand.MAIN_HAND)
+{**/SmokeTestClient.java} \.gui\.screen\(\) => .screen
+{**/SmokeTestClient.java} \.gui\.setScreen\( => .setScreen(
+{**/SmokeTestClient.java} \.teleportTo\(level, (.+), Set\.of\(\), 0\.0F, 20\.0F, true\) => .teleportTo(level, $1, 0.0F, 20.0F)
+{**/SmokeTestClient.java} minecraft\.gameRenderer\.mainRenderTarget\(\), 1, => minecraft.getMainRenderTarget(),

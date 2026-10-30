@@ -185,8 +185,11 @@ public class CheckData {
 		}
 	}
 
+	/** The blueprints and the structure templates (the rich villages' houses): a block a version lacks turns into air. */
 	private void checkBlueprints(Path dir) throws IOException {
-		for (Path file : files(dir, "glob:data/*/fairtrade/blueprints/*.nbt")) {
+		List<Path> templates = new ArrayList<>(files(dir, "glob:data/*/fairtrade/blueprints/*.nbt"));
+		templates.addAll(files(dir, "glob:data/*/structure/**.nbt"));
+		for (Path file : templates) {
 			Map<String, Nbt.Tag> root = Nbt.read(file);
 			Set<String> reported = new HashSet<>();
 			for (Nbt.Tag tag : root.get("palette").list().items()) {

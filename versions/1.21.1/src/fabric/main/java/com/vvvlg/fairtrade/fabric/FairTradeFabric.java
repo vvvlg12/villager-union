@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -81,6 +82,7 @@ public final class FairTradeFabric implements ModInitializer {
 			FairTradeContent.registerItems((key, item) -> Registry.register(BuiltInRegistries.ITEM, key, item));
 			FairTradeContent.registerBlockEntities((key, type) -> Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, key, type));
 			FairTradeContent.registerMapDecorations((key, type) -> Registry.register(BuiltInRegistries.MAP_DECORATION_TYPE, key, type));
+			FairTradeContent.registerCreativeTab(FabricItemGroup.builder(), (key, tab) -> Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, key, tab));
 			for (ResourceKey<CreativeModeTab> tab : TABS) {
 				ItemGroupEvents.modifyEntriesEvent(tab).register(entries -> FairTradeContent.creativeTab(tab).forEach(entries::accept));
 			}

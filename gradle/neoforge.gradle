@@ -70,6 +70,20 @@ sourceSets.register('smoketest') {
 	runtimeClasspath += sourceSets.main.output
 }
 
+if (ported) {
+	// The smoke test is written for 26.x too: an older version gets it through the same port rules as the mod.
+	def smokePort = portSources('smoketest',
+		[rootProject.file("src/neoforge/smoketest/java")], [rootProject.file("src/neoforge/smoketest/resources")],
+		[new File(versionDir, "src/neoforge/smoketest/java")], [new File(versionDir, "src/neoforge/smoketest/resources")],
+		versionDir)
+	sourceSets.named('smoketest') {
+		java.srcDirs = [smokePort.java]
+		resources.srcDirs = [smokePort.resources]
+	}
+	tasks.named('compileSmoketestJava') { dependsOn smokePort.task }
+	tasks.named('processSmoketestResources') { dependsOn smokePort.task }
+}
+
 neoForge {
 	// -Pfairtrade.neoforge=<version> builds and runs against another NeoForge, e.g. the oldest one neoforge_range
 	// promises to work with, to check that promise with the smoke test.
@@ -149,6 +163,9 @@ tasks.matching { it.name == "runServer" }.configureEach {
 		if (!properties.exists()) {
 			properties.text = "level-type=minecraft\\:flat\nspawn-protection=0\nonline-mode=false\n"
 		}
+
+		// A port of its own: a Minecraft server running on this computer (25565) doesn't stop the smoke test.
+		properties.text = properties.readLines().findAll { !it.startsWith("server-port=") }.join("\n") + "\nserver-port=25593\n"
 	}
 }
 

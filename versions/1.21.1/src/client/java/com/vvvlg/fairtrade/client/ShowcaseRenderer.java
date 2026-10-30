@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Draws a showcase's goods standing in a row on its counter (or its shelf behind the glass), facing the customers
+ * Draws a showcase's goods lying in a row on its counter (or its shelf behind the glass), facing the customers
  * (1.21.1: renderers draw straight away, without a render state).
  */
 public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity> {

@@ -29,3 +29,6 @@ iconFile = => logoFile =
 {**/models/block/shop_sign_*.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n
 {**/models/block/calendar.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n
 {**/models/block/showcase_*.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n
+# 1.21.1 has no item_model component (1.21.2+): an advancement icon with one is dropped whole, with the advancements under
+# it. The icon is plain paper there. (masterpiece used to have a file of its own for this.)
+{**/advancement/*.json} , "components": \{ "minecraft:item_model": "[^"]*" \} =>

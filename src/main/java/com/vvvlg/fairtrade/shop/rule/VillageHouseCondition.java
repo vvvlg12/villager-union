@@ -68,9 +68,9 @@ public record VillageHouseCondition() implements ShopCondition {
 		for (StructurePiece piece : village.getPieces()) {
 			if (piece.getBoundingBox().isInside(anchor) && piece instanceof PoolElementStructurePiece pooled
 				&& pooled.getElement() instanceof SinglePoolElement single) {
-				Matcher built = BUILT_AS.matcher(single.getTemplateLocation().getPath());
-				if (built.matches()) {
-					return Integer.parseInt(built.group(1));
+				int built = builtAs(single.getTemplateLocation().getPath());
+				if (built > 0) {
+					return built;
 				}
 			}
 		}
@@ -78,7 +78,16 @@ public record VillageHouseCondition() implements ShopCondition {
 		return 0;
 	}
 
-	private static final Pattern BUILT_AS = Pattern.compile(".*/houses/.*_tier([12])");
+	/**
+	 * The tier in a house template's name (village/plains/houses/plains_armorer_tier1: 1), 0 for none. Found anywhere in
+	 * the text: 1.21.1 only names a piece as "Single[Left[fairtrade:village/.../plains_armorer_tier1]]".
+	 */
+	static int builtAs(String template) {
+		Matcher built = BUILT_AS.matcher(template);
+		return built.find() ? Integer.parseInt(built.group(1)) : 0;
+	}
+
+	private static final Pattern BUILT_AS = Pattern.compile("/houses/[^/\\]]*_tier([12])(?!\\w)");
 
 	@Override
 	public Component describe() {
