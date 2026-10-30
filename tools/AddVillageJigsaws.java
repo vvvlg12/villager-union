@@ -16,8 +16,9 @@ import java.util.TreeSet;
  * (minecraft:village/<biome>/streets, as vanilla houses do), the villager fairtrade:village/<biome>/villagers.
  * - Entrance: from each door (its lower half) a walk out along the door's axis, at feet and head height, through what
  *   a villager walks through (air, plants, snow, open gates...). The shortest walk that leaves the box wins. On the box
- *   edge at its end, the jigsaw takes the place of the ground there (the topmost solid block below the door), facing
- *   out, keeping that block as its final state: the street meets the house at that height, as with vanilla houses.
+ *   edge at its end, the jigsaw stands right above the ground there (the topmost solid block below the door), facing
+ *   out, keeping what was in its cell (air left out): a street's jigsaw stands one above its path, so the house's
+ *   ground comes out level with the path.
  *   A house with an open front (no door leads out) gets it where its dirt path leads out instead.
  * - Villager: a floor cell inside (a roof within six blocks above) next to the workstation, two cells free above it;
  *   the jigsaw takes the floor block's place, facing up, as vanilla's do.
@@ -63,12 +64,12 @@ public class AddVillageJigsaws {
 				line.append("  entrance CHECK (no door with a free way out)");
 				checks++;
 			} else {
-				String ground = house.name(entrance[0], entrance[1], entrance[2]);
-				int voided = house.voidAirUpTo(entrance[1]);
+				String ground = house.name(entrance[0], entrance[4], entrance[2]);
+				int voided = house.voidAirUpTo(entrance[4]);
 				line.append(String.format("  %d air at the ground left out", voided));
 				house.setJigsaw(entrance, SIDES[entrance[3]][0] + "_up", "minecraft:building_entrance", "minecraft:building_entrance",
 					"minecraft:village/" + biome + "/streets", "aligned");
-				line.append(String.format("  entrance %s at %d,%d,%d (feet y%d, walk %d, on %s)", SIDES[entrance[3]][0], entrance[0], entrance[1],
+				line.append(String.format("  entrance %s at %d,%d,%d (ground y%d, walk %d, on %s)", SIDES[entrance[3]][0], entrance[0], entrance[1],
 					entrance[2], entrance[4], entrance[5], ground == null ? "nothing" : ground.replace("minecraft:", "")));
 			}
 
@@ -237,7 +238,7 @@ public class AddVillageJigsaws {
 		}
 
 		/**
-		 * {x, y, z, side, feet y, walk length} of the best entrance, or null: from a door to the street; a house with an
+		 * {x, y, z, side, ground y, walk length} of the best entrance, or null: from a door to the street; a house with an
 		 * open front (no door to the street) from the path that leads in.
 		 */
 		int[] entrance() {
@@ -300,7 +301,9 @@ public class AddVillageJigsaws {
 				}
 			}
 
-			return new int[] {cx, gy, cz, side, feet, steps};
+			// The jigsaw goes right above that ground: a street's jigsaw stands one above its path, so the house's ground
+			// comes out level with the path (a jigsaw in the ground itself lifts the house a block above the street).
+			return new int[] {cx, gy + 1, cz, side, gy, steps};
 		}
 
 		/** A floor cell next to the workstation, inside the house, two cells free above, or null. */
@@ -365,8 +368,8 @@ public class AddVillageJigsaws {
 		/** Puts a jigsaw at the cell, the block there (if any) its final state. */
 		void setJigsaw(int[] at, String orientation, String name, String target, String pool, String joint) {
 			Map<String, Nbt.Tag> old = this.state(at[0], at[1], at[2]);
-			// Nothing there (a left out cell): structure void, which the game places as nothing.
-			String finalState = old == null ? "minecraft:structure_void" : stateString(old);
+			// Nothing there (a left out cell) or air: structure void, which the game places as nothing.
+			String finalState = old == null || Nbt.blockName(old).equals("minecraft:air") ? "minecraft:structure_void" : stateString(old);
 			Map<String, Nbt.Tag> props = new LinkedHashMap<>();
 			props.put("orientation", Nbt.Tag.of(orientation));
 			Map<String, Nbt.Tag> jigsaw = new LinkedHashMap<>();
