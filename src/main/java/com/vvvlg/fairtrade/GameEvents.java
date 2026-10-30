@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
+import com.vvvlg.fairtrade.calendar.BellSignal;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
 import com.vvvlg.fairtrade.content.ShopHighlights;
@@ -16,6 +17,7 @@ import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
+import com.vvvlg.fairtrade.market.BoardSignal;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.speech.Speech;
@@ -168,6 +170,8 @@ public final class GameEvents {
 		Speech.clear();
 		Competition.clear();
 		Showcases.clear();
+		BoardSignal.clear();
+		BellSignal.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

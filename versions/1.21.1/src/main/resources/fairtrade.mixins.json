@@ -5,6 +5,8 @@
 	"mixins": [
 		"AbstractVillagerMixin",
 		"AcquirePoiMixin",
+		"BellBlockEntityMixin",
+		"BellBlockMixin",
 		"BlockItemMixin",
 		"BrainMixin",
 		"EntityMixin",

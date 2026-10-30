@@ -169,3 +169,6 @@ EditBox\.SEARCH_HINT_STYLE =>net.minecraft.network.chat.Style.EMPTY.applyFormats
 
 # --- Block entity types: 1.21.1 builds them with a builder
 new BlockEntityType<>\(ShowcaseBlockEntity::new, Set\.of\(showcase\)\) => BlockEntityType.Builder.of(ShowcaseBlockEntity::new, showcase).build(null)
+
+# --- Comparator signals: 1.21.1 asks without the side
+getAnalogOutputSignal\(BlockState state, Level level, BlockPos pos, Direction direction\) => getAnalogOutputSignal(BlockState state, Level level, BlockPos pos)

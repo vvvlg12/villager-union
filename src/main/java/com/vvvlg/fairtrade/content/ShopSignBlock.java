@@ -101,6 +101,22 @@ public class ShopSignBlock extends HorizontalDirectionalBlock {
 		}
 	}
 
+	/**
+	 * A sign the world put up (a rich village's shop) was never placed, so its round of updates never started: a random
+	 * tick (about once a minute) starts it.
+	 */
+	@Override
+	protected boolean isRandomlyTicking(BlockState state) {
+		return true;
+	}
+
+	@Override
+	protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		if (!level.getBlockTicks().hasScheduledTick(pos, this)) {
+			level.scheduleTick(pos, this, 2);
+		}
+	}
+
 	@Override
 	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
 		BlockState updated = ShopSigns.refresh(state, level, pos);

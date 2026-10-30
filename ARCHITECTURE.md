@@ -1649,6 +1649,23 @@ Jade 15 (компилируется, не запускался); рисован�
   «Получил» рядом, кнопки под подписью. Скриншоты в `OrdersTest`: `fairtrade_order_form`, `fairtrade_order_ticket`,
   `fairtrade_order_receipt`.
 
+### Карта рынка и сигналы для компаратора (0.4.0)
+
+- `MarketMap.make`: ПКМ пустой картой по доске (`MarketBoardBlock.useWithoutItem` смотрит на обе руки, так обходится
+  разница `useItemOn` 26.x/1.21.1) → `MapItem.create` с центром у ближайшего колокола (`market_board.map_scale`), на
+  рабочий блок каждой лавки (торговцы доски, уровень ≥ 1) флажок `MapItemSavedData.addTargetDecoration` цвета профессии
+  (`FLAGS`, чужая профессия — пурпурный), легенда в `LORE`, имя `fairtrade.map.name`. Метки ставятся один раз.
+- `BoardSignal`: доска считает открытые лавки (торговцы в `market_board.radius`, оценка `atShop()` и уровень ≥ 1) по
+  своему тику раз в `market_board.signal_seconds` (`onPlace` запускает, случайный тик подхватывает доску из генерации),
+  счёт в кэше, `updateNeighbourForOutputSignal` при смене; `getAnalogOutputSignal` только читает кэш.
+- `BellSignal` + `BellPhase` (`core`, JUnit `BellPhaseTest`): фаза дня колокола по `VillageLaws.schedule()` (без законов
+  `WorkSchedule.VANILLA`) и `Laws.dayType`: 1 досуг, 2 работа, 3 сбор, 4 сон, 5 выходной (весь день), 6 рабочие часы
+  рынка. Миксины `BellBlockMixin` (добавляет `hasAnalogOutputSignal`/`getAnalogOutputSignal` ванильному колоколу) и
+  `BellBlockEntityMixin` (`serverTick`, раз в секунду: сменилась фаза — обновить соседей). В 1.21.1 сигнатура
+  `getAnalogOutputSignal` без `Direction` — правило порта. Настройка `calendar.bell_signal`.
+- Табличка лавки из генерации (`ShopSignBlock`) не получала `onPlace` и не запускала свой круг тиков: случайный тик
+  (`isRandomlyTicking`) запускает его, если тик не запланирован. Тест `MarketExtrasTest`, табличка — в `RichVillageTest`.
+
 ### Витрина (0.4.0)
 
 - Блок `fairtrade:showcase` (`ShowcaseBlock`: `HorizontalDirectionalBlock` + `EntityBlock`, свойства `facing` и `trade`

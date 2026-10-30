@@ -58,6 +58,10 @@ and **level the villager up faster** (×1.25 / ×1.5 experience). A village hous
 levels: the discount is for what is built for the shop (setting `pricing.village_house_discount` brings it back). The ledger lists what is there, what is missing and
 what is a must. Rules for every profession live in a datapack and reload with `/reload`.
 
+**Market map and redstone:** right-click the market board with an empty map for a map of the village with a flag on
+every shop. A comparator by the board reads how many shops are open; one by a bell, the time of the village's day
+(1 free time, 2 work, 3 gathering, 4 sleep, 5 day off, 6 market).
+
 **Showcase:** a block (glass panes, an emerald and planks) for the front of a shop. It takes the look of the shop's
 trade (a glass case of books for a librarian, ice for a butcher, hay for a farmer, a rack for the smiths...) and shows
 up to three things the shopkeeper sells. The goods are only drawn: nobody can take them. The shopkeeper lays them out

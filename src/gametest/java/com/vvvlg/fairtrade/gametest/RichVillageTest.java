@@ -165,6 +165,14 @@ public class RichVillageTest implements FabricClientGameTest {
 				problems.add(house.template() + ": a jigsaw block left at " + pos.toShortString());
 			}
 
+			// A shop sign the world put up starts its round of updates on a random tick (it was never placed).
+			if (state.getBlock() == FairTradeContent.shopSign() && !level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) {
+				state.randomTick(level, pos.immutable(), level.getRandom());
+				if (!level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) {
+					problems.add(house.template() + ": a shop sign that never updates at " + pos.toShortString());
+				}
+			}
+
 			// A shop house has its showcase by the door, in its own trade's look.
 			if (state.getBlock() == FairTradeContent.showcase()) {
 				SHOWCASES.incrementAndGet();

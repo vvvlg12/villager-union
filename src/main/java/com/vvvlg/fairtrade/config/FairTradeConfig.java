@@ -131,6 +131,14 @@ public final class FairTradeConfig {
 		public int bellRadius = 80;
 		/** How long a trader picked on the board glows. */
 		public int glowSeconds = 15;
+		/** An empty map used on the board becomes a map of the village with a flag on every shop. */
+		public boolean map = true;
+		/** Zoom of the market map: 0 is the closest (128 blocks across), each step doubles it. */
+		public int mapScale = 1;
+		/** A comparator by the board reads how many shops round it are open now (0 to 15). */
+		public boolean signal = true;
+		/** How often the board counts its open shops again. */
+		public int signalSeconds = 5;
 	}
 
 	public static final class Laws {
@@ -224,6 +232,8 @@ public final class FairTradeConfig {
 		public double wanderingTraderChance = 0.25;
 		/** Price while the villager's working hours under the law reach into the night (18:00 to 06:00). */
 		public double nightShiftPrice = 1.1;
+		/** A comparator by a bell reads the phase of its village's day: 1 free time, 2 work, 3 gathering, 4 sleep, 5 day off, 6 market. */
+		public boolean bellSignal = true;
 
 		public VillageCalendar math() {
 			return new VillageCalendar(this.daysPerWeek, this.daysPerMonth, this.monthsPerYear, this.marketEvery, this.dayOffEvery);
@@ -568,6 +578,8 @@ public final class FairTradeConfig {
 		b.radius = Math.clamp(b.radius, 16, 256);
 		b.bellRadius = Math.clamp(b.bellRadius, 8, 256);
 		b.glowSeconds = Math.clamp(b.glowSeconds, 1, 120);
+		b.mapScale = Math.clamp(b.mapScale, 0, 4);
+		b.signalSeconds = Math.clamp(b.signalSeconds, 1, 60);
 
 		if (this.contract == null) {
 			this.contract = new Contract();
