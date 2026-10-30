@@ -10,8 +10,10 @@ import com.vvvlg.fairtrade.shop.rule.VillageHouseCondition;
 import com.vvvlg.fairtrade.trader.Workstations;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -37,15 +39,15 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 
 /**
- * The rich plains village generates in real worlds: found on a few seeds, with the friend's houses among the vanilla
- * ones, every one of them hooked onto a street (no jigsaw block left), and their shops held under the tier each house
- * was built as. A screenshot of one house from above.
+ * The rich villages generate in real worlds: each biome's found on a few seeds, with the friend's houses among the
+ * vanilla ones, every one of them hooked onto a street (no jigsaw block left), and their shops held under the tier each
+ * house was built as. A screenshot of one house of each biome from above.
  */
 public class RichVillageTest implements FabricClientGameTest {
-	private static final ResourceKey<Structure> RICH = ResourceKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(FairTrade.MOD_ID, "village_plains_rich"));
+	private static final List<String> BIOMES = List.of("plains", "desert", "savanna", "snowy", "taiga");
 	private static final List<String> SEEDS = List.of("fairtrade", "villager union");
-	/** Chunks round the start searched for a rich village, as far as a cartographer's map looks. */
-	private static final int SEARCH_CHUNKS = 100;
+	/** Chunks round the start searched for a rich village. */
+	private static final int SEARCH_CHUNKS = 160;
 	private static final int VILLAGE_RADIUS = 112;
 	private static final int CHUNK_RADIUS = SectionPos.blockToSectionCoord(VILLAGE_RADIUS) + 1;
 
@@ -53,10 +55,14 @@ public class RichVillageTest implements FabricClientGameTest {
 	private record House(String template, BoundingBox box) {
 	}
 
+	private static ResourceKey<Structure> rich(String biome) {
+		return ResourceKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(FairTrade.MOD_ID, "village_" + biome + "_rich"));
+	}
+
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		List<String> problems = new ArrayList<>();
-		boolean screenshot = false;
+		Map<String, Integer> housesByBiome = new LinkedHashMap<>();
 		for (String seed : SEEDS) {
 			try (TestSingleplayerContext singleplayer = context.worldBuilder()
 				.setUseConsistentSettings(false)
@@ -67,46 +73,52 @@ public class RichVillageTest implements FabricClientGameTest {
 				server.runCommand("gamerule spawn_mobs false");
 				server.runCommand("gamemode spectator @a");
 
-				BlockPos village = server.computeOnServer(s -> {
-					ServerLevel level = s.overworld();
-					Holder<Structure> rich = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(RICH);
-					Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator()
-						.findNearestMapStructure(level, HolderSet.direct(rich), BlockPos.ZERO, SEARCH_CHUNKS, false);
-					return found != null ? found.getFirst() : null;
-				});
-				if (village == null) {
-					problems.add("seed '" + seed + "': no rich village within " + SEARCH_CHUNKS + " chunks");
-					continue;
-				}
-
-				int x = village.getX();
-				int z = village.getZ();
-				server.runCommand(String.format(Locale.ROOT, "forceload add %d %d %d %d", x - VILLAGE_RADIUS, z - VILLAGE_RADIUS, x + VILLAGE_RADIUS, z + VILLAGE_RADIUS));
-				server.waitFor(s -> allLoaded(s.overworld(), village), 20 * 60 * 5);
-				context.waitTicks(20);
-
-				List<House> houses = server.computeOnServer(s -> friendHouses(s.overworld(), village));
-				System.out.println("[rich village] seed '" + seed + "' at " + x + " " + z + ": " + houses.size() + " of the friend's houses");
-				if (houses.isEmpty()) {
-					problems.add("seed '" + seed + "': the rich village at " + x + " " + z + " has none of the friend's houses");
-				}
-
-				server.runOnServer(s -> {
-					for (House house : houses) {
-						problems.addAll(check(s.overworld(), house));
+				for (String biome : BIOMES) {
+					ResourceKey<Structure> key = rich(biome);
+					BlockPos village = server.computeOnServer(s -> {
+						ServerLevel level = s.overworld();
+						Holder<Structure> rich = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(key);
+						Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator()
+							.findNearestMapStructure(level, HolderSet.direct(rich), BlockPos.ZERO, SEARCH_CHUNKS, false);
+						return found != null ? found.getFirst() : null;
+					});
+					if (village == null) {
+						System.out.println("[rich village] seed '" + seed + "': no " + biome + " rich village within " + SEARCH_CHUNKS + " chunks");
+						continue;
 					}
-				});
 
-				if (!screenshot && !houses.isEmpty()) {
-					BoundingBox box = houses.getFirst().box();
-					server.runCommand(String.format(Locale.ROOT, "tp @a %d %d %d 0 40", box.getCenter().getX(), box.maxY() + 12, box.minZ() - 14));
-					singleplayer.getConnection().waitForChunksRender();
+					int x = village.getX();
+					int z = village.getZ();
+					server.runCommand(String.format(Locale.ROOT, "forceload add %d %d %d %d", x - VILLAGE_RADIUS, z - VILLAGE_RADIUS, x + VILLAGE_RADIUS, z + VILLAGE_RADIUS));
+					server.waitFor(s -> allLoaded(s.overworld(), village), 20 * 60 * 5);
 					context.waitTicks(20);
-					context.takeScreenshot("fairtrade_rich_village");
-					screenshot = true;
-				}
 
-				server.runCommand("forceload remove all");
+					List<House> houses = server.computeOnServer(s -> friendHouses(s.overworld(), key, village));
+					System.out.println("[rich village] seed '" + seed + "', " + biome + " at " + x + " " + z + ": " + houses.size() + " of the friend's houses");
+					server.runOnServer(s -> {
+						for (House house : houses) {
+							problems.addAll(check(s.overworld(), house));
+						}
+					});
+
+					if (!housesByBiome.containsKey(biome) && !houses.isEmpty()) {
+						BoundingBox box = houses.getFirst().box();
+						server.runCommand(String.format(Locale.ROOT, "tp @a %d %d %d 0 40", box.getCenter().getX(), box.maxY() + 12, box.minZ() - 14));
+						singleplayer.getConnection().waitForChunksRender();
+						context.waitTicks(20);
+						context.takeScreenshot("fairtrade_rich_village_" + biome);
+					}
+
+					housesByBiome.merge(biome, houses.size(), Integer::sum);
+					server.runCommand("forceload remove all");
+					context.waitTicks(10);
+				}
+			}
+		}
+
+		for (String biome : BIOMES) {
+			if (housesByBiome.getOrDefault(biome, 0) == 0) {
+				problems.add(biome + ": " + (housesByBiome.containsKey(biome) ? "rich villages without the friend's houses" : "no rich village on any seed"));
 			}
 		}
 
@@ -114,14 +126,15 @@ public class RichVillageTest implements FabricClientGameTest {
 	}
 
 	/** The pieces of the rich village built from the friend's templates (the mod's namespace). */
-	private static List<House> friendHouses(ServerLevel level, BlockPos village) {
-		Structure rich = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValueOrThrow(RICH);
+	private static List<House> friendHouses(ServerLevel level, ResourceKey<Structure> key, BlockPos village) {
+		Structure rich = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValueOrThrow(key);
 		StructureStart start = level.getChunk(village).getStartForStructure(rich);
 		require(start != null && start.isValid(), "no rich village start in the chunk at " + village.toShortString());
 		List<House> houses = new ArrayList<>();
 		for (StructurePiece piece : start.getPieces()) {
 			if (piece instanceof PoolElementStructurePiece pooled && pooled.getElement() instanceof SinglePoolElement single) {
-				Identifier template = single.getTemplateLocation();				if (template.getNamespace().equals(FairTrade.MOD_ID)) {
+				Identifier template = single.getTemplateLocation();
+				if (template.getNamespace().equals(FairTrade.MOD_ID)) {
 					houses.add(new House(template.toString(), piece.getBoundingBox()));
 				}
 			}

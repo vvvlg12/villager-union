@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "fairtrade:village_plains_rich"
+    "fairtrade:village_plains_rich",
+    "fairtrade:village_desert_rich",
+    "fairtrade:village_savanna_rich",
+    "fairtrade:village_snowy_rich",
+    "fairtrade:village_taiga_rich"
   ]
 }

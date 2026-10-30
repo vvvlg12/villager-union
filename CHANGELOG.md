@@ -18,8 +18,9 @@ laws were set before keep living without the calendar until their owner turns it
   `_tier1` or `_tier2`.
 
 ### New
-- **Rich plains villages.** A rarer plains village (about a quarter as often as the ordinary ones, never right next to
-  one) whose houses are mixed with shops built for the mod's rules: each of the 13 trades as a stall and as a shop.
+- **Rich villages.** Every village biome (plains, desert, savanna, snowy, taiga) has a rarer rich variant (about a
+  quarter as often as the ordinary ones, never right next to one) whose houses are mixed with shops built for the
+  mod's rules: each of the 13 trades as a stall and as a shop, in the biome's own style.
   They are real shops, held at the tier they are built as; a store is still the player's to build. Houses built by
   `_gerostray_`, with thanks.
 - **The village calendar.** A bell with laws keeps a calendar: a week of seven days named after the trades (the

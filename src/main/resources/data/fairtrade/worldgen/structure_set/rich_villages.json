@@ -13,6 +13,22 @@
     {
       "structure": "fairtrade:village_plains_rich",
       "weight": 1
+    },
+    {
+      "structure": "fairtrade:village_desert_rich",
+      "weight": 1
+    },
+    {
+      "structure": "fairtrade:village_savanna_rich",
+      "weight": 1
+    },
+    {
+      "structure": "fairtrade:village_snowy_rich",
+      "weight": 1
+    },
+    {
+      "structure": "fairtrade:village_taiga_rich",
+      "weight": 1
     }
   ]
 }
