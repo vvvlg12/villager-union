@@ -4,6 +4,8 @@ import com.google.common.collect.ImmutableMap;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.content.Showcases;
 import com.vvvlg.fairtrade.mixin.FurnaceAccessor;
 import com.vvvlg.fairtrade.order.OrderGoods;
 import com.vvvlg.fairtrade.order.OrderState;
@@ -15,8 +17,11 @@ import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -93,6 +98,12 @@ public final class WorkRoutine extends Behavior<Villager> {
 	/** Marks what a villager holds for its work, so only that is taken from its hands afterwards. */
 	private static final String MARK = "fairtrade_work";
 	private static final int NONE = -1;
+	/** The key of an idle round ({@link Idle}): no offer nor order has it. */
+	private static final int IDLE_KEY = Integer.MIN_VALUE;
+	/** Idle rounds going on, by villager; not saved. */
+	private static final Map<UUID, Idle> IDLE = new HashMap<>();
+	/** When each villager may start its next idle round. */
+	private static final Map<UUID, Long> NEXT_IDLE = new HashMap<>();
 
 	/** Not saved: the station a villager going round its stations works at now. */
 	private static final Attachment<AtWork> AT_WORK = Platform.INSTANCE.attachment(FairTrade.id("at_work"), null);
@@ -201,7 +212,15 @@ public final class WorkRoutine extends Behavior<Villager> {
 	@Override
 	protected boolean checkExtraStartConditions(ServerLevel level, Villager villager) {
 		long now = level.getGameTime();
-		return (now + villager.getId()) % 20 == 0 && now >= this.retryAt && wanted(level, villager) && this.planFor(level, villager, now);
+		if ((now + villager.getId()) % 20 != 0 || now < this.retryAt) {
+			return false;
+		}
+
+		if (level.hasNearbyAlivePlayer(villager.getX(), villager.getY(), villager.getZ(), WATCHED_WITHIN)) {
+			maybeIdle(level, villager, now);
+		}
+
+		return wanted(level, villager) && this.planFor(level, villager, now);
 	}
 
 	@Override
@@ -240,12 +259,56 @@ public final class WorkRoutine extends Behavior<Villager> {
 		// On a break from the order, it doesn't work at it.
 		OrderState order = Orders.working(villager);
 		if (order == null) {
-			return null;
+			return idling(villager);
 		}
 
 		int round = Orders.roundTicks();
 		int number = order.progress() / round;
 		return new Making(-2 - number, new ItemStack(OrderGoods.roundItem(professionOf(villager), number)), order.progress() % round / (double) round);
+	}
+
+	/** A round the villager goes with nothing to make, getting goods ready: from start to end, game time. */
+	private record Idle(long start, long end, ItemStack item) {
+	}
+
+	/** The idle round going on, as a thing being made, or null; an ended one is forgotten. */
+	private static @Nullable Making idling(Villager villager) {
+		Idle idle = IDLE.get(villager.getUUID());
+		long now = villager.level().getGameTime();
+		if (idle == null || now >= idle.end()) {
+			IDLE.remove(villager.getUUID());
+			return null;
+		}
+
+		return new Making(IDLE_KEY, idle.item(), (now - idle.start()) / (double) (idle.end() - idle.start()));
+	}
+
+	/**
+	 * With nothing to make, a villager at work now and then starts a round of its stations anyway (crafting.idle_rounds):
+	 * the round of the first thing it sells, about every crafting.idle_round_pause_seconds. Only looks.
+	 */
+	private static void maybeIdle(ServerLevel level, Villager villager, long now) {
+		FairTradeConfig.Crafting config = ConfigManager.get().crafting;
+		if (!config.idleRounds || !Crafting.jobs(villager).isEmpty() || Orders.working(villager) != null || IDLE.containsKey(villager.getUUID())
+			|| now < NEXT_IDLE.getOrDefault(villager.getUUID(), 0L) || !Crafting.working(villager, level)) {
+			return;
+		}
+
+		// Checked once a second: a chance of one in pause seconds starts it about that often.
+		if (villager.getRandom().nextInt(config.idleRoundPauseSeconds) != 0) {
+			return;
+		}
+
+		List<ItemStack> goods = Showcases.goods(villager, 1);
+		long end = now + config.idleRoundSeconds * 20L;
+		IDLE.put(villager.getUUID(), new Idle(now, end, goods.isEmpty() ? ItemStack.EMPTY : goods.getFirst()));
+		NEXT_IDLE.put(villager.getUUID(), end + config.idleRoundPauseSeconds * 10L);
+	}
+
+	/** Forgets the idle rounds: a new world. */
+	public static void clear() {
+		IDLE.clear();
+		NEXT_IDLE.clear();
 	}
 
 	// ---- Planning ------------------------------------------------------------------------------------------------
@@ -691,7 +754,8 @@ public final class WorkRoutine extends Behavior<Villager> {
 	/** The job is done (or vanilla restocked the offer): it holds up what it made a moment, then goes on. */
 	private void done(ServerLevel level, Villager villager, long timestamp) {
 		this.leave(level, villager);
-		if (!this.made.isEmpty()) {
+		// An idle round made nothing: nothing to show.
+		if (!this.made.isEmpty() && this.job != IDLE_KEY) {
 			hold(villager, this.made);
 			this.showUntil = timestamp + SHOW_TICKS;
 		}

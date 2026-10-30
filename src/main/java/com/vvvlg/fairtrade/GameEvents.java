@@ -172,6 +172,7 @@ public final class GameEvents {
 		Showcases.clear();
 		BoardSignal.clear();
 		BellSignal.clear();
+		WorkRoutine.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

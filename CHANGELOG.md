@@ -23,6 +23,9 @@ laws were set before keep living without the calendar until their owner turns it
   `_tier1` or `_tier2`.
 
 ### New
+- **Getting goods ready.** With nothing to make, a villager at work now and then goes round the stations of its trade
+  anyway (about every minute and a half, for 25 seconds) while a player is near: a shop looks busy even before anyone
+  buys. Only looks. Settings: crafting.idle_rounds, idle_round_seconds, idle_round_pause_seconds.
 - **Market map.** Right-click the market board with an empty map: it becomes a map of the village round the bell with
   an icon on every shop (a book for a librarian, a fish for a fisherman, a sword for a weaponsmith...) and the list of
   shops in its tooltip. Settings: market_board.map, map_scale.

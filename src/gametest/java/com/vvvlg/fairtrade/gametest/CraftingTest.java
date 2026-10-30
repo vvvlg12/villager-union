@@ -88,6 +88,11 @@ public class CraftingTest implements FabricClientGameTest {
 			// The pen is a bare stall at first: the sword is made without a forge until the forge part below.
 			boolean stationsMatter = crafting.stationsMatter;
 			crafting.stationsMatter = false;
+			// Idle rounds would send the villager round its stations between jobs: off until their own part at the end.
+			boolean idleRounds = crafting.idleRounds;
+			int idleSeconds = crafting.idleRoundSeconds;
+			int idlePause = crafting.idleRoundPauseSeconds;
+			crafting.idleRounds = false;
 			try {
 				for (int round = 1; round <= 2; round++) {
 					this.buyOut(server, this.sword);
@@ -114,9 +119,17 @@ public class CraftingTest implements FabricClientGameTest {
 				this.forge(context, server, crafting);
 				this.forgeLacks(context, server, crafting);
 				this.diamond(context, server, crafting);
+
+				crafting.idleRounds = true;
+				crafting.idleRoundSeconds = 10;
+				crafting.idleRoundPauseSeconds = 10;
+				this.idle(context, server);
 			} finally {
 				crafting.stallMinutes = stall;
 				crafting.stationsMatter = stationsMatter;
+				crafting.idleRounds = idleRounds;
+				crafting.idleRoundSeconds = idleSeconds;
+				crafting.idleRoundPauseSeconds = idlePause;
 			}
 		}
 	}
@@ -130,6 +143,26 @@ public class CraftingTest implements FabricClientGameTest {
 	 * stands on a station or in the lava, the cauldron it works at can't be used by a player meanwhile,
 	 * and the finished axe is held up and then put away.
 	 */
+	/**
+	 * With nothing to make in its working hours, the weaponsmith goes round its stations anyway now and then (an idle
+	 * round, 10 seconds about every 10 here), and it makes nothing of it.
+	 */
+	private void idle(ClientGameTestContext context, TestServerContext server) {
+		require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).isEmpty()), "the weaponsmith still has something to make");
+		boolean went = false;
+		for (int second = 0; second < 90 && !went; second++) {
+			context.waitTicks(20);
+			went = server.computeOnServer(s -> WorkRoutine.atWork(this.villager(s)));
+		}
+
+		require(went, "with nothing to make, the weaponsmith never went round its stations");
+		// No next round: once this one is over, it is done with its stations and has nothing made or in hand.
+		ConfigManager.get().crafting.idleRounds = false;
+		context.waitTicks(20 * 14);
+		require(server.computeOnServer(s -> !WorkRoutine.atWork(this.villager(s)) && Crafting.jobs(this.villager(s)).isEmpty()
+			&& !WorkRoutine.isWorkItem(this.villager(s).getMainHandItem())), "an idle round didn't end, or left something made or in hand");
+	}
+
 	private void forge(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Crafting crafting) {
 		server.runOnServer(s -> {
 			s.overworld().setBlockAndUpdate(LAVA, Blocks.LAVA_CAULDRON.defaultBlockState());

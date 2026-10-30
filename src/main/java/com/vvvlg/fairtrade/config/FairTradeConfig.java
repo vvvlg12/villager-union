@@ -275,6 +275,12 @@ public final class FairTradeConfig {
 		public double stallMinutes = 5.0;
 		/** Villagers go round the stations of their trade while they make something, if a player is near to see it. */
 		public boolean animations = true;
+		/** With nothing to make, a villager at work now and then goes round its stations anyway, getting goods ready: only looks. */
+		public boolean idleRounds = true;
+		/** How long such a round takes. */
+		public int idleRoundSeconds = 25;
+		/** About how long a villager rests between such rounds. */
+		public int idleRoundPauseSeconds = 90;
 		/** Players can't use the station a villager works at now (its furnace while it smokes the meat). */
 		public boolean lockStations = true;
 		/** Without a key station of its trade (a forge for an iron sword) a villager doesn't make the thing; without others it comes out worse. */
@@ -689,6 +695,8 @@ public final class FairTradeConfig {
 		}
 
 		Crafting making = this.crafting;
+		making.idleRoundSeconds = Math.clamp(making.idleRoundSeconds, 5, 300);
+		making.idleRoundPauseSeconds = Math.clamp(making.idleRoundPauseSeconds, 10, 3600);
 		making.timesPerDay = Math.clamp(making.timesPerDay, 0, 16);
 		making.storeMinutes = clamp(making.storeMinutes, 0.05, 60.0);
 		making.shopMinutes = clamp(making.shopMinutes, 0.05, 60.0);
