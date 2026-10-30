@@ -2,6 +2,7 @@
 	"values": [
 		{ "id": "fairtrade:shop_sign", "required": false },
 		{ "id": "fairtrade:market_board", "required": false },
-		{ "id": "fairtrade:calendar", "required": false }
+		{ "id": "fairtrade:calendar", "required": false },
+		{ "id": "fairtrade:showcase", "required": false }
 	]
 }

@@ -2,10 +2,12 @@ package com.vvvlg.fairtrade.neoforge.client;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
+import com.vvvlg.fairtrade.client.ShowcaseRenderer;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.client.TradeOverlay;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.neoforge.ClientBridge;
 
 import net.minecraft.client.Minecraft;
@@ -19,6 +21,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -34,6 +37,11 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class FairTradeNeoForgeClient {
 	public FairTradeNeoForgeClient(IEventBus modBus, ModContainer container) {
 		container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigScreen(parent));
+		modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> {
+			if (FairTradeContent.showcaseEntity() != null) {
+				event.registerBlockEntityRenderer(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
+			}
+		});
 		modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(FairTrade.id("blueprint_materials"), FairTradeClient::drawHud));
 		modBus.addListener(RegisterKeyMappingsEvent.class, event -> GhostKeys.create(FairTradeClient.keyCategory()).forEach(event::register));
 		FairTradeClient.HANDLERS.forEach(FairTradeNeoForgeClient::register);

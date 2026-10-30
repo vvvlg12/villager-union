@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.fabric.client;
 
 import com.vvvlg.fairtrade.client.FairTradeClient;
+import com.vvvlg.fairtrade.client.ShowcaseRenderer;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.client.TradeOverlay;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
@@ -18,6 +19,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -41,6 +43,12 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 
 		if (FairTradeContent.calendar() != null) {
 			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.calendar(), RenderType.cutout());
+		}
+
+		// The glass and the bars of the showcases are see-through too.
+		if (FairTradeContent.showcase() != null && FairTradeContent.showcaseEntity() != null) {
+			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.showcase(), RenderType.cutout());
+			BlockEntityRenderers.register(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
 		}
 
 		FairTradeClient.HANDLERS.forEach(FairTradeFabricClient::register);

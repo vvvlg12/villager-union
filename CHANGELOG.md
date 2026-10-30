@@ -18,6 +18,11 @@ laws were set before keep living without the calendar until their owner turns it
   `_tier1` or `_tier2`.
 
 ### New
+- **Showcase.** A new block (glass panes, an emerald and planks) for the front of a shop. It takes the look of the trade
+  of the shop it stands at (a glass case of books for the librarian, ice for the butcher and the fisherman, a crate of
+  hay for the farmer, a rack for the smiths, wool for the shepherd...) and shows up to three things the shopkeeper
+  sells, so the street can see what a shop has. The goods are only shown: nothing can be taken or dropped. A sold out
+  offer leaves the showcase, a shopkeeper gone leaves it empty. Settings under shops (showcase, reach, goods, update).
 - **Shop competition.** Shops of the same trade at one bell bring each other's prices down: 3% for each rival, 10% at
   most, through the price floor. A rival counts while it is a real shop with its keeper at work there: a villager
   locked up, in a boat, off work or on sick leave is no rival, so a street of shops pays and a cellar of caged

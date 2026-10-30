@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.fabric.client;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
+import com.vvvlg.fairtrade.client.ShowcaseRenderer;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -13,6 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** The client side of the mod on Fabric. */
@@ -20,6 +23,10 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		FairTradeClient.HANDLERS.forEach(FairTradeFabricClient::register);
+		if (FairTradeContent.showcaseEntity() != null) {
+			BlockEntityRenderers.register(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
+		}
+
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);
 		LevelRenderEvents.COLLECT_SUBMITS.register(context -> FairTradeClient.submitLevel(context.submitNodeCollector(), context.poseStack(),
 			context.levelState().cameraRenderState));

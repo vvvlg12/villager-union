@@ -474,6 +474,16 @@ public final class FairTradeConfig {
 		public double maxRivalDiscount = 0.1;
 		/** How long the count of a village's rivals of one trade is kept before it is made again. */
 		public int rivalRecountSeconds = 5;
+		/** A showcase near a shop takes its trade's look and shows what the shopkeeper sells. */
+		public boolean showcase = true;
+		/** A showcase belongs to the nearest claimed workstation this many blocks away. */
+		public int showcaseRadius = 6;
+		/** How many goods a showcase shows (1 to 3). */
+		public int showcaseItems = 3;
+		/** The shopkeeper farther than this from its workstation: the showcase stands empty. */
+		public int showcaseKeeperRadius = 32;
+		/** How often a showcase looks at its shop again. */
+		public int showcaseUpdateSeconds = 3;
 	}
 
 	public static final class Contract {
@@ -578,6 +588,10 @@ public final class FairTradeConfig {
 		this.shops.rivalDiscount = clamp(this.shops.rivalDiscount, 0.0, 1.0);
 		this.shops.maxRivalDiscount = clamp(this.shops.maxRivalDiscount, 0.0, 1.0);
 		this.shops.rivalRecountSeconds = Math.clamp(this.shops.rivalRecountSeconds, 1, 60);
+		this.shops.showcaseRadius = Math.clamp(this.shops.showcaseRadius, 1, 16);
+		this.shops.showcaseItems = Math.clamp(this.shops.showcaseItems, 1, 3);
+		this.shops.showcaseKeeperRadius = Math.clamp(this.shops.showcaseKeeperRadius, 4, 128);
+		this.shops.showcaseUpdateSeconds = Math.clamp(this.shops.showcaseUpdateSeconds, 1, 60);
 		if (this.shops.villagersOpenGates == null) {
 			this.shops.villagersOpenGates = GatePolicy.OWN_SHOP;
 		}

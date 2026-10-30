@@ -1,0 +1,174 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.content.ShowcaseBlock;
+import com.vvvlg.fairtrade.content.ShowcaseBlockEntity;
+import com.vvvlg.fairtrade.content.ShowcaseTrade;
+import com.vvvlg.fairtrade.content.Showcases;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Showcases: one in front of a shop of each of the 13 trades takes that trade's look and shows the first goods its
+ * shopkeeper sells; a sold out offer leaves; the shopkeeper gone, it keeps the look and stands empty; away from any
+ * shop it is a plain counter. Screenshots of all thirteen.
+ */
+public class ShowcaseTest implements FabricClientGameTest {
+	private static final BlockPos CENTER = new BlockPos(0, 200, 0);
+	private static final BlockPos LONELY = CENTER.offset(0, 0, 14);
+	private static final int SPACING = 4;
+
+	private record Shop(ShowcaseTrade trade, Block station, ResourceKey<VillagerProfession> profession, ResourceKey<PoiType> poi) {
+	}
+
+	private static final List<Shop> SHOPS = List.of(
+		new Shop(ShowcaseTrade.ARMORER, Blocks.BLAST_FURNACE, VillagerProfession.ARMORER, PoiTypes.ARMORER),
+		new Shop(ShowcaseTrade.BUTCHER, Blocks.SMOKER, VillagerProfession.BUTCHER, PoiTypes.BUTCHER),
+		new Shop(ShowcaseTrade.CARTOGRAPHER, Blocks.CARTOGRAPHY_TABLE, VillagerProfession.CARTOGRAPHER, PoiTypes.CARTOGRAPHER),
+		new Shop(ShowcaseTrade.CLERIC, Blocks.BREWING_STAND, VillagerProfession.CLERIC, PoiTypes.CLERIC),
+		new Shop(ShowcaseTrade.FARMER, Blocks.COMPOSTER, VillagerProfession.FARMER, PoiTypes.FARMER),
+		new Shop(ShowcaseTrade.FISHERMAN, Blocks.BARREL, VillagerProfession.FISHERMAN, PoiTypes.FISHERMAN),
+		new Shop(ShowcaseTrade.FLETCHER, Blocks.FLETCHING_TABLE, VillagerProfession.FLETCHER, PoiTypes.FLETCHER),
+		new Shop(ShowcaseTrade.LEATHERWORKER, Blocks.CAULDRON, VillagerProfession.LEATHERWORKER, PoiTypes.LEATHERWORKER),
+		new Shop(ShowcaseTrade.LIBRARIAN, Blocks.LECTERN, VillagerProfession.LIBRARIAN, PoiTypes.LIBRARIAN),
+		new Shop(ShowcaseTrade.MASON, Blocks.STONECUTTER, VillagerProfession.MASON, PoiTypes.MASON),
+		new Shop(ShowcaseTrade.SHEPHERD, Blocks.LOOM, VillagerProfession.SHEPHERD, PoiTypes.SHEPHERD),
+		new Shop(ShowcaseTrade.TOOLSMITH, Blocks.SMITHING_TABLE, VillagerProfession.TOOLSMITH, PoiTypes.TOOLSMITH),
+		new Shop(ShowcaseTrade.WEAPONSMITH, Blocks.GRINDSTONE, VillagerProfession.WEAPONSMITH, PoiTypes.WEAPONSMITH)
+	);
+
+	private final List<UUID> keepers = new ArrayList<>();
+
+	private static BlockPos showcase(int i) {
+		return CENTER.offset((i - SHOPS.size() / 2) * SPACING, 0, 0);
+	}
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			TestServerContext server = singleplayer.getServer();
+			TradingScenariosTest.prepareWorld(server);
+			server.runCommand("gamemode spectator @a");
+			server.runCommand("tp @a 0 203 10 180 15");
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Arena.build(level, CENTER, 30, false);
+				BlockState counter = FairTradeContent.showcase().defaultBlockState().setValue(ShowcaseBlock.FACING, Direction.SOUTH);
+				for (int i = 0; i < SHOPS.size(); i++) {
+					level.setBlockAndUpdate(showcase(i).north(2), SHOPS.get(i).station().defaultBlockState());
+					level.setBlockAndUpdate(showcase(i), counter);
+				}
+
+				// One far from any shop.
+				level.setBlockAndUpdate(LONELY, counter);
+			});
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (int i = 0; i < SHOPS.size(); i++) {
+					Shop shop = SHOPS.get(i);
+					BlockPos station = showcase(i).north(2);
+					Villager keeper = Arena.spawnVillager(level, station.getX() + 0.5, station.getY(), station.getZ() - 0.5, shop.profession(), station, shop.poi(), true);
+					this.keepers.add(keeper.getUUID());
+				}
+			});
+			context.waitTicks(5);
+
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (int i = 0; i < SHOPS.size(); i++) {
+					ShowcaseBlockEntity showcase = update(level, showcase(i));
+					Shop shop = SHOPS.get(i);
+					ShowcaseTrade look = level.getBlockState(showcase(i)).getValue(ShowcaseBlock.TRADE);
+					require(look == shop.trade(), shop.trade() + " showcase looks like " + look);
+					List<ItemStack> expected = expected(Arena.villager(s, this.keepers.get(i)));
+					for (int slot = 0; slot < ShowcaseBlockEntity.SLOTS; slot++) {
+						ItemStack shown = showcase.shown().get(slot);
+						boolean match = slot < expected.size() ? ItemStack.isSameItem(shown, expected.get(slot)) : shown.isEmpty();
+						require(match, shop.trade() + " shows " + showcase.shown() + ", sells " + expected);
+					}
+				}
+
+				ShowcaseBlockEntity lonely = update(level, LONELY);
+				require(level.getBlockState(LONELY).getValue(ShowcaseBlock.TRADE) == ShowcaseTrade.NONE, "a showcase without a shop has a trade look");
+				require(lonely.shown().stream().allMatch(ItemStack::isEmpty), "a showcase without a shop shows goods");
+			});
+			context.waitTicks(10);
+			singleplayer.getConnection().waitForChunksRender();
+			for (int shot = -1; shot <= 1; shot++) {
+				server.runCommand(String.format(Locale.ROOT, "tp @a %d 202.5 7 180 20", shot * 17));
+				context.waitTicks(10);
+				context.takeScreenshot("fairtrade_showcases_" + (shot + 2));
+			}
+
+			// The librarian's first offer sold out leaves the showcase; the librarian gone, the look stays and the goods go.
+			int librarian = 8;
+			require(SHOPS.get(librarian).trade() == ShowcaseTrade.LIBRARIAN, "the librarian is not the ninth shop");
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Villager keeper = Arena.villager(s, this.keepers.get(librarian));
+				keeper.getOffers().getFirst().setToOutOfStock();
+				ShowcaseBlockEntity showcase = update(level, showcase(librarian));
+				List<ItemStack> expected = expected(keeper);
+				for (int slot = 0; slot < expected.size(); slot++) {
+					require(ItemStack.isSameItem(showcase.shown().get(slot), expected.get(slot)), "with its first offer sold out the librarian shows "
+						+ showcase.shown() + ", sells " + expected);
+				}
+
+				keeper.teleportTo(keeper.getX(), keeper.getY(), keeper.getZ() - ConfigManager.get().shops.showcaseKeeperRadius - 20);
+			});
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				ShowcaseBlockEntity showcase = update(level, showcase(librarian));
+				require(level.getBlockState(showcase(librarian)).getValue(ShowcaseBlock.TRADE) == ShowcaseTrade.LIBRARIAN, "the librarian gone, the look changed");
+				require(showcase.shown().stream().allMatch(ItemStack::isEmpty), "the librarian gone, its goods are still on show: " + showcase.shown());
+			});
+		}
+	}
+
+	private static ShowcaseBlockEntity update(ServerLevel level, BlockPos pos) {
+		require(level.getBlockEntity(pos) instanceof ShowcaseBlockEntity, "no showcase block entity at " + pos.toShortString());
+		ShowcaseBlockEntity showcase = (ShowcaseBlockEntity) level.getBlockEntity(pos);
+		Showcases.update(level, pos, level.getBlockState(pos), showcase, ConfigManager.get());
+		return showcase;
+	}
+
+	/** What the shopkeeper's showcase should show: its first goods on sale. */
+	private static List<ItemStack> expected(Villager keeper) {
+		List<ItemStack> goods = new ArrayList<>();
+		for (MerchantOffer offer : keeper.getOffers()) {
+			if (goods.size() < Math.min(ConfigManager.get().shops.showcaseItems, ShowcaseBlockEntity.SLOTS) && Showcases.sells(offer)) {
+				goods.add(offer.getResult());
+			}
+		}
+
+		return goods;
+	}
+}

@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.neoforge.client;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
+import com.vvvlg.fairtrade.client.ShowcaseRenderer;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 
@@ -15,6 +17,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
@@ -34,6 +37,11 @@ public final class FairTradeNeoForgeClient {
 			KeyMapping.Category category = new KeyMapping.Category(GhostKeys.CATEGORY);
 			event.registerCategory(category);
 			GhostKeys.create(category).forEach(event::register);
+		});
+		modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> {
+			if (FairTradeContent.showcaseEntity() != null) {
+				event.registerBlockEntityRenderer(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
+			}
 		});
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> FairTradeClient.tick(Minecraft.getInstance()));
 		NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> FairTradeClient.submitLevel(event.getSubmitNodeCollector(),

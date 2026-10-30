@@ -166,3 +166,6 @@ import net\.minecraft\.client\.gui\.components\.ContainerObjectSelectionList; =>
 {**/BlueprintGhost.java} wanted\.isSolidRender\(\) => wanted.isSolidRender(level, pos)
 {**/GhostKeys.java} KeyMapping\.Category category => String category
 EditBox\.SEARCH_HINT_STYLE =>net.minecraft.network.chat.Style.EMPTY.applyFormats(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC)
+
+# --- Block entity types: 1.21.1 builds them with a builder
+new BlockEntityType<>\(ShowcaseBlockEntity::new, Set\.of\(showcase\)\) => BlockEntityType.Builder.of(ShowcaseBlockEntity::new, showcase).build(null)

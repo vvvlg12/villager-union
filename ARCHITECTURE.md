@@ -1649,6 +1649,26 @@ Jade 15 (компилируется, не запускался); рисован�
   «Получил» рядом, кнопки под подписью. Скриншоты в `OrdersTest`: `fairtrade_order_form`, `fairtrade_order_ticket`,
   `fairtrade_order_receipt`.
 
+### Витрина (0.4.0)
+
+- Блок `fairtrade:showcase` (`ShowcaseBlock`: `HorizontalDirectionalBlock` + `EntityBlock`, свойства `facing` и `trade`
+  — `ShowcaseTrade`, 13 профессий и `none`) и первый в моде блок-сущность `ShowcaseBlockEntity`: три `ItemStack` на
+  показ. Не контейнер, в мир не сохраняется (`saveAdditional` не пишет), приходит клиенту только в
+  `getUpdateTag`/`getUpdatePacket`, поэтому товары нельзя взять, и при поломке они не выпадают.
+- Сервер (`Showcases.tick`, тикер только на сервере, раз в `shops.showcase_update_seconds` со сдвигом по позиции):
+  ближайший занятый рабочий блок (`PoiManager.findClosest`, `IS_OCCUPIED`, `shops.showcase_radius`) даёт вид по
+  профессии (`Workstations.professionFor` → `ShowcaseTrade.of`); товары — первые `shops.showcase_items` сделок жителя
+  с этим `JOB_SITE` в `shops.showcase_keeper_radius`, где он продаёт (`Showcases.sells`: не распродано, результат не
+  изумруд). Смена вида — `setBlock`, смена товаров — `sendBlockUpdated`.
+- Клиент: `ShowcaseRenderer` (26.x — render state и `ItemStackRenderState`, `PoseBridge.rotate`; 1.21.1 — свой файл с
+  `ItemRenderer.renderStatic`), товары стоят рядом лицом к `facing` на высоте `ShowcaseTrade.surface()`.
+  Регистрация: `BlockEntityRenderers.register` (Fabric), `EntityRenderersEvent.RegisterRenderers` (NeoForge); тип —
+  `FairTradeContent.registerBlockEntities` (в 1.21.1 через `BlockEntityType.Builder`, правило порта).
+- Модели: 14 моделей `models/block/showcase_<trade>.json` из ванильных текстур (стекло, лёд, бочка, сено, шерсть,
+  железные прутья...), блокстейт на 56 вариантов; в 1.21.1 `render_type: cutout` правилом ресурсов и
+  `BlockRenderLayerMap` на Fabric. Тест `ShowcaseTest`: 13 лавок, вид и товары каждой, распроданное уходит, хозяин
+  ушёл — пусто, без лавки — простой прилавок, три скриншота.
+
 ### Конкуренция лавок (0.4.0)
 
 - `CompetitionMath.multiplier(rivals, perRival, max)` (`core`, JUnit `CompetitionMathTest`): `1 − min(rivals × perRival,

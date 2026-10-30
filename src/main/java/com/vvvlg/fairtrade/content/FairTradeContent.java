@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.content;
 import com.vvvlg.fairtrade.FairTrade;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 import net.minecraft.core.registries.Registries;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -32,6 +34,9 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> MARKET_BOARD_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("market_board"));
 	public static final ResourceKey<Block> CALENDAR_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("calendar"));
 	public static final ResourceKey<Item> CALENDAR_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("calendar"));
+	public static final ResourceKey<Block> SHOWCASE_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("showcase"));
+	public static final ResourceKey<Item> SHOWCASE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("showcase"));
+	public static final ResourceKey<BlockEntityType<?>> SHOWCASE_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("showcase"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
 	public static final ResourceKey<Item> WORK_SCHEDULE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("work_schedule"));
 	/** The union tablet: a cartographer sells it; it shows what the village holds against the player. */
@@ -42,6 +47,9 @@ public final class FairTradeContent {
 	private static @Nullable Block shopSign;
 	private static @Nullable Block marketBoard;
 	private static @Nullable Block calendar;
+	private static @Nullable Block showcase;
+	private static @Nullable Item showcaseItem;
+	private static @Nullable BlockEntityType<ShowcaseBlockEntity> showcaseEntity;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
 	private static @Nullable Item calendarItem;
@@ -82,19 +90,29 @@ public final class FairTradeContent {
 			.ignitedByLava());
 		registry.accept(MARKET_BOARD_BLOCK, board);
 		registry.accept(CALENDAR_BLOCK, wallCalendar);
+		Block counter = new ShowcaseBlock(BlockBehaviour.Properties.of()
+			.setId(SHOWCASE_BLOCK)
+			.mapColor(MapColor.WOOD)
+			.strength(2.0F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.ignitedByLava());
+		registry.accept(SHOWCASE_BLOCK, counter);
+		showcase = counter;
 		calendar = wallCalendar;
 		shopSign = sign;
 		marketBoard = board;
 	}
 
 	public static void registerItems(BiConsumer<ResourceKey<Item>, Item> registry) {
-		if (shopSign == null || marketBoard == null || calendar == null) {
+		if (shopSign == null || marketBoard == null || calendar == null || showcase == null) {
 			throw new IllegalStateException("items before blocks");
 		}
 
 		signItem = new BlockItem(shopSign, new Item.Properties().setId(SHOP_SIGN_ITEM).useBlockDescriptionPrefix());
 		boardItem = new BlockItem(marketBoard, new Item.Properties().setId(MARKET_BOARD_ITEM).useBlockDescriptionPrefix());
 		calendarItem = new BlockItem(calendar, new Item.Properties().setId(CALENDAR_ITEM).useBlockDescriptionPrefix());
+		showcaseItem = new BlockItem(showcase, new Item.Properties().setId(SHOWCASE_ITEM).useBlockDescriptionPrefix());
 		ledger = new Item(new Item.Properties().setId(LEDGER_ITEM).stacksTo(1));
 		laborContract = new Item(new Item.Properties().setId(LABOR_CONTRACT_ITEM).stacksTo(16));
 		workSchedule = new Item(new Item.Properties().setId(WORK_SCHEDULE_ITEM).stacksTo(1));
@@ -104,10 +122,30 @@ public final class FairTradeContent {
 		registry.accept(LEDGER_ITEM, ledger);
 		registry.accept(MARKET_BOARD_ITEM, boardItem);
 		registry.accept(CALENDAR_ITEM, calendarItem);
+		registry.accept(SHOWCASE_ITEM, showcaseItem);
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
 		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
 		registry.accept(PLACARD_ITEM, placard);
 		registry.accept(UNION_TABLET_ITEM, unionTablet);
+	}
+
+	/** Registers the block entity types, after the blocks they belong to. */
+	public static void registerBlockEntities(BiConsumer<ResourceKey<BlockEntityType<?>>, BlockEntityType<?>> registry) {
+		if (showcase == null) {
+			throw new IllegalStateException("block entities before blocks");
+		}
+
+		showcaseEntity = new BlockEntityType<>(ShowcaseBlockEntity::new, Set.of(showcase));
+		registry.accept(SHOWCASE_ENTITY, showcaseEntity);
+	}
+
+	/** The showcase's block entity type, or null with the mod's content off. */
+	public static @Nullable BlockEntityType<ShowcaseBlockEntity> showcaseEntity() {
+		return showcaseEntity;
+	}
+
+	public static @Nullable Block showcase() {
+		return showcase;
 	}
 
 	/** What the mod adds to a vanilla creative tab. */
@@ -121,7 +159,7 @@ public final class FairTradeContent {
 		}
 
 		if (tab.equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
-			return List.of(signItem, boardItem, calendarItem);
+			return showcaseItem != null ? List.of(signItem, boardItem, calendarItem, showcaseItem) : List.of(signItem, boardItem, calendarItem);
 		}
 
 		return tab.equals(CreativeModeTabs.REDSTONE_BLOCKS) ? List.of(signItem) : List.of();

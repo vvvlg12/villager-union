@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"particle": "minecraft:block/oak_planks",
+		"oak_planks": "minecraft:block/oak_planks",
+		"white_wool": "minecraft:block/white_wool"
+	},
+	"elements": [
+		{ "from": [1, 0, 1], "to": [15, 12, 15], "faces": { "north": {"texture": "#oak_planks"}, "south": {"texture": "#oak_planks"}, "east": {"texture": "#oak_planks"}, "west": {"texture": "#oak_planks"}, "up": {"texture": "#oak_planks"}, "down": {"texture": "#oak_planks"} } },
+		{ "from": [0, 12, 0], "to": [16, 14, 16], "faces": { "north": {"texture": "#white_wool"}, "south": {"texture": "#white_wool"}, "east": {"texture": "#white_wool"}, "west": {"texture": "#white_wool"}, "up": {"texture": "#white_wool"}, "down": {"texture": "#white_wool"} } }
+	]
+}

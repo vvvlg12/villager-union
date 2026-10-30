@@ -1,0 +1,17 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"particle": "minecraft:block/bookshelf",
+		"bookshelf": "minecraft:block/bookshelf",
+		"dark_oak_planks": "minecraft:block/dark_oak_planks",
+		"glass": "minecraft:block/glass"
+	},
+	"elements": [
+		{ "from": [0, 0, 0], "to": [16, 8, 16], "faces": { "north": {"texture": "#bookshelf"}, "south": {"texture": "#bookshelf"}, "east": {"texture": "#bookshelf"}, "west": {"texture": "#bookshelf"}, "up": {"texture": "#dark_oak_planks"}, "down": {"texture": "#dark_oak_planks"} } },
+		{ "from": [0, 8, 0], "to": [16, 15, 1], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
+		{ "from": [0, 8, 15], "to": [16, 15, 16], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
+		{ "from": [0, 8, 1], "to": [1, 15, 15], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
+		{ "from": [15, 8, 1], "to": [16, 15, 15], "faces": { "north": {"texture": "#glass"}, "south": {"texture": "#glass"}, "east": {"texture": "#glass"}, "west": {"texture": "#glass"}, "up": {"texture": "#glass"}, "down": {"texture": "#glass"} } },
+		{ "from": [0, 15, 0], "to": [16, 16, 16], "faces": { "north": {"texture": "#dark_oak_planks"}, "south": {"texture": "#dark_oak_planks"}, "east": {"texture": "#dark_oak_planks"}, "west": {"texture": "#dark_oak_planks"}, "up": {"texture": "#dark_oak_planks"}, "down": {"texture": "#dark_oak_planks"} } }
+	]
+}

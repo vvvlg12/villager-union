@@ -28,3 +28,4 @@ iconFile = => logoFile =
 # reads render_type here; on Fabric the client entrypoint puts the blocks in the cutout layer)
 {**/models/block/shop_sign_*.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n
 {**/models/block/calendar.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n
+{**/models/block/showcase_*.json} \A\{\r?\n => {\n\t"render_type": "minecraft:cutout",\n

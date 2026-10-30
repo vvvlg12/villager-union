@@ -1,0 +1,18 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"particle": "minecraft:block/dark_oak_planks",
+		"dark_oak_planks": "minecraft:block/dark_oak_planks",
+		"iron_block": "minecraft:block/iron_block",
+		"dark_oak_log": "minecraft:block/dark_oak_log",
+		"dark_oak_log_top": "minecraft:block/dark_oak_log_top",
+		"iron_bars": "minecraft:block/iron_bars"
+	},
+	"elements": [
+		{ "from": [0, 0, 0], "to": [16, 10, 16], "faces": { "north": {"texture": "#dark_oak_planks"}, "south": {"texture": "#dark_oak_planks"}, "east": {"texture": "#dark_oak_planks"}, "west": {"texture": "#dark_oak_planks"}, "up": {"texture": "#dark_oak_planks"}, "down": {"texture": "#dark_oak_planks"} } },
+		{ "from": [0, 10, 0], "to": [16, 11, 16], "faces": { "north": {"texture": "#iron_block"}, "south": {"texture": "#iron_block"}, "east": {"texture": "#iron_block"}, "west": {"texture": "#iron_block"}, "up": {"texture": "#iron_block"}, "down": {"texture": "#iron_block"} } },
+		{ "from": [0, 11, 14], "to": [2, 16, 16], "faces": { "north": {"texture": "#dark_oak_log"}, "south": {"texture": "#dark_oak_log"}, "east": {"texture": "#dark_oak_log"}, "west": {"texture": "#dark_oak_log"}, "up": {"texture": "#dark_oak_log_top"}, "down": {"texture": "#dark_oak_log_top"} } },
+		{ "from": [14, 11, 14], "to": [16, 16, 16], "faces": { "north": {"texture": "#dark_oak_log"}, "south": {"texture": "#dark_oak_log"}, "east": {"texture": "#dark_oak_log"}, "west": {"texture": "#dark_oak_log"}, "up": {"texture": "#dark_oak_log_top"}, "down": {"texture": "#dark_oak_log_top"} } },
+		{ "from": [2, 11, 14.5], "to": [14, 16, 15.5], "faces": { "north": {"texture": "#iron_bars"}, "south": {"texture": "#iron_bars"}, "east": {"texture": "#iron_bars"}, "west": {"texture": "#iron_bars"}, "up": {"texture": "#iron_bars"}, "down": {"texture": "#iron_bars"} } }
+	]
+}
