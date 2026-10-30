@@ -24,7 +24,8 @@ offer to see how its price comes about.
 
 **Stall, Shop, Store.** A workstation near the village bell is a stall. A roof, light, a sign, a chest and the
 trade's own things make it a shop; a real building with walls, windows, a door, a counter and every station of the
-trade makes it a store. The houses a village is built with are shops already. Better shops trade cheaper and level
+trade makes it a store. The houses a village is built with are shops already (they give the faster levels, and the
+discount only comes with what is built for it). Better shops trade cheaper and level
 their villager up 25% / 50% faster. Smiths side by side can share one forge. All rules are datapack JSON.
 
 **Villagers at work.** Buy out a weaponsmith's swords and it goes to forge more: it heats an ingot in the lava,
@@ -77,7 +78,30 @@ kept indoors with no time off get bored and gloomy. Without laws, nobody gets ti
 **Labor contract.** Hire a villager for a few emeralds: it follows you like a pet and settles at a new workstation.
 The humane way to move villagers.
 
-**Showcase.** `/fairtrade demo` builds a street of 13 workshops around you, every villager at work.
+**Village calendar.** A bell with laws keeps a calendar: every few days is a market day, once a week a day off. On a
+market day the villagers stand round the bell in their working hours and trade there, a little cheaper, and a
+wandering trader may come. On a day off they rest and don't trade, and the shop signs say so. A villager whose working
+hours reach into the night asks a little more for the night shift. A wall calendar shows the date, and a click marks a
+day for the whole village.
+
+**Rival shops.** Shops of the same trade at one bell bring each other's prices down while their keepers are at work.
+A street of shops pays better than a cellar.
+
+**Showcase.** A block for the front of a shop that takes the look of its trade (a glass case of books for the
+librarian, ice for the butcher, hay for the farmer, a rack for the smiths...) and shows what the shopkeeper sells. The
+keeper lays the goods out in the morning and packs them away in the evening. They are only for show: nobody can take
+them.
+
+**Rich villages.** A rarer variant of every village biome, with shop houses built by hand: a stall or a shop, never a
+store. A store is yours to build.
+
+**Market map and redstone.** An empty map on the market board becomes a map of the village with an icon on every shop.
+A comparator by the board reads how many shops are open, and one by a bell reads the time of the village's day.
+
+**Creative tab.** Everything of the mod on a tab of its own, with a showcase in each trade's look, and a hint under
+every item's name saying what it is for.
+
+**Try it.** `/fairtrade demo` builds a street of 13 workshops around you, every villager at work.
 
 ## Compatibility
 
@@ -130,7 +154,10 @@ textures are the assistant's placeholders.
 
 Ещё в моде: гроссбух с альбомом профессий, чертежи 13 мастерских с призраком постройки, который можно показать
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,
-законы с рабочим днём, усталостью и больничным, трудовой договор. Всё настраивается: `/fairtrade config` или
+законы с рабочим днём, усталостью и больничным, трудовой договор. А ещё календарь деревни с рыночными днями и
+выходными, соперничество лавок одного ремесла, витрины, на которых хозяин выкладывает товар, карта рынка со значками
+лавок, компараторы у доски и колокола, богатые деревни с лавками ручной работы и своя вкладка в творческом режиме.
+Всё настраивается: `/fairtrade config` или
 Mod Menu. Код написан с помощью ИИ-ассистента (Claude) по моему замыслу; модели доски, вывески и таблички
 сделал martyr_1, спасибо; дома богатых деревень построил `_gerostray_`; bombarik подкидывал идеи и тестировал.
 

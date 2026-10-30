@@ -1,25 +1,19 @@
 # Changelog
 
-## 0.4.0 (in progress): the village calendar
+## 0.4.0: the village calendar, shops that compete, showcases and rich villages
 
 For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.3 load as they are: bells whose
 laws were set before keep living without the calendar until their owner turns it on.
 
 ### Fixed
-- Shop signs the world put up (the rich villages' shops) stayed CLOSED: a sign now reaches its workstation 5 blocks
-  away (it was 3, too short for a sign over the door; setting shops.sign_radius), and the shopkeeper at work starts
-  its updates.
+- Shop signs reach their workstation 5 blocks away (it was 3, too short for a sign over the door; setting
+  shops.sign_radius).
 - 1.21.1: the advancements "Special order", "Kept word" and "Broken promise" did not load (their icon named a model
   component that 1.21.1 lacks), and "Masterpiece" under "Special order" went with them. They show a plain paper icon there.
 - 1.21.1: the "Villager Union" tab of the advancements screen had a purple and black checkerboard for a background (the
   texture's path is written differently there).
-- 1.21.1: a rich village's house could become a store, as if the setting "Rich village houses keep their tier" were
-  off (1.21.1 names a village piece differently, and the house's tier wasn't found in the name).
 - NeoForge 1.21.1: another mod's machine acting as a player (Create's deployer, a ComputerCraft turtle) that used a
   villager crashed the server; the mod now sends nothing to such fake players, on every version and loader.
-- A showcase counts as a counter in the shop rules (with slabs, stairs and trapdoors).
-- A shop with two showcases: its keeper was pulled between them; it now lays out and packs one after the other. A
-  shopkeeper off to a rally or fainted from overwork no longer sets out to pack its showcase: the goods go at once.
 - The mod list in the game (Mod Menu, NeoForge's mods screen) credits `_gerostray_` for the rich villages' houses too.
 
 ### Changed
@@ -56,8 +50,8 @@ laws were set before keep living without the calendar until their owner turns it
   shopkeeper lays them out at the start of its working day, walking to the front of the showcase, and packs them at
   the end (its counter waits meanwhile); at night and on a day off the showcase stands empty, its look stays. A sold
   out offer leaves it; a novice that only buys yet shows what it buys. The shop
-  houses (tier 2) of the rich villages have one by the door. Settings under shops (showcase, reach, goods, update,
-  laying out).
+  houses (tier 2) of the rich villages have one by the door. A showcase counts as a counter for the shop rules (like
+  slabs, stairs and trapdoors). Settings under shops (showcase, reach, goods, update, laying out).
 - **Shop competition.** Shops of the same trade at one bell bring each other's prices down: 3% for each rival, 10% at
   most, through the price floor. A rival counts while it is a real shop with its keeper at work there: a villager
   locked up, in a boat, off work or on sick leave is no rival, so a street of shops pays and a cellar of caged
