@@ -1211,6 +1211,18 @@ Jade 15 (компилируется, не запускался); рисован�
   `earnedTier` не выше потолка, применяется последним. `Score.atCeiling()` гасит «следующий уровень» (`nextTier` −1,
   нет очков до него), `/fairtrade inspect` пишет `fairtrade.inspect.house_ceiling`. Магазин (3) строит игрок сам.
   Тест: `ShopScoringTest.ceilingHoldsTheTierDown`.
+- Богатая деревня равнин (0.4.0): структура `fairtrade:village_plains_rich` — копия ванильной `village_plains` со
+  своим `start_pool` (`fairtrade:village/plains/town_centers`: ванильные центры без зомби) и `pool_aliases`
+  (`minecraft:village/plains/houses` → `fairtrade:village/plains/houses`: все ванильные дома как есть плюс дома друга,
+  `_tier2` вес 6, `_tier1` вес 4, без процессоров). Жители домов друга — `fairtrade:village/plains/villagers` (только
+  безработные: профессию даёт станок). Набор `fairtrade:rich_villages`: random_spread 68/24, `exclusion_zone` 6 чанков
+  от `minecraft:villages`; структура в теге `#minecraft:village` (так её видят `village_house`, потолок, карты).
+  Шаблоны в общем `data/fairtrade/structure/village/plains/houses` в формате 26.2 (26.3 читает через датафиксер), для
+  1.21.1 свои копии в `versions/1.21.1/src/main/resources`. Конвейер: стик-сохранения друга (26.3) →
+  `tools/ConvertBlueprints` (метки углов) → `tools/AddVillageJigsaws` (срез пустых краёв: улица даёт дому только место
+  внутри своего куска 16×16, без среза почти ни один дом не вставал; вход, житель, воздух у земли) →
+  `ConvertBlueprints` в 26.2 и 1.21.1. Тест: `RichVillageTest` (два сида, дома друга есть, без блоков-соединителей,
+  уровень не выше потолка, скриншот).
 - Тесты: `Stores.room` — комната магазина для игровых тестов; лавка библиотекаря в `TradingScenariosTest` и пять
   лавок `MarketBoardTest` — магазины. JUnit: `ShopScoringTest` (замок, очки постройки), `DefaultRulesTest` (у каждой
   профессии есть фирменное и постройка, запас очков, лавка достижима без постройки).

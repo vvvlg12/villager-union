@@ -35,7 +35,7 @@ Modrinth rules on generative AI (modrinth.com/legal/rules, section 6, August 202
 - Screenshots: take your own in game (ideally after redrawing the textures); the ones in docs/screenshots are
   from automated tests and show the assistant's placeholder textures.
 - Adjust "How it was made" in docs/description.md if that changes (the board, sign and placard models are
-  martyr_1's; keep the thanks; say so if you redraw textures).
+  martyr_1's, the rich village houses `_gerostray_`'s; keep the thanks; say so if you redraw textures).
 
 ## Screenshots to take for 0.3.0
 

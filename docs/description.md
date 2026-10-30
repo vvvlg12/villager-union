@@ -93,7 +93,7 @@ The humane way to move villagers.
 
 The code was written with an AI assistant (Claude) following my design: I came up with the features, made the
 decisions and tested them in game. The icon is mine. The ledger texture started as the assistant's draft and I
-finished it in Aseprite. The market board, shop sign and placard models are by martyr_1, with thanks; bombarik gave ideas and tested. The other
+finished it in Aseprite. The market board, shop sign and placard models are by martyr_1, with thanks; the houses of the rich villages are built by `_gerostray_`; bombarik gave ideas and tested. The other
 textures are the assistant's placeholders.
 
 ## Differences from similar mods
@@ -132,7 +132,7 @@ textures are the assistant's placeholders.
 друзьям и строить вместе, доска объявлений с поиском по книгам, вывеска ОТКРЫТО/ЗАКРЫТО, общий склад деревни,
 законы с рабочим днём, усталостью и больничным, трудовой договор. Всё настраивается: `/fairtrade config` или
 Mod Menu. Код написан с помощью ИИ-ассистента (Claude) по моему замыслу; модели доски, вывески и таблички
-сделал martyr_1, спасибо; bombarik подкидывал идеи и тестировал.
+сделал martyr_1, спасибо; дома богатых деревень построил `_gerostray_`; bombarik подкидывал идеи и тестировал.
 
 ---
 

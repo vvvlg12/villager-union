@@ -16,7 +16,7 @@ low-effort or near-duplicate projects are not allowed. Check the rules again bef
 - **Screenshots:** your own, taken in game: the list in docs/modrinth.md ("Screenshots to take for 0.3.0"). AI-edited
   images would need a visible disclaimer.
 - **How it was made:** keep the section of docs/description.md: the code was written with an AI assistant (Claude),
-  the icon and the ledger texture are vvvlg12's, and the board, sign and placard models are martyr_1's, with thanks.
+  the icon and the ledger texture are vvvlg12's, and the board, sign and placard models are martyr_1's and the rich village houses `_gerostray_`'s, with thanks.
 
 ## Files
 Six uploads from the folder `Готовый мод/<version>` at the root (every build puts the jars there, without the

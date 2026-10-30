@@ -18,6 +18,10 @@ laws were set before keep living without the calendar until their owner turns it
   `_tier1` or `_tier2`.
 
 ### New
+- **Rich plains villages.** A rarer plains village (about a quarter as often as the ordinary ones, never right next to
+  one) whose houses are mixed with shops built for the mod's rules: each of the 13 trades as a stall and as a shop.
+  They are real shops, held at the tier they are built as; a store is still the player's to build. Houses built by
+  `_gerostray_`, with thanks.
 - **The village calendar.** A bell with laws keeps a calendar: a week of seven days named after the trades (the
   seventh is Union Day), months and years. Every third day is a **market day**, every seventh a **day off** (a market
   day wins when they fall together). The owner turns it on or off on the bell's laws screen.
@@ -97,7 +101,7 @@ For Minecraft **26.2** and **26.3**, on Fabric and NeoForge. Worlds from 0.3.0 l
 - **Clearer shop tiers in the ledger.** A profession's page now says what each tier needs: a stall just the basics,
   a shop enough points from any lines, a store more points and everything marked "!".
 
-Thanks to _gerostray_ for finding the shop bugs.
+Thanks to `_gerostray_` for finding the shop bugs.
 
 ## 0.3.0: the villagers' union
 

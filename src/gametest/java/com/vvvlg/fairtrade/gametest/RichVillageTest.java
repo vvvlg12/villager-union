@@ -1,0 +1,183 @@
+package com.vvvlg.fairtrade.gametest;
+
+import static com.vvvlg.fairtrade.gametest.Arena.require;
+
+import com.mojang.datafixers.util.Pair;
+import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.shop.ShopEvaluation;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.shop.rule.VillageHouseCondition;
+import com.vvvlg.fairtrade.trader.Workstations;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiRecord;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+
+/**
+ * The rich plains village generates in real worlds: found on a few seeds, with the friend's houses among the vanilla
+ * ones, every one of them hooked onto a street (no jigsaw block left), and their shops held under the tier each house
+ * was built as. A screenshot of one house from above.
+ */
+public class RichVillageTest implements FabricClientGameTest {
+	private static final ResourceKey<Structure> RICH = ResourceKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(FairTrade.MOD_ID, "village_plains_rich"));
+	private static final List<String> SEEDS = List.of("fairtrade", "villager union");
+	/** Chunks round the start searched for a rich village, as far as a cartographer's map looks. */
+	private static final int SEARCH_CHUNKS = 100;
+	private static final int VILLAGE_RADIUS = 112;
+	private static final int CHUNK_RADIUS = SectionPos.blockToSectionCoord(VILLAGE_RADIUS) + 1;
+
+	/** One of the friend's houses as it stands in the world. */
+	private record House(String template, BoundingBox box) {
+	}
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		List<String> problems = new ArrayList<>();
+		boolean screenshot = false;
+		for (String seed : SEEDS) {
+			try (TestSingleplayerContext singleplayer = context.worldBuilder()
+				.setUseConsistentSettings(false)
+				.adjustSettings(state -> state.setSeed(seed))
+				.create()) {
+				TestServerContext server = singleplayer.getServer();
+				server.runCommand("gamerule advance_time false");
+				server.runCommand("gamerule spawn_mobs false");
+				server.runCommand("gamemode spectator @a");
+
+				BlockPos village = server.computeOnServer(s -> {
+					ServerLevel level = s.overworld();
+					Holder<Structure> rich = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(RICH);
+					Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator()
+						.findNearestMapStructure(level, HolderSet.direct(rich), BlockPos.ZERO, SEARCH_CHUNKS, false);
+					return found != null ? found.getFirst() : null;
+				});
+				if (village == null) {
+					problems.add("seed '" + seed + "': no rich village within " + SEARCH_CHUNKS + " chunks");
+					continue;
+				}
+
+				int x = village.getX();
+				int z = village.getZ();
+				server.runCommand(String.format(Locale.ROOT, "forceload add %d %d %d %d", x - VILLAGE_RADIUS, z - VILLAGE_RADIUS, x + VILLAGE_RADIUS, z + VILLAGE_RADIUS));
+				server.waitFor(s -> allLoaded(s.overworld(), village), 20 * 60 * 5);
+				context.waitTicks(20);
+
+				List<House> houses = server.computeOnServer(s -> friendHouses(s.overworld(), village));
+				System.out.println("[rich village] seed '" + seed + "' at " + x + " " + z + ": " + houses.size() + " of the friend's houses");
+				if (houses.isEmpty()) {
+					problems.add("seed '" + seed + "': the rich village at " + x + " " + z + " has none of the friend's houses");
+				}
+
+				server.runOnServer(s -> {
+					for (House house : houses) {
+						problems.addAll(check(s.overworld(), house));
+					}
+				});
+
+				if (!screenshot && !houses.isEmpty()) {
+					BoundingBox box = houses.getFirst().box();
+					server.runCommand(String.format(Locale.ROOT, "tp @a %d %d %d 0 40", box.getCenter().getX(), box.maxY() + 12, box.minZ() - 14));
+					singleplayer.getConnection().waitForChunksRender();
+					context.waitTicks(20);
+					context.takeScreenshot("fairtrade_rich_village");
+					screenshot = true;
+				}
+
+				server.runCommand("forceload remove all");
+			}
+		}
+
+		require(problems.isEmpty(), "rich villages: " + String.join("; ", problems));
+	}
+
+	/** The pieces of the rich village built from the friend's templates (the mod's namespace). */
+	private static List<House> friendHouses(ServerLevel level, BlockPos village) {
+		Structure rich = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValueOrThrow(RICH);
+		StructureStart start = level.getChunk(village).getStartForStructure(rich);
+		require(start != null && start.isValid(), "no rich village start in the chunk at " + village.toShortString());
+		List<House> houses = new ArrayList<>();
+		for (StructurePiece piece : start.getPieces()) {
+			if (piece instanceof PoolElementStructurePiece pooled && pooled.getElement() instanceof SinglePoolElement single) {
+				Identifier template = single.getTemplateLocation();				if (template.getNamespace().equals(FairTrade.MOD_ID)) {
+					houses.add(new House(template.toString(), piece.getBoundingBox()));
+				}
+			}
+		}
+
+		return houses;
+	}
+
+	/** What is wrong with one house: a jigsaw left over, or a shop above what the house was built as. */
+	private static List<String> check(ServerLevel level, House house) {
+		List<String> problems = new ArrayList<>();
+		BoundingBox box = house.box();
+		for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+			if (level.getBlockState(pos).is(Blocks.JIGSAW)) {
+				problems.add(house.template() + ": a jigsaw block left at " + pos.toShortString());
+				break;
+			}
+		}
+
+		int builtAs = house.template().endsWith("_tier1") ? 1 : 2;
+		int radius = Math.max(box.getXSpan(), box.getZSpan());
+		List<PoiRecord> stations = level.getPoiManager()
+			.getInSquare(type -> true, box.getCenter(), radius, PoiManager.Occupancy.ANY)
+			.filter(record -> box.isInside(record.getPos()))
+			.toList();
+		for (PoiRecord station : stations) {
+			Workstations.professionFor(station.getPoiType()).ifPresent(profession -> {
+				int ceiling = VillageHouseCondition.ceiling(level, station.getPos());
+				ShopEvaluation shop = ShopRegistry.INSTANCE.get(level, station.getPos(), profession, false);
+				System.out.println("[rich village]   " + house.template() + " " + profession.getRegisteredName() + " at " + station.getPos().toShortString()
+					+ ": tier " + shop.score().tier() + ", built as " + ceiling + ", points " + shop.score().points()
+					+ shop.required().stream().filter(report -> !report.passed()).map(report -> ", lacks " + report.condition().describe().getString()).reduce("", String::concat));
+				if (ceiling != builtAs) {
+					problems.add(house.template() + ": built as " + ceiling + ", not " + builtAs);
+				}
+
+				if (shop.score().tier() > builtAs) {
+					problems.add(house.template() + ": tier " + shop.score().tier() + " above the " + builtAs + " it is built as");
+				}
+			});
+		}
+
+		return problems;
+	}
+
+	private static boolean allLoaded(ServerLevel level, BlockPos center) {
+		int cx = SectionPos.blockToSectionCoord(center.getX());
+		int cz = SectionPos.blockToSectionCoord(center.getZ());
+		for (int dx = -CHUNK_RADIUS + 1; dx < CHUNK_RADIUS; dx++) {
+			for (int dz = -CHUNK_RADIUS + 1; dz < CHUNK_RADIUS; dz++) {
+				if (!level.getChunkSource().hasChunk(cx + dx, cz + dz)) {
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+}

@@ -32,7 +32,8 @@
 			"com.vvvlg.fairtrade.gametest.PersistenceTest",
 			"com.vvvlg.fairtrade.gametest.DedicatedServerTest",
 			"com.vvvlg.fairtrade.gametest.StressTest",
-			"com.vvvlg.fairtrade.gametest.VillageSurveyTest"
+			"com.vvvlg.fairtrade.gametest.VillageSurveyTest",
+			"com.vvvlg.fairtrade.gametest.RichVillageTest"
 		]
 	},
 	"depends": {

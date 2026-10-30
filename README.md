@@ -367,7 +367,7 @@ without their own rule (modded ones included).
 ## How it was made
 The code was written with an AI assistant (Claude) following vvvlg12's design: the features, the decisions and the
 testing in game are theirs. The icon is vvvlg12's; the ledger texture started as the assistant's draft and was
-finished by vvvlg12 in Aseprite. The market board, shop sign and placard models are by martyr_1, with thanks. The
+finished by vvvlg12 in Aseprite. The market board, shop sign and placard models are by martyr_1, with thanks. The houses of the rich villages are built by `_gerostray_`. The
 other textures are the assistant's placeholders.
 
 ## License

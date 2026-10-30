@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1726541,
+    "separation": 24,
+    "spacing": 68,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 6
+    }
+  },
+  "structures": [
+    {
+      "structure": "fairtrade:village_plains_rich",
+      "weight": 1
+    }
+  ]
+}
