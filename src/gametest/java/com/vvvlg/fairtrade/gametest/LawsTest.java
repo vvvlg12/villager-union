@@ -281,7 +281,7 @@ public class LawsTest implements FabricClientGameTest {
 
 		// /fairtrade inspect and the ledger tell the schedule and the fatigue.
 		List<String> report = server.computeOnServer(s -> InspectService.inspectEntity(this.librarian(s)).lines().stream().map(Component::getString).toList());
-		require(report.stream().anyMatch(line -> line.contains("06:00-02:00")), "the inspect report does not show the village schedule: " + report);
+		require(report.stream().anyMatch(line -> line.contains("6-2 (20")), "the inspect report does not show the village schedule: " + report);
 		require(report.stream().anyMatch(line -> line.contains("50/100") && line.contains("+20%")), "the inspect report does not show the fatigue: " + report);
 
 		// All causes together stay within max_multiplier.

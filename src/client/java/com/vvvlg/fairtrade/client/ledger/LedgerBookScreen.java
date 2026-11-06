@@ -536,6 +536,11 @@ public class LedgerBookScreen extends Screen {
 		int y0 = this.screenY(photo.y() + 4);
 		int x1 = this.screenX(photo.x() + PHOTO_W - 4);
 		int y1 = this.screenY(photo.y() + PHOTO_H - 6);
+		// A window shrunk to nothing (minimised) leaves no room: a picture of no size would crash the renderer.
+		if (x1 - x0 < 2 || y1 - y0 < 2) {
+			return;
+		}
+
 		InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, x0, y0, x1, y1, Math.max(1, Math.round(30 * this.scale)), 0.0625F,
 			mouseX, mouseY, villager);
 	}
