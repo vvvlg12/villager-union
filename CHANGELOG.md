@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.4.1 (unreleased)
+## 0.4.1: the hourly day, tips, demand and a quieter village
+
+The mod is called **Bellringer** now. For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.0 and 0.3 load as they are: saved schedules are read as before.
 
 ### Added
 - **Lunch breaks.** A free hour between working hours is a break: the villager rests (fatigue goes down as in the

@@ -1,10 +1,10 @@
-# Modrinth upload notes for Villager Union
+# Modrinth upload notes for Bellringer
 
 The description itself is docs/description.md: paste all of it into the "Description" field (the same text goes to
 CurseForge). The trailer link and the credits are filled in.
 
 Project settings to fill in on Modrinth:
-- Name: Villager Union
+- Name: Bellringer
 - URL: villager-union
 - Summary: Villagers trade fairly at real shops, not in boxes, and their union rallies when you don't: shop tiers, villagers forging what sells out, special orders, blueprints, a village market and labor laws.
 - Categories: Economy, Game Mechanics, Utility (and "Mobs" if you want a fourth)
@@ -12,14 +12,14 @@ Project settings to fill in on Modrinth:
 - License: MIT
 - Version upload, six files from `Готовый мод/<version>`, one Modrinth version each (Modrinth ties a file to its loaders and
   game versions):
-  - villager-union-fabric-0.4.0-mc26.2.jar: game version 26.2, loader Fabric
-  - villager-union-fabric-0.4.0-mc26.3.jar: game version 26.3, loader Fabric
-  - villager-union-fabric-0.4.0-mc1.21.1.jar: game version 1.21.1, loader Fabric
-  - villager-union-neoforge-0.4.0-mc26.2.jar: game version 26.2, loader NeoForge
-  - villager-union-neoforge-0.4.0-mc26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
-  - villager-union-neoforge-0.4.0-mc1.21.1.jar: game version 1.21.1, loader NeoForge
+  - bellringer-fabric-0.4.1-mc26.2.jar: game version 26.2, loader Fabric
+  - bellringer-fabric-0.4.1-mc26.3.jar: game version 26.3, loader Fabric
+  - bellringer-fabric-0.4.1-mc1.21.1.jar: game version 1.21.1, loader Fabric
+  - bellringer-neoforge-0.4.1-mc26.2.jar: game version 26.2, loader NeoForge
+  - bellringer-neoforge-0.4.1-mc26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
+  - bellringer-neoforge-0.4.1-mc1.21.1.jar: game version 1.21.1, loader NeoForge
   Dependencies: Fabric API (required, Fabric files only), Mod Menu (optional, Fabric), Jade (optional)
-- Version 0.4.0: version number `0.4.0`, release channel Release, changelog: the 0.4.0 section of
+- Version 0.4.1: version number `0.4.1`, release channel Release, changelog: the 0.4.1 section of
   CHANGELOG.md
 - Gallery: your own screenshots from the game, the list below
 
@@ -76,7 +76,7 @@ four make the gallery's first row). How to get each scene quickly (operator comm
 16. **The laws screen** at a bell, and the settings screen open at the Rallies section.
 17. **Speech bubbles**: a villager's line over its head (open a trade with a villager away from its workstation), and
     a rally's chant in red, ideally a chorus (`rallies.chant_seconds` 2 makes them come often).
-18. **The advancements tab**: "Villager Union" with a few done.
+18. **The advancements tab**: "Bellringer" with a few done.
 
 The pictures in docs/screenshots are from automated tests with the placeholder textures: fine for the README, not
 for the gallery. The client tests take ready-made shots to compare with: `fairtrade_order_form`,
