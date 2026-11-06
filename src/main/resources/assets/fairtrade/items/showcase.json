@@ -1,6 +1,23 @@
 {
 	"model": {
-		"type": "minecraft:model",
-		"model": "fairtrade:block/showcase_none"
+		"type": "minecraft:select",
+		"property": "minecraft:block_state",
+		"block_state_property": "trade",
+		"cases": [
+			{ "when": "armorer", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_armorer" } },
+			{ "when": "butcher", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_butcher" } },
+			{ "when": "cartographer", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_cartographer" } },
+			{ "when": "cleric", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_cleric" } },
+			{ "when": "farmer", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_farmer" } },
+			{ "when": "fisherman", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_fisherman" } },
+			{ "when": "fletcher", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_fletcher" } },
+			{ "when": "leatherworker", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_leatherworker" } },
+			{ "when": "librarian", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_librarian" } },
+			{ "when": "mason", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_mason" } },
+			{ "when": "shepherd", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_shepherd" } },
+			{ "when": "toolsmith", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_toolsmith" } },
+			{ "when": "weaponsmith", "model": { "type": "minecraft:model", "model": "fairtrade:block/showcase_weaponsmith" } }
+		],
+		"fallback": { "type": "minecraft:model", "model": "fairtrade:block/showcase_none" }
 	}
 }
