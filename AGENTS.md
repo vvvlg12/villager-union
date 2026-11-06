@@ -30,7 +30,7 @@ rename or a move in shared code can break that port without any Fabric test noti
 
 ## How to check your work
 Use the project script, not ad hoc commands: `.claude/skills/verify/verify.sh` (full run about 50 minutes; `quick
-TestA,TestB` runs only those client game tests; `neo` the NeoForge smoke; `data` the data check). Run it detached
+TestA,TestB` runs only those client game tests on 26.3 (`both` adds 26.2; `LawsTest:part+part` only those parts); `neo` the NeoForge smoke; `data` the data check). Run it detached
 (a visible console freezes when clicked into) and never two runs at once. Compile one version fast with
 `./gradlew :fabric-26.3:compileJava` (JDK 25, see `CLAUDE.md`). After any change to `fabric.mod.json` run a client game
 test. After data, advancement or recipe changes run the NeoForge smoke.

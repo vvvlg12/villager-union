@@ -2,7 +2,8 @@
 # Verification of the mod, one line per step in build/verify/verify.log, then DONE.
 #   verify.sh            full: data check, Fabric unit + client game tests, NeoForge smoke (1.21.1 too), 1.21.1 unit tests,
 #                        then all jars (~45 min)
-#   verify.sh quick A,B  only these client game tests, on Fabric 26.3 and 26.2
+#   verify.sh quick A,B  only these client game tests, on Fabric 26.3 (add "both" as the last word for 26.2 too);
+#                        a big test can run only some of its parts: LawsTest:bellScreen+workAtNight
 #   verify.sh neo        only the NeoForge smoke on all three versions, then all jars
 #   verify.sh data       only the data check (blocks, tags, blueprints against each game version)
 # Run it hidden (see SKILL.md): a visible console freezes when clicked into.
@@ -32,8 +33,16 @@ data() {
 }
 case "$1" in
 	quick)
-		for mc in 26.3 26.2; do
-			step fabric-$mc :fabric-$mc:runClientGameTest -Pfairtrade.tests=$2
+		# "LawsTest:bellScreen+workAtNight,RallyTest" -> tests LawsTest,RallyTest and parts bellScreen,workAtNight
+		tests=$(echo "$2" | sed 's/:[^,]*//g')
+		parts=$(echo "$2" | tr ',' '
+' | grep ':' | cut -d: -f2 | tr '+' ',' | paste -sd, -)
+		extra=()
+		[[ -n $parts ]] && extra=(-Pfairtrade.parts=$parts)
+		versions="26.3"
+		[[ $3 == both ]] && versions="26.3 26.2"
+		for mc in $versions; do
+			step fabric-$mc :fabric-$mc:runClientGameTest -Pfairtrade.tests=$tests "${extra[@]}"
 		done
 		;;
 	neo)

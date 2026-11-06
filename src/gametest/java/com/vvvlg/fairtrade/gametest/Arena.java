@@ -77,6 +77,15 @@ final class Arena {
 		return server.getPlayerList().getPlayers().getFirst();
 	}
 
+	/**
+	 * Whether a part of a big test runs: always, unless -Pfairtrade.parts=a,b names parts (verify.sh quick LawsTest:a+b).
+	 * Parts of a test build on each other, so name the ones that stand alone or the ones before them as well.
+	 */
+	static boolean runs(String part) {
+		String only = System.getProperty("fairtrade.parts", "");
+		return only.isBlank() || java.util.Arrays.asList(only.split(",")).contains(part);
+	}
+
 	static void require(boolean condition, String message) {
 		if (!condition) {
 			throw new AssertionError(message);

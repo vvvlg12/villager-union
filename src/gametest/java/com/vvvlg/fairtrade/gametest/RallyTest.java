@@ -114,18 +114,36 @@ public class RallyTest implements FabricClientGameTest {
 			TradingScenariosTest.prepareWorld(server);
 			this.build(context, server);
 
-			this.grievancesAddUp(context, server);
+			if (Arena.runs("grievancesAddUp")) {
+				this.grievancesAddUp(context, server);
+			}
 			config.prisonerPoints = 10;
-			this.rallyAtTheCell(context, server);
+			if (Arena.runs("rallyAtTheCell")) {
+				this.rallyAtTheCell(context, server);
+			}
 			config.prisonerPoints = prisonerPoints;
-			this.killingIsPaidOff(context, server);
-			this.ignoredRalliesEndInABoycott(context, server);
+			if (Arena.runs("killingIsPaidOff")) {
+				this.killingIsPaidOff(context, server);
+			}
+			if (Arena.runs("ignoredRalliesEndInABoycott")) {
+				this.ignoredRalliesEndInABoycott(context, server);
+			}
 			this.overworkIsHeldAgainstTheAuthor(server);
-			this.petitions(context, server);
-			this.reviewFindings(context, server);
-			this.homesWrecked(context, server);
-			this.childrenLockedUp(context, server);
-			this.demoShowsEverything(context, server);
+			if (Arena.runs("petitions")) {
+				this.petitions(context, server);
+			}
+			if (Arena.runs("reviewFindings")) {
+				this.reviewFindings(context, server);
+			}
+			if (Arena.runs("homesWrecked")) {
+				this.homesWrecked(context, server);
+			}
+			if (Arena.runs("childrenLockedUp")) {
+				this.childrenLockedUp(context, server);
+			}
+			if (Arena.runs("demoShowsEverything")) {
+				this.demoShowsEverything(context, server);
+			}
 		} finally {
 			config.prisonerPoints = prisonerPoints;
 		}

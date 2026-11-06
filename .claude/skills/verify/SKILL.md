@@ -5,14 +5,18 @@ description: Full check of Bellringer before a release or after a fix - data che
 
 # Verify
 
-Tell the owner (in Russian) what runs and roughly when it ends, in German time: full ~50 min, quick ~10 min per
-test set, neo ~8 min, data ~2 min. Ask them not to click into the test game windows that pop up.
+Tell the owner (in Russian) what runs and roughly when it ends, in German time: full ~50 min, quick ~1-2 min per
+test (a part of a big test under a minute), neo ~8 min, data ~2 min. Ask them not to click into the test game windows that pop up.
 
 ## Run
 
 The script runs detached: a background Bash is cut after 10 minutes, and a visible console freezes when clicked.
 From PowerShell, with `<root>` the checkout or worktree you work in, and the args after the script (`quick A,B`,
 `neo`, or nothing for the full run):
+
+Quick runs on Fabric 26.3 only; add `both` as the last word (`quick A,B both`) to run 26.2 too, once before a commit.
+A big test can run only some of its parts: `quick LawsTest:bellScreen+workAtNight,RallyTest` (parts are named in the
+test's `runTest` with `Arena.runs("name")`; a part may need the ones before it, then name them too).
 
 ```powershell
 Start-Process -WindowStyle Hidden -FilePath "C:\Program Files\Git\bin\bash.exe" -ArgumentList "<root>/.claude/skills/verify/verify.sh"

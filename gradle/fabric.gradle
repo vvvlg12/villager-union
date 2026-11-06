@@ -100,6 +100,10 @@ loom.runs.matching { it.name == "clientGameTest" }.configureEach {
 	if (project.hasProperty("fairtrade.leisureVillages")) {
 		vmArg "-Dfairtrade.leisureVillages=${project.property("fairtrade.leisureVillages")}"
 	}
+	// -Pfairtrade.parts=bellScreen,workAtNight runs only these parts of a big test (verify.sh quick LawsTest:bellScreen+workAtNight).
+	if (project.hasProperty("fairtrade.parts")) {
+		vmArg "-Dfairtrade.parts=${project.property("fairtrade.parts")}"
+	}
 	// DedicatedServerTest starts a real dedicated server, which needs eula=true: agreeing to the Minecraft EULA
 	// (https://aka.ms/MinecraftEULA) is up to whoever runs the build, by passing -Pfairtrade.acceptEula.
 	if (project.hasProperty("fairtrade.acceptEula")) {

@@ -121,17 +121,39 @@ public class LawsTest implements FabricClientGameTest {
 				this.toolsmithId = toolsmith.getUUID();
 			});
 
-			this.vanillaEvening(context, server);
-			this.bellScreen(context, server);
-			this.workAtNight(context, server);
-			this.panicBeatsLaw(context, server);
-			this.personalSchedule(context, server);
-			this.tired(context, server);
-			this.jadeTooltip(context, server);
-			this.exhausted(context, server);
-			this.collapse(context, server);
-			this.death(context, server);
-			this.explosions(context, server);
+			if (Arena.runs("vanillaEvening")) {
+				this.vanillaEvening(context, server);
+			}
+			if (Arena.runs("bellScreen")) {
+				this.bellScreen(context, server);
+			}
+			if (Arena.runs("workAtNight")) {
+				this.workAtNight(context, server);
+			}
+			if (Arena.runs("panicBeatsLaw")) {
+				this.panicBeatsLaw(context, server);
+			}
+			if (Arena.runs("personalSchedule")) {
+				this.personalSchedule(context, server);
+			}
+			if (Arena.runs("tired")) {
+				this.tired(context, server);
+			}
+			if (Arena.runs("jadeTooltip")) {
+				this.jadeTooltip(context, server);
+			}
+			if (Arena.runs("exhausted")) {
+				this.exhausted(context, server);
+			}
+			if (Arena.runs("collapse")) {
+				this.collapse(context, server);
+			}
+			if (Arena.runs("death")) {
+				this.death(context, server);
+			}
+			if (Arena.runs("explosions")) {
+				this.explosions(context, server);
+			}
 		}
 	}
 

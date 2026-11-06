@@ -84,11 +84,19 @@ public class AdvancementsTest implements FabricClientGameTest {
 			this.build(context, server);
 
 			this.everyAdvancementLoads(server);
-			this.thanksAtTheBell(context, server);
+			if (Arena.runs("thanksAtTheBell")) {
+				this.thanksAtTheBell(context, server);
+			}
 			config.rallies.chantSeconds = 2;
-			this.rallyChants(context, server);
-			this.quietWeek(context, server);
-			this.everyCriterionGrants(context, server);
+			if (Arena.runs("rallyChants")) {
+				this.rallyChants(context, server);
+			}
+			if (Arena.runs("quietWeek")) {
+				this.quietWeek(context, server);
+			}
+			if (Arena.runs("everyCriterionGrants")) {
+				this.everyCriterionGrants(context, server);
+			}
 			this.theTab(context);
 		} finally {
 			config.rallies.chantSeconds = chantSeconds;
