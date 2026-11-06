@@ -8,6 +8,8 @@
 - **Schedule templates** on the laws screen: vanilla day, with lunch, two shifts, night shift, and the village's day
   for a villager. The hour now is outlined, and an hour under the mouse says what it is.
 - The market board and the Ledger show what is in demand in the village: how much dearer and for how many days.
+- A trade tells you when the villager remembers your tips (its discount today), and the villager report says when it
+  is on a break.
 - **Schedules painted by the hour.** The laws screen shows the day as 24 cells: click an hour to change it (work, free
   time, sleep, meeting), hold and drag to paint more, or pick a brush. A lunch break or two shifts are possible now;
   the meeting at the bell is set by hand. Schedules saved before load as they were.
@@ -34,6 +36,7 @@
 ### Fixed
 - A master with a special order it could not work on (its shop broken, a key station gone) turned every player away
   in working hours for good. Now it trades as on a break until it can work on the order again.
+- Tipping a villager on the day of its tip discount could move the discount to the next day: today's stays now.
 - The Ledger and the villager report showed the working day as "from, to", wrong for a day with a break: they list
   the working hours now ("8-12, 13-17, 8 h").
 
