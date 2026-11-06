@@ -827,6 +827,8 @@
 	"fairtrade.board.needs_client_mod": "Для доски нужен мод «Bellringer» на клиенте.",
 	"fairtrade.board.located": "%s светится ещё %s с: %s бл. %s",
 	"fairtrade.board.gone": "Этого торговца уже нет поблизости.",
+	"fairtrade.showcase.nobody": "Рядом с этой витриной нет хозяина.",
+	"fairtrade.showcase.owner": "%1$s: %2$s, %3$s. Светится %4$s с.",
 
 	"fairtrade.compass.n": "на север",
 	"fairtrade.compass.ne": "на северо-восток",

@@ -827,6 +827,8 @@
 	"fairtrade.board.needs_client_mod": "The market board needs Bellringer installed on your client.",
 	"fairtrade.board.located": "%s will glow for %s s: %s blocks %s",
 	"fairtrade.board.gone": "That trader is no longer around.",
+	"fairtrade.showcase.nobody": "No shopkeeper is near this showcase.",
+	"fairtrade.showcase.owner": "%1$s: %2$s, %3$s. Glowing for %4$s s.",
 
 	"fairtrade.compass.n": "north",
 	"fairtrade.compass.ne": "north-east",

@@ -25,7 +25,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -134,6 +136,20 @@ public class ShowcaseTest implements FabricClientGameTest {
 				ShowcaseBlockEntity lonely = update(level, LONELY);
 				require(level.getBlockState(LONELY).getValue(ShowcaseBlock.TRADE) == ShowcaseTrade.NONE, "a showcase without a shop has a trade look");
 				require(lonely.shown().stream().allMatch(ItemStack::isEmpty), "a showcase without a shop shows goods");
+
+				// A click introduces the shopkeeper: it glows. A showcase with no shop near it introduces nobody.
+				ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+				Showcases.introduce(player, level, LONELY, level.getBlockState(LONELY));
+				for (UUID id : this.keepers) {
+					require(!Arena.villager(s, id).hasEffect(MobEffects.GLOWING), "a shopkeeper glows before anyone clicked");
+				}
+
+				Showcases.introduce(player, level, showcase(0), level.getBlockState(showcase(0)));
+				Villager armorer = Arena.villager(s, this.keepers.get(0));
+				require(armorer.hasEffect(MobEffects.GLOWING), "the clicked showcase's shopkeeper does not glow");
+				int ticks = armorer.getEffect(MobEffects.GLOWING).getDuration();
+				require(ticks > 0 && ticks <= ConfigManager.get().marketBoard.glowSeconds * 20, "glow lasts " + ticks + " ticks");
+				require(!Arena.villager(s, this.keepers.get(1)).hasEffect(MobEffects.GLOWING), "another shop's shopkeeper glows too");
 			});
 			context.waitTicks(10);
 			singleplayer.getConnection().waitForChunksRender();

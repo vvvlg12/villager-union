@@ -5,6 +5,8 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.shop.ShopRegistry;
+import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.Workstations;
 import com.vvvlg.fairtrade.union.Union;
 
@@ -15,12 +17,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -73,26 +79,58 @@ public final class Showcases {
 		}
 	}
 
-	/** Works out the look, whether the goods are out (sending the shopkeeper on its errand), and the goods now. */
-	public static void update(ServerLevel level, BlockPos pos, BlockState state, ShowcaseBlockEntity showcase, FairTradeConfig config) {
-		ShowcaseTrade trade = state.getValue(ShowcaseBlock.TRADE);
-		Villager keeper = null;
-		if (config.enabled && config.shops.showcase) {
-			// A plain one takes the trade of the nearest shop; one with a trade's look serves only a shop of that trade.
-			ShowcaseTrade look = trade;
-			PoiManager pois = level.getPoiManager();
-			Optional<BlockPos> station = pois.findClosest(type -> Workstations.professionFor(type).map(Showcases::trade)
-					.filter(shop -> look == ShowcaseTrade.NONE || shop == look).isPresent(),
-				pos, config.shops.showcaseRadius, PoiManager.Occupancy.IS_OCCUPIED);
-			if (station.isPresent()) {
-				if (trade == ShowcaseTrade.NONE) {
-					trade = pois.getType(station.get()).flatMap(Workstations::professionFor).map(Showcases::trade).orElse(trade);
-				}
+	/** The shop a showcase serves: its look, the workstation, and the shopkeeper if it is near. */
+	private record Shop(ShowcaseTrade trade, @Nullable BlockPos station, @Nullable Villager keeper) {
+	}
 
-				keeper = keeper(level, station.get(), config).orElse(null);
-			}
+	private static Shop find(ServerLevel level, BlockPos pos, BlockState state, FairTradeConfig config) {
+		ShowcaseTrade trade = state.getValue(ShowcaseBlock.TRADE);
+		if (!config.enabled || !config.shops.showcase) {
+			return new Shop(trade, null, null);
 		}
 
+		// A plain one takes the trade of the nearest shop; one with a trade's look serves only a shop of that trade.
+		ShowcaseTrade look = trade;
+		PoiManager pois = level.getPoiManager();
+		Optional<BlockPos> station = pois.findClosest(type -> Workstations.professionFor(type).map(Showcases::trade)
+				.filter(shop -> look == ShowcaseTrade.NONE || shop == look).isPresent(),
+			pos, config.shops.showcaseRadius, PoiManager.Occupancy.IS_OCCUPIED);
+		if (station.isEmpty()) {
+			return new Shop(trade, null, null);
+		}
+
+		if (trade == ShowcaseTrade.NONE) {
+			trade = pois.getType(station.get()).flatMap(Workstations::professionFor).map(Showcases::trade).orElse(trade);
+		}
+
+		return new Shop(trade, station.get(), keeper(level, station.get(), config).orElse(null));
+	}
+
+	/**
+	 * A player clicks the showcase: its shopkeeper glows for market_board.glow_seconds and the player reads who it is,
+	 * what its shop is and whether it is open.
+	 */
+	public static void introduce(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
+		FairTradeConfig config = ConfigManager.get();
+		Shop shop = find(level, pos, state, config);
+		Villager keeper = shop.keeper();
+		if (keeper == null || shop.station() == null) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.showcase.nobody").withStyle(ChatFormatting.GRAY));
+			return;
+		}
+
+		int seconds = config.marketBoard.glowSeconds;
+		keeper.addEffect(new MobEffectInstance(MobEffects.GLOWING, seconds * 20, 0, false, false));
+		int tier = ShopRegistry.INSTANCE.get(level, shop.station(), keeper.getVillagerData().profession(), false).tier();
+		player.sendOverlayMessage(ServerText.tr("fairtrade.showcase.owner", keeper.getDisplayName(), ServerText.tr("fairtrade.tier." + tier),
+			ServerText.tr(working(keeper, level) ? "fairtrade.board.open" : "fairtrade.board.closed"), seconds).withStyle(ChatFormatting.GREEN));
+	}
+
+	/** Works out the look, whether the goods are out (sending the shopkeeper on its errand), and the goods now. */
+	public static void update(ServerLevel level, BlockPos pos, BlockState state, ShowcaseBlockEntity showcase, FairTradeConfig config) {
+		Shop shop = find(level, pos, state, config);
+		ShowcaseTrade trade = shop.trade();
+		Villager keeper = shop.keeper();
 		boolean working = keeper != null && working(keeper, level);
 		if (!showcase.settled) {
 			// Just placed or loaded: as things are, no errand.
