@@ -99,6 +99,10 @@ public final class Tips {
 		}
 
 		FairTradeAdvancements.award(player, FairTradeAdvancements.GENEROUS);
+		if (outcome.lucky()) {
+			level.sendParticles(ParticleTypes.HEART, villager.getX(), villager.getEyeY() + 0.5, villager.getZ(), 3, 0.3, 0.2, 0.3, 0.0);
+		}
+
 		villager.makeSound(SoundEvents.VILLAGER_YES);
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.6, villager.getZ(), 5, 0.3, 0.3, 0.3, 0.0);
 		player.sendOverlayMessage(ServerText.tr(outcome.lucky() ? "fairtrade.tips.lucky" : "fairtrade.tips.thanks", villager.getDisplayName(),

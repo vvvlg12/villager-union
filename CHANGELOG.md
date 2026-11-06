@@ -8,8 +8,14 @@
 - **Schedule templates** on the laws screen: vanilla day, with lunch, two shifts, night shift, and the village's day
   for a villager. The hour now is outlined, and an hour under the mouse says what it is.
 - The market board and the Ledger show what is in demand in the village: how much dearer and for how many days.
-- A trade tells you when the villager remembers your tips (its discount today), and the villager report says when it
-  is on a break.
+- A trade tells you when the villager remembers your tips (its discount today), and the villager report and Jade say
+  when it is on a break. A lucky tip shows hearts.
+- **Search the settings by letters.** The settings screen has a search box: a few letters in order are enough ("уст"
+  finds "Усталость", "wrk rt" the work rate). The market board search finds by letters too.
+- **Copy a day.** On the laws screen Ctrl+C copies the day and Ctrl+V pastes it on another bell or villager.
+- **Lunch on the shop sign:** in a break the sign shows bread.
+- Three new advancements: A Generous Hand, Lunch Break, In Demand.
+- The Ledger's guide has chapters on the hourly day, tips and demand, and how villagers talk.
 - **Schedules painted by the hour.** The laws screen shows the day as 24 cells: click an hour to change it (work, free
   time, sleep, meeting), hold and drag to paint more, or pick a brush. A lunch break or two shifts are possible now;
   the meeting at the bell is set by hand. Schedules saved before load as they were.
