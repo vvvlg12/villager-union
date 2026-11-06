@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.speech.SpeechMode;
 import com.vvvlg.fairtrade.speech.SpeechStyle;
+import com.vvvlg.fairtrade.speech.SpeechVoice;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionState;
 
@@ -73,10 +74,13 @@ public class AdvancementsTest implements FabricClientGameTest {
 		FairTradeConfig config = ConfigManager.get();
 		int chantSeconds = config.rallies.chantSeconds;
 		SpeechMode speech = config.client.speech;
+		SpeechVoice voice = config.messages.speechStyle;
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			TestServerContext server = singleplayer.getServer();
 			TradingScenariosTest.prepareWorld(server);
 			config.client.speech = SpeechMode.BUBBLES;
+			// The bubbles of the speech of thanks and of the chants: villagers say their lines.
+			config.messages.speechStyle = SpeechVoice.NORMAL;
 			this.build(context, server);
 
 			this.everyAdvancementLoads(server);
@@ -89,6 +93,7 @@ public class AdvancementsTest implements FabricClientGameTest {
 		} finally {
 			config.rallies.chantSeconds = chantSeconds;
 			config.client.speech = speech;
+			config.messages.speechStyle = voice;
 		}
 	}
 

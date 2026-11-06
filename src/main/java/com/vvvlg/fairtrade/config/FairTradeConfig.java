@@ -14,6 +14,7 @@ import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
 import com.vvvlg.fairtrade.speech.ChantSchedule;
 import com.vvvlg.fairtrade.speech.SpeechMode;
+import com.vvvlg.fairtrade.speech.SpeechVoice;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -472,6 +473,11 @@ public final class FairTradeConfig {
 		public boolean tips = true;
 		/** Chat news when a villager goes on sick leave or dies of exhaustion. */
 		public boolean collapseNews = true;
+		/**
+		 * How villagers speak: IMMERSIVE (they speak no language: sounds and particles, a neutral line over the hotbar
+		 * where the player needs to know, rally chants as a rhythm) or NORMAL (they say their lines).
+		 */
+		public SpeechVoice speechStyle = SpeechVoice.IMMERSIVE;
 	}
 
 	/** Preferences of this game client; they apply on any server. */
@@ -821,6 +827,10 @@ public final class FairTradeConfig {
 
 		if (this.client == null) {
 			this.client = new Client();
+		}
+
+		if (this.messages != null && this.messages.speechStyle == null) {
+			this.messages.speechStyle = SpeechVoice.IMMERSIVE;
 		}
 
 		if (this.client.speech == null) {

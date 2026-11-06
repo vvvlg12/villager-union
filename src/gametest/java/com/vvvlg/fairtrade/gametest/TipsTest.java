@@ -7,6 +7,8 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TipMath;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionMath;
@@ -21,6 +23,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -117,6 +120,12 @@ public class TipsTest implements FabricClientGameTest {
 				require(Tips.priceMultiplier(villager, player, level, config) < 1.0, "no discount today");
 				Tips.setGiven(villager, player.getUUID(), new TipMath.Tip(today - 2, 1, 0, today - 1));
 				require(Tips.priceMultiplier(villager, player, level, config) == 1.0, "yesterday's discount holds today");
+
+				// Immersive speech: a busy villager tells the player in a neutral line, with its name; a chant is only heard.
+				Component busy = Speech.neutral(Speech.line(villager, Speech.pick(SpeechLines.BUSY, villager.getRandom(), "2 min")));
+				require(busy != null && busy.getString().contains("2 min") && busy.getString().contains(villager.getDisplayName().getString()),
+					"the neutral line of a busy villager: " + busy);
+				require(Speech.neutral(Speech.line(villager, Component.translatable("fairtrade.union.chant.release"))) == null, "a chant has a neutral line");
 			});
 		}
 	}

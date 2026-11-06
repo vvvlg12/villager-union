@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.speech;
 
+import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.network.SpeechPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -7,13 +8,17 @@ import com.vvvlg.fairtrade.text.ServerText;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -117,16 +122,101 @@ public final class Speech {
 			return;
 		}
 
+		boolean immersive = immersive();
+		if (immersive) {
+			sound(level, line);
+		}
+
 		for (ServerPlayer player : level.players()) {
 			if (hears(player, line.speaker())) {
-				send(player, line);
+				if (immersive) {
+					sendNeutral(player, line);
+				} else {
+					send(player, line);
+				}
 			}
 		}
 	}
 
 	/** Says the line to the player alone (an answer to them), wherever they are. */
 	public static void sayTo(ServerPlayer player, Line line) {
-		send(player, line);
+		if (!immersive()) {
+			send(player, line);
+			return;
+		}
+
+		if (line.speaker().level() instanceof ServerLevel level) {
+			sound(level, line);
+		}
+
+		sendNeutral(player, line);
+	}
+
+	/** Villagers make sounds instead of speaking (messages.speech_style IMMERSIVE). */
+	public static boolean immersive() {
+		return ConfigManager.get().messages.speechStyle == SpeechVoice.IMMERSIVE;
+	}
+
+	/** The number at the end of a numbered line's key: without it, the family the line belongs to. */
+	private static final Pattern NUMBER = Pattern.compile("\\.\\d+$");
+	private static final String NEUTRAL = "fairtrade.neutral.";
+	/** Ticks between the beats of a chant's rhythm. */
+	private static final int BEAT_TICKS = 4;
+	private static final int BEATS = 3;
+
+	/**
+	 * What the player reads instead of the words: a neutral line in the third person ("Librarian: busy with an order,
+	 * about 2 min of work left"), from the key fairtrade.neutral.&lt;the line's key without "fairtrade." and its
+	 * number&gt; with the line's arguments, and the note after it. Null for a line with nothing the player needs to know
+	 * (chants, chatter): those are only heard.
+	 */
+	public static @Nullable Component neutral(Line line) {
+		if (!(line.text().getContents() instanceof TranslatableContents words) || !words.getKey().startsWith("fairtrade.")) {
+			return null;
+		}
+
+		String key = NEUTRAL + NUMBER.matcher(words.getKey()).replaceFirst("").substring("fairtrade.".length());
+		if (ServerText.fallback(key) == null) {
+			return null;
+		}
+
+		MutableComponent text = ServerText.tr(key, words.getArgs()).withStyle(line.tone() != null ? line.tone() : ChatFormatting.GRAY);
+		MutableComponent full = ServerText.tr("fairtrade.speech.neutral_line", name(line.speaker()), text);
+		if (!line.note().getString().isEmpty()) {
+			full = Component.empty().append(full).append(" ").append(line.note());
+		}
+
+		return full;
+	}
+
+	private static void sendNeutral(ServerPlayer player, Line line) {
+		Component neutral = neutral(line);
+		if (neutral == null) {
+			return;
+		}
+
+		if (line.fallback() == Fallback.OVERLAY) {
+			player.sendOverlayMessage(neutral);
+		} else {
+			player.sendSystemMessage(neutral);
+		}
+	}
+
+	/** The sound in place of the words: a murmur for a line, a drum rhythm for a chant (its shout plays on top). */
+	private static void sound(ServerLevel level, Line line) {
+		Entity speaker = line.speaker();
+		switch (line.look()) {
+			case SAY -> level.playSound(null, speaker.getX(), speaker.getEyeY(), speaker.getZ(), SoundEvents.VILLAGER_TRADE, SoundSource.NEUTRAL,
+				0.7F, 0.9F + level.getRandom().nextFloat() * 0.2F);
+			case CHANT -> {
+				for (int beat = 0; beat < BEATS; beat++) {
+					later(speaker, beat * BEAT_TICKS, () -> level.playSound(null, speaker.getX(), speaker.getEyeY(), speaker.getZ(),
+						SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.NEUTRAL, 1.0F, 0.8F));
+				}
+			}
+			case CHEER -> level.playSound(null, speaker.getX(), speaker.getEyeY(), speaker.getZ(), SoundEvents.NOTE_BLOCK_BELL.value(),
+				SoundSource.NEUTRAL, 0.6F, 1.2F + level.getRandom().nextFloat() * 0.3F);
+		}
 	}
 
 	/** Whether the player is near enough to the speaker to hear it. */
