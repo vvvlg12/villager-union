@@ -176,8 +176,7 @@ public class TradingScenariosTest implements FabricClientGameTest {
 
 	/**
 	 * A weaponsmith in a vanilla village house (a small plains house, put down as the village would and registered as
-	 * one of its pieces): the house makes it a shop, so the experience is a shop's, but nothing was built for the shop,
-	 * so the price is a stall's and the badge says why. With pricing.village_house_discount on, the shop's discount too.
+	 * one of its pieces): the house earns a stall's tier and experience, with either discount setting.
 	 */
 	private void villageHouse(ClientGameTestContext context, TestServerContext server) {
 		server.runCommand("place template minecraft:" + VILLAGE_HOUSE + " " + HOUSE.getX() + " " + HOUSE.getY() + " " + HOUSE.getZ());
@@ -195,24 +194,37 @@ public class TradingScenariosTest implements FabricClientGameTest {
 				spot[0], PoiTypes.WEAPONSMITH, true).getUUID();
 			ShopRegistry.INSTANCE.clear();
 			ShopEvaluation shop = ShopRegistry.INSTANCE.get(level, spot[0], this.villager(s).getVillagerData().profession(), true);
-			require(shop.tier() == 2 && shop.score().earnedTier() == 1, "the village house is tier " + shop.tier() + ", built for it "
-				+ shop.score().earnedTier() + " (expected a shop through the house, a stall by its own points)");
+			require(shop.tier() == 1 && shop.score().earnedTier() == 1, "the village house is tier " + shop.tier() + ", built for it "
+				+ shop.score().earnedTier() + " (expected a stall by its own points)");
 		});
 		// In the house next to the villager: a trading screen closes when the player stands too far off.
 		BlockPos stand = server.computeOnServer(s -> houseSpot(s.overworld())[1]);
 		server.runCommand("tp @a " + (stand.getX() + 0.5) + " " + stand.getY() + " " + (stand.getZ() + 0.5) + " 0 0");
 		context.waitTicks(10);
 
-		TraderStatusPayload house = this.trade(context, server, "village_house", TraderState.AT_SHOP, 1.0, 1.25);
-		require((house.calendar() & TraderStatusPayload.VILLAGE_HOUSE) != 0, "the badge doesn't say the village house gives no discount");
+		TraderStatusPayload house = this.trade(context, server, "village_house", TraderState.AT_SHOP, 1.0, 1.0);
+		require((house.calendar() & TraderStatusPayload.VILLAGE_HOUSE) == 0, "an ordinary house has no granted tier");
 
 		FairTradeConfig.Pricing pricing = ConfigManager.get().pricing;
 		pricing.villageHouseDiscount = true;
 		try {
-			TraderStatusPayload discounted = this.trade(context, server, "village_house_discount", TraderState.AT_SHOP, 0.95, 1.25);
+			TraderStatusPayload discounted = this.trade(context, server, "village_house_discount", TraderState.AT_SHOP, 1.0, 1.0);
 			require((discounted.calendar() & TraderStatusPayload.VILLAGE_HOUSE) == 0, "the badge says no discount though the house gives it");
 		} finally {
 			pricing.villageHouseDiscount = false;
+		}
+
+		// The same surroundings in a tier-marked village piece retain the rich house's tier.
+		for (int tier = 1; tier <= 2; tier++) {
+			int expectedTier = tier;
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				registerVillageHouse(level, "fairtrade:village/plains/houses/plains_armorer_tier" + expectedTier);
+				ShopRegistry.INSTANCE.clear();
+				ShopEvaluation shop = ShopRegistry.INSTANCE.get(level, houseSpot(level)[0], this.villager(s).getVillagerData().profession(), true);
+				require(shop.tier() == expectedTier, "rich house lost its tier " + expectedTier + ": " + shop.tier());
+			});
+			this.trade(context, server, "rich_house_tier" + tier, TraderState.AT_SHOP, 1.0, tier == 1 ? 1.0 : 1.25);
 		}
 	}
 
@@ -223,10 +235,14 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	 * @return {@link #houseSpot}
 	 */
 	private static BlockPos[] registerVillageHouse(ServerLevel level) {
+		return registerVillageHouse(level, "minecraft:" + VILLAGE_HOUSE);
+	}
+
+	private static BlockPos[] registerVillageHouse(ServerLevel level, String pieceTemplate) {
 		StructureTemplateManager templates = VersionBridge.templates(level.getServer());
 		StructureTemplate template = templates.getOrCreate(Identifier.withDefaultNamespace(VILLAGE_HOUSE));
 		BoundingBox box = template.getBoundingBox(new StructurePlaceSettings(), HOUSE);
-		SinglePoolElement element = StructurePoolElement.single("minecraft:" + VILLAGE_HOUSE).apply(StructureTemplatePool.Projection.RIGID);
+		SinglePoolElement element = StructurePoolElement.single(pieceTemplate).apply(StructureTemplatePool.Projection.RIGID);
 		PoolElementStructurePiece piece = new PoolElementStructurePiece(templates, element, HOUSE, 0, Rotation.NONE, box,
 			LiquidSettings.APPLY_WATERLOGGING);
 		Structure village = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS).value();

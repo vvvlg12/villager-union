@@ -27,6 +27,9 @@
   the jars are named `bellringer-...`.
 - The Fabric 1.21.1 jar accepts exactly Minecraft 1.21.1 (it also loaded on 1.21.2 to 1.21.11, where it crashes).
 - Creative tab: each showcase shows its trade's look (26.x).
+- Ordinary village houses no longer grant the shop tier by themselves: a basic workplace is a stall, with x1.0
+  villager trade experience instead of x1.25. Villagers in ordinary villages level a little slower; improving the
+  workplace still earns higher tiers by the usual rules. Tier-marked rich village houses keep their tiers.
 
 ### Fixed
 - A master with a special order it could not work on (its shop broken, a key station gone) turned every player away

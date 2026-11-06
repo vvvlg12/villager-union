@@ -85,7 +85,7 @@ public record ShopRule(List<ShopCondition> required, List<ScoredCondition> score
 	 *                    signature items); 0 if it only gives points
 	 * @param fromTier    the points count from this tier on: 3 for what makes a building a store (walls, floor...),
 	 *                    so an ordinary house doesn't get tier 2 out of them; 0 for every tier
-	 * @param grantsTier  met, the shop is at least this tier whatever its points (a house of a generated village is a
+	 * @param grantsTier  met, the shop is at least this tier whatever its points (a tier-marked rich village house is a
 	 *                    shop); 0 if it only gives points
 	 */
 	public record ScoredCondition(ShopCondition condition, int points, int requiredFor, int fromTier, int grantsTier) {
@@ -112,7 +112,7 @@ public record ShopRule(List<ShopCondition> required, List<ScoredCondition> score
 	public record Thresholds(int tier2, int tier3) {
 		/**
 		 * Measured on 25 generated villages: with 4, about 9 in 10 village shops are tier 1 by points alone (their houses
-		 * are shops through village_house).
+		 * now earn their tier by points unless they are tier-marked rich houses).
 		 */
 		public static final Thresholds DEFAULT = new Thresholds(4, 6);
 

@@ -80,8 +80,9 @@ class ShopScoringTest {
 	}
 
 	@Test
-	void aVillageHouseIsAShop() {
-		// No points to speak of, but a house of the village: a shop, not a store; nothing without the bell.
+	void aRichVillageHouseCanGrantAShop() {
+		// A tier-marked rich house grants a tier; an ordinary house has no grant.
+		assertEquals(1, ShopScoring.score(true, 1, 1, 16, 8, 5, 13, 0, 0).tier());
 		assertEquals(2, ShopScoring.score(true, 1, 1, 16, 8, 5, 13, 0, 2).tier());
 		assertEquals(3, ShopScoring.score(true, 14, 8, 16, 8, 5, 13, 0, 2).tier());
 		assertEquals(0, ShopScoring.score(false, 1, 1, 16, 8, 5, 13, 0, 2).tier());

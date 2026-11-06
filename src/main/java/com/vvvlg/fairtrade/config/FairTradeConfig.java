@@ -65,7 +65,7 @@ public final class FairTradeConfig {
 		public Multipliers multipliers = new Multipliers();
 		public TierBonus tierBonus = new TierBonus();
 		/**
-		 * A house the village was built with gives its shop's discount. Off: such a shop keeps its tier for the
+		 * A tier-marked rich village house gives its shop's discount. Off: such a shop keeps its tier for the
 		 * villager experience, but the prices only get the discount of the tier built for it (its own points).
 		 */
 		public boolean villageHouseDiscount = false;
