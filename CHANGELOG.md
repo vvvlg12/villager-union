@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+### Added
+- **Tips.** Shift + right-click a villager with an emerald: it takes up to 4 a day from you, every 2 emeralds soften one
+  point of what its village holds against you, and the first tip of a day has a 35% chance to win a 4% discount from
+  that villager the next day (the price floor still holds). Settings under `tips`.
+- **Showcase keeper.** Right-click a showcase: its shopkeeper glows and a line over the hotbar shows its name, tier and
+  whether it is open.
+- Shop signs show pictograms (emerald, crossed emerald, emerald with an arrow, moon with zzz) instead of words.
+
+### Changed
+- The mod is called **Bellringer** inside the game now (it was Villager Union). Mod id, commands and saves are the same;
+  the jars are named `bellringer-...`.
+- The Fabric 1.21.1 jar accepts exactly Minecraft 1.21.1 (it also loaded on 1.21.2 to 1.21.11, where it crashes).
+- Creative tab: each showcase shows its trade's look (26.x).
+
 ## 0.4.0: the village calendar, shops that compete, showcases and rich villages
 
 For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.3 load as they are: bells whose

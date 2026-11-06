@@ -15,6 +15,7 @@ import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.union.Union;
 
@@ -45,6 +46,7 @@ public final class FairTrade {
 		VillageDays.init();
 		Calendars.init();
 		Ownership.init();
+		Tips.init();
 		Leisure.init();
 		Crafting.init();
 		Orders.init();

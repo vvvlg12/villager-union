@@ -21,6 +21,7 @@ import com.vvvlg.fairtrade.market.BoardSignal;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.trader.Competition;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
@@ -90,6 +91,10 @@ public final class GameEvents {
 
 		if (result == InteractionResult.PASS) {
 			result = ContractActions.onUseEntity(player, level, hand, entity, hit);
+		}
+
+		if (result == InteractionResult.PASS) {
+			result = Tips.onUseEntity(player, level, hand, entity, hit);
 		}
 
 		return result != InteractionResult.PASS ? result : LawActions.onUseEntity(player, level, hand, entity, hit);

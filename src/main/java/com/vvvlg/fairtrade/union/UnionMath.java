@@ -473,6 +473,21 @@ public final class UnionMath {
 		return forgiven.rally().filter(r -> r.culprit().equals(player) && !r.active()).isPresent() ? forgiven.withRally(Optional.empty()) : forgiven;
 	}
 
+	/**
+	 * Tips softened what the village holds against the player by this many points (not below none): the reasons and
+	 * causes go when the points do, a boycott and rallies ignored stay as they were.
+	 */
+	public static UnionState soften(UnionState state, UUID player, int points) {
+		UnionState.Grievance g = state.grievance(player);
+		if (points <= 0 || g.points() <= 0) {
+			return state;
+		}
+
+		int left = Math.max(0, g.points() - points);
+		return state.withGrievance(player, new UnionState.Grievance(g.name(), left, left > 0 ? g.reasons() : Set.of(), g.lastDay(), g.ignored(),
+			g.boycottUntil(), g.golemDay(), left > 0 ? g.causes() : Map.of(), left > 0 ? g.prisoners() : List.of(), left > 0 ? g.wrecked() : List.of()));
+	}
+
 	// ---- Thanks ------------------------------------------------------------------------------------------------------
 
 	/** The player traded with a villager of the village. */

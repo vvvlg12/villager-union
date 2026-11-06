@@ -936,4 +936,18 @@ class UnionMathTest {
 		assertEquals(JournalWords.Form.WHOM, JournalWords.form(UnionJournal.Kind.HOMES));
 		assertEquals(UnionJournal.Kind.HOMES, state.journalOf(ALEX).entries().getFirst().kind());
 	}
+
+	@Test
+	void tipsSoftenTheGrudgeButNotBelowNone() {
+		UnionState state = offend(UnionState.EMPTY, ALEX, UnionState.Reason.PRISONERS, 3, 5);
+		UnionState softer = UnionMath.soften(state, ALEX, 1);
+		assertEquals(2, softer.grievance(ALEX).points());
+		assertEquals(state.grievance(ALEX).reasons(), softer.grievance(ALEX).reasons());
+		UnionState none = UnionMath.soften(softer, ALEX, 5);
+		assertEquals(0, none.grievance(ALEX).points());
+		assertTrue(none.grievance(ALEX).reasons().isEmpty());
+		// Nothing held against the player: nothing changes, and nothing is written for someone else.
+		assertEquals(state, UnionMath.soften(state, STEVE, 1));
+		assertEquals(state, UnionMath.soften(state, ALEX, 0));
+	}
 }

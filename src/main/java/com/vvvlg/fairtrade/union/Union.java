@@ -247,6 +247,14 @@ public final class Union {
 		}
 	}
 
+	/** A tip softens what the village at this bell holds against the player by these points. */
+	public static void soften(ServerLevel level, BlockPos bell, UUID player, int points) {
+		UnionState state = at(level, bell);
+		if (state != null) {
+			save(level, bell, UnionMath.soften(state, player, points));
+		}
+	}
+
 	private static void save(BellBlockEntity entity, UnionState state) {
 		STATE.set(entity, state.isEmpty() ? null : state);
 		entity.setChanged();

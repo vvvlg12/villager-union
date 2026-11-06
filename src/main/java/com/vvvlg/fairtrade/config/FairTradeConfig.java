@@ -40,6 +40,7 @@ public final class FairTradeConfig {
 	public Features features = new Features();
 	public StayAtShop stayAtShop = new StayAtShop();
 	public MarketBoard marketBoard = new MarketBoard();
+	public Tips tips = new Tips();
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
@@ -139,6 +140,19 @@ public final class FairTradeConfig {
 		public boolean signal = true;
 		/** How often the board counts its open shops again. */
 		public int signalSeconds = 2;
+	}
+
+	/** Tips: shift + right-click a villager with an emerald. */
+	public static final class Tips {
+		public boolean enabled = true;
+		/** Emeralds one villager takes from one player in a day. */
+		public int emeraldsPerDay = 4;
+		/** Emeralds that soften one point of what the village holds against the player. */
+		public int emeraldsPerPoint = 2;
+		/** The first tip of a day wins a discount from that villager the next day with this chance (0 to 1). */
+		public double discountChance = 0.35;
+		/** That discount, in percent of the price. The price floor still holds. */
+		public int discountPercent = 4;
 	}
 
 	public static final class Laws {
@@ -588,6 +602,16 @@ public final class FairTradeConfig {
 		b.glowSeconds = Math.clamp(b.glowSeconds, 1, 120);
 		b.mapScale = Math.clamp(b.mapScale, 0, 4);
 		b.signalSeconds = Math.clamp(b.signalSeconds, 1, 60);
+
+		if (this.tips == null) {
+			this.tips = new Tips();
+		}
+
+		Tips tipping = this.tips;
+		tipping.emeraldsPerDay = Math.clamp(tipping.emeraldsPerDay, 1, 64);
+		tipping.emeraldsPerPoint = Math.clamp(tipping.emeraldsPerPoint, 1, 64);
+		tipping.discountChance = Math.clamp(tipping.discountChance, 0.0, 1.0);
+		tipping.discountPercent = Math.clamp(tipping.discountPercent, 0, 20);
 
 		if (this.contract == null) {
 			this.contract = new Contract();

@@ -27,6 +27,7 @@ import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionTablet;
 
@@ -367,7 +368,8 @@ public final class TradeController {
 		LeisureMath.Mood mood = Leisure.mood(villager);
 		FairTradeConfig.Laws laws = config.laws;
 		// This part of the change, cut back if the total would leave the configured bounds.
-		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws) * competitionMultiplier(villager, level, assessment, config),
+		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws) * competitionMultiplier(villager, level, assessment, config)
+				* Tips.priceMultiplier(villager, player, level, config),
 			config.pricing) / assessment.multiplier();
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
