@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client.laws;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
@@ -17,26 +18,35 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * The laws screen: the working day of a village (at its bell) or of one villager (with a work schedule). Four
- * hours can be moved with arrows; a bar shows the day, and the fatigue it will cause is shown below. A bell in a
+ * The laws screen: the working day of a village (at its bell) or of one villager (with a work schedule). The day is
+ * 24 cells, one an hour from sunrise: a click turns an hour into the next kind (work, free time, sleep, meeting), and
+ * holding the button down and dragging paints more hours the same; a brush picked below paints its kind instead. The
+ * fatigue the day will cause is shown below. A bell in a
  * world others can join also has a council page: who rules the village, adding and removing members, handing the
  * bell over or giving it up (the last two ask for a second click, no extra window).
  */
 public class LawsScreen extends Screen {
-	private static final String[] FIELDS = {"wake_up", "work_start", "work_end", "bedtime"};
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GRAY = 0xFFAAAAAA;
 	private static final int GREEN = 0xFF55FF55;
 	private static final int YELLOW = 0xFFFFFF55;
 	private static final int GOLD = 0xFFFFAA00;
 	private static final int RED = 0xFFFF5555;
-	private static final int ROW_HEIGHT = 22;
+	private static final int CELL_WIDTH = 21;
+	private static final int CELL_HEIGHT = 18;
+	private static final int HOURS_PER_ROW = 12;
+	/** From the top of the screen's content: the first row's hour labels, then a row of cells every ROW_STEP. */
+	private static final int GRID_TOP = 32;
+	private static final int ROW_STEP = 34;
+	private static final int BUTTONS_TOP = 186;
+	private static final WorkSchedule.Slot[] BRUSHES = {WorkSchedule.Slot.WORK, WorkSchedule.Slot.IDLE, WorkSchedule.Slot.REST, WorkSchedule.Slot.MEET};
 	private static final int PANEL_WIDTH = 260;
 	private static final int COUNCIL_ROWS = 8;
 
@@ -46,7 +56,11 @@ public class LawsScreen extends Screen {
 	private boolean calendar;
 	private @Nullable Button calendarButton;
 	private boolean councilPage;
-	private final List<Button> arrows = new ArrayList<>();
+	private final List<Button> brushes = new ArrayList<>();
+	/** The kind a click paints; null: a click turns the hour into the next kind. */
+	private WorkSchedule.@Nullable Slot brush;
+	/** While the button is held down: the kind the dragged-over hours get. */
+	private WorkSchedule.@Nullable Slot painting;
 	private @Nullable Button save;
 	private @Nullable EditBox nameBox;
 	/** The action waiting for its second click, or null. */
@@ -75,7 +89,8 @@ public class LawsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		this.arrows.clear();
+		this.brushes.clear();
+		this.painting = null;
 		this.save = null;
 		this.calendarButton = null;
 		this.nameBox = null;
@@ -90,16 +105,16 @@ public class LawsScreen extends Screen {
 	private void initLaws() {
 		int left = (this.width - PANEL_WIDTH) / 2;
 		int top = this.top();
-		for (int field = 0; field < FIELDS.length; field++) {
-			int y = top + 34 + field * ROW_HEIGHT;
-			int f = field;
-			this.arrows.add(this.addRenderableWidget(Button.builder(Component.literal("<"), button -> this.move(f, -1))
-				.bounds(left + PANEL_WIDTH - 90, y, 20, 20).build()));
-			this.arrows.add(this.addRenderableWidget(Button.builder(Component.literal(">"), button -> this.move(f, 1))
-				.bounds(left + PANEL_WIDTH - 20, y, 20, 20).build()));
+		int brushY = top + GRID_TOP + 2 * ROW_STEP + 2;
+		int brushWidth = (PANEL_WIDTH - 4 * (BRUSHES.length - 1)) / BRUSHES.length;
+		for (int i = 0; i < BRUSHES.length; i++) {
+			WorkSchedule.Slot slot = BRUSHES[i];
+			this.brushes.add(this.addRenderableWidget(Button.builder(this.brushLabel(slot), button -> this.pickBrush(slot))
+				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.brush.tooltip")))
+				.bounds(left + i * (brushWidth + 4), brushY, brushWidth, 20).build()));
 		}
 
-		int buttonsY = top + 34 + FIELDS.length * ROW_HEIGHT + 74;
+		int buttonsY = top + BUTTONS_TOP;
 		if (this.data.isBell()) {
 			// Days off and market days: a switch of the village laws, kept by Save.
 			this.calendarButton = this.addRenderableWidget(Button.builder(this.calendarLabel(), button -> this.toggleCalendar())
@@ -203,14 +218,130 @@ public class LawsScreen extends Screen {
 		}
 	}
 
-	private void move(int field, int delta) {
-		this.schedule = this.schedule.with(field, delta);
+	private void pickBrush(WorkSchedule.Slot slot) {
+		this.brush = this.brush == slot ? null : slot;
 		this.updateButtons();
 	}
 
+	private Component brushLabel(WorkSchedule.Slot slot) {
+		Component name = Component.translatable("fairtrade.laws.slot." + slot.name().toLowerCase(Locale.ROOT));
+		return this.brush == slot ? Component.literal("[ ").append(name).append(" ]") : name;
+	}
+
+	/** The clock hour of the cell under the mouse, or -1. */
+	private int hourAt(double mouseX, double mouseY) {
+		int column = (int) Math.floor((mouseX - this.gridLeft()) / CELL_WIDTH);
+		if (column < 0 || column >= HOURS_PER_ROW) {
+			return -1;
+		}
+
+		for (int row = 0; row < 2; row++) {
+			int y = this.cellTop(row);
+			if (mouseY >= y && mouseY < y + CELL_HEIGHT) {
+				return hourOf(row, column);
+			}
+		}
+
+		return -1;
+	}
+
+	private int gridLeft() {
+		return (this.width - HOURS_PER_ROW * CELL_WIDTH) / 2;
+	}
+
+	private int cellTop(int row) {
+		return this.top() + GRID_TOP + row * ROW_STEP + 10;
+	}
+
+	/** Rows of twelve hours from sunrise: 6:00 to 17:00, then 18:00 to 5:00. */
+	private static int hourOf(int row, int column) {
+		return (WorkSchedule.SUNRISE_HOUR + row * HOURS_PER_ROW + column) % WorkSchedule.HOURS_PER_DAY;
+	}
+
+	/**
+	 * A click on an hour, as the mouse does it: the hour gets the brush's kind, or the next kind without a brush, and
+	 * the hours dragged over get the same until the button is let go. Public for tests.
+	 */
+	public void clickHour(int hour) {
+		if (!this.data.rights().canEdit()) {
+			return;
+		}
+
+		this.painting = this.brush != null ? this.brush : this.schedule.at(hour).next();
+		this.paint(hour);
+	}
+
+	/** The mouse is let go: dragging paints no more. Public for tests. */
+	public void letGo() {
+		this.painting = null;
+	}
+
+	/** Drags the held button over an hour, as the mouse does it. Public for tests. */
+	public void dragOver(int hour) {
+		this.paint(hour);
+	}
+
+	private void paint(int hour) {
+		if (this.painting != null && this.schedule.at(hour) != this.painting) {
+			this.schedule = this.schedule.withHour(hour, this.painting);
+			this.updateButtons();
+		}
+	}
+
+	/** The middle of an hour's cell on the screen, for tests. */
+	public int[] cellCenter(int hour) {
+		int index = Math.floorMod(hour - WorkSchedule.SUNRISE_HOUR, WorkSchedule.HOURS_PER_DAY);
+		return new int[] {this.gridLeft() + (index % HOURS_PER_ROW) * CELL_WIDTH + CELL_WIDTH / 2, this.cellTop(index / HOURS_PER_ROW) + CELL_HEIGHT / 2};
+	}
+
+	/** Picks the brush as its button would (null for none), for tests. */
+	public void setBrush(WorkSchedule.@Nullable Slot slot) {
+		this.brush = slot;
+		this.updateButtons();
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (!this.councilPage && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			int hour = this.hourAt(event.x(), event.y());
+			if (hour >= 0) {
+				this.clickHour(hour);
+				return true;
+			}
+		}
+
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (this.painting != null) {
+			int hour = this.hourAt(event.x(), event.y());
+			if (hour >= 0) {
+				this.paint(hour);
+			}
+
+			return true;
+		}
+
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (this.painting != null) {
+			this.painting = null;
+			return true;
+		}
+
+		return super.mouseReleased(event);
+	}
+
 	private void updateButtons() {
-		for (Button arrow : this.arrows) {
-			arrow.active = this.data.rights().canEdit();
+		for (int i = 0; i < this.brushes.size(); i++) {
+			Button button = this.brushes.get(i);
+			button.active = this.data.rights().canEdit();
+			button.setMessage(this.brushLabel(BRUSHES[i]));
 		}
 
 		if (this.save != null) {
@@ -256,7 +387,7 @@ public class LawsScreen extends Screen {
 		return this.schedule;
 	}
 
-	/** Changes the shown schedule as the arrows would, for tests. */
+	/** Changes the shown schedule as clicks would, for tests. */
 	public void setSchedule(WorkSchedule schedule) {
 		this.schedule = schedule;
 		this.updateButtons();
@@ -297,17 +428,12 @@ public class LawsScreen extends Screen {
 		graphics.centeredText(this.font, this.title, this.width / 2, top, WHITE);
 		graphics.centeredText(this.font, this.subtitle(), this.width / 2, top + 12, GRAY);
 
-		for (int field = 0; field < FIELDS.length; field++) {
-			int y = top + 34 + field * ROW_HEIGHT;
-			graphics.text(this.font, Component.translatable("fairtrade.laws.field." + FIELDS[field]), left, y + 6, WHITE);
-			graphics.centeredText(this.font, Component.literal(clock(this.schedule.hour(field))), left + PANEL_WIDTH - 45, y + 6, YELLOW);
-		}
-
-		int barY = top + 34 + FIELDS.length * ROW_HEIGHT + 4;
-		this.bar(graphics, left, barY);
-		int infoY = barY + 16;
+		this.grid(graphics);
+		int infoY = top + GRID_TOP + 2 * ROW_STEP + 26;
+		graphics.centeredText(this.font, Component.translatable("fairtrade.laws.paint_hint"), this.width / 2, infoY, GRAY);
+		infoY += 12;
 		if (!this.schedule.isValid()) {
-			graphics.centeredText(this.font, Component.translatable("fairtrade.laws.invalid"), this.width / 2, infoY, RED);
+			graphics.centeredText(this.font, Component.translatable("fairtrade.laws.no_work"), this.width / 2, infoY, RED);
 		} else {
 			Component hours = Component.translatable("fairtrade.laws.hours", this.schedule.workHours(), this.schedule.sleepHours());
 			graphics.centeredText(this.font, hours, this.width / 2, infoY, this.schedule.sleepHours() < 8 ? GOLD : GRAY);
@@ -381,25 +507,27 @@ public class LawsScreen extends Screen {
 		};
 	}
 
-	/** One day from 6:00 to 6:00: work green, meeting yellow, idle gray, sleep dark blue. */
-	private void bar(GuiGraphicsExtractor graphics, int left, int y) {
-		int hours = WorkSchedule.HOURS_PER_DAY;
-		int cell = PANEL_WIDTH / hours;
-		int x0 = left + (PANEL_WIDTH - cell * hours) / 2;
-		for (int hour = 0; hour < hours; hour++) {
-			long dayTime = (long) hour * WorkSchedule.TICKS_PER_HOUR + WorkSchedule.TICKS_PER_HOUR / 2;
-			int color = switch (this.schedule.slotAt(dayTime)) {
-				case WORK -> 0xFF3FA34D;
-				case MEET -> 0xFFD8B84A;
-				case IDLE -> 0xFF8A8A8A;
-				case REST -> 0xFF2B3A6B;
-			};
-			graphics.fill(x0 + hour * cell, y, x0 + (hour + 1) * cell - 1, y + 8, color);
+	/** The day in two rows of twelve hours from sunrise, each hour over its cell: work green, meeting yellow, free time gray, sleep dark blue. */
+	private void grid(GuiGraphicsExtractor graphics) {
+		int gridLeft = this.gridLeft();
+		for (int row = 0; row < 2; row++) {
+			int y = this.cellTop(row);
+			for (int column = 0; column < HOURS_PER_ROW; column++) {
+				int hour = hourOf(row, column);
+				int x = gridLeft + column * CELL_WIDTH;
+				graphics.centeredText(this.font, Component.literal(String.format(Locale.ROOT, "%02d", hour)), x + CELL_WIDTH / 2, y - 10, GRAY);
+				graphics.fill(x, y, x + CELL_WIDTH - 1, y + CELL_HEIGHT, color(this.schedule.at(hour)));
+			}
 		}
 	}
 
-	private static String clock(int hour) {
-		return String.format(Locale.ROOT, "%02d:00", hour);
+	private static int color(WorkSchedule.Slot slot) {
+		return switch (slot) {
+			case WORK -> 0xFF3FA34D;
+			case MEET -> 0xFFD8B84A;
+			case IDLE -> 0xFF8A8A8A;
+			case REST -> 0xFF2B3A6B;
+		};
 	}
 
 	private static String signed(int value) {

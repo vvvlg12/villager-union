@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.compat.JadeVillagerTooltip;
@@ -171,6 +172,7 @@ public class LawsTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		context.getInput().releaseKey(options -> options.keyShift);
 		require(context.computeOnClient(mc -> mc.gui.screen() instanceof LawsScreen), "sneak + right-click on the bell did not open the laws");
+		this.paintWithTheMouse(context);
 		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).setSchedule(HARSH));
 		context.waitTicks(2);
 		context.takeScreenshot("fairtrade_laws_bell");
@@ -572,5 +574,40 @@ public class LawsTest implements FabricClientGameTest {
 
 	private Villager toolsmith(MinecraftServer server) {
 		return Arena.villager(server, this.toolsmithId);
+	}
+
+	/**
+	 * The day is painted with the mouse: a click turns noon's work into free time (a lunch break), and holding the
+	 * button from 13:00 to 14:00 paints both the same.
+	 */
+	private void paintWithTheMouse(ClientGameTestContext context) {
+		WorkSchedule before = context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule());
+		require(before.at(12) == WorkSchedule.Slot.WORK && before.at(13) == WorkSchedule.Slot.WORK && before.at(14) == WorkSchedule.Slot.WORK,
+			"the bell's day doesn't work at noon: " + before.encode());
+		this.cursorOn(context, 12);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(5);
+		require(context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule().at(12)) == WorkSchedule.Slot.IDLE, "a click didn't make noon free");
+
+		this.cursorOn(context, 13);
+		context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		this.cursorOn(context, 14);
+		context.waitTicks(2);
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		WorkSchedule painted = context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule());
+		require(painted.at(13) == WorkSchedule.Slot.IDLE && painted.at(14) == WorkSchedule.Slot.IDLE, "dragging didn't paint 13:00 and 14:00: " + painted.encode());
+		require(painted.at(15) == before.at(15), "dragging painted past the mouse: " + painted.encode());
+		context.takeScreenshot("fairtrade_laws_painted");
+	}
+
+	private void cursorOn(ClientGameTestContext context, int hour) {
+		double[] cursor = context.computeOnClient(mc -> {
+			int[] cell = ((LawsScreen) mc.gui.screen()).cellCenter(hour);
+			double scale = (double) mc.getWindow().getScreenWidth() / mc.getWindow().getGuiScaledWidth();
+			return new double[] {cell[0] * scale, cell[1] * scale};
+		});
+		context.getInput().setCursorPos(cursor[0], cursor[1]);
 	}
 }

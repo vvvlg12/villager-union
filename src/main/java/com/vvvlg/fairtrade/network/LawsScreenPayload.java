@@ -46,13 +46,9 @@ public record LawsScreenPayload(
 ) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<LawsScreenPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("laws_screen"));
 
-	public static final StreamCodec<ByteBuf, WorkSchedule> SCHEDULE_CODEC = StreamCodec.composite(
-		ByteBufCodecs.VAR_INT, WorkSchedule::wakeUp,
-		ByteBufCodecs.VAR_INT, WorkSchedule::workStart,
-		ByteBufCodecs.VAR_INT, WorkSchedule::workEnd,
-		ByteBufCodecs.VAR_INT, WorkSchedule::bedtime,
-		WorkSchedule::new
-	);
+	/** A day as one letter an hour; a broken one arrives as a day without work, which the server refuses. */
+	public static final StreamCodec<ByteBuf, WorkSchedule> SCHEDULE_CODEC = ByteBufCodecs.stringUtf8(WorkSchedule.HOURS_PER_DAY)
+		.map(WorkSchedule::decode, WorkSchedule::encode);
 
 	public static final StreamCodec<ByteBuf, FatigueMath> FATIGUE_MATH_CODEC = StreamCodec.composite(
 		ByteBufCodecs.DOUBLE, FatigueMath::workRate,

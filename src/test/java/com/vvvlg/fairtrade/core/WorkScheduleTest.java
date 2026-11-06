@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import com.vvvlg.fairtrade.core.WorkSchedule.Slot;
 
 import org.junit.jupiter.api.Test;
@@ -69,22 +72,69 @@ class WorkScheduleTest {
 	}
 
 	@Test
-	void invalidSchedules() {
-		// Work ends before it starts (counting from wake up).
-		assertFalse(new WorkSchedule(6, 12, 8, 20).isValid());
-		// No work at all.
+	void aDayWithoutWorkIsInvalid() {
+		assertFalse(WorkSchedule.allDay(Slot.IDLE).isValid());
 		assertFalse(new WorkSchedule(6, 8, 8, 20).isValid());
-		// Work goes on after bedtime.
-		assertFalse(new WorkSchedule(6, 8, 20, 18).isValid());
-		assertFalse(new WorkSchedule(6, 8, 15, 24).isValid());
+		// Work ending before it starts, counted from wake up: no work at all.
+		assertFalse(new WorkSchedule(6, 12, 8, 20).isValid());
+		assertTrue(WorkSchedule.allDay(Slot.IDLE).withHour(10, Slot.WORK).isValid());
 	}
 
 	@Test
-	void arrowsWrapAroundTheClock() {
-		WorkSchedule moved = WorkSchedule.VANILLA.with(3, 7);
-		assertEquals(1, moved.bedtime());
-		assertEquals(23, moved.with(0, -7).wakeUp());
-		assertEquals(18, moved.with(3, -7).bedtime());
+	void fourHoursOfOldStopWorkAtBedtime() {
+		// Until 0.4.0 such a day was refused; as hours it is work from 8:00 and sleep from 18:00.
+		WorkSchedule cut = new WorkSchedule(6, 8, 20, 18);
+		assertEquals(Slot.WORK, cut.at(17));
+		assertEquals(Slot.REST, cut.at(18));
+		assertEquals(10, cut.workHours());
+	}
+
+	@Test
+	void theFourHoursOfAPaintedDay() {
+		WorkSchedule vanilla = WorkSchedule.VANILLA;
+		assertEquals(6, vanilla.wakeUp());
+		assertEquals(8, vanilla.workStart());
+		assertEquals(15, vanilla.workEnd());
+		assertEquals(18, vanilla.bedtime());
+		// A lunch break: one hour less of work, the day starts and ends as before.
+		WorkSchedule lunch = vanilla.withHour(12, Slot.IDLE);
+		assertEquals(6, lunch.workHours());
+		assertEquals(Slot.IDLE, lunch.slotAt(at(12.5)));
+		assertEquals(Slot.WORK, lunch.slotAt(at(13.5)));
+		assertEquals(8, lunch.workStart());
+		assertEquals(15, lunch.workEnd());
+		// Two shifts, the second past midnight.
+		WorkSchedule shifts = WorkSchedule.allDay(Slot.IDLE).withHour(9, Slot.WORK).withHour(23, Slot.WORK).withHour(0, Slot.WORK);
+		assertEquals(3, shifts.workHours());
+		assertTrue(shifts.worksAtNight());
+		assertEquals(0, shifts.sleepHours());
+	}
+
+	@Test
+	void aClickTurnsAnHourIntoTheNextKind() {
+		assertEquals(Slot.IDLE, Slot.WORK.next());
+		assertEquals(Slot.REST, Slot.IDLE.next());
+		assertEquals(Slot.MEET, Slot.REST.next());
+		assertEquals(Slot.WORK, Slot.MEET.next());
+	}
+
+	@Test
+	void savedAsLettersAndReadFromTheOldFourHours() {
+		WorkSchedule lunch = WorkSchedule.VANILLA.withHour(12, Slot.IDLE);
+		assertEquals(lunch, WorkSchedule.decode(lunch.encode()));
+		JsonElement saved = WorkSchedule.CODEC.encodeStart(JsonOps.INSTANCE, lunch).getOrThrow();
+		assertEquals(lunch, WorkSchedule.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
+		assertFalse(saved.getAsJsonObject().has("wake_up"));
+
+		JsonObject old = new JsonObject();
+		old.addProperty("wake_up", 7);
+		old.addProperty("work_start", 9);
+		old.addProperty("work_end", 13);
+		old.addProperty("bedtime", 21);
+		assertEquals(new WorkSchedule(7, 9, 13, 21), WorkSchedule.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow());
+		// Broken letters: a day without work, which the server refuses.
+		assertFalse(WorkSchedule.decode("WWW").isValid());
+		assertFalse(WorkSchedule.decode("XXXXXXXXXXXXXXXXXXXXXXXX").isValid());
 	}
 
 	@Test

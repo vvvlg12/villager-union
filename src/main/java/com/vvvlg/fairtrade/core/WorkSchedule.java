@@ -4,60 +4,210 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
 /**
- * A villager's working day in clock hours (0-23, where 6 is sunrise, day time 0). In order around the clock:
- * wake up, idle until work starts, work, meet at the bell for up to two hours, idle, go to bed at bedtime and
- * sleep until wake up. Bedtime equal to wake up means the villagers never sleep.
+ * A villager's day, hour by hour (0.4.1): for each clock hour (0-23, where 6 is sunrise, day time 0) what the villager
+ * does then: works, has free time, meets at the bell, or sleeps. Any hour can be anything, so a day can have a break
+ * in the middle of the work, two shifts, or no sleep at all.
+ *
+ * <p>Until 0.4.0 a day was four hours in order (wake up, work start, work end, bedtime, with up to two hours of meeting
+ * after work); a day saved like that still loads, and {@link #WorkSchedule(int, int, int, int)} still builds one.
  */
-public record WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) {
-	/** Vanilla's villager timeline: idle 6:00, work 8:00-15:00, meet until 17:00, idle, rest from 18:00. */
-	public static final WorkSchedule VANILLA = new WorkSchedule(6, 8, 15, 18);
+public record WorkSchedule(List<Slot> hours) {
 	public static final int MEETING_HOURS = 2;
 	public static final int HOURS_PER_DAY = 24;
 	public static final int TICKS_PER_HOUR = 1000;
 	/** Clock hour at day time 0. */
 	public static final int SUNRISE_HOUR = 6;
-
-	/** The schedule's fields, to embed in other records. */
-	public static final MapCodec<WorkSchedule> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-		DataFormat.field(),
-		Codec.intRange(0, 23).fieldOf("wake_up").forGetter(WorkSchedule::wakeUp),
-		Codec.intRange(0, 23).fieldOf("work_start").forGetter(WorkSchedule::workStart),
-		Codec.intRange(0, 23).fieldOf("work_end").forGetter(WorkSchedule::workEnd),
-		Codec.intRange(0, 23).fieldOf("bedtime").forGetter(WorkSchedule::bedtime)
-	).apply(i, (format, wakeUp, workStart, workEnd, bedtime) -> new WorkSchedule(wakeUp, workStart, workEnd, bedtime)));
-	public static final Codec<WorkSchedule> CODEC = MAP_CODEC.codec();
+	/** Vanilla's villager timeline: idle 6:00, work 8:00-15:00, meet until 17:00, idle, rest from 18:00. */
+	public static final WorkSchedule VANILLA = new WorkSchedule(6, 8, 15, 18);
 
 	public enum Slot {
-		IDLE,
-		WORK,
-		MEET,
-		REST
-	}
+		IDLE('I'),
+		WORK('W'),
+		MEET('M'),
+		REST('R');
 
-	/** All hours in range and in order around the clock, with at least one working hour. */
-	public boolean isValid() {
-		if (!inRange(this.wakeUp) || !inRange(this.workStart) || !inRange(this.workEnd) || !inRange(this.bedtime)) {
-			return false;
+		private final char letter;
+
+		Slot(char letter) {
+			this.letter = letter;
 		}
 
-		int start = this.sinceWakeUp(this.workStart);
-		int end = this.sinceWakeUp(this.workEnd);
-		return end > start && this.awakeHours() >= end;
+		/** The next on the schedule screen's round: work, free time, sleep, meeting, work again. */
+		public Slot next() {
+			return switch (this) {
+				case WORK -> IDLE;
+				case IDLE -> REST;
+				case REST -> MEET;
+				case MEET -> WORK;
+			};
+		}
+
+		static Optional<Slot> of(char letter) {
+			for (Slot slot : values()) {
+				if (slot.letter == letter) {
+					return Optional.of(slot);
+				}
+			}
+
+			return Optional.empty();
+		}
+	}
+
+	/**
+	 * The schedule's fields, to embed in other records: "hours", one letter an hour from 0:00 (I free, W work, M meeting,
+	 * R sleep). Reads the four hours a schedule was saved with until 0.4.0 too.
+	 */
+	public static final MapCodec<WorkSchedule> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+		DataFormat.field(),
+		Codec.STRING.optionalFieldOf("hours").forGetter(schedule -> Optional.of(schedule.encode())),
+		Codec.intRange(0, 23).optionalFieldOf("wake_up").forGetter(schedule -> Optional.empty()),
+		Codec.intRange(0, 23).optionalFieldOf("work_start").forGetter(schedule -> Optional.empty()),
+		Codec.intRange(0, 23).optionalFieldOf("work_end").forGetter(schedule -> Optional.empty()),
+		Codec.intRange(0, 23).optionalFieldOf("bedtime").forGetter(schedule -> Optional.empty())
+	).apply(i, (format, hours, wakeUp, workStart, workEnd, bedtime) -> {
+		if (hours.isPresent()) {
+			return decode(hours.get());
+		}
+
+		if (wakeUp.isPresent() && workStart.isPresent() && workEnd.isPresent() && bedtime.isPresent()) {
+			return new WorkSchedule(wakeUp.get(), workStart.get(), workEnd.get(), bedtime.get());
+		}
+
+		return VANILLA;
+	}));
+	public static final Codec<WorkSchedule> CODEC = MAP_CODEC.codec();
+
+	public WorkSchedule {
+		if (hours.size() != HOURS_PER_DAY || hours.contains(null)) {
+			throw new IllegalArgumentException("a day has " + HOURS_PER_DAY + " hours: " + hours);
+		}
+
+		hours = List.copyOf(hours);
+	}
+
+	/** A day as it was set until 0.4.0: wake up, work, up to two hours of meeting, free time, and sleep from bedtime. */
+	public WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) {
+		this(fourHours(wrap(wakeUp), wrap(workStart), wrap(workEnd), wrap(bedtime)));
+	}
+
+	/** The same slot all day: a start for a schedule painted by hand. */
+	public static WorkSchedule allDay(Slot slot) {
+		return new WorkSchedule(Collections.nCopies(HOURS_PER_DAY, slot));
+	}
+
+	/** One letter an hour from 0:00, as saved. */
+	public String encode() {
+		StringBuilder text = new StringBuilder(HOURS_PER_DAY);
+		for (Slot slot : this.hours) {
+			text.append(slot.letter);
+		}
+
+		return text.toString();
+	}
+
+	/** The schedule saved as letters; a broken text gives a day without work, which {@link #isValid} refuses. */
+	public static WorkSchedule decode(String text) {
+		List<Slot> hours = new ArrayList<>(HOURS_PER_DAY);
+		for (int hour = 0; hour < HOURS_PER_DAY; hour++) {
+			Optional<Slot> slot = hour < text.length() ? Slot.of(text.charAt(hour)) : Optional.empty();
+			if (slot.isEmpty() || text.length() != HOURS_PER_DAY) {
+				return allDay(Slot.IDLE);
+			}
+
+			hours.add(slot.get());
+		}
+
+		return new WorkSchedule(hours);
+	}
+
+	/** What the villager does at this clock hour (0-23). */
+	public Slot at(int clockHour) {
+		return this.hours.get(wrap(clockHour));
+	}
+
+	/** The same day with this clock hour set to the slot. */
+	public WorkSchedule withHour(int clockHour, Slot slot) {
+		List<Slot> hours = new ArrayList<>(this.hours);
+		hours.set(wrap(clockHour), slot);
+		return new WorkSchedule(hours);
+	}
+
+	/** At least one working hour. */
+	public boolean isValid() {
+		return this.hours.contains(Slot.WORK);
 	}
 
 	public int workHours() {
-		return this.sinceWakeUp(this.workEnd) - this.sinceWakeUp(this.workStart);
+		return this.count(Slot.WORK);
 	}
 
-	/** Hours from wake up to bedtime; 24 when bedtime equals wake up. */
+	/** Hours not asleep. */
 	public int awakeHours() {
-		int awake = this.sinceWakeUp(this.bedtime);
-		return awake == 0 ? HOURS_PER_DAY : awake;
+		return HOURS_PER_DAY - this.sleepHours();
 	}
 
 	public int sleepHours() {
-		return HOURS_PER_DAY - this.awakeHours();
+		return this.count(Slot.REST);
+	}
+
+	private int count(Slot slot) {
+		return (int) this.hours.stream().filter(s -> s == slot).count();
+	}
+
+	/**
+	 * The hour the villager gets up: the first awake hour after its sleep. With no sleep, or no waking, sunrise (6:00).
+	 */
+	public int wakeUp() {
+		for (int i = 0; i < HOURS_PER_DAY; i++) {
+			int hour = wrap(SUNRISE_HOUR + i);
+			if (this.at(hour) != Slot.REST && this.at(hour - 1) == Slot.REST) {
+				return hour;
+			}
+		}
+
+		return SUNRISE_HOUR;
+	}
+
+	/** The first working hour of the villager's day (from {@link #wakeUp}); its wake up without work. */
+	public int workStart() {
+		int wakeUp = this.wakeUp();
+		for (int i = 0; i < HOURS_PER_DAY; i++) {
+			if (this.at(wakeUp + i) == Slot.WORK) {
+				return wrap(wakeUp + i);
+			}
+		}
+
+		return wakeUp;
+	}
+
+	/** The hour after the last working hour of the villager's day (from {@link #wakeUp}). */
+	public int workEnd() {
+		int wakeUp = this.wakeUp();
+		for (int i = HOURS_PER_DAY - 1; i >= 0; i--) {
+			if (this.at(wakeUp + i) == Slot.WORK) {
+				return wrap(wakeUp + i + 1);
+			}
+		}
+
+		return wakeUp;
+	}
+
+	/** The first hour of sleep after the villager's day starts; its wake up if it never sleeps. */
+	public int bedtime() {
+		int wakeUp = this.wakeUp();
+		for (int i = 0; i < HOURS_PER_DAY; i++) {
+			if (this.at(wakeUp + i) == Slot.REST) {
+				return wrap(wakeUp + i);
+			}
+		}
+
+		return wakeUp;
 	}
 
 	/** First and last hours of the night for night shifts: from 18:00 until 06:00. */
@@ -67,8 +217,7 @@ public record WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) 
 	/** Some of the working hours fall in the night (18:00 to 06:00): a night shift. */
 	public boolean worksAtNight() {
 		for (int hour = NIGHT_FROM; hour < NIGHT_UNTIL + HOURS_PER_DAY; hour++) {
-			long dayTime = (long) Math.floorMod(hour - SUNRISE_HOUR, HOURS_PER_DAY) * TICKS_PER_HOUR;
-			if (this.slotAt(dayTime) == Slot.WORK) {
+			if (this.at(hour) == Slot.WORK) {
 				return true;
 			}
 		}
@@ -78,52 +227,35 @@ public record WorkSchedule(int wakeUp, int workStart, int workEnd, int bedtime) 
 
 	/** What the schedule asks for at the given day time (ticks since sunrise, any value). */
 	public Slot slotAt(long dayTime) {
-		double hour = Math.floorMod(dayTime, (long) HOURS_PER_DAY * TICKS_PER_HOUR) / (double) TICKS_PER_HOUR + SUNRISE_HOUR;
-		double sinceWakeUp = hour - this.wakeUp;
-		sinceWakeUp = ((sinceWakeUp % HOURS_PER_DAY) + HOURS_PER_DAY) % HOURS_PER_DAY;
-		int start = this.sinceWakeUp(this.workStart);
-		int end = this.sinceWakeUp(this.workEnd);
-		int awake = this.awakeHours();
-		if (sinceWakeUp >= awake) {
-			return Slot.REST;
-		} else if (sinceWakeUp < start) {
-			return Slot.IDLE;
-		} else if (sinceWakeUp < end) {
-			return Slot.WORK;
-		} else if (sinceWakeUp < Math.min(end + MEETING_HOURS, awake)) {
-			return Slot.MEET;
+		long ticks = Math.floorMod(dayTime, (long) HOURS_PER_DAY * TICKS_PER_HOUR);
+		return this.at((int) (ticks / TICKS_PER_HOUR) + SUNRISE_HOUR);
+	}
+
+	/** The four hours of a day before 0.4.1, hour by hour. */
+	private static List<Slot> fourHours(int wakeUp, int workStart, int workEnd, int bedtime) {
+		int start = Math.floorMod(workStart - wakeUp, HOURS_PER_DAY);
+		int end = Math.floorMod(workEnd - wakeUp, HOURS_PER_DAY);
+		int awake = Math.floorMod(bedtime - wakeUp, HOURS_PER_DAY);
+		awake = awake == 0 ? HOURS_PER_DAY : awake;
+		List<Slot> hours = new ArrayList<>(Collections.nCopies(HOURS_PER_DAY, Slot.IDLE));
+		for (int sinceWakeUp = 0; sinceWakeUp < HOURS_PER_DAY; sinceWakeUp++) {
+			Slot slot;
+			if (sinceWakeUp >= awake) {
+				slot = Slot.REST;
+			} else if (sinceWakeUp < start) {
+				slot = Slot.IDLE;
+			} else if (sinceWakeUp < end) {
+				slot = Slot.WORK;
+			} else if (sinceWakeUp < Math.min(end + MEETING_HOURS, awake)) {
+				slot = Slot.MEET;
+			} else {
+				slot = Slot.IDLE;
+			}
+
+			hours.set(wrap(wakeUp + sinceWakeUp), slot);
 		}
 
-		return Slot.IDLE;
-	}
-
-	/** Moves one of the four hours by the given amount, wrapping around the clock. */
-	public WorkSchedule with(int field, int delta) {
-		return switch (field) {
-			case 0 -> new WorkSchedule(wrap(this.wakeUp + delta), this.workStart, this.workEnd, this.bedtime);
-			case 1 -> new WorkSchedule(this.wakeUp, wrap(this.workStart + delta), this.workEnd, this.bedtime);
-			case 2 -> new WorkSchedule(this.wakeUp, this.workStart, wrap(this.workEnd + delta), this.bedtime);
-			case 3 -> new WorkSchedule(this.wakeUp, this.workStart, this.workEnd, wrap(this.bedtime + delta));
-			default -> throw new IllegalArgumentException("field " + field);
-		};
-	}
-
-	public int hour(int field) {
-		return switch (field) {
-			case 0 -> this.wakeUp;
-			case 1 -> this.workStart;
-			case 2 -> this.workEnd;
-			case 3 -> this.bedtime;
-			default -> throw new IllegalArgumentException("field " + field);
-		};
-	}
-
-	private int sinceWakeUp(int hour) {
-		return Math.floorMod(hour - this.wakeUp, HOURS_PER_DAY);
-	}
-
-	private static boolean inRange(int hour) {
-		return hour >= 0 && hour < HOURS_PER_DAY;
+		return hours;
 	}
 
 	private static int wrap(int hour) {
