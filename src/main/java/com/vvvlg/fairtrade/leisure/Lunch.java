@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.leisure;
 
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.platform.Attachment;
@@ -61,7 +63,8 @@ public final class Lunch {
 		FairTradeConfig config = ConfigManager.get();
 		int hour = clockHour(level);
 		boolean onBreak = config.enabled && config.laws.lunch && Laws.appliesTo(villager) && !villager.isSleeping()
-			&& villager.getTradingPlayer() == null && Union.rallying(villager) == null && Laws.onBreak(villager, level);
+			&& villager.getTradingPlayer() == null && Union.rallying(villager) == null && !Contracts.isHired(villager)
+			&& Laws.level(villager) != FatigueMath.Level.COLLAPSED && Laws.onBreak(villager, level);
 		if (!onBreak) {
 			stop(villager);
 			return;
