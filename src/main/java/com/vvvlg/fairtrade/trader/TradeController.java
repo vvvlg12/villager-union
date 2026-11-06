@@ -17,6 +17,7 @@ import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.market.Demand;
 import com.vvvlg.fairtrade.market.MarketTrade;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.PriceBreakdownPayload;
@@ -150,6 +151,7 @@ public final class TradeController {
 
 		if (session.market() != null && trader instanceof Villager villager && villager.level() instanceof ServerLevel level) {
 			Markets.sold(villager, level, player, session, session.market(), offer);
+			Demand.bought(villager, level, player, session, session.market(), offer);
 		}
 	}
 

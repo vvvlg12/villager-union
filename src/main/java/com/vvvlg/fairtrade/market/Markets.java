@@ -110,17 +110,27 @@ public final class Markets {
 
 	/**
 	 * Starts the market side of a trade: prices each offer that buys goods by the stock of its good and shows those
-	 * the warehouse is full of as sold out. Null without a bell or with the market off.
+	 * the warehouse is full of as sold out, and each offer that sells by the village's demand for its item. Null without
+	 * a bell, or with both the market and the demand off.
 	 */
 	public static @Nullable MarketTrade open(Villager villager, ServerLevel level) {
-		if (!enabled()) {
+		if (!enabled() && !Demand.enabled()) {
 			return null;
 		}
 
 		BlockPos bell = Laws.bellOf(villager, level);
-		VillageMarket market = bell != null ? at(level, bell) : null;
-		if (market == null) {
+		if (bell == null || !(level.getBlockEntity(bell) instanceof BellBlockEntity)) {
 			return null;
+		}
+
+		MarketTrade trade = new MarketTrade(bell);
+		if (Demand.enabled()) {
+			Demand.price(villager, level, trade);
+		}
+
+		VillageMarket market = enabled() ? at(level, bell) : null;
+		if (market == null) {
+			return trade;
 		}
 
 		MarketMath math = ConfigManager.get().market.math();
@@ -131,7 +141,6 @@ public final class Markets {
 			save(level, bell, market);
 		}
 
-		MarketTrade trade = new MarketTrade(bell);
 		for (int i = 0; i < offers.size(); i++) {
 			MerchantOffer offer = offers.get(i);
 			if (!isPurchase(offer) || offer.isOutOfStock()) {
@@ -175,7 +184,7 @@ public final class Markets {
 	 * stock at once; once it is full they show as sold out for the rest of the trade.
 	 */
 	public static void sold(Villager villager, ServerLevel level, @Nullable ServerPlayer player, TradeSession session, MarketTrade trade, MerchantOffer sold) {
-		if (!isPurchase(sold)) {
+		if (!enabled() || !isPurchase(sold)) {
 			return;
 		}
 

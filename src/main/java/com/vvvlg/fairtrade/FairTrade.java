@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.leisure.Leisure;
+import com.vvvlg.fairtrade.market.Demand;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -52,6 +53,7 @@ public final class FairTrade {
 		Orders.init();
 		TradeController.init();
 		Markets.init();
+		Demand.init();
 		Union.init();
 		Counter.init();
 		Gates.init();

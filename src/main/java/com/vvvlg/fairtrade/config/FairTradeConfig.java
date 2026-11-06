@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.ai.GatePolicy;
 import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.InstantBuild;
 import com.vvvlg.fairtrade.core.CombineMode;
+import com.vvvlg.fairtrade.core.DemandMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
@@ -47,6 +48,7 @@ public final class FairTradeConfig {
 	public Leisure leisure = new Leisure();
 	public Calendar calendar = new Calendar();
 	public Market market = new Market();
+	public Demand demand = new Demand();
 	public Crafting crafting = new Crafting();
 	public Orders orders = new Orders();
 	public Rallies rallies = new Rallies();
@@ -275,6 +277,23 @@ public final class FairTradeConfig {
 		public MarketMath math() {
 			return new MarketMath(this.deficitDays, this.surplusFromDays, this.fullDays, this.deficitPrice, this.surplusPrice, this.needPrice,
 				this.villagersPerTrade);
+		}
+	}
+
+	/** Village demand: buying a lot of one item makes it dearer at all the village's traders for a few days. */
+	public static final class Demand {
+		public boolean enabled = true;
+		/** Purchases of one item a day in a village that don't raise its price. */
+		public int freePerDay = 8;
+		/** Each purchase after those raises the price this much, in percent. */
+		public double stepPercent = 2.0;
+		/** The most the price rises, in percent. The price floor and max_multiplier still hold. */
+		public double maxPercent = 20.0;
+		/** Days a full rise takes to cool down. */
+		public double coolDays = 3.0;
+
+		public DemandMath.Settings settings() {
+			return new DemandMath.Settings(this.freePerDay, this.stepPercent, this.maxPercent, this.coolDays);
 		}
 	}
 
@@ -703,6 +722,16 @@ public final class FairTradeConfig {
 		if (this.market == null) {
 			this.market = new Market();
 		}
+
+		if (this.demand == null) {
+			this.demand = new Demand();
+		}
+
+		Demand demanded = this.demand;
+		demanded.freePerDay = Math.clamp(demanded.freePerDay, 0, 1000);
+		demanded.stepPercent = Math.clamp(demanded.stepPercent, 0.0, 100.0);
+		demanded.maxPercent = Math.clamp(demanded.maxPercent, 0.0, 100.0);
+		demanded.coolDays = Math.clamp(demanded.coolDays, 0.0, 30.0);
 
 		Market k = this.market;
 		k.deficitDays = clamp(k.deficitDays, 0.0, 30.0);
