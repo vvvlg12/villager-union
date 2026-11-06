@@ -11,7 +11,7 @@ plugins {
 // written with escapes so the script reads the same whatever the system's file encoding.
 def readyMod = tasks.register("readyMod", Copy) {
 	from(layout.buildDirectory.dir("libs")) {
-		include "villager-union-*-${mod_version}-mc*.jar"
+		include "bellringer-*-${mod_version}-mc*.jar"
 		exclude "*-sources.jar", "*-dev.jar"
 	}
 	into(layout.projectDirectory.dir("Готовый мод/${mod_version}"))

@@ -183,7 +183,7 @@ test {
 
 jar {
 	from(rootProject.file("LICENSE")) {
-		rename { "${it}_villager-union" }
+		rename { "${it}_bellringer" }
 	}
 }
 
@@ -205,7 +205,7 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
-// All versions' jars side by side in build/libs at the root: villager-union-fabric-<mod>-mc<minecraft>.jar. The file
+// All versions' jars side by side in build/libs at the root: bellringer-fabric-<mod>-mc<minecraft>.jar. The file
 // name has no "+" (CurseForge drops it from downloads, leaving 0.3.226.3); the mod's own version keeps <mod>+<minecraft>.
 tasks.withType(AbstractArchiveTask).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
@@ -216,7 +216,7 @@ apply from: rootProject.file('gradle/checkdata.gradle')
 setUpCheckData(gameVersion)
 
 base {
-	archivesName = "villager-union-fabric"
+	archivesName = "bellringer-fabric"
 }
 
 java {

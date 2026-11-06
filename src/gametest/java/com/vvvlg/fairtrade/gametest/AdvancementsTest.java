@@ -45,7 +45,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The "Villager Union" tab. Every advancement loads (its file parses, its conditions hold with the mod's items
+ * The "Bellringer" tab. Every advancement loads (its file parses, its conditions hold with the mod's items
  * registered) and is granted by its criterion; the one for being thanked three times counts up. The advancements the
  * other scenarios bring about are checked there, as they happen (RallyTest, EscalationTest, OrdersTest, ContractTest,
  * TradingScenariosTest, LawsTest, TabletTest, BlueprintsTest); here the thanks at the bell and a quiet week of trading.

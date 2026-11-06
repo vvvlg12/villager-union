@@ -25,7 +25,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
-/** The "Villager Union" tab: every advancement the code grants has its file, its texts, and a sound tree. */
+/** The "Bellringer" tab: every advancement the code grants has its file, its texts, and a sound tree. */
 class AdvancementFilesTest {
 	private static final Path FOLDER = ProjectFiles.of("src/main/resources/data/fairtrade/advancement");
 	private static final Path CODE = ProjectFiles.of("src/main/java/com/vvvlg/fairtrade/advancement/FairTradeAdvancements.java");

@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Full check of Villager Union before a release or after a fix - data check against every game version, Fabric unit and client game tests, NeoForge smoke on 26.2, 26.3 and 1.21.1, 1.21.1 unit tests, then all jars. Use for "/verify", "проверь всё", "прогони тесты", or before /release. "/verify quick TestA,TestB" runs only those game tests; "/verify neo" only the NeoForge smoke and jars; "/verify data" only the data check.
+description: Full check of Bellringer before a release or after a fix - data check against every game version, Fabric unit and client game tests, NeoForge smoke on 26.2, 26.3 and 1.21.1, 1.21.1 unit tests, then all jars. Use for "/verify", "проверь всё", "прогони тесты", or before /release. "/verify quick TestA,TestB" runs only those game tests; "/verify neo" only the NeoForge smoke and jars; "/verify data" only the data check.
 ---
 
 # Verify

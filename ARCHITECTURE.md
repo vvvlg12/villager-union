@@ -902,9 +902,9 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 
 ### Раунд 2, этап B — полировка и подготовка к релизу
 
-- **Название для игроков — Villager Union / «Профсоюз жителей»** (до 2026-10-04 Village Guilds / «Гильдии деревни»;
-  «Fair Trade» на Modrinth уже занят другим модом).
-  Mod id, пространство имён, команды и данные остались `fairtrade`: миры не теряют данные. Jar — `villager-union-*.jar`,
+- **Название для игроков — Bellringer** (с 0.4.1; в 0.2.0 – 0.4.0 Villager Union / «Профсоюз жителей», до 2026-10-04
+  Village Guilds / «Гильдии деревни»; «Fair Trade» на Modrinth уже занят другим модом).
+  Mod id, пространство имён, команды и данные остались `fairtrade`: миры не теряют данные. Jar — `bellringer-*.jar`,
   версия 0.2.0, иконка `assets/fairtrade/icon.png`.
 - **Совет деревни** (`VillageLaws.council`, до 16 человек): владелец и совет меняют законы и графики; владелец (и
   операторы) добавляет/убирает членов, передаёт колокол (прежний владелец остаётся в совете), отказывается от него.
@@ -975,7 +975,7 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   путаницу. Теперь `shouldRestock` отвечает «нет», пока идёт сделка с перепутанными офферами
   (`VillagerMixin`, `TradeController.hasMixedUpOffers`); пополнит после. Проверка — в `LawsTest.exhausted`.
 - `./gradlew build` собирает и тестирует обе версии; jar'ы — в корневой `build/libs`
-  (`villager-union-fabric-<мод>+<версия>.jar`). `./gradlew runClientGameTest` гоняет игровые тесты сначала
+  (`bellringer-fabric-<мод>+<версия>.jar`). `./gradlew runClientGameTest` гоняет игровые тесты сначала
   на 26.2, потом на 26.3 (по окну за раз); одна версия — `./gradlew :fabric-26.3:runClientGameTest`.
 - JUnit-тесты читают lang/data/исходники от корня проекта: путь передаётся свойством `fairtrade.projectDir`
   (`ProjectFiles`).
@@ -2157,7 +2157,7 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 
 ### Достижения
 
-- Вкладка «Профсоюз жителей» (`data/fairtrade/advancement`, корень с изумрудом, как был): 25 достижений, 21 новое.
+- Вкладка «Bellringer» (`data/fairtrade/advancement`, корень с изумрудом, как был): 25 достижений, 21 новое.
   Выдаются из кода (`FairTradeAdvancements.award`, критерий `minecraft:impossible` с именем `fairtrade`), кроме корня
   (ещё и ванильный `villager_trade`) и планшета (ванильный `inventory_changed` с предметом). «Трижды поблагодарили»:
   три критерия, `awardNext` ставит следующий, экран показывает 1/3, 2/3.

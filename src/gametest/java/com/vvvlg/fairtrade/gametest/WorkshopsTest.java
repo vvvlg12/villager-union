@@ -205,7 +205,7 @@ public class WorkshopsTest implements FabricClientGameTest {
 		String name = workshop.id() + "_workshop";
 		Blueprint saved;
 		try {
-			saved = BlueprintManager.INSTANCE.save(level, origin.offset(Workshops.MIN), origin.offset(Workshops.MAX), name, "Villager Union");
+			saved = BlueprintManager.INSTANCE.save(level, origin.offset(Workshops.MIN), origin.offset(Workshops.MAX), name, "Bellringer");
 		} catch (IOException e) {
 			throw new AssertionError("could not save " + name, e);
 		}

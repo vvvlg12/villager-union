@@ -195,7 +195,7 @@ tasks.matching { it.name == "runClient" }.configureEach {
 
 jar {
 	from(rootProject.file("LICENSE")) {
-		rename { "${it}_villager-union" }
+		rename { "${it}_bellringer" }
 	}
 }
 
@@ -217,7 +217,7 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
-// Next to the Fabric jars in build/libs at the root: villager-union-neoforge-<mod>-mc<minecraft>.jar (no "+" in the
+// Next to the Fabric jars in build/libs at the root: bellringer-neoforge-<mod>-mc<minecraft>.jar (no "+" in the
 // file name, see gradle/fabric.gradle)
 tasks.withType(Jar).configureEach {
 	destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
@@ -228,7 +228,7 @@ apply from: rootProject.file('gradle/checkdata.gradle')
 setUpCheckData(gameVersion)
 
 base {
-	archivesName = "villager-union-neoforge"
+	archivesName = "bellringer-neoforge"
 }
 
 java {

@@ -6,7 +6,7 @@ issueTrackerURL = "https://www.curseforge.com/minecraft/mc-mods/villager-union/i
 [[mods]]
 modId = "fairtrade"
 version = "${version}"
-displayName = "Villager Union"
+displayName = "Bellringer"
 authors = "vvvlg12"
 credits = "martyr_1: models of the market board, the shop sign and the placards; _gerostray_: the houses of the rich villages"
 displayURL = "https://www.curseforge.com/minecraft/mc-mods/villager-union"

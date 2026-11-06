@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Grants the mod's advancements (data/fairtrade/advancement, the "Villager Union" tab). Most use the
+ * Grants the mod's advancements (data/fairtrade/advancement, the "Bellringer" tab). Most use the
  * "minecraft:impossible" trigger and are awarded from code, where the mod knows what happened; the tab's root also
  * unlocks on any villager trade, and the union tablet's on having one, as vanilla's criteria see it.
  */

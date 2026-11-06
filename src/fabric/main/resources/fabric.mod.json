@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "fairtrade",
 	"version": "${version}",
-	"name": "Villager Union",
+	"name": "Bellringer",
 	"description": "Villagers trade fairly at real shops, not in boxes, and stand up for themselves: a villager union with grievances, petitions, rallies with placards and boycotts; shop tiers, villagers forging what sells out at their stations, special orders from masters, blueprints with a shared ghost, a village market and labor laws.",
 	"authors": [
 		"vvvlg12"
