@@ -3,6 +3,13 @@
 ## 0.4.1 (unreleased)
 
 ### Added
+- **Schedules painted by the hour.** The laws screen shows the day as 24 cells: click an hour to change it (work, free
+  time, sleep, meeting), hold and drag to paint more, or pick a brush. A lunch break or two shifts are possible now;
+  the meeting at the bell is set by hand. Schedules saved before load as they were.
+- **Village demand.** Buying a lot of one item in a village makes it dearer at all its traders: 8 purchases a day are
+  free, then +2% each, at most +20%, gone 3 days after the buying stops. Settings under `demand`.
+- **Villagers speak no language** by default (`messages.speech_style`: IMMERSIVE). They murmur, rallies chant in a drum
+  rhythm, and what you need to know comes as a neutral line over the hotbar. NORMAL brings their lines and bubbles back.
 - **Tips.** Shift + right-click a villager with an emerald: it takes up to 4 a day from you, every 2 emeralds soften one
   point of what its village holds against you, and the first tip of a day has a 35% chance to win a 4% discount from
   that villager the next day (the price floor still holds). Settings under `tips`.
