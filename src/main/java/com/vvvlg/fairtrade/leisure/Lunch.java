@@ -64,7 +64,7 @@ public final class Lunch {
 		int hour = clockHour(level);
 		boolean onBreak = config.enabled && config.laws.lunch && Laws.appliesTo(villager) && !villager.isSleeping()
 			&& villager.getTradingPlayer() == null && Union.rallying(villager) == null && !Contracts.isHired(villager)
-			&& Laws.level(villager) != FatigueMath.Level.COLLAPSED && Laws.onBreak(villager, level);
+			&& Laws.level(villager) != FatigueMath.Level.COLLAPSED && handFree(villager) && Laws.onBreak(villager, level);
 		if (!onBreak) {
 			stop(villager);
 			return;
@@ -110,10 +110,19 @@ public final class Lunch {
 
 	/** Takes its bread away and forgets the spot. */
 	public static void stop(Villager villager) {
-		SPOT.remove(villager);
+		if (SPOT.has(villager)) {
+			SPOT.remove(villager);
+		}
+
 		if (isBread(villager.getItemBySlot(EquipmentSlot.MAINHAND))) {
 			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
+	}
+
+	/** Its main hand is empty or holds its lunch: not an order being handed over or a gift held up. */
+	private static boolean handFree(Villager villager) {
+		ItemStack held = villager.getItemBySlot(EquipmentSlot.MAINHAND);
+		return held.isEmpty() || isBread(held);
 	}
 
 	/** A lit campfire within the radius of its workstation, else its village bell, else nowhere (it eats where it is). */

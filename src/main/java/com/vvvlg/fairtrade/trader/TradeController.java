@@ -402,6 +402,9 @@ public final class TradeController {
 				message = full;
 			} else if (mood != LeisureMath.Mood.FINE) {
 				message = ServerText.tr("fairtrade.leisure.trade_" + mood.key(), villager.getDisplayName(), Leisure.days(villager), PriceMath.percentText(multiplier));
+			} else if (Tips.priceMultiplier(villager, player, level, config) < 1.0) {
+				player.sendOverlayMessage(ServerText.tr("fairtrade.tips.remembered", villager.getDisplayName(), config.tips.discountPercent)
+					.withStyle(ChatFormatting.GREEN));
 			}
 
 			if (message != null) {

@@ -76,8 +76,9 @@ public final class TipMath {
 			carry = 0;
 		}
 
-		// One chance a day, so more emeralds don't buy more chances.
-		boolean lucky = given == 0 && roll < chance;
+		// One chance a day, so more emeralds don't buy more chances; none while a discount is still to come (today's or
+		// tomorrow's), so a lucky tip never takes away the one the villager gives today.
+		boolean lucky = given == 0 && old.discountDay() < today && roll < chance;
 		long discountDay = lucky ? today + 1 : old.discountDay();
 		return new Outcome(new Tip(today, given + 1, carry, discountDay), true, points, lucky);
 	}

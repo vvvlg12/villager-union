@@ -162,7 +162,7 @@ public final class Speech {
 	private static final String NEUTRAL = "fairtrade.neutral.";
 	/** Ticks between the beats of a chant's rhythm. */
 	private static final int BEAT_TICKS = 4;
-	private static final int BEATS = 3;
+	private static final int BEATS = 2;
 
 	/**
 	 * What the player reads instead of the words: a neutral line in the third person ("Librarian: busy with an order,
@@ -202,12 +202,13 @@ public final class Speech {
 		}
 	}
 
-	/** The sound in place of the words: a murmur for a line, a drum rhythm for a chant (its shout plays on top). */
+	/** The sound in place of the words: a drum rhythm for a chant (its shout plays on top), a chime for a cheer. */
 	private static void sound(ServerLevel level, Line line) {
 		Entity speaker = line.speaker();
 		switch (line.look()) {
-			case SAY -> level.playSound(null, speaker.getX(), speaker.getEyeY(), speaker.getZ(), SoundEvents.VILLAGER_TRADE, SoundSource.NEUTRAL,
-				0.7F, 0.9F + level.getRandom().nextFloat() * 0.2F);
+			// A said line: whoever says it makes its own sound already (a refusal's "no", the speech of thanks).
+			case SAY -> {
+			}
 			case CHANT -> {
 				for (int beat = 0; beat < BEATS; beat++) {
 					later(speaker, beat * BEAT_TICKS, () -> level.playSound(null, speaker.getX(), speaker.getEyeY(), speaker.getZ(),

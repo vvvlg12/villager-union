@@ -125,6 +125,9 @@ final class InspectReport {
 		} else {
 			this.lines.add(ServerText.tr("fairtrade.inspect.work." + governing.source().key(), schedule.workSpans(), schedule.workHours(),
 				clock(schedule.bedtime())));
+			if (Laws.onBreak(villager, level)) {
+				this.lines.add(ServerText.tr("fairtrade.inspect.on_break").withStyle(ChatFormatting.GREEN));
+			}
 		}
 
 		if (!Laws.fatigueApplies(villager)) {

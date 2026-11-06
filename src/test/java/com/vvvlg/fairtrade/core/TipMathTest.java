@@ -61,4 +61,16 @@ class TipMathTest {
 		assertTrue(tip.stale(14));
 		assertFalse(TipMath.tip(TipMath.Tip.NONE, 10, 4, 2, 0.0, 0.5).tip().stale(14));
 	}
+
+	@Test
+	void aLuckyTipDoesNotTakeAwayTodaysDiscount() {
+		// Yesterday's lucky tip: a discount today. Today's first tip, lucky or not, leaves it today.
+		TipMath.Tip yesterday = new TipMath.Tip(9, 1, 1, 10);
+		TipMath.Outcome today = TipMath.tip(yesterday, 10, 4, 2, 1.0, 0.0);
+		assertTrue(today.accepted());
+		assertFalse(today.lucky());
+		assertTrue(today.tip().discounted(10));
+		// The day after, with no discount to come, a lucky tip wins one again.
+		assertTrue(TipMath.tip(today.tip(), 11, 4, 2, 1.0, 0.0).lucky());
+	}
 }

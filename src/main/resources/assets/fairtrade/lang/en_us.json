@@ -852,6 +852,8 @@
 	"fairtrade.tips.thanks": "%1$s takes the emerald (%2$s of %3$s today).",
 	"fairtrade.tips.lucky": "%1$s smiles and nods (%2$s of %3$s today). A small discount tomorrow.",
 	"fairtrade.tips.enough": "%s takes no more emeralds from you today.",
+	"fairtrade.tips.remembered": "%1$s remembers your tips: %2$s%% off today",
+	"fairtrade.inspect.on_break": "On a break now: resting, out for lunch",
 	"fairtrade.demand.rising": "%s is in demand in this village: its traders ask more for it for a few days.",
 	"fairtrade.config.section.demand": "Village demand",
 	"fairtrade.config.demand.enabled": "Demand raises prices",

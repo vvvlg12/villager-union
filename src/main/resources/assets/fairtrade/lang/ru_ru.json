@@ -852,6 +852,8 @@
 	"fairtrade.tips.thanks": "%1$s берёт изумруд (%2$s из %3$s за сегодня).",
 	"fairtrade.tips.lucky": "%1$s улыбается и кивает (%2$s из %3$s за сегодня). Завтра будет небольшая скидка.",
 	"fairtrade.tips.enough": "%s сегодня больше не берёт у тебя изумрудов.",
+	"fairtrade.tips.remembered": "%1$s помнит твои чаевые: сегодня скидка %2$s%%",
+	"fairtrade.inspect.on_break": "Сейчас перерыв: отдыхает, на обеде",
 	"fairtrade.demand.rising": "%s в этой деревне нарасхват: несколько дней торговцы будут просить за это больше.",
 	"fairtrade.config.section.demand": "Спрос деревни",
 	"fairtrade.config.demand.enabled": "Спрос поднимает цены",
