@@ -622,6 +622,12 @@ public class LawsTest implements FabricClientGameTest {
 		require(painted.at(13) == WorkSchedule.Slot.IDLE && painted.at(14) == WorkSchedule.Slot.IDLE, "dragging didn't paint 13:00 and 14:00: " + painted.encode());
 		require(painted.at(15) == before.at(15), "dragging painted past the mouse: " + painted.encode());
 		context.takeScreenshot("fairtrade_laws_painted");
+		// Templates: the first is vanilla's day, the next the one with lunch.
+		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).nextPreset());
+		require(context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule()).equals(WorkSchedule.VANILLA), "the first template is not vanilla's");
+		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).nextPreset());
+		require(context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule()).equals(WorkSchedule.LUNCH), "the second template is not the lunch day");
+		context.takeScreenshot("fairtrade_laws_template");
 	}
 
 	private void cursorOn(ClientGameTestContext context, int hour) {

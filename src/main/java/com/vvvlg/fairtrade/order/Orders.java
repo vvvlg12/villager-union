@@ -429,7 +429,7 @@ public final class Orders {
 	 */
 	public static boolean busy(Villager villager, ServerPlayer player) {
 		OrderState order = inProgress(villager);
-		if (order == null || onBreak(villager, order)) {
+		if (order == null || onBreak(villager, order) || stalled(villager)) {
 			return false;
 		}
 
@@ -437,6 +437,14 @@ public final class Orders {
 		villager.makeSound(SoundEvents.VILLAGER_NO);
 		Speech.sayTo(player, Speech.line(villager, Speech.pick(SpeechLines.BUSY, villager.getRandom(), timeLeft(order.ticksLeft()))).overlay());
 		return true;
+	}
+
+	/**
+	 * The order can't go on now (the shop is gone or lacks a key station, the villager is away from it): the villager
+	 * trades as on a break rather than turn everybody away while nothing gets done.
+	 */
+	private static boolean stalled(Villager villager) {
+		return villager.level() instanceof ServerLevel level && (!Crafting.working(villager, level) || missingStation(villager, level) != null);
 	}
 
 	/** The order the villager is working on, null if none (or orders are off). */

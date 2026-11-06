@@ -109,6 +109,7 @@ public final class Leisure {
 		long started = ModProfiler.start();
 		try {
 			update(villager, level);
+			Lunch.tick(villager, level);
 		} finally {
 			ModProfiler.stop(ModProfiler.Section.LAWS, started);
 		}

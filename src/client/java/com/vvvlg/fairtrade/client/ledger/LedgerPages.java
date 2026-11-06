@@ -156,7 +156,7 @@ final class LedgerPages {
 			}
 
 			village.laws().ifPresentOrElse(
-				laws -> flow.text(Component.translatable("fairtrade.ledger.village.laws", laws.workStart(), laws.workEnd(), laws.bedtime()), LedgerBookScreen.INK),
+				laws -> flow.text(Component.translatable("fairtrade.ledger.village.work_hours", laws.workSpans(), laws.workHours(), laws.bedtime()), LedgerBookScreen.INK),
 				() -> flow.text(Component.translatable("fairtrade.ledger.village.no_laws"), LedgerBookScreen.INK_MUTED));
 		}
 
@@ -178,6 +178,15 @@ final class LedgerPages {
 
 			for (MarketView.Good good : market.goods()) {
 				flow.add(new GoodLine(good));
+			}
+
+			if (!market.demand().isEmpty()) {
+				flow.gap(3);
+				flow.add(new SubHeading(Component.translatable("fairtrade.ledger.village.demand")));
+				for (MarketView.Hot hot : market.demand()) {
+					flow.text(Component.translatable("fairtrade.ledger.village.demand.line", hot.item().getHoverName(), hot.percent(), hot.days()),
+						LedgerBookScreen.BAD);
+				}
 			}
 		});
 

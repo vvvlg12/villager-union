@@ -175,6 +175,13 @@ public class MarketBoardScreen extends Screen {
 			x = this.good(graphics, good, x, y, right, mouseX, mouseY);
 		}
 
+		if (!market.demand().isEmpty()) {
+			x = this.label(graphics, Component.translatable("fairtrade.board.market.demand"), x + 8, y, WHITE);
+			for (MarketView.Hot hot : market.demand()) {
+				x = this.hot(graphics, hot, x, y, right, mouseX, mouseY);
+			}
+		}
+
 		x = this.label(graphics, Component.translatable("fairtrade.board.market.stock", market.villagers()), x + 8, y, WHITE);
 		if (market.goods().isEmpty()) {
 			this.label(graphics, EMPTY_WAREHOUSE, x, y, GRAY);
@@ -190,6 +197,21 @@ public class MarketBoardScreen extends Screen {
 	private int label(GuiGraphicsExtractor graphics, Component text, int x, int y, int color) {
 		graphics.text(this.font, text, x, y + 4, color);
 		return x + this.font.width(text) + 4;
+	}
+
+	private int hot(GuiGraphicsExtractor graphics, MarketView.Hot hot, int x, int y, int right, int mouseX, int mouseY) {
+		if (x + 16 > right) {
+			return x;
+		}
+
+		graphics.outline(x - 1, y - 1, 18, 18, RED);
+		graphics.item(hot.item(), x, y);
+		if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+			graphics.setComponentTooltipForNextFrame(this.font, List.of(hot.item().getHoverName(),
+				Component.translatable("fairtrade.board.market.demand.line", hot.percent(), hot.days()).withStyle(ChatFormatting.RED)), mouseX, mouseY);
+		}
+
+		return x + SLOT;
 	}
 
 	private int good(GuiGraphicsExtractor graphics, MarketView.Good good, int x, int y, int right, int mouseX, int mouseY) {

@@ -163,8 +163,12 @@ public final class Markets {
 	/** The line over the hotbar when the warehouse is full of something the villager buys; null if it isn't. */
 	public static @Nullable Component fullMessage(Villager villager, ServerLevel level, MarketTrade trade) {
 		List<TradeSession.Confusion> blocked = trade.blocked();
+		if (blocked.isEmpty()) {
+			return null;
+		}
+
 		VillageMarket market = at(level, trade.bell());
-		if (blocked.isEmpty() || market == null || blocked.getFirst().index() >= villager.getOffers().size()) {
+		if (market == null || blocked.getFirst().index() >= villager.getOffers().size()) {
 			return null;
 		}
 
@@ -281,7 +285,7 @@ public final class Markets {
 			));
 		}
 
-		return new MarketView(market.villagers(), goods);
+		return new MarketView(market.villagers(), goods, Demand.view(level, bell));
 	}
 
 	/** Sets the stock of a good to last the village this many days: for tests. */

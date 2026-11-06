@@ -210,6 +210,89 @@ public record WorkSchedule(List<Slot> hours) {
 		return wakeUp;
 	}
 
+	/**
+	 * A break: free time (not a meeting) with work on both sides before sleep, such as a lunch hour. A break rests the
+	 * villager, and with laws.lunch it goes to eat.
+	 */
+	public boolean isBreak(int clockHour) {
+		if (this.at(clockHour) != Slot.IDLE) {
+			return false;
+		}
+
+		return this.nextNotIdle(clockHour, -1) == Slot.WORK && this.nextNotIdle(clockHour, 1) == Slot.WORK;
+	}
+
+	/** Hours of breaks in the day. */
+	public int breakHours() {
+		int breaks = 0;
+		for (int hour = 0; hour < HOURS_PER_DAY; hour++) {
+			if (this.isBreak(hour)) {
+				breaks++;
+			}
+		}
+
+		return breaks;
+	}
+
+	/** Whether the given day time (ticks since sunrise) falls in a break. */
+	public boolean isBreakAt(long dayTime) {
+		long ticks = Math.floorMod(dayTime, (long) HOURS_PER_DAY * TICKS_PER_HOUR);
+		return this.isBreak((int) (ticks / TICKS_PER_HOUR) + SUNRISE_HOUR);
+	}
+
+	/** The first slot other than free time from the hour on, going the given way round the clock. */
+	private Slot nextNotIdle(int clockHour, int step) {
+		for (int i = 1; i < HOURS_PER_DAY; i++) {
+			Slot slot = this.at(clockHour + i * step);
+			if (slot != Slot.IDLE) {
+				return slot;
+			}
+		}
+
+		return Slot.IDLE;
+	}
+
+	/** The same day with the clock hours from (inclusive) to (exclusive, round the clock) set to the slot. */
+	public WorkSchedule withHours(int from, int to, Slot slot) {
+		WorkSchedule day = this;
+		for (int hour = from; Math.floorMod(hour, HOURS_PER_DAY) != Math.floorMod(to, HOURS_PER_DAY); hour++) {
+			day = day.withHour(hour, slot);
+		}
+
+		return day;
+	}
+
+	/** Eight hours of work with a lunch hour at noon, a meeting after work, bed at 20:00. */
+	public static final WorkSchedule LUNCH = allDay(Slot.REST).withHours(6, 8, Slot.IDLE).withHours(8, 12, Slot.WORK).withHour(12, Slot.IDLE)
+		.withHours(13, 17, Slot.WORK).withHour(17, Slot.MEET).withHours(18, 20, Slot.IDLE);
+	/** Two shifts of four hours, morning and evening, with the day free between them. */
+	public static final WorkSchedule SPLIT = allDay(Slot.REST).withHours(6, 10, Slot.WORK).withHours(10, 18, Slot.IDLE).withHours(14, 16, Slot.MEET)
+		.withHours(18, 22, Slot.WORK);
+	/** Eight hours of night work from 18:00, a meeting after it, sleep through the morning. */
+	public static final WorkSchedule NIGHT = allDay(Slot.IDLE).withHours(18, 2, Slot.WORK).withHours(2, 4, Slot.MEET).withHours(7, 15, Slot.REST);
+
+	/** The working hours as spans of the clock from wake up: "8-12, 13-17" (end hour exclusive); "-" without work. */
+	public String workSpans() {
+		StringBuilder spans = new StringBuilder();
+		int wakeUp = this.wakeUp();
+		int start = -1;
+		for (int i = 0; i <= HOURS_PER_DAY; i++) {
+			boolean work = i < HOURS_PER_DAY && this.at(wakeUp + i) == Slot.WORK;
+			if (work && start < 0) {
+				start = i;
+			} else if (!work && start >= 0) {
+				if (!spans.isEmpty()) {
+					spans.append(", ");
+				}
+
+				spans.append(wrap(wakeUp + start)).append('-').append(wrap(wakeUp + i));
+				start = -1;
+			}
+		}
+
+		return spans.isEmpty() ? "-" : spans.toString();
+	}
+
 	/** First and last hours of the night for night shifts: from 18:00 until 06:00. */
 	public static final int NIGHT_FROM = 18;
 	public static final int NIGHT_UNTIL = 6;

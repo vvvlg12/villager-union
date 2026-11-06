@@ -145,4 +145,39 @@ class WorkScheduleTest {
 		assertTrue(new WorkSchedule(16, 20, 4, 8).worksAtNight());
 		assertTrue(new WorkSchedule(3, 5, 9, 20).worksAtNight());
 	}
+
+	@Test
+	void aBreakIsFreeTimeBetweenWork() {
+		WorkSchedule lunch = WorkSchedule.LUNCH;
+		assertTrue(lunch.isBreak(12));
+		assertFalse(lunch.isBreak(7), "free time before work is no break");
+		assertFalse(lunch.isBreak(18), "free time after work is no break");
+		assertFalse(lunch.isBreak(17), "a meeting is no break");
+		assertEquals(1, lunch.breakHours());
+		assertTrue(lunch.isBreakAt(at(12.5)));
+		assertEquals(0, WorkSchedule.VANILLA.breakHours());
+		// Free time between two shifts with a meeting in it: the meeting ends the break.
+		assertEquals(0, WorkSchedule.SPLIT.breakHours());
+		assertEquals(2, WorkSchedule.VANILLA.withHours(10, 12, Slot.IDLE).breakHours());
+	}
+
+	@Test
+	void templatesAreFairDays() {
+		for (WorkSchedule day : new WorkSchedule[] {WorkSchedule.LUNCH, WorkSchedule.SPLIT, WorkSchedule.NIGHT}) {
+			assertTrue(day.isValid());
+			assertTrue(day.workHours() <= 8, day.encode());
+			assertTrue(day.sleepHours() >= 8, day.encode());
+		}
+
+		assertTrue(WorkSchedule.NIGHT.worksAtNight());
+		assertFalse(WorkSchedule.LUNCH.worksAtNight());
+	}
+
+	@Test
+	void workSpansReadFromWakeUp() {
+		assertEquals("8-15", WorkSchedule.VANILLA.workSpans());
+		assertEquals("8-12, 13-17", WorkSchedule.LUNCH.workSpans());
+		assertEquals("18-2", WorkSchedule.NIGHT.workSpans());
+		assertEquals("-", WorkSchedule.allDay(Slot.IDLE).workSpans());
+	}
 }

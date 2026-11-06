@@ -176,6 +176,10 @@ public final class FairTradeConfig {
 		public double exhaustedPrice = 1.4;
 		/** Chance of each offer to be mixed up (shown as sold out) while trading with an exhausted villager. */
 		public double confusedOfferChance = 0.35;
+		/** In a break of the working day villagers go to a campfire near their workstation, or to the bell, and eat. */
+		public boolean lunch = true;
+		/** How far from its workstation a villager looks for a campfire to eat at. */
+		public int lunchRadius = 12;
 		/** Price multiplier while a villager works no more than content_work_hours a day and is rested. */
 		public double contentPrice = 0.95;
 		public int contentWorkHours = 6;
@@ -686,6 +690,7 @@ public final class FairTradeConfig {
 		l.contentPrice = clamp(l.contentPrice, 0.01, 64.0);
 		l.contentWorkHours = Math.clamp(l.contentWorkHours, 0, 24);
 		l.confusedOfferChance = clamp(l.confusedOfferChance, 0.0, 1.0);
+		l.lunchRadius = Math.clamp(l.lunchRadius, 1, 32);
 		l.loseJobChance = clamp(l.loseJobChance, 0.0, 1.0);
 		l.deathChance = clamp(l.deathChance, 0.0, 1.0);
 		l.sickLeaveHours = clamp(l.sickLeaveHours, 1.0, 240.0);

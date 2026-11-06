@@ -13,7 +13,10 @@ import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TradeSession;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.ChatFormatting;
@@ -24,6 +27,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -133,6 +138,29 @@ public final class Demand {
 					villager.canRestock());
 			}
 		}
+	}
+
+	/** What is dearer in the village at this bell now from demand, dearest first, for the board and the ledger. */
+	public static List<MarketView.Hot> view(ServerLevel level, BlockPos bell) {
+		if (!enabled() || !(level.getBlockEntity(bell) instanceof BellBlockEntity entity)) {
+			return List.of();
+		}
+
+		DemandMath.Settings settings = ConfigManager.get().demand.settings();
+		long today = today(level);
+		List<MarketView.Hot> hot = new ArrayList<>();
+		for (Map.Entry<Identifier, DemandMath.Demand> entry : DEMAND.getOrElse(entity, Map.of()).entrySet()) {
+			double surge = DemandMath.cooled(entry.getValue(), today, settings).surge();
+			int percent = (int) Math.round(surge);
+			Item item = BuiltInRegistries.ITEM.getValue(entry.getKey());
+			if (percent > 0 && item != Items.AIR) {
+				int days = (int) Math.ceil(surge / settings.coolPerDay());
+				hot.add(new MarketView.Hot(new ItemStack(item), percent, days));
+			}
+		}
+
+		hot.sort(Comparator.comparingInt(MarketView.Hot::percent).reversed());
+		return hot.size() > MarketView.MAX_DEMAND ? List.copyOf(hot.subList(0, MarketView.MAX_DEMAND)) : List.copyOf(hot);
 	}
 
 	/** Sets an item's demand at a bell: for tests. */

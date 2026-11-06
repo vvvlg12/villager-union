@@ -445,7 +445,20 @@ public final class Laws {
 			return FatigueMath.Condition.RESTING;
 		}
 
+		if (!villager.getBrain().isActive(Activity.WORK) && onBreak(villager, level)) {
+			// A break between working hours: resting, like the evening without a bed.
+			return FatigueMath.Condition.RESTING;
+		}
+
 		return villager.getBrain().isActive(Activity.WORK) ? FatigueMath.Condition.WORKING : FatigueMath.Condition.AWAKE;
+	}
+
+	/**
+	 * The villager is on a break of its working day now: free time between working hours under laws, not on a day off.
+	 */
+	public static boolean onBreak(Villager villager, ServerLevel level) {
+		Governing governing = governing(villager, level);
+		return governing.source() != Source.DEFAULT && governing.schedule().isBreakAt(level.getOverworldClockTime()) && !dayOff(villager, level);
 	}
 
 	/**

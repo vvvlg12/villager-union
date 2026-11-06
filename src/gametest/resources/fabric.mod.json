@@ -32,6 +32,7 @@
 			"com.vvvlg.fairtrade.gametest.ShowcaseTest",
 			"com.vvvlg.fairtrade.gametest.TipsTest",
 			"com.vvvlg.fairtrade.gametest.DemandTest",
+			"com.vvvlg.fairtrade.gametest.LunchTest",
 			"com.vvvlg.fairtrade.gametest.MarketExtrasTest",
 			"com.vvvlg.fairtrade.gametest.JobSitesTest",
 			"com.vvvlg.fairtrade.gametest.PersistenceTest",

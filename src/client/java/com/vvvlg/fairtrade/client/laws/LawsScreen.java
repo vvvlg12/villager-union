@@ -57,6 +57,10 @@ public class LawsScreen extends Screen {
 	private @Nullable Button calendarButton;
 	private boolean councilPage;
 	private final List<Button> brushes = new ArrayList<>();
+	/** Days to fill the screen with, in turn: vanilla's, with lunch, two shifts, night; a villager also its village's. */
+	private final List<Preset> presets = new ArrayList<>();
+	private int preset = -1;
+	private @Nullable Button presetButton;
 	/** The kind a click paints; null: a click turns the hour into the next kind. */
 	private WorkSchedule.@Nullable Slot brush;
 	/** While the button is held down: the kind the dragged-over hours get. */
@@ -90,6 +94,7 @@ public class LawsScreen extends Screen {
 	@Override
 	protected void init() {
 		this.brushes.clear();
+		this.presetButton = null;
 		this.painting = null;
 		this.save = null;
 		this.calendarButton = null;
@@ -119,9 +124,24 @@ public class LawsScreen extends Screen {
 			// Days off and market days: a switch of the village laws, kept by Save.
 			this.calendarButton = this.addRenderableWidget(Button.builder(this.calendarLabel(), button -> this.toggleCalendar())
 				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.calendar.tooltip")))
-				.bounds(left, buttonsY, PANEL_WIDTH, 20).build());
-			buttonsY += 24;
+				.bounds(left, buttonsY, (PANEL_WIDTH - 4) / 2, 20).build());
 		}
+
+		this.presets.clear();
+		this.presets.add(new Preset("vanilla", WorkSchedule.VANILLA));
+		this.presets.add(new Preset("lunch", WorkSchedule.LUNCH));
+		this.presets.add(new Preset("split", WorkSchedule.SPLIT));
+		this.presets.add(new Preset("night", WorkSchedule.NIGHT));
+		if (!this.data.isBell()) {
+			this.presets.add(new Preset("village", this.data.villageSchedule()));
+		}
+
+		int presetLeft = this.data.isBell() ? left + (PANEL_WIDTH + 4) / 2 : left;
+		int presetWidth = this.data.isBell() ? (PANEL_WIDTH - 4) / 2 : PANEL_WIDTH;
+		this.presetButton = this.addRenderableWidget(Button.builder(this.presetLabel(), button -> this.nextPreset())
+			.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.preset.tooltip")))
+			.bounds(presetLeft, buttonsY, presetWidth, 20).build());
+		buttonsY += 24;
 
 		boolean villagerWithOwn = !this.data.isBell() && this.data.lawSource() == Laws.Source.PERSONAL;
 		boolean third = villagerWithOwn || this.hasCouncil();
@@ -218,6 +238,26 @@ public class LawsScreen extends Screen {
 		}
 	}
 
+	/** A day to fill the screen with: its name's key and the day. */
+	private record Preset(String key, WorkSchedule schedule) {
+	}
+
+	/** The next template, as its button does. Public for tests. */
+	public void nextPreset() {
+		if (!this.data.rights().canEdit() || this.presets.isEmpty()) {
+			return;
+		}
+
+		this.preset = (this.preset + 1) % this.presets.size();
+		this.schedule = this.presets.get(this.preset).schedule();
+		this.updateButtons();
+	}
+
+	private Component presetLabel() {
+		return this.preset < 0 || this.preset >= this.presets.size() ? Component.translatable("fairtrade.laws.preset.none")
+			: Component.translatable("fairtrade.laws.preset", Component.translatable("fairtrade.laws.preset." + this.presets.get(this.preset).key()));
+	}
+
 	private void pickBrush(WorkSchedule.Slot slot) {
 		this.brush = this.brush == slot ? null : slot;
 		this.updateButtons();
@@ -284,6 +324,7 @@ public class LawsScreen extends Screen {
 	private void paint(int hour) {
 		if (this.painting != null && this.schedule.at(hour) != this.painting) {
 			this.schedule = this.schedule.withHour(hour, this.painting);
+			this.preset = -1;
 			this.updateButtons();
 		}
 	}
@@ -346,6 +387,11 @@ public class LawsScreen extends Screen {
 
 		if (this.save != null) {
 			this.save.active = this.data.rights().canEdit() && this.schedule.isValid();
+		}
+
+		if (this.presetButton != null) {
+			this.presetButton.active = this.data.rights().canEdit();
+			this.presetButton.setMessage(this.presetLabel());
 		}
 
 		if (this.calendarButton != null) {
@@ -418,17 +464,17 @@ public class LawsScreen extends Screen {
 		if (this.councilPage) {
 			this.extractCouncil(graphics);
 		} else {
-			this.extractLaws(graphics);
+			this.extractLaws(graphics, mouseX, mouseY);
 		}
 	}
 
-	private void extractLaws(GuiGraphicsExtractor graphics) {
+	private void extractLaws(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		int left = (this.width - PANEL_WIDTH) / 2;
 		int top = this.top();
 		graphics.centeredText(this.font, this.title, this.width / 2, top, WHITE);
 		graphics.centeredText(this.font, this.subtitle(), this.width / 2, top + 12, GRAY);
 
-		this.grid(graphics);
+		this.grid(graphics, mouseX, mouseY);
 		int infoY = top + GRID_TOP + 2 * ROW_STEP + 26;
 		graphics.centeredText(this.font, Component.translatable("fairtrade.laws.paint_hint"), this.width / 2, infoY, GRAY);
 		infoY += 12;
@@ -508,8 +554,9 @@ public class LawsScreen extends Screen {
 	}
 
 	/** The day in two rows of twelve hours from sunrise, each hour over its cell: work green, meeting yellow, free time gray, sleep dark blue. */
-	private void grid(GuiGraphicsExtractor graphics) {
+	private void grid(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		int gridLeft = this.gridLeft();
+		int now = this.minecraft != null && this.minecraft.level != null ? clockHour(this.minecraft.level.getOverworldClockTime()) : -1;
 		for (int row = 0; row < 2; row++) {
 			int y = this.cellTop(row);
 			for (int column = 0; column < HOURS_PER_ROW; column++) {
@@ -517,8 +564,26 @@ public class LawsScreen extends Screen {
 				int x = gridLeft + column * CELL_WIDTH;
 				graphics.centeredText(this.font, Component.literal(String.format(Locale.ROOT, "%02d", hour)), x + CELL_WIDTH / 2, y - 10, GRAY);
 				graphics.fill(x, y, x + CELL_WIDTH - 1, y + CELL_HEIGHT, color(this.schedule.at(hour)));
+				if (hour == now) {
+					graphics.outline(x - 1, y - 1, CELL_WIDTH + 1, CELL_HEIGHT + 2, WHITE);
+				}
 			}
 		}
+
+		int hovered = this.hourAt(mouseX, mouseY);
+		if (hovered >= 0) {
+			WorkSchedule.Slot slot = this.schedule.at(hovered);
+			Component name = Component.translatable("fairtrade.laws.slot." + slot.name().toLowerCase(Locale.ROOT));
+			Component line = this.schedule.isBreak(hovered) ? Component.translatable("fairtrade.laws.cell_break", String.format(Locale.ROOT, "%02d:00", hovered), name)
+				: Component.translatable("fairtrade.laws.cell", String.format(Locale.ROOT, "%02d:00", hovered), name);
+			graphics.setComponentTooltipForNextFrame(this.font, List.of(line), mouseX, mouseY);
+		}
+	}
+
+	/** The clock hour of a day time (ticks since sunrise). */
+	private static int clockHour(long dayTime) {
+		long ticks = Math.floorMod(dayTime, (long) WorkSchedule.HOURS_PER_DAY * WorkSchedule.TICKS_PER_HOUR);
+		return (int) ((ticks / WorkSchedule.TICKS_PER_HOUR + WorkSchedule.SUNRISE_HOUR) % WorkSchedule.HOURS_PER_DAY);
 	}
 
 	private static int color(WorkSchedule.Slot slot) {

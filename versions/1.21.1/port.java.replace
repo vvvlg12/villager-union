@@ -179,3 +179,6 @@ getAnalogOutputSignal\(BlockState state, Level level, BlockPos pos, Direction di
 {**/SmokeTestClient.java} \.gui\.setScreen\( => .setScreen(
 {**/SmokeTestClient.java} \.teleportTo\(level, (.+), Set\.of\(\), 0\.0F, 20\.0F, true\) => .teleportTo(level, $1, 0.0F, 20.0F)
 {**/SmokeTestClient.java} minecraft\.gameRenderer\.mainRenderTarget\(\), 1, => minecraft.getMainRenderTarget(),
+
+# Item particles: 1.21.1 takes a stack, not an item
+new ItemParticleOption\(ParticleTypes\.ITEM, Items\.(\w+)\) => new ItemParticleOption(ParticleTypes.ITEM, new net.minecraft.world.item.ItemStack(Items.$1))

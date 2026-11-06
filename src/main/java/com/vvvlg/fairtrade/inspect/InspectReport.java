@@ -123,8 +123,8 @@ final class InspectReport {
 		if (governing.source() == Laws.Source.DEFAULT) {
 			this.lines.add(ServerText.tr("fairtrade.inspect.schedule_default").withStyle(ChatFormatting.GRAY));
 		} else {
-			this.lines.add(ServerText.tr("fairtrade.inspect.schedule." + governing.source().key(),
-				clock(schedule.workStart()), clock(schedule.workEnd()), clock(schedule.bedtime())));
+			this.lines.add(ServerText.tr("fairtrade.inspect.work." + governing.source().key(), schedule.workSpans(), schedule.workHours(),
+				clock(schedule.bedtime())));
 		}
 
 		if (!Laws.fatigueApplies(villager)) {

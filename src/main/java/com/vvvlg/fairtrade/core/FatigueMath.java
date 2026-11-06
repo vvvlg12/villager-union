@@ -95,7 +95,9 @@ public record FatigueMath(double workRate, double awakeRate, double restRate, do
 			Condition condition = switch (schedule.slotAt(time)) {
 				case REST -> hasBed ? Condition.SLEEPING : Condition.RESTING;
 				case WORK -> hasJob ? Condition.WORKING : Condition.AWAKE;
-				case IDLE, MEET -> Condition.AWAKE;
+				// A break between working hours rests, awake.
+				case IDLE -> schedule.isBreakAt(time) ? Condition.RESTING : Condition.AWAKE;
+				case MEET -> Condition.AWAKE;
 			};
 			value = this.step(value, condition, piece / (double) WorkSchedule.TICKS_PER_HOUR);
 			time += piece;
@@ -108,8 +110,9 @@ public record FatigueMath(double workRate, double awakeRate, double restRate, do
 	/** Fatigue change over one full day of the schedule, sleeping in a bed or not. */
 	public double dailyChange(WorkSchedule schedule, boolean hasBed) {
 		int work = schedule.workHours();
-		int awake = schedule.awakeHours() - work;
+		int breaks = schedule.breakHours();
+		int awake = schedule.awakeHours() - work - breaks;
 		int rest = schedule.sleepHours();
-		return work * this.workRate + awake * this.awakeRate - rest * (hasBed ? this.sleepRate : this.restRate);
+		return work * this.workRate + awake * this.awakeRate - breaks * this.restRate - rest * (hasBed ? this.sleepRate : this.restRate);
 	}
 }
