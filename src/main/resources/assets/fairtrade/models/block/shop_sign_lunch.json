@@ -1,0 +1,7 @@
+{
+	"parent": "fairtrade:block/shop_sign_open",
+	"textures": {
+		"0": "fairtrade:block/shop_sign_lunch",
+		"particle": "fairtrade:block/shop_sign"
+	}
+}

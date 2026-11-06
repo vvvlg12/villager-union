@@ -45,4 +45,12 @@ class SearchQueryTest {
 		assertTrue(query.matchesAny("Mending"));
 		assertFalse(query.matchesAny("Paper"));
 	}
+
+	@Test
+	void lettersInOrderFindAWordToo() {
+		assertTrue(SearchQuery.parse("mndng").matches(LIBRARIAN));
+		assertTrue(SearchQuery.parse("ench bk").matches(LIBRARIAN));
+		assertTrue(SearchQuery.parse("бблт").matches(List.of("Библиотекарь")));
+		assertFalse(SearchQuery.parse("ndng").matches(LIBRARIAN), "the first letter starts a word");
+	}
 }

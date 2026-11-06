@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.in_demand.description", "fallback": "Buy so much of one thing that a village asks the most for it" },
+		"icon": { "id": "minecraft:gold_nugget" },
+		"title": { "translate": "advancements.fairtrade.in_demand.title", "fallback": "In Demand" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 20 }
+}

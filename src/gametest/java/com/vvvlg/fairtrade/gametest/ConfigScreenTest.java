@@ -41,6 +41,17 @@ public class ConfigScreenTest implements FabricClientGameTest {
 				require(context.computeOnClient(mc -> ((ConfigScreen) mc.gui.screen()).widget(key) != null), "the settings screen has no " + key);
 			}
 
+			// The search finds settings by a few letters, a whole section by its title, and nothing for nonsense.
+			int all = context.computeOnClient(mc -> ((ConfigScreen) mc.gui.screen()).shownSettings());
+			context.runOnClient(mc -> ((ConfigScreen) mc.gui.screen()).search("wrk rt"));
+			int found = context.computeOnClient(mc -> ((ConfigScreen) mc.gui.screen()).shownSettings());
+			require(found >= 1 && found < all, "\"wrk rt\" shows " + found + " of " + all + " settings");
+			context.takeScreenshot("fairtrade_config_search");
+			context.runOnClient(mc -> ((ConfigScreen) mc.gui.screen()).search("qqqzzz"));
+			require(context.computeOnClient(mc -> ((ConfigScreen) mc.gui.screen()).shownSettings()) == 0, "nonsense finds settings");
+			context.runOnClient(mc -> ((ConfigScreen) mc.gui.screen()).search(""));
+			require(context.computeOnClient(mc -> ((ConfigScreen) mc.gui.screen()).shownSettings()) == all, "an empty search hides settings");
+
 			// A number that isn't one: Done keeps the screen open and changes nothing.
 			context.runOnClient(mc -> {
 				ConfigScreen screen = (ConfigScreen) mc.gui.screen();

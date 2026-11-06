@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:bell_law",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.lunch_break.description", "fallback": "Save a working day with a break in it" },
+		"icon": { "id": "minecraft:bread" },
+		"title": { "translate": "advancements.fairtrade.lunch_break.title", "fallback": "Lunch Break" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 10 }
+}

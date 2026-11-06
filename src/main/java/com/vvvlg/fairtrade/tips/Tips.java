@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.tips;
 
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -97,6 +98,7 @@ public final class Tips {
 			}
 		}
 
+		FairTradeAdvancements.award(player, FairTradeAdvancements.GENEROUS);
 		villager.makeSound(SoundEvents.VILLAGER_YES);
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.6, villager.getZ(), 5, 0.3, 0.3, 0.3, 0.0);
 		player.sendOverlayMessage(ServerText.tr(outcome.lucky() ? "fairtrade.tips.lucky" : "fairtrade.tips.thanks", villager.getDisplayName(),

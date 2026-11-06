@@ -4,6 +4,10 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.core.WorkSchedule;
+import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.content.ShopSignBlock;
+import com.vvvlg.fairtrade.content.ShopSignDay;
+import com.vvvlg.fairtrade.content.ShopSigns;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.leisure.Lunch;
@@ -78,6 +82,14 @@ public class LunchTest implements FabricClientGameTest {
 			}
 
 			server.runOnServer(s -> require(Laws.onBreak(Arena.villager(s, id[0]), s.overworld()), "noon under the lunch day is no break"));
+			// The shop sign by the lectern shows the bread of a lunch break.
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				BlockPos sign = LECTERN.above(2);
+				level.setBlockAndUpdate(sign, FairTradeContent.shopSign().defaultBlockState());
+				ShopSignDay day = ShopSigns.refresh(level.getBlockState(sign), level, sign).getValue(ShopSignBlock.DAY);
+				require(day == ShopSignDay.LUNCH, "the shop sign shows " + day + " in a lunch break");
+			});
 			singleplayer.getConnection().waitForChunksRender();
 			context.takeScreenshot("fairtrade_lunch");
 

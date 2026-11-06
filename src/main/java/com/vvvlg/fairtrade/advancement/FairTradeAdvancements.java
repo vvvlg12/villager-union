@@ -43,10 +43,13 @@ public final class FairTradeAdvancements {
 	public static final Identifier COUNCIL = FairTrade.id("council");
 	public static final Identifier BY_THE_BLUEPRINT = FairTrade.id("by_the_blueprint");
 	public static final Identifier QUIET_WEEK = FairTrade.id("quiet_week");
+	public static final Identifier GENEROUS = FairTrade.id("generous");
+	public static final Identifier LUNCH_BREAK = FairTrade.id("lunch_break");
+	public static final Identifier IN_DEMAND = FairTrade.id("in_demand");
 	/** Every advancement of the mod's but the root, for the tests. */
 	public static final List<Identifier> ALL = List.of(EXPLOITER, HONEST_BUSINESS, UNION_APPROVES, WHERE_IS_MY_LIBRARIAN, OPEN_STALL, PROPER_SHOP,
 		HIRED_HAND, SPECIAL_ORDER, MASTERPIECE, FIRST_RALLY, PAID_OFF, DEMANDS_MET, KEPT_WORD, BROKEN_PROMISE, BOYCOTT, GOLEM_LESSON, JAILBREAK, THANKED,
-		THREE_THANKS, UNION_TABLET, FINE_PRINT, BELL_LAW, COUNCIL, BY_THE_BLUEPRINT, QUIET_WEEK);
+		THREE_THANKS, UNION_TABLET, FINE_PRINT, BELL_LAW, COUNCIL, BY_THE_BLUEPRINT, QUIET_WEEK, GENEROUS, LUNCH_BREAK, IN_DEMAND);
 
 	/** Criterion name used by every advancement granted from code at once. */
 	private static final String CRITERION = "fairtrade";

@@ -43,7 +43,8 @@ import org.jspecify.annotations.Nullable;
 /** What the ledger book's pages say, tab by tab, and the pieces they are made of. */
 final class LedgerPages {
 	/** Guide chapters after the introduction, in order; texts under fairtrade.ledger.guide.<key>. */
-	static final List<String> CHAPTERS = List.of("shops", "prices", "laws", "calendar", "leisure", "market", "showcase", "contract", "tools");
+	static final List<String> CHAPTERS = List.of("shops", "prices", "laws", "schedule", "calendar", "leisure", "market", "tips",
+		"showcase", "contract", "speech", "tools");
 
 	private LedgerPages() {
 	}

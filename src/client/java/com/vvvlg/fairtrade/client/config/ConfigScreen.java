@@ -4,6 +4,7 @@ import com.google.gson.FieldNamingPolicy;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.ConfigValues;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.LetterSearch;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -58,6 +59,11 @@ public class ConfigScreen extends Screen {
 	/** Every option by its path, e.g. "laws.death_enabled", in screen order. */
 	private final Map<String, Option> options = new LinkedHashMap<>();
 	private @Nullable OptionList list;
+	/** Every row in screen order, for the search to pick from. */
+	private final List<Row> rows = new ArrayList<>();
+	private @Nullable EditBox search;
+	/** What the search box holds, kept when the screen is rebuilt (a preset, a reset, a resize). */
+	private String query = "";
 
 	public ConfigScreen(@Nullable Screen parent) {
 		super(Component.translatable("fairtrade.config.title"));
@@ -68,16 +74,27 @@ public class ConfigScreen extends Screen {
 	protected void init() {
 		this.options.clear();
 		this.confirmingReset = false;
-		this.list = this.addRenderableWidget(new OptionList(this.minecraft, this.width, this.height - 88, 32));
+		this.rows.clear();
+		this.list = this.addRenderableWidget(new OptionList(this.minecraft, this.width, this.height - 112, 56));
+		int searchWidth = Math.min(240, this.width - 40);
+		this.search = this.addRenderableWidget(new EditBox(this.font, (this.width - searchWidth) / 2, 30, searchWidth, 20, Component.translatable("fairtrade.config.search")));
+		this.search.setHint(Component.translatable("fairtrade.config.search.hint"));
+		this.search.setMaxLength(64);
+		this.search.setValue(this.query);
+		this.search.setResponder(this::filter);
 		if (this.onRemoteServer()) {
 			// One row per line: the note is longer than a row on a small window.
 			for (FormattedCharSequence line : this.font.split(Component.translatable("fairtrade.config.remote_server"), this.list.getRowWidth() - 8)) {
-				this.list.add(new NoteEntry(line));
+				this.add(new NoteEntry(line));
 			}
 		}
 
-		this.list.add(new HeaderEntry(label("section.general", "General")));
+		this.add(new HeaderEntry(label("section.general", "General")));
 		this.addFields(this.edited, "");
+		if (!this.query.isBlank()) {
+			this.filter(this.query);
+		}
+
 		// Price presets and a reset, on a row of their own above Done and Cancel.
 		int presetsY = this.height - 50;
 		int x = this.width / 2 - 154;
@@ -104,7 +121,7 @@ public class ConfigScreen extends Screen {
 			Option option = Option.of(this, target, field, key);
 			if (option != null) {
 				this.options.put(key, option);
-				Objects.requireNonNull(this.list).add(new OptionEntry(option));
+				this.add(new OptionEntry(option, key));
 			} else {
 				sections.add(field);
 			}
@@ -121,10 +138,70 @@ public class ConfigScreen extends Screen {
 			String key = path.isEmpty() ? snake(field) : path + "." + snake(field);
 			Object section = get(field, target);
 			if (section != null) {
-				Objects.requireNonNull(this.list).add(new HeaderEntry(label("section." + key, prettify(snake(field)))));
+				this.add(new HeaderEntry(label("section." + key, prettify(snake(field)))));
 				this.addFields(section, key);
 			}
 		}
+	}
+
+	private void add(Row row) {
+		this.rows.add(row);
+		Objects.requireNonNull(this.list).add(row);
+	}
+
+	/**
+	 * Shows only the settings the search finds, by letters (see {@link LetterSearch}): in the name, in the key
+	 * ("laws.work_rate"), or a whole section whose title it finds. Empty: everything.
+	 */
+	private void filter(String text) {
+		this.query = text;
+		if (this.list == null) {
+			return;
+		}
+
+		boolean all = text.isBlank();
+		List<Row> shown = new ArrayList<>();
+		HeaderEntry header = null;
+		boolean headerShown = false;
+		boolean wholeSection = false;
+		for (Row row : this.rows) {
+			if (row instanceof HeaderEntry entry) {
+				header = entry;
+				wholeSection = !all && LetterSearch.matches(text, entry.title.getString());
+				headerShown = all || wholeSection;
+				if (headerShown) {
+					shown.add(entry);
+				}
+			} else if (row instanceof OptionEntry entry) {
+				if (all || wholeSection || entry.matches(text)) {
+					if (!headerShown && header != null) {
+						shown.add(header);
+						headerShown = true;
+					}
+
+					shown.add(entry);
+				}
+			} else {
+				shown.add(row);
+			}
+		}
+
+		this.list.show(shown);
+		this.list.setScrollAmount(0);
+	}
+
+	/** Types into the search box, for tests. */
+	public void search(String text) {
+		if (this.search != null) {
+			this.search.setValue(text);
+		}
+
+		this.filter(text);
+	}
+
+	/** How many settings the screen shows now, for tests. */
+	public int shownSettings() {
+		return this.list == null ? 0 : (int) this.list.children().stream().filter(row -> row instanceof OptionEntry).count();
 	}
 
 	/** Keeps what was typed so far, sets the preset's prices and shows the result; nothing is saved before Done. */
@@ -389,6 +466,10 @@ public class ConfigScreen extends Screen {
 			this.addEntry(entry);
 		}
 
+		void show(List<Row> entries) {
+			this.replaceEntries(entries);
+		}
+
 		@Override
 		public int getRowWidth() {
 			return Math.min(ConfigScreen.this.width - 40, 420);
@@ -400,9 +481,15 @@ public class ConfigScreen extends Screen {
 
 	private class OptionEntry extends Row {
 		private final Option option;
+		private final String key;
 
-		OptionEntry(Option option) {
+		OptionEntry(Option option, String key) {
 			this.option = option;
+			this.key = key;
+		}
+
+		boolean matches(String query) {
+			return LetterSearch.matches(query, this.option.label.getString()) || LetterSearch.matches(query, this.key);
 		}
 
 		@Override

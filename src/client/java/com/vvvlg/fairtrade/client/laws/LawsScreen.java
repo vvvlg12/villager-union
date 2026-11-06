@@ -18,6 +18,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -58,6 +59,11 @@ public class LawsScreen extends Screen {
 	private boolean councilPage;
 	private final List<Button> brushes = new ArrayList<>();
 	/** Days to fill the screen with, in turn: vanilla's, with lunch, two shifts, night; a villager also its village's. */
+	/** A day copied with Ctrl+C, for Ctrl+V on another bell's or villager's screen (this game only). */
+	private static @Nullable String copied;
+	/** A line shown for a moment in place of the hint ("Copied"), and until when. */
+	private @Nullable Component flash;
+	private long flashUntil;
 	private final List<Preset> presets = new ArrayList<>();
 	private int preset = -1;
 	private @Nullable Button presetButton;
@@ -256,6 +262,48 @@ public class LawsScreen extends Screen {
 	private Component presetLabel() {
 		return this.preset < 0 || this.preset >= this.presets.size() ? Component.translatable("fairtrade.laws.preset.none")
 			: Component.translatable("fairtrade.laws.preset", Component.translatable("fairtrade.laws.preset." + this.presets.get(this.preset).key()));
+	}
+
+	/** GLFW's control and command (macOS) modifier bits. */
+	private static final int CONTROL = 0x0002 | 0x0008;
+	private static final long FLASH_MILLIS = 2000L;
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (!this.councilPage && (event.modifiers() & CONTROL) != 0) {
+			if (event.key() == InputConstants.KEY_C) {
+				this.copyDay();
+				return true;
+			} else if (event.key() == InputConstants.KEY_V) {
+				this.pasteDay();
+				return true;
+			}
+		}
+
+		return super.keyPressed(event);
+	}
+
+	/** Copies the day on the screen, as Ctrl+C does. Public for tests. */
+	public void copyDay() {
+		copied = this.schedule.encode();
+		this.flash(Component.translatable("fairtrade.laws.copied"));
+	}
+
+	/** Pastes the copied day, as Ctrl+V does; nothing copied or no right to change it, nothing happens. Public for tests. */
+	public void pasteDay() {
+		if (copied == null || !this.data.rights().canEdit()) {
+			return;
+		}
+
+		this.schedule = WorkSchedule.decode(copied);
+		this.preset = -1;
+		this.updateButtons();
+		this.flash(Component.translatable("fairtrade.laws.pasted"));
+	}
+
+	private void flash(Component line) {
+		this.flash = line;
+		this.flashUntil = System.currentTimeMillis() + FLASH_MILLIS;
 	}
 
 	private void pickBrush(WorkSchedule.Slot slot) {
@@ -476,7 +524,9 @@ public class LawsScreen extends Screen {
 
 		this.grid(graphics, mouseX, mouseY);
 		int infoY = top + GRID_TOP + 2 * ROW_STEP + 26;
-		graphics.centeredText(this.font, Component.translatable("fairtrade.laws.paint_hint"), this.width / 2, infoY, GRAY);
+		boolean flashing = this.flash != null && System.currentTimeMillis() < this.flashUntil;
+		graphics.centeredText(this.font, flashing ? this.flash : Component.translatable("fairtrade.laws.paint_hint_copy"), this.width / 2, infoY,
+			flashing ? GREEN : GRAY);
 		infoY += 12;
 		if (!this.schedule.isValid()) {
 			graphics.centeredText(this.font, Component.translatable("fairtrade.laws.no_work"), this.width / 2, infoY, RED);

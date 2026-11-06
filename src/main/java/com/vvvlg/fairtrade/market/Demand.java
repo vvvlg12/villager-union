@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.market;
 
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.DemandMath;
@@ -126,6 +127,10 @@ public final class Demand {
 			int old = PriceMath.delta(base, TradeController.offerMultiplier(session, i, config.pricing));
 			trade.setPrice(i, multiplier);
 			offer.addToSpecialPriceDiff(PriceMath.delta(base, TradeController.offerMultiplier(session, i, config.pricing)) - old);
+		}
+
+		if (player != null && after.surge() >= settings.maxPercent() && settings.maxPercent() > 0.0) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.IN_DEMAND);
 		}
 
 		if (player != null) {

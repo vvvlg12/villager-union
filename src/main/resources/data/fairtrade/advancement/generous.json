@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:honest_business",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.generous.description", "fallback": "Give a villager a tip: sneak and right-click it with an emerald" },
+		"icon": { "id": "minecraft:emerald" },
+		"title": { "translate": "advancements.fairtrade.generous.title", "fallback": "A Generous Hand" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 10 }
+}

@@ -74,10 +74,14 @@ public final class ShopSigns {
 		return state.setValue(ShopSignBlock.OPEN, open).setValue(ShopSignBlock.TIER, tier).setValue(ShopSignBlock.DAY, day(owner, level));
 	}
 
-	/** The owner's day: OFF all day off, BUY in the market hours of a market day (it sells at the bell then). */
+	/** The owner's day: OFF all day off, BUY in the market hours of a market day (it sells at the bell then), bread in a break. */
 	private static ShopSignDay day(Villager owner, ServerLevel level) {
 		if (Laws.dayOff(owner, level)) {
 			return ShopSignDay.DAY_OFF;
+		}
+
+		if (Laws.onBreak(owner, level)) {
+			return ShopSignDay.LUNCH;
 		}
 
 		return Laws.marketHours(owner, level) ? ShopSignDay.MARKET : ShopSignDay.WORK;

@@ -628,6 +628,12 @@ public class LawsTest implements FabricClientGameTest {
 		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).nextPreset());
 		require(context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule()).equals(WorkSchedule.LUNCH), "the second template is not the lunch day");
 		context.takeScreenshot("fairtrade_laws_template");
+		// Ctrl+C keeps the lunch day, another template replaces it, Ctrl+V brings it back.
+		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).copyDay());
+		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).nextPreset());
+		require(!context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule()).equals(WorkSchedule.LUNCH), "the next template is the lunch day again");
+		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).pasteDay());
+		require(context.computeOnClient(mc -> ((LawsScreen) mc.gui.screen()).schedule()).equals(WorkSchedule.LUNCH), "Ctrl+V didn't bring the copied day back");
 	}
 
 	private void cursorOn(ClientGameTestContext context, int hour) {

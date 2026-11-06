@@ -164,7 +164,7 @@ public final class LawActions {
 		}
 
 		if (!payload.reset() && !payload.schedule().isValid()) {
-			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.invalid").withStyle(ChatFormatting.RED));
+			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.no_work").withStyle(ChatFormatting.RED));
 			return;
 		}
 
@@ -198,6 +198,10 @@ public final class LawActions {
 			: old.withSchedule(schedule).withCalendar(calendar);
 		Laws.setVillageLaws(level, bell, laws);
 		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_LAW);
+		if (schedule.breakHours() > 0) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.LUNCH_BREAK);
+		}
+
 		FairTrade.debug("{} set the laws of the bell at {}: {}", player.getScoreboardName(), bell, schedule);
 		level.playSound(null, bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.0F, 1.0F);
 		// In a world of one there is nobody to own the bell against.
@@ -227,6 +231,10 @@ public final class LawActions {
 			? new PersonalSchedule(payload.schedule(), old.setBy(), old.setByName())
 			: new PersonalSchedule(payload.schedule(), Optional.of(player.getUUID()), player.getScoreboardName());
 		Laws.PERSONAL_SCHEDULE.set(villager, personal);
+		if (!payload.reset() && payload.schedule().breakHours() > 0) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.LUNCH_BREAK);
+		}
+
 		FairTrade.debug("{} set the schedule of {}: {}", player.getScoreboardName(), villager, payload.reset() ? "village laws" : payload.schedule());
 		player.sendOverlayMessage(ServerText.tr(payload.reset() ? "fairtrade.laws.follows_village" : "fairtrade.laws.saved_villager", villager.getDisplayName())
 			.withStyle(ChatFormatting.GREEN));

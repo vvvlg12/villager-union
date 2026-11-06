@@ -100,3 +100,27 @@ Edit "shop_sign_day_off.png" {
 	Stamp $bmp 14 8 $zed $null (C 150 190 255)
 	Stamp $bmp 12 11 $zed $null (C 150 190 255)
 }
+
+# 0.4.1: a lunch break, a loaf of bread with steam over it (made from the day off texture's frame).
+$bread = @(
+	"..oooo..",
+	".oLLLLo.",
+	"oLMLMLMo",
+	"oMMMMMMo",
+	".oDDDDo."
+)
+$steam = @(
+	".#..#.",
+	"#..#..",
+	".#..#."
+)
+$lunchPath = Join-Path $dir "shop_sign_lunch.png"
+if (-not (Test-Path $lunchPath)) {
+	Copy-Item (Join-Path $dir "shop_sign_day_off.png") $lunchPath
+}
+
+Edit "shop_sign_lunch.png" {
+	param($bmp)
+	Stamp $bmp 11 4 $steam $null (C 200 200 210)
+	Stamp $bmp 14 3 $bread @{ o = (C 90 55 20); L = (C 235 190 105); M = (C 205 145 65); D = (C 150 95 35) } $null
+}
