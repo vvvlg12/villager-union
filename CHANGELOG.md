@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2 (not released yet)
+
+### Fixed
+- **Empty chests in rich-village houses.** The chests and barrels of the houses the mod adds to rich villages were
+  always empty: they were saved without a loot table. Now each one fills itself like a vanilla village chest of its
+  trade (armorer, butcher, cartographer, cleric, fisherman, fletcher, leatherworker, mason, shepherd, toolsmith,
+  weaponsmith; the house chest of the biome for farmers and librarians). Furnaces, smokers and blast furnaces cannot
+  take random loot in Minecraft, so they hold a little coal or charcoal, and smokers and farmers' furnaces some
+  cooked food. Only villages generated after the update get it; houses already in a world stay as they are.
+
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 
 The mod is called **Bellringer** now. For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.0 and 0.3 load as they are: saved schedules are read as before.
