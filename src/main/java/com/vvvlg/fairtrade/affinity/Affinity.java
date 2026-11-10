@@ -16,6 +16,7 @@ import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Union;
 
 import java.util.Map;
@@ -196,6 +197,8 @@ public final class Affinity {
 	private static void save(Villager villager, UUID player, AffinityMath.Bond bond) {
 		Map<UUID, AffinityMath.Bond> bonds = AffinityMath.with(BONDS.getOrElse(villager, Map.of()), player, bond);
 		BONDS.set(villager, bonds.isEmpty() ? null : Map.copyOf(bonds));
+		// The village this villager belongs to counts the player again.
+		VillageTrust.onBond(villager, player);
 	}
 
 	/**

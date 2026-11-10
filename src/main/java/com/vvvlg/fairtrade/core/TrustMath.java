@@ -1,0 +1,310 @@
+package com.vvvlg.fairtrade.core;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Village trust: what one village thinks of one player, as a number that maps to a step with a name. It is built mostly
+ * from how many of the village's people are the player's friends ({@link AffinityMath}), plus what the player did for
+ * the village (deeds), minus what the village holds against them (the union's grievance points).
+ *
+ * @param bondWeight            how much of the bonds value (0 to 100) goes into trust
+ * @param grievanceWeight       how much trust one grievance point takes
+ * @param friendsMin            the fewest villagers the bonds value is averaged over, however small the village
+ * @param friendsMax            the most villagers it is averaged over, however big the village
+ * @param deedsCap              the most deeds count for
+ * @param strangerAt            trust below which the player is an outcast
+ * @param acquaintanceAt        trust from which the player is an acquaintance
+ * @param regularAt             trust from which the player is a regular
+ * @param oneOfUsAt             trust from which the player is one of the village's own
+ * @param keeperAt              trust from which the player is a keeper of the bell
+ * @param hysteresis            how far below a step's threshold trust must fall for the step to be lost
+ * @param awayGraceDays         days away from the village after which deeds start to fade
+ * @param deedsCoolingPerDay    how much deeds move toward nothing for each day away past that
+ * @param patronTradesPerDeed   trades with the village before the update that count as one deed
+ * @param patronDeedsCap        the most deeds those old trades give
+ */
+public record TrustMath(double bondWeight, double grievanceWeight, int friendsMin, int friendsMax, double deedsCap, double strangerAt, double acquaintanceAt,
+	double regularAt, double oneOfUsAt, double keeperAt, double hysteresis, int awayGraceDays, double deedsCoolingPerDay, int patronTradesPerDeed,
+	double patronDeedsCap) {
+	/** The least deeds can be: bad acts count further down than good ones count up. */
+	public static final double DEEDS_FLOOR = -100.0;
+	/** Players one village keeps a standing for; the least known goes first. */
+	public static final int MAX_PLAYERS = 128;
+
+	/** What the village calls the player. */
+	public enum Step {
+		OUTCAST,
+		STRANGER,
+		ACQUAINTANCE,
+		REGULAR,
+		ONE_OF_US,
+		KEEPER;
+
+		public String key() {
+			return this.name().toLowerCase(Locale.ROOT);
+		}
+
+		public static Step byKey(String key) {
+			for (Step step : values()) {
+				if (step.key().equals(key)) {
+					return step;
+				}
+			}
+
+			return STRANGER;
+		}
+
+		/** The step above, or this one at the top. */
+		public Step next() {
+			return this == KEEPER ? this : values()[this.ordinal() + 1];
+		}
+	}
+
+	/**
+	 * One player's standing with one village.
+	 *
+	 * @param name          the player's name when last seen, for display while they are offline
+	 * @param deeds         what the player did for the village, {@link #DEEDS_FLOOR} to deeds_cap, as of {@code lastVisitDay}
+	 * @param bonds         the bonds value (0 to 100) when it was last counted from the village's villagers
+	 * @param bondsDay      the day it was counted
+	 * @param step          the step last told to the player
+	 * @param lastVisitDay  the day the deeds are counted from when fading: the last day the player was at the village, or
+	 *                      the day fading was last worked out up to; negative if not known, and then deeds do not fade
+	 */
+	public record Standing(String name, double deeds, double bonds, long bondsDay, Step step, long lastVisitDay) {
+		public static final Standing NONE = new Standing("", 0.0, 0.0, -1L, Step.STRANGER, -1L);
+		public static final Codec<Standing> CODEC = RecordCodecBuilder.create(i -> i.group(
+			DataFormat.field(),
+			Codec.STRING.optionalFieldOf("name", "").forGetter(Standing::name),
+			Codec.DOUBLE.optionalFieldOf("deeds", 0.0).forGetter(Standing::deeds),
+			Codec.DOUBLE.optionalFieldOf("bonds", 0.0).forGetter(Standing::bonds),
+			Codec.LONG.optionalFieldOf("bonds_day", -1L).forGetter(Standing::bondsDay),
+			Codec.STRING.optionalFieldOf("step", Step.STRANGER.key()).forGetter(standing -> standing.step().key()),
+			Codec.LONG.optionalFieldOf("last_visit_day", -1L).forGetter(Standing::lastVisitDay)
+		).apply(i, (format, name, deeds, bonds, bondsDay, step, lastVisitDay) -> new Standing(name, deeds, bonds, bondsDay, Step.byKey(step), lastVisitDay)));
+
+		/** Nothing worth keeping: a stranger the village has no memory of. */
+		public boolean isEmpty() {
+			return this.deeds == 0.0 && this.bonds <= 0.0 && this.step == Step.STRANGER;
+		}
+
+		public Standing withName(String name) {
+			return name.isEmpty() || name.equals(this.name) ? this : new Standing(name, this.deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay);
+		}
+
+		public Standing withDeeds(double deeds) {
+			return new Standing(this.name, deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay);
+		}
+
+		public Standing withBonds(double bonds, long day) {
+			return new Standing(this.name, this.deeds, bonds, day, this.step, this.lastVisitDay);
+		}
+
+		public Standing withStep(Step step) {
+			return step == this.step ? this : new Standing(this.name, this.deeds, this.bonds, this.bondsDay, step, this.lastVisitDay);
+		}
+	}
+
+	/**
+	 * A village's memory of players.
+	 *
+	 * @param seeded   the trades made before the update were counted in already
+	 * @param adults   how many grown-up villagers the village is known to have
+	 * @param players  each player's standing
+	 */
+	public record Village(boolean seeded, int adults, Map<String, Standing> players) {
+		public static final Village NEW = new Village(false, 0, Map.of());
+		public static final Codec<Village> CODEC = RecordCodecBuilder.create(i -> i.group(
+			DataFormat.field(),
+			Codec.BOOL.optionalFieldOf("seeded", false).forGetter(Village::seeded),
+			Codec.INT.optionalFieldOf("adults", 0).forGetter(Village::adults),
+			Codec.unboundedMap(Codec.STRING, Standing.CODEC).optionalFieldOf("players", Map.of()).forGetter(Village::players)
+		).apply(i, (format, seeded, adults, players) -> new Village(seeded, adults, players)));
+
+		public Village {
+			players = Map.copyOf(players);
+		}
+
+		public Standing standing(String player) {
+			return this.players.getOrDefault(player, Standing.NONE);
+		}
+
+		/**
+		 * The village with one player's standing set: one with nothing in it is dropped, and past {@link #MAX_PLAYERS}
+		 * the least known of the others goes.
+		 */
+		public Village with(String player, Standing standing) {
+			Map<String, Standing> result = new HashMap<>(this.players);
+			if (standing.isEmpty()) {
+				result.remove(player);
+			} else {
+				result.put(player, standing);
+			}
+
+			while (result.size() > MAX_PLAYERS) {
+				String least = null;
+				for (Map.Entry<String, Standing> entry : result.entrySet()) {
+					if (!entry.getKey().equals(player) && (least == null || weight(entry.getValue()) < weight(result.get(least)))) {
+						least = entry.getKey();
+					}
+				}
+
+				result.remove(least);
+			}
+
+			return new Village(this.seeded, this.adults, result);
+		}
+
+		private static double weight(Standing standing) {
+			return Math.abs(standing.deeds()) + standing.bonds();
+		}
+
+		/**
+		 * The village after its grown-ups were counted. A part of the village may be out of sight, so a count that came
+		 * short does not lower what is known, unless the whole village was in sight.
+		 *
+		 * @param seen   the grown-ups found
+		 * @param whole  the whole village was in sight (somebody stood by its bell)
+		 */
+		public Village counted(int seen, boolean whole) {
+			int known = whole ? seen : Math.max(this.adults, seen);
+			return known == this.adults ? this : new Village(this.seeded, known, this.players);
+		}
+
+		/** The village after one of its grown-ups died or was lost to it. */
+		public Village lost() {
+			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players);
+		}
+	}
+
+	/**
+	 * The bonds value of a village for one player, 0 to 100: the mean of the player's best bonds there, over as many
+	 * villagers as the village has grown-ups, but no fewer than friends_min and no more than friends_max. So a village of
+	 * one can never give more than a part, and a big one asks for friends_max good friends, not for everybody.
+	 *
+	 * @param bonds   the player's bond with each grown-up villager of the village, each 0 to 100
+	 * @param adults  how many grown-up villagers the village has
+	 */
+	public double bonds(List<Double> bonds, int adults) {
+		int count = Math.clamp(adults, this.friendsMin, Math.max(this.friendsMin, this.friendsMax));
+		List<Double> best = new ArrayList<>(bonds);
+		best.sort(Comparator.reverseOrder());
+		double sum = 0.0;
+		for (int i = 0; i < Math.min(count, best.size()); i++) {
+			sum += Math.clamp(best.get(i), 0.0, 100.0);
+		}
+
+		return sum / count;
+	}
+
+	/** Trust: the bonds, the deeds no higher than deeds_cap, and what the village holds against the player. */
+	public double trust(double bonds, double deeds, int grievancePoints) {
+		return this.bondWeight * bonds + Math.clamp(deeds, DEEDS_FLOOR, this.deedsCap) - this.grievanceWeight * Math.max(0, grievancePoints);
+	}
+
+	/** Trust from which a step holds; the outcast has no lower end. */
+	public double threshold(Step step) {
+		return switch (step) {
+			case OUTCAST -> Double.NEGATIVE_INFINITY;
+			case STRANGER -> this.strangerAt;
+			case ACQUAINTANCE -> this.acquaintanceAt;
+			case REGULAR -> this.regularAt;
+			case ONE_OF_US -> this.oneOfUsAt;
+			case KEEPER -> this.keeperAt;
+		};
+	}
+
+	/** The step this much trust earns, with no memory of the step before. */
+	public Step step(double trust) {
+		Step step = Step.OUTCAST;
+		for (Step candidate : Step.values()) {
+			if (trust >= this.threshold(candidate)) {
+				step = candidate;
+			}
+		}
+
+		return step;
+	}
+
+	/**
+	 * The step after the one before: a step is gained at its threshold and lost only hysteresis below it, so it does not
+	 * flicker. And the village does not forget a face: an acquaintance or better with nothing held against them and no
+	 * bad deeds stays at least an acquaintance, however long they were away.
+	 *
+	 * @param previous         the step last told to the player
+	 * @param deeds            the player's deeds now
+	 * @param grievancePoints  what the village holds against the player now
+	 */
+	public Step step(double trust, Step previous, double deeds, int grievancePoints) {
+		Step earned = this.step(trust);
+		if (earned.ordinal() >= previous.ordinal()) {
+			return earned;
+		}
+
+		// Lost one step at a time down to where trust, with the margin, still holds.
+		Step kept = previous;
+		while (kept.ordinal() > earned.ordinal() && trust < this.threshold(kept) - this.hysteresis) {
+			kept = Step.values()[kept.ordinal() - 1];
+		}
+
+		boolean nothingAgainst = grievancePoints <= 0 && deeds >= 0.0;
+		return nothingAgainst && previous.ordinal() >= Step.ACQUAINTANCE.ordinal() && kept.ordinal() < Step.ACQUAINTANCE.ordinal() ? Step.ACQUAINTANCE : kept;
+	}
+
+	/** How far trust is on the way from its step's threshold to the next one's, 0 to 1; 1 at the top step. */
+	public double progress(double trust, Step step) {
+		if (step == Step.KEEPER) {
+			return 1.0;
+		}
+
+		double from = step == Step.OUTCAST ? this.strangerAt - (this.acquaintanceAt - this.strangerAt) : this.threshold(step);
+		double to = this.threshold(step.next());
+		return to <= from ? 1.0 : Math.clamp((trust - from) / (to - from), 0.0, 1.0);
+	}
+
+	/**
+	 * The standing as it is on the given day: past away_grace_days away from the village, the deeds move toward nothing
+	 * by deeds_cooling_per_day a day, the good ones and the bad ones alike. Worked out when read, so nothing ticks.
+	 *
+	 * @return the same standing if nothing faded
+	 */
+	public Standing faded(Standing standing, long today) {
+		if (this.deedsCoolingPerDay <= 0.0 || standing.deeds() == 0.0 || standing.lastVisitDay() < 0L) {
+			return standing;
+		}
+
+		long away = today - standing.lastVisitDay() - this.awayGraceDays;
+		if (away <= 0L) {
+			return standing;
+		}
+
+		double lost = away * this.deedsCoolingPerDay;
+		double deeds = standing.deeds() > 0.0 ? Math.max(0.0, standing.deeds() - lost) : Math.min(0.0, standing.deeds() + lost);
+		// Counted up to today: working it out again the same day changes nothing.
+		return new Standing(standing.name(), deeds, standing.bonds(), standing.bondsDay(), standing.step(), today - this.awayGraceDays);
+	}
+
+	/** The standing after the player was at the village on the given day: what faded while away has faded, and the count starts again. */
+	public Standing visited(Standing standing, long today) {
+		Standing now = this.faded(standing, today);
+		return now.lastVisitDay() == today ? now : new Standing(now.name(), now.deeds(), now.bonds(), now.bondsDay(), now.step(), today);
+	}
+
+	/** The standing with deeds added (or taken, if negative), within {@link #DEEDS_FLOOR} and deeds_cap. */
+	public Standing deed(Standing standing, double amount) {
+		return standing.withDeeds(Math.clamp(standing.deeds() + amount, DEEDS_FLOOR, this.deedsCap));
+	}
+
+	/** The deeds a player starts with for the trades made with the village before it kept standings. */
+	public double patronDeeds(int trades) {
+		return this.patronTradesPerDeed <= 0 ? 0.0 : Math.min(this.patronDeedsCap, Math.floor((double) Math.max(0, trades) / this.patronTradesPerDeed));
+	}
+}

@@ -20,6 +20,7 @@ import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.trader.TradeController;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.resources.Identifier;
@@ -51,6 +52,7 @@ public final class FairTrade {
 		Ownership.init();
 		Tips.init();
 		Affinity.init();
+		VillageTrust.init();
 		Leisure.init();
 		Lunch.init();
 		Crafting.init();

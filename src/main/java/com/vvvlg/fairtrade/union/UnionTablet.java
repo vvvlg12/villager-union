@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.network.UnionJournalPayload;
@@ -11,6 +12,7 @@ import com.vvvlg.fairtrade.network.UnionJournalRequestPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -147,6 +149,7 @@ public final class UnionTablet {
 
 		// Without the mod on the client: the same in the chat.
 		player.sendSystemMessage(village.copy().withStyle(ChatFormatting.GOLD));
+		standing(level, bell, player, exact).forEach(player::sendSystemMessage);
 		affairs(state, player, exact, true).forEach(player::sendSystemMessage);
 		villagers(level, bell, exact).forEach(player::sendSystemMessage);
 	}
@@ -169,8 +172,10 @@ public final class UnionTablet {
 		}
 
 		causes.add(Math.max(0, g.points() - counted));
+		List<Component> notes = new ArrayList<>(standing(level, bell, player, exact));
+		notes.addAll(affairs(state, player, exact, false));
 		return new UnionTabletPayload(bell, village, exact, history, List.of(TabletWords.murmurAt(config.threshold), config.threshold), causes,
-			affairs(state, player, exact, false), residents(level, bell));
+			notes, residents(level, bell));
 	}
 
 	/**
@@ -254,6 +259,26 @@ public final class UnionTablet {
 		MutableComponent who = villager.isBaby() ? ServerText.tr("fairtrade.tablet.child")
 			: villager.getVillagerData().profession().value().name().copy();
 		return villager.hasCustomName() ? ServerText.tr("fairtrade.tablet.named", villager.getDisplayName(), who) : who;
+	}
+
+	/**
+	 * The first line of "My affairs": the player's standing with the village, the step in words and how far the next one
+	 * is; the number too in creative mode. Nothing if village trust is off.
+	 */
+	static List<Component> standing(ServerLevel level, BlockPos bell, ServerPlayer player, boolean exact) {
+		VillageTrust.View view = VillageTrust.view(level, bell, player);
+		if (view == null) {
+			return List.of();
+		}
+
+		Component step = ServerText.tr("fairtrade.trust.step." + view.step().key());
+		MutableComponent line = exact ? ServerText.tr("fairtrade.tablet.standing.exact", step, (int) Math.floor(view.trust())) : ServerText.tr("fairtrade.tablet.standing", step);
+		if (view.step() != TrustMath.Step.KEEPER) {
+			line.append(ServerText.tr("fairtrade.tablet.standing.next", ServerText.tr("fairtrade.trust.step." + view.step().next().key()),
+				(int) Math.round(view.progress() * 100.0) + "%"));
+		}
+
+		return List.of(line.withStyle(view.step() == TrustMath.Step.OUTCAST ? ChatFormatting.RED : ChatFormatting.AQUA));
 	}
 
 	/** "My affairs": what the village holds against the player and what is coming. */

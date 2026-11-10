@@ -10,6 +10,7 @@ import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
+import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
 import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.laws.SchedulePermission;
@@ -45,6 +46,7 @@ public final class FairTradeConfig {
 	public MarketBoard marketBoard = new MarketBoard();
 	public Tips tips = new Tips();
 	public Affinity affinity = new Affinity();
+	public Trust trust = new Trust();
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
@@ -535,6 +537,43 @@ public final class FairTradeConfig {
 		public SpeechMode speech = SpeechMode.BUBBLES;
 	}
 
+	/**
+	 * Village trust: what a village thinks of a player, from how many of its people are the player's friends, the
+	 * player's deeds for it and what its union holds against them. The number maps to a step with a name.
+	 */
+	public static final class Trust {
+		public boolean enabled = true;
+		/** How much of the bonds value (0 to 100: the mean of the player's best bonds in the village) goes into trust. */
+		public double bondWeight = 0.6;
+		/** How much trust one point the village's union holds against the player takes. */
+		public double grievanceWeight = 2.0;
+		/** The bonds value is the mean over as many villagers as the village has grown-ups, but no fewer and no more than these. */
+		public int friendsMin = 3;
+		public int friendsMax = 8;
+		/** The most deeds for the village count for. */
+		public double deedsCap = 40.0;
+		/** Trust below which a player is an outcast, and from which an acquaintance, a regular, one of us and a keeper of the bell. */
+		public double strangerAt = -20.0;
+		public double acquaintanceAt = 10.0;
+		public double regularAt = 25.0;
+		public double oneOfUsAt = 50.0;
+		public double keeperAt = 75.0;
+		/** How far below a step's threshold trust must fall for the step to be lost. */
+		public double hysteresis = 3.0;
+		/** Game days away from the village after which the deeds start to fade, and by how much a day. */
+		public int awayGraceDays = 5;
+		public double deedsCoolingPerDay = 0.5;
+		/** Trades made with a village before it kept standings: this many count as one deed, up to patron_deeds_cap. */
+		public int patronTradesPerDeed = 8;
+		public double patronDeedsCap = 15.0;
+
+		public TrustMath math() {
+			return new TrustMath(this.bondWeight, this.grievanceWeight, this.friendsMin, this.friendsMax, this.deedsCap, this.strangerAt, this.acquaintanceAt,
+				this.regularAt, this.oneOfUsAt, this.keeperAt, this.hysteresis, this.awayGraceDays, this.deedsCoolingPerDay, this.patronTradesPerDeed,
+				this.patronDeedsCap);
+		}
+	}
+
 	/** Sounds and particles. */
 	public static final class Effects {
 		/** Tired villagers sigh and yawn now and then. */
@@ -696,6 +735,27 @@ public final class FairTradeConfig {
 		bonds.coolingAfterDays = Math.clamp(bonds.coolingAfterDays, 0, 1000);
 		bonds.coolingPerDay = Math.clamp(bonds.coolingPerDay, 0.0, bonds.cap);
 		bonds.maxDiscountPercent = Math.clamp(bonds.maxDiscountPercent, 0.0, 50.0);
+
+		if (this.trust == null) {
+			this.trust = new Trust();
+		}
+
+		Trust standing = this.trust;
+		standing.bondWeight = Math.clamp(standing.bondWeight, 0.0, 10.0);
+		standing.grievanceWeight = Math.clamp(standing.grievanceWeight, 0.0, 100.0);
+		standing.friendsMin = Math.clamp(standing.friendsMin, 1, 64);
+		standing.friendsMax = Math.clamp(standing.friendsMax, standing.friendsMin, 64);
+		standing.deedsCap = Math.clamp(standing.deedsCap, 0.0, 1000.0);
+		standing.strangerAt = Math.clamp(standing.strangerAt, -1000.0, 1000.0);
+		standing.acquaintanceAt = Math.clamp(standing.acquaintanceAt, standing.strangerAt, 1000.0);
+		standing.regularAt = Math.clamp(standing.regularAt, standing.acquaintanceAt, 1000.0);
+		standing.oneOfUsAt = Math.clamp(standing.oneOfUsAt, standing.regularAt, 1000.0);
+		standing.keeperAt = Math.clamp(standing.keeperAt, standing.oneOfUsAt, 1000.0);
+		standing.hysteresis = Math.clamp(standing.hysteresis, 0.0, 100.0);
+		standing.awayGraceDays = Math.clamp(standing.awayGraceDays, 0, 1000);
+		standing.deedsCoolingPerDay = Math.clamp(standing.deedsCoolingPerDay, 0.0, 100.0);
+		standing.patronTradesPerDeed = Math.clamp(standing.patronTradesPerDeed, 1, 10000);
+		standing.patronDeedsCap = Math.clamp(standing.patronDeedsCap, 0.0, standing.deedsCap);
 
 		if (this.contract == null) {
 			this.contract = new Contract();

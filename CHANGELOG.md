@@ -17,7 +17,17 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   your face forgets you.
 - **Jade** shows how the villager you look at treats you and what that takes off its prices ("Bond with you: a
   friend, prices -3%"), only to you; the points too in creative mode. It has its own switch in Jade's plugin settings.
-- `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing.
+- **Village trust.** A village has one opinion of each player, and a name for it: Stranger, Acquaintance, Regular,
+  One of us, Keeper of the bell (and Outcast at the other end). It comes mostly from how many of its people are your
+  friends: the mean of your best bonds, over as many villagers as the village has (no fewer than 3, no more than 8),
+  so one caged villager is not a village's trust. Deeds for the village add to it, what the village holds against
+  you takes from it. A step is told with a nod and a line over the hotbar when you gain or lose it. In a world from
+  an older version, trades already made with a village give its old customers a start. For now the step is shown
+  only; what it opens comes next. Settings under `trust`.
+- **Jade on a bell** shows your standing with that village and a bar to the next step, only to you; the union tablet
+  shows it as the first line of "My affairs".
+- `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
+  trust` and `trust deeds <amount>`.
 
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 

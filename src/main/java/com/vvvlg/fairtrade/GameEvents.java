@@ -23,6 +23,7 @@ import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.trader.Competition;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
 import com.vvvlg.fairtrade.union.Union;
@@ -137,6 +138,7 @@ public final class GameEvents {
 
 	/** A living entity died, or a mob turned into another (a villager into a witch or a zombie villager). */
 	public static void gone(Entity entity) {
+		VillageTrust.gone(entity);
 		Union.gone(entity);
 		Orders.gone(entity);
 		JobSites.release(entity);
@@ -172,6 +174,7 @@ public final class GameEvents {
 		BlueprintSelection.clear();
 		BlueprintBuilder.clear();
 		Union.clear();
+		VillageTrust.clear();
 		Speech.clear();
 		Competition.clear();
 		Showcases.clear();

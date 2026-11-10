@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionState;
 
@@ -380,6 +381,32 @@ final class DebugScenes {
 		int discount = Affinity.discountTenths(villager, level, player, null);
 		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.affinity.price", discount > 0 ? AffinityMath.discountText(discount) : "0%", number(bond.peak()),
 			number(config.math().floor(bond.peak())), config.coolingAfterDays, number(config.coolingPerDay)), false);
+		return 1;
+	}
+
+	/**
+	 * The player's standing with the village of the nearest villager, counted afresh: trust, the step, and what it is
+	 * made of.
+	 *
+	 * @param deeds  deeds to add first (or take, if negative), or null only to show
+	 */
+	static int trust(CommandSourceStack source, @Nullable Double deeds) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		ServerLevel level = source.getLevel();
+		Optional<Villager> found = nearest(source, player, v -> true);
+		if (found.isEmpty()) {
+			return 0;
+		}
+
+		BlockPos bell = Laws.bellOf(found.get(), level);
+		VillageTrust.View view = deeds != null ? VillageTrust.deed(level, bell, player, deeds) : VillageTrust.refresh(level, bell, player.getUUID(), player, null);
+		if (view == null) {
+			source.sendFailure(ServerText.tr("fairtrade.debug.trust.off"));
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.trust", number(view.trust()), ServerText.tr("fairtrade.trust.step." + view.step().key()),
+			number(view.standing().bonds()), number(view.standing().deeds()), view.grievance(), view.adults()), false);
 		return 1;
 	}
 
