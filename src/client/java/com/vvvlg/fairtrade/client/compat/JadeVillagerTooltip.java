@@ -83,6 +83,17 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 			// What the bond takes off this villager's prices for the player who looks.
 			tooltip.add((discount > 0 ? bond.copy().append(Component.translatable("fairtrade.jade.affinity.discount", AffinityMath.discountText(discount))) : bond.copy())
 				.withStyle(ChatFormatting.LIGHT_PURPLE));
+			// A friend that gives no discount now says why: a tired villager sells at the full price.
+			String reasons = data.getStringOr(Affinity.REASONS, "");
+			if (!reasons.isEmpty()) {
+				Component why = Component.empty();
+				String[] keys = reasons.split(",");
+				for (int i = 0; i < keys.length; i++) {
+					why = why.copy().append(i == 0 ? "" : ", ").append(Component.translatable("fairtrade.affinity.reason." + keys[i]));
+				}
+
+				tooltip.add(Component.translatable("fairtrade.jade.affinity.no_discount", why).withStyle(ChatFormatting.GRAY));
+			}
 		}
 	}
 

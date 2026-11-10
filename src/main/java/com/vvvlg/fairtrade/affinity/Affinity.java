@@ -19,6 +19,8 @@ import com.vvvlg.fairtrade.trader.TraderInspector;
 import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Union;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,6 +28,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -49,6 +53,8 @@ public final class Affinity {
 	public static final String BAND = "fairtrade_affinity";
 	public static final String POINTS = "fairtrade_affinity_points";
 	public static final String DISCOUNT = "fairtrade_affinity_discount";
+	/** Why a villager that likes the player gives no discount now: the reasons, comma apart (see {@link #mistreatment}). */
+	public static final String REASONS = "fairtrade_affinity_reasons";
 
 	/** Each player's bond with this villager, as saved: what it is today, see {@link #bond}. */
 	private static final Attachment<Map<UUID, AffinityMath.Bond>> BONDS = Platform.INSTANCE.attachment(FairTrade.id("affinity"),
@@ -133,20 +139,64 @@ public final class Affinity {
 	 * @param assessment  how the villager was found when a trade opened; null to look now
 	 */
 	public static AffinityMath.Conditions conditions(Villager villager, ServerLevel level, @Nullable TraderAssessment assessment) {
-		FairTradeConfig config = ConfigManager.get();
-		TraderAssessment found = assessment != null ? assessment
-			: StateResolver.resolve(TraderInspector.inspect(villager, level, config, false).facts(), config.pricingSettings());
-		FatigueMath.Level fatigue = Laws.level(villager);
-		boolean mistreated = found.penalties().contains(TraderState.CONFINED) || found.penalties().contains(TraderState.IN_VEHICLE)
-			|| fatigue != FatigueMath.Level.RESTED || Union.overworked(villager, level, config) || Union.striking(villager, level)
-			|| Contracts.isHired(villager);
-		if (mistreated) {
+		TraderAssessment found = assessed(villager, level, assessment);
+		if (!mistreatment(villager, level, found).isEmpty()) {
 			return AffinityMath.Conditions.MISTREATED;
 		}
 
 		return found.atShop() ? AffinityMath.Conditions.DECENT : AffinityMath.Conditions.OFF_SHOP;
 	}
 
+	private static TraderAssessment assessed(Villager villager, ServerLevel level, @Nullable TraderAssessment assessment) {
+		FairTradeConfig config = ConfigManager.get();
+		return assessment != null ? assessment : StateResolver.resolve(TraderInspector.inspect(villager, level, config, false).facts(), config.pricingSettings());
+	}
+
+	/**
+	 * Why the villager counts as mistreated, in words for the player: the keys after fairtrade.affinity.reason. Empty if
+	 * it is not.
+	 */
+	public static List<String> mistreatment(Villager villager, ServerLevel level, @Nullable TraderAssessment assessment) {
+		FairTradeConfig config = ConfigManager.get();
+		TraderAssessment found = assessed(villager, level, assessment);
+		List<String> reasons = new ArrayList<>();
+		if (found.penalties().contains(TraderState.CONFINED)) {
+			reasons.add("confined");
+		}
+
+		if (found.penalties().contains(TraderState.IN_VEHICLE)) {
+			reasons.add("in_vehicle");
+		}
+
+		FatigueMath.Level fatigue = Laws.level(villager);
+		if (fatigue != FatigueMath.Level.RESTED) {
+			reasons.add(fatigue.key());
+		}
+
+		if (Union.overworked(villager, level, config)) {
+			reasons.add("overworked");
+		}
+
+		if (Union.striking(villager, level)) {
+			reasons.add("striking");
+		}
+
+		if (Contracts.isHired(villager)) {
+			reasons.add("hired");
+		}
+
+		return reasons;
+	}
+
+	/** {@link #mistreatment} as one line for the player. */
+	public static Component mistreatmentText(List<String> reasons) {
+		MutableComponent text = Component.empty();
+		for (int i = 0; i < reasons.size(); i++) {
+			text.append(i == 0 ? "" : ", ").append(ServerText.tr("fairtrade.affinity.reason." + reasons.get(i)));
+		}
+
+		return text;
+	}
 	/**
 	 * The discount the villager gives this player for their bond, in tenths of a percent: in proportion to the points,
 	 * max_discount_percent at the cap. None while the villager is mistreated, whatever the bond: a friend in a cell
@@ -222,6 +272,11 @@ public final class Affinity {
 			int discount = discountTenths(villager, level, viewer, assessment);
 			if (discount > 0) {
 				data.putInt(DISCOUNT, discount);
+			} else {
+				List<String> reasons = mistreatment(villager, level, assessment);
+				if (!reasons.isEmpty() && ConfigManager.get().affinity.math().discountTenths(points) > 0) {
+					data.putString(REASONS, String.join(",", reasons));
+				}
 			}
 		}
 

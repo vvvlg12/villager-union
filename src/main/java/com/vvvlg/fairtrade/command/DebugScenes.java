@@ -375,7 +375,10 @@ final class DebugScenes {
 		AffinityMath.Bond bond = Affinity.bond(villager, player.getUUID());
 		long today = LeisureMath.day(level.getOverworldClockTime());
 		Component band = ServerText.tr("fairtrade.affinity.band." + config.math().band(bond.points()).key());
-		Component conditions = ServerText.tr("fairtrade.affinity.conditions." + Affinity.conditions(villager, level, null).name().toLowerCase(Locale.ROOT));
+		AffinityMath.Conditions kept = Affinity.conditions(villager, level, null);
+		Component conditions = kept == AffinityMath.Conditions.MISTREATED
+			? ServerText.tr("fairtrade.affinity.conditions.mistreated", Affinity.mistreatmentText(Affinity.mistreatment(villager, level, null)))
+			: ServerText.tr("fairtrade.affinity.conditions." + kept.name().toLowerCase(Locale.ROOT));
 		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.affinity", villager.getDisplayName(), number(bond.points()), number(config.cap), band,
 			number(bond.gainedOn(today)), number(config.dailyCap), conditions), false);
 		int discount = Affinity.discountTenths(villager, level, player, null);
