@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: 0.5.0 "Village trust" (in progress)
+
+Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds.
+
+### Added
+- **Villager affinity.** Every villager has its own attitude to every player. It grows from trades with that villager
+  (+1), tip emeralds (+1.5) and special orders collected (+8), up to 6 a day from trades and tips and 100 in all, and
+  half as fast away from its own shop. A villager kept locked up or in a boat, tired, overworked, on strike or hired
+  away warms to nobody. A villager that dies takes its friendships with it. Settings under `affinity`. For now it is
+  only shown; the personal discount and the village's trust come next.
+- **Jade** shows how the villager you look at treats you ("Bond with you: friendly"), only to you; the points too in
+  creative mode. It has its own switch in Jade's plugin settings.
+- `/fairtrade debug affinity` and `/fairtrade debug affinity set <points>` for testing.
+
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 
 The mod is called **Bellringer** now. For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.0 and 0.3 load as they are: saved schedules are read as before.
