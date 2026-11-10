@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.command;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -133,7 +134,12 @@ final class DebugCommands {
 					.executes(ctx -> DebugScenes.bed(ctx.getSource()))))
 			.then(Commands.literal("order")
 				.then(Commands.literal("finish")
-					.executes(ctx -> DebugScenes.finishOrder(ctx.getSource()))));
+					.executes(ctx -> DebugScenes.finishOrder(ctx.getSource()))))
+			.then(Commands.literal("affinity")
+				.executes(ctx -> DebugScenes.affinity(ctx.getSource(), null))
+				.then(Commands.literal("set")
+					.then(Commands.argument("points", DoubleArgumentType.doubleArg(0.0, 1000.0))
+						.executes(ctx -> DebugScenes.affinity(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "points"))))));
 	}
 
 	// ---- The panel ---------------------------------------------------------------------------------------------------

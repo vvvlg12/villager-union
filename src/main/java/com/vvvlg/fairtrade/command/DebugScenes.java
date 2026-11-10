@@ -2,7 +2,11 @@ package com.vvvlg.fairtrade.command;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.AffinityMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.order.Orders;
@@ -13,6 +17,7 @@ import com.vvvlg.fairtrade.union.UnionState;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -329,5 +334,40 @@ final class DebugScenes {
 
 		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.order.finished", found.get().getDisplayName()), false);
 		return 1;
+	}
+
+	/**
+	 * The nearest grown-up villager's bond with the player: shown, or set to the given points first. Also says how the
+	 * villager is kept now, which decides whether the bond grows.
+	 *
+	 * @param points  the points to set, or null only to show
+	 */
+	static int affinity(CommandSourceStack source, @Nullable Double points) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		ServerLevel level = source.getLevel();
+		Optional<Villager> found = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(REACH), v -> v.isAlive() && !v.isBaby()).stream()
+			.min(Comparator.comparingDouble(player::distanceToSqr));
+		if (found.isEmpty()) {
+			source.sendFailure(ServerText.tr("fairtrade.debug.affinity.none", (int) REACH));
+			return 0;
+		}
+
+		Villager villager = found.get();
+		if (points != null) {
+			Affinity.setPoints(villager, player.getUUID(), points);
+		}
+
+		FairTradeConfig.Affinity config = ConfigManager.get().affinity;
+		AffinityMath.Bond bond = Affinity.bond(villager, player.getUUID());
+		long today = LeisureMath.day(level.getOverworldClockTime());
+		Component band = ServerText.tr("fairtrade.affinity.band." + config.math().band(bond.points()).key());
+		Component conditions = ServerText.tr("fairtrade.affinity.conditions." + Affinity.conditions(villager, level, null).name().toLowerCase(Locale.ROOT));
+		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.affinity", villager.getDisplayName(), number(bond.points()), number(config.cap), band,
+			number(bond.gainedOn(today)), number(config.dailyCap), conditions), false);
+		return 1;
+	}
+
+	private static String number(double value) {
+		return String.format(Locale.ROOT, "%.1f", value);
 	}
 }
