@@ -25,7 +25,7 @@ public final class ConfigValues {
 	);
 	/** Chances and shares from 0 to 1, shown as 0% to 100%. */
 	private static final Set<String> CHANCES = Set.of("laws.confused_offer_chance", "laws.lose_job_chance", "laws.death_chance",
-		"leisure.gloomy_recovery", "pricing.price_floor", "pricing.price_floor_mistreated", "calendar.wandering_trader_chance",
+		"leisure.gloomy_recovery", "affinity.off_shop_factor", "pricing.price_floor", "pricing.price_floor_mistreated", "calendar.wandering_trader_chance",
 		"shops.rival_discount", "shops.max_rival_discount");
 
 	private ConfigValues() {

@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.order;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -933,6 +934,7 @@ public final class Orders {
 		}
 
 		handedOver(villager, level, player, goods, ceremony.quality());
+		Affinity.onOrder(villager, level, player);
 	}
 
 	/** The ticket for this order in the inventory, not yet stamped DONE; EMPTY if it isn't there. */

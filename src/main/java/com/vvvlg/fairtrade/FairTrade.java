@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade;
 
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.calendar.Calendars;
@@ -49,6 +50,7 @@ public final class FairTrade {
 		Calendars.init();
 		Ownership.init();
 		Tips.init();
+		Affinity.init();
 		Leisure.init();
 		Lunch.init();
 		Crafting.init();

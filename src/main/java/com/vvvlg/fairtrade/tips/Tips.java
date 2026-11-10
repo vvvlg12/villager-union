@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.tips;
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -91,6 +92,7 @@ public final class Tips {
 		all.put(player.getUUID(), outcome.tip());
 		all.values().removeIf(tip -> tip.stale(today));
 		GIVEN.set(villager, all.isEmpty() ? null : all);
+		Affinity.onTip(villager, level, player);
 		if (outcome.points() > 0) {
 			BlockPos bell = Laws.bellOf(villager, level);
 			if (bell != null) {

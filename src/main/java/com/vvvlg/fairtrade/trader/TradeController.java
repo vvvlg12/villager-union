@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.trader;
 
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.ExperienceMath;
@@ -130,6 +131,9 @@ public final class TradeController {
 		ServerPlayer player = trader.getTradingPlayer() instanceof ServerPlayer serverPlayer ? serverPlayer : null;
 		if (trader instanceof Villager villager && villager.level() instanceof ServerLevel level && player != null) {
 			Union.onTradeCompleted(villager, level, player);
+			// How the villager was found when this trade opened decides whether it warms to the player.
+			TradeSession open = ((FairTradeMerchant) trader).fairtrade$getSession();
+			Affinity.onTrade(villager, level, player, open != null ? open.assessment() : null);
 		}
 
 		if (trader instanceof Villager villager && Orders.onTrade(villager, player, offer)) {

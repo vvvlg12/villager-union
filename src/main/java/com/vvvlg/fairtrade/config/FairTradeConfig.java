@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.config;
 import com.vvvlg.fairtrade.ai.GatePolicy;
 import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.InstantBuild;
+import com.vvvlg.fairtrade.core.AffinityMath;
 import com.vvvlg.fairtrade.core.CombineMode;
 import com.vvvlg.fairtrade.core.DemandMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -43,6 +44,7 @@ public final class FairTradeConfig {
 	public StayAtShop stayAtShop = new StayAtShop();
 	public MarketBoard marketBoard = new MarketBoard();
 	public Tips tips = new Tips();
+	public Affinity affinity = new Affinity();
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
@@ -156,6 +158,35 @@ public final class FairTradeConfig {
 		public double discountChance = 0.35;
 		/** That discount, in percent of the price. The price floor still holds. */
 		public int discountPercent = 4;
+	}
+
+	/**
+	 * Affinity: every villager has its own attitude to every player, kept on the villager. It grows from trades with
+	 * that villager, tips and special orders, only while the villager works in decent conditions.
+	 */
+	public static final class Affinity {
+		public boolean enabled = true;
+		/** Points for a completed trade. */
+		public double perTrade = 1.0;
+		/** Points for an emerald the villager took as a tip. */
+		public double perTip = 1.5;
+		/** Points for a special order collected; not held by daily_cap. */
+		public double perOrder = 8.0;
+		/** What a gain is multiplied by while the villager is not at a shop of its own (0 to 1). */
+		public double offShopFactor = 0.5;
+		/** The most points trades and tips with one villager bring a player in one day. */
+		public double dailyCap = 6.0;
+		/** The most points a bond holds. */
+		public double cap = 100.0;
+		/** Points from which the villager is friendly, a friend and a close friend: the word shown to the player. */
+		public double friendlyAt = 20.0;
+		public double friendAt = 50.0;
+		public double closeAt = 80.0;
+
+		public AffinityMath math() {
+			return new AffinityMath(this.perTrade, this.perTip, this.perOrder, this.offShopFactor, this.dailyCap, this.cap, this.friendlyAt, this.friendAt,
+				this.closeAt);
+		}
 	}
 
 	public static final class Laws {
@@ -641,6 +672,21 @@ public final class FairTradeConfig {
 		tipping.emeraldsPerPoint = Math.clamp(tipping.emeraldsPerPoint, 1, 64);
 		tipping.discountChance = Math.clamp(tipping.discountChance, 0.0, 1.0);
 		tipping.discountPercent = Math.clamp(tipping.discountPercent, 0, 20);
+
+		if (this.affinity == null) {
+			this.affinity = new Affinity();
+		}
+
+		Affinity bonds = this.affinity;
+		bonds.cap = Math.clamp(bonds.cap, 1.0, 1000.0);
+		bonds.perTrade = Math.clamp(bonds.perTrade, 0.0, bonds.cap);
+		bonds.perTip = Math.clamp(bonds.perTip, 0.0, bonds.cap);
+		bonds.perOrder = Math.clamp(bonds.perOrder, 0.0, bonds.cap);
+		bonds.offShopFactor = Math.clamp(bonds.offShopFactor, 0.0, 1.0);
+		bonds.dailyCap = Math.clamp(bonds.dailyCap, 0.0, bonds.cap);
+		bonds.friendlyAt = Math.clamp(bonds.friendlyAt, 0.0, bonds.cap);
+		bonds.friendAt = Math.clamp(bonds.friendAt, bonds.friendlyAt, bonds.cap);
+		bonds.closeAt = Math.clamp(bonds.closeAt, bonds.friendAt, bonds.cap);
 
 		if (this.contract == null) {
 			this.contract = new Contract();
