@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.AffinityMath;
 import com.vvvlg.fairtrade.core.ExperienceMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -177,7 +178,10 @@ public final class TradeController {
 		if (player.containerMenu instanceof MerchantMenu menu && Platform.INSTANCE.canSend(player, TraderStatusPayload.TYPE)) {
 			int rivals = trader instanceof Villager villager && villager.level() instanceof ServerLevel level && session.assessment().atShop()
 				? Competition.rivals(villager, level, ConfigManager.get()) : 0;
-			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session, calendarFlags(trader), rivals));
+			// The discount this player's bond with the villager brings: a part of the price shown, named so the player sees why.
+			int bond = trader instanceof Villager villager && villager.level() instanceof ServerLevel level
+				? Affinity.discountTenths(villager, level, player, session.assessment()) : 0;
+			Platform.INSTANCE.send(player, TraderStatusPayload.of(menu.containerId, session, calendarFlags(trader), rivals, bond));
 		}
 	}
 
@@ -375,7 +379,7 @@ public final class TradeController {
 		FairTradeConfig.Laws laws = config.laws;
 		// This part of the change, cut back if the total would leave the configured bounds.
 		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws) * competitionMultiplier(villager, level, assessment, config)
-				* Tips.priceMultiplier(villager, player, level, config),
+				* Tips.priceMultiplier(villager, player, level, config) * Affinity.priceMultiplier(villager, level, player, assessment),
 			config.pricing) / assessment.multiplier();
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);
@@ -409,6 +413,13 @@ public final class TradeController {
 			} else if (Tips.priceMultiplier(villager, player, level, config) < 1.0) {
 				player.sendOverlayMessage(ServerText.tr("fairtrade.tips.remembered", villager.getDisplayName(), config.tips.discountPercent)
 					.withStyle(ChatFormatting.GREEN));
+			} else if (!Platform.INSTANCE.canSend(player, TraderStatusPayload.TYPE)) {
+				// A client without the mod has no status line over the trade to name the bond's discount.
+				int bond = Affinity.discountTenths(villager, level, player, assessment);
+				if (bond > 0) {
+					player.sendOverlayMessage(ServerText.tr("fairtrade.affinity.price", villager.getDisplayName(), AffinityMath.discountText(bond))
+						.withStyle(ChatFormatting.GREEN));
+				}
 			}
 
 			if (message != null) {

@@ -37,15 +37,19 @@ import org.jspecify.annotations.Nullable;
  * Affinity: every villager has its own attitude to every player. It grows from trades with that villager, tips and
  * special orders, only while the villager works in decent conditions, and is kept on the villager: a dead villager takes
  * its friendships with it (one turned into a zombie villager or a witch too: the mod's data is not carried over).
- * Nothing reads it yet but the villager's Jade line and the debug command; the discount and the village's trust come
- * next (docs/design/0.5.0-trust.md).
+ * A bond left alone cools, and it makes that villager's prices a little lower for that player
+ * ({@link #priceMultiplier}). The village's trust comes next (docs/design/0.5.0-trust.md).
  */
 public final class Affinity {
-	/** In the data a looked-at villager sends to Jade: how it treats the player who looks, and the points in creative mode. */
+	/**
+	 * In the data a looked-at villager sends to Jade: how it treats the player who looks, the points in creative mode,
+	 * and the discount it gives that player now, in tenths of a percent.
+	 */
 	public static final String BAND = "fairtrade_affinity";
 	public static final String POINTS = "fairtrade_affinity_points";
+	public static final String DISCOUNT = "fairtrade_affinity_discount";
 
-	/** Each player's bond with this villager. */
+	/** Each player's bond with this villager, as saved: what it is today, see {@link #bond}. */
 	private static final Attachment<Map<UUID, AffinityMath.Bond>> BONDS = Platform.INSTANCE.attachment(FairTrade.id("affinity"),
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, AffinityMath.Bond.CODEC));
 
@@ -61,8 +65,18 @@ public final class Affinity {
 		return config.enabled && config.affinity.enabled;
 	}
 
+	/** The player's bond with the villager as it is today, cooled if it was left alone. */
 	public static AffinityMath.Bond bond(Villager villager, UUID player) {
+		AffinityMath.Bond saved = saved(villager, player);
+		return villager.level() instanceof ServerLevel level ? ConfigManager.get().affinity.math().cooled(saved, today(level)) : saved;
+	}
+
+	private static AffinityMath.Bond saved(Villager villager, UUID player) {
 		return BONDS.getOrElse(villager, Map.<UUID, AffinityMath.Bond>of()).getOrDefault(player, AffinityMath.Bond.NONE);
+	}
+
+	private static long today(ServerLevel level) {
+		return LeisureMath.day(level.getOverworldClockTime());
 	}
 
 	public static double points(Villager villager, UUID player) {
@@ -73,10 +87,23 @@ public final class Affinity {
 		return ConfigManager.get().affinity.math().band(points(villager, player));
 	}
 
-	/** Sets a player's points with a villager, within 0 and the cap: for the debug command and tests. */
+	/**
+	 * Sets a player's points with a villager, within 0 and the cap, as if gained today and never higher: for the debug
+	 * command and tests.
+	 */
 	public static void setPoints(Villager villager, UUID player, double points) {
-		AffinityMath.Bond old = bond(villager, player);
-		save(villager, player, new AffinityMath.Bond(Math.clamp(points, 0.0, ConfigManager.get().affinity.cap), old.day(), old.today()));
+		AffinityMath.Bond old = saved(villager, player);
+		double set = Math.clamp(points, 0.0, ConfigManager.get().affinity.cap);
+		long last = villager.level() instanceof ServerLevel level ? today(level) : old.last();
+		save(villager, player, new AffinityMath.Bond(set, old.day(), old.today(), set, last));
+	}
+
+	/** Makes the bond's last gain so many days older, so it cools as if that long had passed: for the debug command and tests. */
+	public static void age(Villager villager, UUID player, int days) {
+		AffinityMath.Bond old = saved(villager, player);
+		if (old.points() > 0.0 && old.last() != AffinityMath.Bond.UNDATED) {
+			save(villager, player, new AffinityMath.Bond(old.points(), old.day(), old.today(), old.peak(), old.last() - days));
+		}
 	}
 
 	/**
@@ -119,23 +146,48 @@ public final class Affinity {
 		return found.atShop() ? AffinityMath.Conditions.DECENT : AffinityMath.Conditions.OFF_SHOP;
 	}
 
+	/**
+	 * The discount the villager gives this player for their bond, in tenths of a percent: in proportion to the points,
+	 * max_discount_percent at the cap. None while the villager is mistreated, whatever the bond: a friend in a cell
+	 * sells no cheaper.
+	 *
+	 * @param assessment  how the villager was found when a trade opened; null to look now
+	 */
+	public static int discountTenths(Villager villager, ServerLevel level, Player player, @Nullable TraderAssessment assessment) {
+		if (!enabled() || villager.isBaby()) {
+			return 0;
+		}
+
+		int tenths = ConfigManager.get().affinity.math().discountTenths(points(villager, player.getUUID()));
+		return tenths > 0 && conditions(villager, level, assessment) != AffinityMath.Conditions.MISTREATED ? tenths : 0;
+	}
+
+	/**
+	 * What the bond does to this villager's prices for this player: 1.0 for no change, 0.97 for 3% off. A part of the
+	 * mod's change, so it stays within min_multiplier and max_multiplier and the price floor still holds.
+	 */
+	public static double priceMultiplier(Villager villager, ServerLevel level, Player player, @Nullable TraderAssessment assessment) {
+		return 1.0 - discountTenths(villager, level, player, assessment) / 1000.0;
+	}
+
 	private static void gain(Villager villager, ServerLevel level, ServerPlayer player, AffinityMath.Source source, @Nullable TraderAssessment assessment) {
 		if (!enabled() || villager.isBaby() || !villager.isAlive() || player.isSpectator()) {
 			return;
 		}
 
 		AffinityMath math = ConfigManager.get().affinity.math();
-		AffinityMath.Bond old = bond(villager, player.getUUID());
-		AffinityMath.Bond bond = math.gain(old, LeisureMath.day(level.getOverworldClockTime()), source, conditions(villager, level, assessment));
-		if (bond == old) {
+		long today = today(level);
+		AffinityMath.Bond saved = saved(villager, player.getUUID());
+		AffinityMath.Bond bond = math.gain(saved, today, source, conditions(villager, level, assessment));
+		if (bond == saved) {
 			return;
 		}
 
 		save(villager, player.getUUID(), bond);
 		AffinityMath.Band band = math.band(bond.points());
-		if (band.ordinal() > math.band(old.points()).ordinal()) {
-			// A step closer: the villager shows it, no words needed.
-			villager.makeSound(SoundEvents.VILLAGER_YES);
+		if (band.ordinal() > math.band(math.cooled(saved, today).points()).ordinal()) {
+			// A step closer: the villager shows it, no words needed; a friend is gladder than an acquaintance.
+			villager.makeSound(band.ordinal() >= AffinityMath.Band.FRIEND.ordinal() ? SoundEvents.VILLAGER_CELEBRATE : SoundEvents.VILLAGER_YES);
 			level.sendParticles(ParticleTypes.HEART, villager.getX(), villager.getEyeY() + 0.5, villager.getZ(), 2 + band.ordinal(), 0.3, 0.2, 0.3, 0.0);
 			player.sendOverlayMessage(ServerText.tr("fairtrade.affinity.now." + band.key(), villager.getDisplayName()).withStyle(ChatFormatting.GREEN));
 		}
@@ -147,10 +199,12 @@ public final class Affinity {
 	}
 
 	/**
-	 * What a villager tells the player who looks at it (Jade): how it treats that player, never anybody else, and the
-	 * points if the viewer is in creative mode. Nothing while there is no bond.
+	 * What a villager tells the player who looks at it (Jade): how it treats that player, never anybody else, the
+	 * discount that brings now, and the points if the viewer is in creative mode. Nothing while there is no bond.
+	 *
+	 * @param assessment  how the villager is found now; null to look
 	 */
-	public static void describe(CompoundTag data, Villager villager, @Nullable Player viewer) {
+	public static void describe(CompoundTag data, Villager villager, @Nullable Player viewer, @Nullable TraderAssessment assessment) {
 		if (!enabled() || viewer == null) {
 			return;
 		}
@@ -161,6 +215,13 @@ public final class Affinity {
 		}
 
 		data.putString(BAND, ConfigManager.get().affinity.math().band(points).key());
+		if (villager.level() instanceof ServerLevel level) {
+			int discount = discountTenths(villager, level, viewer, assessment);
+			if (discount > 0) {
+				data.putInt(DISCOUNT, discount);
+			}
+		}
+
 		if (viewer.isCreative()) {
 			data.putInt(POINTS, (int) Math.floor(points));
 		}

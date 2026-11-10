@@ -25,7 +25,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param mood          {@link LeisureMath.Mood} ordinal
  * @param calendar      what the village calendar adds to the price: {@link #MARKET} and/or {@link #NIGHT_SHIFT}, and
  *                      {@link #VILLAGE_HOUSE} when the shop's tier gives no discount, and from bit {@link #RIVALS_SHIFT} on
- *                      how many rival shops bring the price down (an older client reads the low bits only)
+ *                      how many rival shops bring the price down, and from bit {@link #BOND_SHIFT} on the discount the
+ *                      player's bond with the villager brings, in tenths of a percent (an older client reads the low
+ *                      bits only)
  */
 public record TraderStatusPayload(int containerId, int state, int tier, int pricePercent, int xpPercent, int fatigue, int mood, int calendar) implements CustomPacketPayload {
 	/** Bits of {@link #calendar}. */
@@ -36,6 +38,9 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 	/** The rival shops' count sits in {@link #calendar} from this bit on. */
 	public static final int RIVALS_SHIFT = 8;
 	private static final int MAX_RIVALS = 255;
+	/** The discount for the player's bond with the villager sits in {@link #calendar} from this bit on, in tenths of a percent. */
+	public static final int BOND_SHIFT = 16;
+	private static final int MAX_BOND = 1023;
 
 	public static final CustomPacketPayload.Type<TraderStatusPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("trader_status"));
 
@@ -56,6 +61,14 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 	}
 
 	public static TraderStatusPayload of(int containerId, TradeSession session, int calendar, int rivals) {
+		return of(containerId, session, calendar, rivals, 0);
+	}
+
+	/**
+	 * @param rivals  rival shops that bring the price down
+	 * @param bond    the discount the player's bond with the villager brings, in tenths of a percent
+	 */
+	public static TraderStatusPayload of(int containerId, TradeSession session, int calendar, int rivals, int bond) {
 		return new TraderStatusPayload(
 			containerId,
 			session.assessment().primary().ordinal(),
@@ -64,13 +77,18 @@ public record TraderStatusPayload(int containerId, int state, int tier, int pric
 			PriceMath.percent(session.xpMultiplier()),
 			session.fatigue().ordinal(),
 			session.mood().ordinal(),
-			calendar | (session.assessment().villageHousePrice() ? VILLAGE_HOUSE : 0) | Math.clamp(rivals, 0, MAX_RIVALS) << RIVALS_SHIFT
+			calendar | (session.assessment().villageHousePrice() ? VILLAGE_HOUSE : 0) | Math.clamp(rivals, 0, MAX_RIVALS) << RIVALS_SHIFT | Math.clamp(bond, 0, MAX_BOND) << BOND_SHIFT
 		);
 	}
 
 	/** Rival shops that bring the price down, 0 if none. */
 	public int rivals() {
 		return this.calendar >>> RIVALS_SHIFT & MAX_RIVALS;
+	}
+
+	/** The discount the player's bond with the villager brings, in tenths of a percent; 0 if none. */
+	public int bond() {
+		return this.calendar >>> BOND_SHIFT & MAX_BOND;
 	}
 
 	public FatigueMath.Level fatigueLevel() {

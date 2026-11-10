@@ -182,10 +182,16 @@ public final class FairTradeConfig {
 		public double friendlyAt = 20.0;
 		public double friendAt = 50.0;
 		public double closeAt = 80.0;
+		/** Days without a trade, a tip or an order after which a bond starts to cool. */
+		public int coolingAfterDays = 5;
+		/** Points a bond loses for each day past that; 0 for bonds that never cool. It never cools below a floor set by the best it was. */
+		public double coolingPerDay = 1.0;
+		/** The discount a bond at the cap gives that player with that villager, in percent; less in proportion below the cap. */
+		public double maxDiscountPercent = 6.0;
 
 		public AffinityMath math() {
 			return new AffinityMath(this.perTrade, this.perTip, this.perOrder, this.offShopFactor, this.dailyCap, this.cap, this.friendlyAt, this.friendAt,
-				this.closeAt);
+				this.closeAt, this.coolingAfterDays, this.coolingPerDay, this.maxDiscountPercent);
 		}
 	}
 
@@ -687,6 +693,9 @@ public final class FairTradeConfig {
 		bonds.friendlyAt = Math.clamp(bonds.friendlyAt, 0.0, bonds.cap);
 		bonds.friendAt = Math.clamp(bonds.friendAt, bonds.friendlyAt, bonds.cap);
 		bonds.closeAt = Math.clamp(bonds.closeAt, bonds.friendAt, bonds.cap);
+		bonds.coolingAfterDays = Math.clamp(bonds.coolingAfterDays, 0, 1000);
+		bonds.coolingPerDay = Math.clamp(bonds.coolingPerDay, 0.0, bonds.cap);
+		bonds.maxDiscountPercent = Math.clamp(bonds.maxDiscountPercent, 0.0, 50.0);
 
 		if (this.contract == null) {
 			this.contract = new Contract();

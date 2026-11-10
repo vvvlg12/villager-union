@@ -343,6 +343,15 @@ final class DebugScenes {
 	 * @param points  the points to set, or null only to show
 	 */
 	static int affinity(CommandSourceStack source, @Nullable Double points) throws CommandSyntaxException {
+		return affinity(source, points, 0);
+	}
+
+	/** The same, after the bond is made so many days older: it cools as if the player had stayed away that long. */
+	static int affinityIdle(CommandSourceStack source, int days) throws CommandSyntaxException {
+		return affinity(source, null, days);
+	}
+
+	private static int affinity(CommandSourceStack source, @Nullable Double points, int idleDays) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		ServerLevel level = source.getLevel();
 		Optional<Villager> found = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(REACH), v -> v.isAlive() && !v.isBaby()).stream()
@@ -357,6 +366,10 @@ final class DebugScenes {
 			Affinity.setPoints(villager, player.getUUID(), points);
 		}
 
+		if (idleDays > 0) {
+			Affinity.age(villager, player.getUUID(), idleDays);
+		}
+
 		FairTradeConfig.Affinity config = ConfigManager.get().affinity;
 		AffinityMath.Bond bond = Affinity.bond(villager, player.getUUID());
 		long today = LeisureMath.day(level.getOverworldClockTime());
@@ -364,6 +377,9 @@ final class DebugScenes {
 		Component conditions = ServerText.tr("fairtrade.affinity.conditions." + Affinity.conditions(villager, level, null).name().toLowerCase(Locale.ROOT));
 		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.affinity", villager.getDisplayName(), number(bond.points()), number(config.cap), band,
 			number(bond.gainedOn(today)), number(config.dailyCap), conditions), false);
+		int discount = Affinity.discountTenths(villager, level, player, null);
+		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.affinity.price", discount > 0 ? AffinityMath.discountText(discount) : "0%", number(bond.peak()),
+			number(config.math().floor(bond.peak())), config.coolingAfterDays, number(config.coolingPerDay)), false);
 		return 1;
 	}
 

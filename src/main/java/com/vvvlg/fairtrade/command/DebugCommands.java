@@ -139,7 +139,10 @@ final class DebugCommands {
 				.executes(ctx -> DebugScenes.affinity(ctx.getSource(), null))
 				.then(Commands.literal("set")
 					.then(Commands.argument("points", DoubleArgumentType.doubleArg(0.0, 1000.0))
-						.executes(ctx -> DebugScenes.affinity(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "points"))))));
+						.executes(ctx -> DebugScenes.affinity(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "points")))))
+				.then(Commands.literal("idle")
+					.then(Commands.argument("days", IntegerArgumentType.integer(1, 1000))
+						.executes(ctx -> DebugScenes.affinityIdle(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "days"))))));
 	}
 
 	// ---- The panel ---------------------------------------------------------------------------------------------------

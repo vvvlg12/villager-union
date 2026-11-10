@@ -8,11 +8,16 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
 - **Villager affinity.** Every villager has its own attitude to every player. It grows from trades with that villager
   (+1), tip emeralds (+1.5) and special orders collected (+8), up to 6 a day from trades and tips and 100 in all, and
   half as fast away from its own shop. A villager kept locked up or in a boat, tired, overworked, on strike or hired
-  away warms to nobody. A villager that dies takes its friendships with it. Settings under `affinity`. For now it is
-  only shown; the personal discount and the village's trust come next.
-- **Jade** shows how the villager you look at treats you ("Bond with you: friendly"), only to you; the points too in
-  creative mode. It has its own switch in Jade's plugin settings.
-- `/fairtrade debug affinity` and `/fairtrade debug affinity set <points>` for testing.
+  away warms to nobody. A villager that dies takes its friendships with it. Settings under `affinity`.
+- **A friend's price.** A villager sells a little cheaper to a player it knows: up to 6% at the closest bond, less
+  in proportion below it. The price is yours alone, the trading screen names it ("Bond: -2.4%"), and the price floor
+  still holds. A villager kept locked up or in a boat, overworked, on strike or hired away gives no such discount.
+- **Bonds cool.** After 5 game days without a trade, a tip or an order a bond loses a point a day, but never all of
+  it: a close friend stays a friend, a friend stays friendly, a friendly villager keeps half. Only one that just knew
+  your face forgets you.
+- **Jade** shows how the villager you look at treats you and what that takes off its prices ("Bond with you: a
+  friend, prices -3%"), only to you; the points too in creative mode. It has its own switch in Jade's plugin settings.
+- `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing.
 
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 

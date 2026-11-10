@@ -78,7 +78,7 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 		}
 
 		// How it treats the player who looks, and nobody else: Jade asks for each viewer on their own.
-		Affinity.describe(data, villager, accessor.getPlayer());
+		Affinity.describe(data, villager, accessor.getPlayer(), assessment);
 	}
 
 	@Override

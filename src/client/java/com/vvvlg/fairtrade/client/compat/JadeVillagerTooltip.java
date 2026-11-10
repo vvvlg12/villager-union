@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client.compat;
 
 import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.compat.JadeVillagerData;
+import com.vvvlg.fairtrade.core.AffinityMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
@@ -77,7 +78,10 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 		if (!affinity.isEmpty() && config.get(JadeVillagerData.AFFINITY_UID)) {
 			Component band = Component.translatable("fairtrade.affinity.band." + affinity);
 			int points = data.getIntOr(Affinity.POINTS, -1);
-			tooltip.add((points < 0 ? Component.translatable("fairtrade.jade.affinity", band) : Component.translatable("fairtrade.jade.affinity.points", band, points))
+			int discount = data.getIntOr(Affinity.DISCOUNT, 0);
+			Component bond = points < 0 ? Component.translatable("fairtrade.jade.affinity", band) : Component.translatable("fairtrade.jade.affinity.points", band, points);
+			// What the bond takes off this villager's prices for the player who looks.
+			tooltip.add((discount > 0 ? bond.copy().append(Component.translatable("fairtrade.jade.affinity.discount", AffinityMath.discountText(discount))) : bond.copy())
 				.withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
 	}

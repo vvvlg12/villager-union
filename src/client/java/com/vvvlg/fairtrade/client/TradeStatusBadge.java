@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.client;
 
 import com.vvvlg.fairtrade.client.mixin.AbstractContainerScreenAccessor;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.core.AffinityMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
@@ -79,6 +80,11 @@ public final class TradeStatusBadge {
 		// Rival shops of the trade at the bell: why the price is lower than the tier's.
 		if (status.rivals() > 0) {
 			text.append(" · ").append(Component.translatable("fairtrade.state.rivals", status.rivals()));
+		}
+
+		// What the player's own bond with this villager takes off.
+		if (status.bond() > 0) {
+			text.append(" · ").append(Component.translatable("fairtrade.state.bond", AffinityMath.discountText(status.bond())));
 		}
 
 		// A shop only through its village house: why its discount is missing.
