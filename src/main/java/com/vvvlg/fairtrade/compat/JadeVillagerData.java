@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.compat;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.PriceMath;
@@ -28,6 +29,8 @@ import snownee.jade.api.IServerDataProvider;
 public final class JadeVillagerData implements IServerDataProvider<EntityAccessor> {
 	public static final JadeVillagerData INSTANCE = new JadeVillagerData();
 	public static final Identifier UID = FairTrade.id("villager");
+	/** Jade's own switch for the line on how the villager treats the player who looks. */
+	public static final Identifier AFFINITY_UID = FairTrade.id("villager_affinity");
 
 	public static final String STATE = "fairtrade_state";
 	public static final String TIER = "fairtrade_tier";
@@ -73,6 +76,9 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 			data.putString(MOOD, Leisure.mood(villager).key());
 			data.putInt(DAYS_INDOORS, Leisure.days(villager));
 		}
+
+		// How it treats the player who looks, and nobody else: Jade asks for each viewer on their own.
+		Affinity.describe(data, villager, accessor.getPlayer());
 	}
 
 	@Override

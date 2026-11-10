@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.client.compat;
 
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -69,6 +70,15 @@ public final class JadeVillagerTooltip implements IEntityComponentProvider {
 		if (!mood.equals(LeisureMath.Mood.FINE.key())) {
 			tooltip.add(Component.translatable("fairtrade.jade.mood." + mood, data.getIntOr(JadeVillagerData.DAYS_INDOORS, 0))
 				.withStyle(mood.equals(LeisureMath.Mood.GLOOMY.key()) ? ChatFormatting.RED : ChatFormatting.YELLOW));
+		}
+
+		// How this villager treats the player who looks; the server sends the points in creative mode only.
+		String affinity = data.getStringOr(Affinity.BAND, "");
+		if (!affinity.isEmpty() && config.get(JadeVillagerData.AFFINITY_UID)) {
+			Component band = Component.translatable("fairtrade.affinity.band." + affinity);
+			int points = data.getIntOr(Affinity.POINTS, -1);
+			tooltip.add((points < 0 ? Component.translatable("fairtrade.jade.affinity", band) : Component.translatable("fairtrade.jade.affinity.points", band, points))
+				.withStyle(ChatFormatting.LIGHT_PURPLE));
 		}
 	}
 

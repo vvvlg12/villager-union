@@ -23,6 +23,7 @@ public class JadePlugin implements IWailaPlugin {
 	@Override
 	public void registerClient(IWailaClientRegistration registration) {
 		registration.addConfig(JadeVillagerData.UID, true);
+		registration.addConfig(JadeVillagerData.AFFINITY_UID, true);
 		registration.registerEntityComponent(JadeVillagerTooltip.INSTANCE, Villager.class);
 	}
 }
