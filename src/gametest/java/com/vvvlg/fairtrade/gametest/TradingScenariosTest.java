@@ -4,6 +4,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -278,6 +279,9 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	private TraderStatusPayload trade(ClientGameTestContext context, TestServerContext server, String name, TraderState state, double multiplier, double xpMultiplier) {
 		server.runOnServer(s -> {
 			ShopRegistry.INSTANCE.clear();
+			// These scenarios are about where the villager is kept, not about how well it knows the player: the trades
+			// made here so far must not show in the price (AffinityTest covers the bond's discount).
+			Affinity.setPoints(this.villager(s), player(s).getUUID(), 0.0);
 			this.villager(s).mobInteract(player(s), InteractionHand.MAIN_HAND);
 		});
 		context.waitTicks(5);
@@ -326,6 +330,9 @@ public class TradingScenariosTest implements FabricClientGameTest {
 	private void refusedTrade(ClientGameTestContext context, TestServerContext server, String name) {
 		server.runOnServer(s -> {
 			ShopRegistry.INSTANCE.clear();
+			// These scenarios are about where the villager is kept, not about how well it knows the player: the trades
+			// made here so far must not show in the price (AffinityTest covers the bond's discount).
+			Affinity.setPoints(this.villager(s), player(s).getUUID(), 0.0);
 			this.villager(s).mobInteract(player(s), InteractionHand.MAIN_HAND);
 		});
 		context.waitTicks(5);
