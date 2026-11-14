@@ -92,7 +92,7 @@ public final class LedgerCatalog {
 
 			if (level.getEntity(listing.entityId()) instanceof Villager villager) {
 				villagers.add(new VillageInfo.Villager(listing, Leisure.mood(villager).ordinal(), Leisure.days(villager),
-					InspectService.inspectEntity(villager).lines()));
+					InspectService.inspectEntity(villager, false).lines()));
 			}
 		}
 

@@ -159,6 +159,7 @@ public final class GameEvents {
 	public static void serverTick(MinecraftServer server) {
 		ShopHighlights.tick(server);
 		BlueprintBuilder.tick(server);
+		SharedGhosts.tick(server);
 		Speech.tick(server);
 		ModProfiler.onTick(server);
 	}

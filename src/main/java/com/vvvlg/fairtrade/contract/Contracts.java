@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.contract;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.jobsite.JobSiteRights;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
@@ -11,6 +12,7 @@ import com.vvvlg.fairtrade.text.ServerText;
 import java.util.Optional;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -65,6 +67,12 @@ public final class Contracts {
 			return;
 		}
 
+		Component notYours = refusal(player, villager);
+		if (notYours != null) {
+			refuse(player, villager, notYours);
+			return;
+		}
+
 		if (villager.isBaby()) {
 			refuse(player, villager, ServerText.tr("fairtrade.contract.baby"));
 			return;
@@ -101,6 +109,27 @@ public final class Contracts {
 		villager.makeSound(SoundEvents.VILLAGER_YES);
 		// Same green sparkles as a villager that just got a job.
 		player.level().broadcastEntityEvent(villager, (byte) 14);
+	}
+
+	/**
+	 * Why the player may not hire this villager away, as with the ledger (LedgerBinding): it works at a shop the player
+	 * doesn't control, or, without a job, it stands in a village that isn't the player's; or the player may not touch
+	 * the world where it stands (spawn protection). Null if it may.
+	 */
+	private static @Nullable Component refusal(ServerPlayer player, Villager villager) {
+		ServerLevel level = player.level();
+		if (!player.mayInteract(level, villager.blockPosition())) {
+			return ServerText.tr("fairtrade.protected_spot");
+		}
+
+		Optional<GlobalPos> site = villager.getBrain().getMemory(MemoryModuleType.JOB_SITE);
+		ServerLevel siteLevel = site.isPresent() ? level.getServer().getLevel(site.get().dimension()) : level;
+		BlockPos pos = site.isPresent() ? site.get().pos() : villager.blockPosition();
+		if (siteLevel != null && !JobSiteRights.controls(player, siteLevel, pos)) {
+			return ServerText.tr("fairtrade.bind.not_your_villager", JobSiteRights.ruler(siteLevel, pos));
+		}
+
+		return null;
 	}
 
 	/**

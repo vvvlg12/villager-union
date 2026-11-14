@@ -13,6 +13,7 @@ import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.network.CalendarMarkPayload;
 import com.vvvlg.fairtrade.network.CalendarPayload;
+import com.vvvlg.fairtrade.network.PlayerCooldown;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -40,6 +41,8 @@ public final class Calendars {
 	private static final Attachment<Marks> MARKS = Platform.INSTANCE.attachment(FairTrade.id("calendar_marks"), Marks.CODEC);
 	/** A player this far from the calendar can't mark it (the client could send any position). */
 	private static final double REACH = 8.0;
+	/** Five clicks on days a second at most. */
+	private static final PlayerCooldown MARKED = new PlayerCooldown(4L);
 	/** Marks kept at most a bell, and how far back and ahead a mark may be. */
 	private static final int MAX_MARKS = 64;
 	private static final int KEEP_DAYS_BACK = 31;
@@ -86,6 +89,10 @@ public final class Calendars {
 
 	/** A click on a day: the mark goes on, or off if it was there; checked here, then the calendar shown again. */
 	public static void mark(ServerPlayer player, CalendarMarkPayload payload) {
+		if (MARKED.busy(player)) {
+			return;
+		}
+
 		ServerLevel level = player.level();
 		BlockPos calendar = payload.calendar();
 		if (!ConfigManager.get().enabled || !ConfigManager.get().calendar.enabled

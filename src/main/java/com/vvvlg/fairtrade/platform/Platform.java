@@ -7,7 +7,10 @@ import java.util.ServiceLoader;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.gamerules.GameRules;
 
 import org.jspecify.annotations.Nullable;
 
@@ -29,6 +32,14 @@ public interface Platform {
 	Path configDir();
 
 	boolean isModLoaded(String modId);
+
+	/**
+	 * Whether this mob may break blocks here: the mobGriefing game rule, and on NeoForge whatever other mods say through
+	 * its grief event (claims, protections).
+	 */
+	default boolean mobMayGrief(ServerLevel level, Entity entity) {
+		return level.getGameRules().get(GameRules.MOB_GRIEFING);
+	}
 
 	/**
 	 * Data the mod keeps on entities, block entities or levels. NeoForge takes these only while the game starts: each

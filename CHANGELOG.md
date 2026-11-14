@@ -9,6 +9,30 @@
   weaponsmith; the house chest of the biome for farmers and librarians). Furnaces, smokers and blast furnaces cannot
   take random loot in Minecraft, so they hold a little coal or charcoal, and smokers and farmers' furnaces some
   cooked food. Only villages generated after the update get it; houses already in a world stay as they are.
+- **Breaking the bell no longer ends a rally or wipes the village.** While a rally is on, its bell can't be broken by
+  players (operators aside) or explosions. A broken bell now drops as a bell that remembers its village: the laws, the
+  owner and council, and what the union holds against players. Put it down elsewhere and the village goes on there
+  (`laws.bell_remembers_village`).
+- **Villagers lost their bell when it was moved.** A villager remembered the old spot until it walked right up to it,
+  so the mod saw nobody round a new or moved bell. Now a villager whose bell is gone takes the nearest bell within
+  `laws.bell_search_radius` (48 blocks) within a few seconds. A villager whose bell still stands keeps it: a second
+  bell nearby doesn't lure a village away.
+- **Jailbreak no longer breaks blocks by default.** New setting `rallies.jailbreak_mode`: `ESCAPE` (default), the
+  prisoner slips out and turns up at the bell, leaving a note in the cell; `BREAK`, the old way, now only breaks blocks
+  tagged `fairtrade:cage_breakable` and asks protection mods first (NeoForge grief event, the mobGriefing game rule).
+- **Server holes closed:**
+  - "Build it now" checks every block: spawn protection, the world border, unbreakable blocks and the block a bell
+    hangs on are left alone, and the player hears how many. It is for operators by default now
+    (`blueprints.build_now`); alone in your own world you count as one.
+  - A contract can't hire away a villager working in someone else's shop or village.
+  - An owned bell protects only the block it hangs on, not every block next to it: a bell put against someone's wall
+    no longer makes the wall unbreakable. Taking a free bell needs the right to build there.
+  - A bell can't be given a schedule without work hours.
+  - Shared blueprint ghosts send whole blueprints once a second at most, however the client switches who sees them.
+  - Ledger clicks, the tablet, the calendar and "building done" wait a moment between uses; the ledger reads the
+    recent look at a shop instead of looking it over again each click.
+  - On Fabric the mod's right-click handlers run after protection mods, and acting on villagers respects spawn
+    protection.
 
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 

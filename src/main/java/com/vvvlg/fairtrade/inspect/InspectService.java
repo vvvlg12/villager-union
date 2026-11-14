@@ -90,9 +90,17 @@ public final class InspectService {
 	}
 
 	public static Result inspectEntity(Entity entity) {
+		return inspectEntity(entity, true);
+	}
+
+	/**
+	 * @param freshShop look the shop over again even if a recent look is still valid: the command does, the ledger
+	 *                  (a click a player can repeat fast) takes the recent look
+	 */
+	public static Result inspectEntity(Entity entity, boolean freshShop) {
 		FairTradeConfig config = ConfigManager.get();
 		if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level) {
-			return inspectVillager(villager, level, config);
+			return inspectVillager(villager, level, config, freshShop);
 		}
 
 		if (entity instanceof WanderingTrader trader) {
@@ -110,7 +118,7 @@ public final class InspectService {
 		return Result.failure(ServerText.tr("fairtrade.inspect.not_trader"));
 	}
 
-	private static Result inspectVillager(Villager villager, ServerLevel level, FairTradeConfig config) {
+	private static Result inspectVillager(Villager villager, ServerLevel level, FairTradeConfig config, boolean freshShop) {
 		Holder<VillagerProfession> profession = villager.getVillagerData().profession();
 		Component title = Component.empty().append(villager.getDisplayName()).append(", ").append(profession.value().name());
 		InspectReport report = new InspectReport().header(title);
@@ -126,7 +134,7 @@ public final class InspectService {
 			return new Result(true, report.lines(), null);
 		}
 
-		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, true);
+		TraderInspector.Inspection inspection = TraderInspector.inspect(villager, level, config, freshShop);
 		TraderAssessment assessment = StateResolver.resolve(inspection.facts(), config.pricingSettings());
 		report.state(assessment, TradeController.experienceMultiplier(assessment, config)).rivals(villager, level, assessment, config).laws(villager, level, config).leisure(villager, config)
 			.calendar(villager, level, config)

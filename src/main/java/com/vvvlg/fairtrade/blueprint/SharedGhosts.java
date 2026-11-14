@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.network.ShareGhostPayload;
 import com.vvvlg.fairtrade.network.SharedGhostPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -27,10 +28,17 @@ import net.minecraft.server.level.ServerPlayer;
 public final class SharedGhosts {
 	/** By owner. */
 	private static final Map<UUID, Shared> SHARED = new HashMap<>();
-	/** When each player last switched the blueprint it shows (game time): every viewer gets all its blocks then. */
-	private static final Map<UUID, Long> SWITCHED = new HashMap<>();
-	/** A player switches the blueprint it shows once a second at most; moving the ghost is cheap and not limited. */
-	private static final long SWITCH_COOLDOWN = 20L;
+	/** When each player's ghost last went out to the viewers, and when with its blocks (game time). */
+	private static final Map<UUID, Sent> SENT = new HashMap<>();
+	/** What a player asked while it had to wait: sent once the wait is over, so viewers end up where the owner is. */
+	private static final Map<UUID, ShareGhostPayload> WAITING = new HashMap<>();
+	/** A ghost goes out to the viewers ten times a second at most (the owner moving it). */
+	static final long MOVE_COOLDOWN = 2L;
+	/** Whole blueprints go out to the viewers once a second at most, however the client switches what it shows. */
+	static final long BLOCKS_COOLDOWN = 20L;
+
+	private record Sent(long at, long blocksAt) {
+	}
 
 	private SharedGhosts() {
 	}
@@ -52,22 +60,11 @@ public final class SharedGhosts {
 	/** A player shows its ghost to others, moves it, or stops showing it. */
 	public static void share(ServerPlayer owner, ShareGhostPayload payload) {
 		MinecraftServer server = owner.level().getServer();
-		Shared kept = SHARED.get(owner.getUUID());
-		long now = owner.level().getGameTime();
-		Long switched = SWITCHED.get(owner.getUUID());
-		boolean switching = payload.audience() != ShareGhostPayload.ONLY_ME && (kept == null || !kept.blueprint().id().equals(payload.id()));
-		if (switching && switched != null && now >= switched && now - switched < SWITCH_COOLDOWN) {
-			// A client switching back and forth would have the server send every viewer whole blueprints each time.
-			return;
-		}
-
-		if (switching) {
-			SWITCHED.put(owner.getUUID(), now);
-		}
-
-		Shared before = SHARED.remove(owner.getUUID());
 		Optional<Blueprint> blueprint = BlueprintManager.INSTANCE.find(payload.id());
 		if (!enabled() || payload.audience() == ShareGhostPayload.ONLY_ME || blueprint.isEmpty()) {
+			// Putting the ghost away costs nothing and is never held back.
+			WAITING.remove(owner.getUUID());
+			Shared before = SHARED.remove(owner.getUUID());
 			if (before != null) {
 				hideFrom(server, owner.getUUID(), before.seen());
 			}
@@ -75,6 +72,19 @@ public final class SharedGhosts {
 			return;
 		}
 
+		long now = owner.level().getGameTime();
+		Sent sent = SENT.get(owner.getUUID());
+		boolean withBlocks = needsBlocks(server, owner, payload);
+		if (sent != null && !mayGo(now, sent.at(), sent.blocksAt(), withBlocks)) {
+			// A client flipping who sees the ghost, or spamming moves, would have the server send every viewer whole
+			// blueprints or a flood of messages: the latest wish waits for its turn instead (see tick).
+			WAITING.put(owner.getUUID(), payload);
+			return;
+		}
+
+		WAITING.remove(owner.getUUID());
+		SENT.put(owner.getUUID(), new Sent(now, withBlocks ? now : sent != null ? sent.blocksAt() : Long.MIN_VALUE));
+		Shared before = SHARED.remove(owner.getUUID());
 		boolean sameBlueprint = before != null && before.blueprint().id().equals(payload.id());
 		Shared shared = new Shared(owner.getScoreboardName(), payload, blueprint.get(), owner.level().dimension().identifier(),
 			new HashSet<>());
@@ -92,6 +102,53 @@ public final class SharedGhosts {
 			Set<UUID> dropped = new HashSet<>(before.seen());
 			dropped.removeAll(stillSeeing);
 			hideFrom(server, owner.getUUID(), dropped);
+		}
+	}
+
+	/**
+	 * Whether a ghost may go out now: not sooner than {@link #MOVE_COOLDOWN} after the last time, and with its blocks
+	 * not sooner than {@link #BLOCKS_COOLDOWN} after the last blocks. A clock that went back lets it go.
+	 */
+	static boolean mayGo(long now, long lastAt, long lastBlocksAt, boolean withBlocks) {
+		if (now >= lastAt && now - lastAt < MOVE_COOLDOWN) {
+			return false;
+		}
+
+		return !withBlocks || lastBlocksAt == Long.MIN_VALUE || now < lastBlocksAt || now - lastBlocksAt >= BLOCKS_COOLDOWN;
+	}
+
+	/** Whether showing this would send somebody the blueprint's blocks: a viewer who doesn't have them yet. */
+	private static boolean needsBlocks(MinecraftServer server, ServerPlayer owner, ShareGhostPayload payload) {
+		Shared kept = SHARED.get(owner.getUUID());
+		boolean sameBlueprint = kept != null && kept.blueprint().id().equals(payload.id());
+		for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+			boolean shown = payload.audience() == ShareGhostPayload.EVERYONE || payload.chosen().contains(viewer.getUUID());
+			if (viewer != owner && shown && (!sameBlueprint || !kept.seen().contains(viewer.getUUID()))
+				&& Platform.INSTANCE.canSend(viewer, SharedGhostPayload.TYPE)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** Sends what owners asked while they had to wait, once they may. */
+	public static void tick(MinecraftServer server) {
+		if (WAITING.isEmpty()) {
+			return;
+		}
+
+		for (Map.Entry<UUID, ShareGhostPayload> waiting : new ArrayList<>(WAITING.entrySet())) {
+			ServerPlayer owner = server.getPlayerList().getPlayer(waiting.getKey());
+			if (owner == null) {
+				WAITING.remove(waiting.getKey());
+				continue;
+			}
+
+			Sent sent = SENT.get(owner.getUUID());
+			if (sent == null || mayGo(owner.level().getGameTime(), sent.at(), sent.blocksAt(), needsBlocks(server, owner, waiting.getValue()))) {
+				share(owner, waiting.getValue());
+			}
 		}
 	}
 
@@ -135,7 +192,8 @@ public final class SharedGhosts {
 		}
 
 		SHARED.values().forEach(other -> other.seen().remove(player));
-		SWITCHED.remove(player);
+		SENT.remove(player);
+		WAITING.remove(player);
 	}
 
 	/** Where the player's ghost stands, if it shows it to others; for tests. */
@@ -145,6 +203,7 @@ public final class SharedGhosts {
 
 	public static void clear() {
 		SHARED.clear();
-		SWITCHED.clear();
+		SENT.clear();
+		WAITING.clear();
 	}
 }

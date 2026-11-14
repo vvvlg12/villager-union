@@ -686,7 +686,7 @@ public final class Union {
 	 */
 	private static boolean breakOut(ServerLevel level, BlockPos bell, UnionState state, UnionState.Rally rally, FairTradeConfig.Rallies config) {
 		if (rally.prisoner().isEmpty() || !(level.getEntity(rally.prisoner().get()) instanceof Villager prisoner) || !prisoner.isAlive()
-			|| !UnionMath.breaksOut(state, config, Breakout.freeing(level, bell) || Breakout.mobGriefing(level))) {
+			|| !UnionMath.breaksOut(state, config, Breakout.mayBreakOut(level, bell))) {
 			return false;
 		}
 

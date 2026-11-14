@@ -154,6 +154,10 @@ public final class LedgerBinding {
 			return ServerText.tr("fairtrade.bind.gone");
 		}
 
+		if (!player.mayInteract(level, pos) || !player.mayInteract(level, villager.blockPosition())) {
+			return ServerText.tr("fairtrade.protected_spot");
+		}
+
 		Component name = villager.getDisplayName();
 		Holder<VillagerProfession> profession = villager.getVillagerData().profession();
 		if (villager.isBaby() || profession.is(VillagerProfession.NITWIT)) {

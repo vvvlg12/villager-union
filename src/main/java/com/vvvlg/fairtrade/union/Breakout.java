@@ -1,8 +1,10 @@
 package com.vvvlg.fairtrade.union;
 
+import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.crafting.WorkAnimation;
+import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
 
@@ -21,15 +23,20 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.SoundType;
@@ -40,8 +47,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The picketers break the prisoner out, at a rally against a player who ignored rallies before (see
- * {@link UnionMath#breaksOut}): after a while round the cell, one of them goes up to its wall and breaks an opening in
+ * The picketers free the prisoner, at a rally against a player who ignored rallies before (see
+ * {@link UnionMath#breaksOut}). By default (jailbreak_mode ESCAPE) it slips out after a while round the cell and turns
+ * up at the bell, a note left in the cell. With BREAK, after a while round the cell, one of them goes up to its wall and breaks an opening in
  * it (one soft block, or a soft wall two blocks high: wood, glass, a fence, a door, a trapdoor; never stone), or the
  * boat the prisoner is kept in. The blocks drop as items, the boat too. The prisoner walks to the bell with the picket
  * round it, and the rally is over.
@@ -70,6 +78,8 @@ public final class Breakout {
 	/** Damage that breaks a boat or a minecart at one blow. */
 	private static final float VEHICLE_BLOW = 100.0F;
 
+	/** What the picketers may break of a cell (jailbreak_mode BREAK): wood and glass by default. */
+	private static final TagKey<Block> CAGE_BREAKABLE = TagKey.create(Registries.BLOCK, FairTrade.id("cage_breakable"));
 	/** The breakout going on, by bell. */
 	private static final Map<GlobalPos, Job> JOBS = new HashMap<>();
 
@@ -145,6 +155,14 @@ public final class Breakout {
 		return level.getGameRules().get(GameRules.MOB_GRIEFING);
 	}
 
+	/**
+	 * Whether a breakout may go on at the bell as far as the world goes: always for an escape (nothing is broken), for
+	 * a break only with the mobGriefing game rule on; once the prisoner is out it always may.
+	 */
+	static boolean mayBreakOut(ServerLevel level, BlockPos bell) {
+		return freeing(level, bell) || ConfigManager.get().rallies.jailbreakMode != JailbreakMode.BREAK || mobGriefing(level);
+	}
+
 	/** The blocks the picketers break or are about to; empty when none. For tests and the debug. */
 	public static List<BlockPos> targets(ServerLevel level, BlockPos bell) {
 		Job job = JOBS.get(GlobalPos.of(level.dimension(), bell));
@@ -211,6 +229,13 @@ public final class Breakout {
 			return false;
 		}
 
+		if (ConfigManager.get().rallies.jailbreakMode != JailbreakMode.BREAK) {
+			// Nothing broken: the prisoner turns up at the bell and walks the last steps with the picket.
+			escape(level, bell, rally, prisoner);
+			JOBS.put(key, job.freed(now));
+			return false;
+		}
+
 		Entity vehicle = vehicle(prisoner);
 		if (vehicle == null && (job.targets().isEmpty() || job.targets().stream().allMatch(target -> open(level, target)))) {
 			// Picked anew if somebody broke or opened the blocks meanwhile, or the boat is gone.
@@ -273,6 +298,16 @@ public final class Breakout {
 			return false;
 		}
 
+		if (!Platform.INSTANCE.mobMayGrief(level, breaker)) {
+			// The world (or a protection mod) doesn't let mobs break things here: the picket only pickets.
+			if (vehicle == null) {
+				uncrack(level, breaker, job.targets());
+			}
+
+			JOBS.put(key, job.givenUp());
+			return false;
+		}
+
 		if (vehicle != null) {
 			breakVehicle(level, vehicle, prisoner, breaker);
 		} else {
@@ -327,11 +362,59 @@ public final class Breakout {
 	}
 
 	/**
+	 * The prisoner slips out (jailbreak_mode ESCAPE): out of its boat, a note left where it stood, and it turns up by
+	 * the bell, a puff of smoke at both ends. Nothing is broken, so it works whatever the cell is made of and wherever
+	 * mobs may not break blocks.
+	 */
+	private static void escape(ServerLevel level, BlockPos bell, UnionState.Rally rally, Villager prisoner) {
+		if (prisoner.isPassenger()) {
+			prisoner.stopRiding();
+		}
+
+		Vec3 from = prisoner.position();
+		ItemStack note = new ItemStack(Items.PAPER);
+		note.set(DataComponents.CUSTOM_NAME, ServerText.tr("fairtrade.union.note.name").withStyle(ChatFormatting.GOLD));
+		note.set(DataComponents.LORE, new ItemLore(List.of(ServerText.tr("fairtrade.union.note.text").withStyle(ChatFormatting.GRAY))));
+		prisoner.spawnAtLocation(level, note);
+		level.sendParticles(ParticleTypes.POOF, from.x, from.y + 0.8, from.z, 12, 0.3, 0.5, 0.3, 0.02);
+
+		BlockPos spot = spotNear(prisoner, bell);
+		prisoner.getNavigation().stop();
+		prisoner.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+		level.sendParticles(ParticleTypes.POOF, spot.getX() + 0.5, spot.getY() + 0.8, spot.getZ() + 0.5, 12, 0.3, 0.5, 0.3, 0.02);
+		prisoner.playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
+		Union.tell(level, bell, rally.culprit(), ServerText.tr("fairtrade.union.escaped", prisoner.getDisplayName()).withStyle(ChatFormatting.RED));
+	}
+
+	/** Where by the bell the escaped prisoner turns up: the nearest spot it can stand on, else right above the bell. */
+	private static BlockPos spotNear(Villager prisoner, BlockPos bell) {
+		List<BlockPos> spots = new ArrayList<>();
+		for (int dy = -1; dy <= 1; dy++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				for (int dz = -2; dz <= 2; dz++) {
+					if (dx != 0 || dz != 0) {
+						spots.add(bell.offset(dx, dy, dz));
+					}
+				}
+			}
+		}
+
+		spots.sort(Comparator.comparingDouble(spot -> spot.distSqr(bell)));
+		for (BlockPos spot : spots) {
+			if (ConfinementCheck.isStandable(prisoner, spot)) {
+				return spot;
+			}
+		}
+
+		return bell.above();
+	}
+
+	/**
 	 * What the breakout at the bell is up to, for /fairtrade rally debug: why it doesn't start, or what is broken now.
 	 */
 	static Component status(ServerLevel level, BlockPos bell, UnionState state) {
 		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
-		UnionMath.BreakoutBlock block = UnionMath.breakoutBlock(state, config, freeing(level, bell) || mobGriefing(level));
+		UnionMath.BreakoutBlock block = UnionMath.breakoutBlock(state, config, mayBreakOut(level, bell));
 		String key = "fairtrade.union.debug.breakout.";
 		if (block == UnionMath.BreakoutBlock.TOO_FEW_IGNORED) {
 			UnionState.Rally rally = state.activeRally().orElseThrow();
@@ -449,21 +532,10 @@ public final class Breakout {
 	}
 
 	/**
-	 * Wood or glass the villagers can break by hand: logs, planks, fences, gates, doors, trapdoors, panes. Never stone,
-	 * obsidian or metal, nothing unbreakable and nothing with things in it (a chest, a barrel).
+	 * What the villagers can break by hand: blocks tagged fairtrade:cage_breakable (wood and glass by default; never
+	 * stone, obsidian or metal), nothing unbreakable and nothing with things in it (a chest, a barrel).
 	 */
 	private static boolean soft(ServerLevel level, BlockPos pos, BlockState state) {
-		if (state.hasBlockEntity() || state.getDestroySpeed(level, pos) < 0.0F) {
-			return false;
-		}
-
-		if (state.is(BlockTags.LOGS) || state.is(BlockTags.PLANKS) || state.is(BlockTags.WOODEN_FENCES) || state.is(BlockTags.FENCE_GATES)
-			|| state.is(BlockTags.WOODEN_DOORS) || state.is(BlockTags.WOODEN_TRAPDOORS) || state.is(BlockTags.IMPERMEABLE)) {
-			return true;
-		}
-
-		SoundType sound = state.getSoundType();
-		return sound == SoundType.WOOD || sound == SoundType.GLASS || sound == SoundType.BAMBOO_WOOD || sound == SoundType.CHERRY_WOOD
-			|| sound == SoundType.NETHER_WOOD;
+		return state.is(CAGE_BREAKABLE) && !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0.0F;
 	}
 }
