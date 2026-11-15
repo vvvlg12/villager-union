@@ -848,6 +848,10 @@ public final class FairTradeConfig {
 		}
 
 		this.orders.breakMinutes = clamp(this.orders.breakMinutes, 0.0, 30.0);
+		this.orders.workDays = clamp(this.orders.workDays, 0.1, 30.0);
+		this.orders.keepDays = Math.clamp(this.orders.keepDays, 1, 365);
+		// Half now and half later, a stack at most each time.
+		this.orders.price = Math.clamp(this.orders.price, 2, 128);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();

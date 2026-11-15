@@ -196,10 +196,17 @@ public final class TradeController {
 		for (int i = 0; i < offers.size(); i++) {
 			MerchantOffer offer = offers.get(i);
 			int base = offer.getBaseCostA().getCount();
-			// The order's price is worked out already, discounts, floor and all.
-			int markup = Orders.isOrderOffer(offer) ? 0 : PriceMath.delta(base, offerMultiplier(session, i, config.pricing));
+			// The order's price is worked out already, discounts, floor and all: vanilla's hero discount (which no price
+			// multiplier stops) doesn't come off it a second time.
+			if (Orders.isOrderOffer(offer)) {
+				offer.resetSpecialPriceDiff();
+				prices.add(PriceFloor.breakdown(base, 0, 0, offer.getPriceMultiplier(), -1, 0, 0.0));
+				continue;
+			}
+
+			int markup = PriceMath.delta(base, offerMultiplier(session, i, config.pricing));
 			PriceFloor.Breakdown price = PriceFloor.breakdown(base, offer.getSpecialPriceDiff(), discounts.cured(), offer.getPriceMultiplier(),
-				discounts.heroAmplifier(), markup, Orders.isOrderOffer(offer) ? 0.0 : floor);
+				discounts.heroAmplifier(), markup, floor);
 			int change = price.markup() + price.raised();
 			if (change != 0) {
 				offer.addToSpecialPriceDiff(change);

@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.trader.TraderInspector;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -27,6 +28,20 @@ public final class BoardSignal {
 	public static final int MAX = 15;
 	/** The count each board last told its comparators. */
 	private static final Map<GlobalPos, Integer> COUNTS = new HashMap<>();
+	/**
+	 * Whether each trader's shop is open, as last looked at: boards side by side count the same traders, each looked at
+	 * once a signal_seconds for all of them (its confinement check is a flood fill).
+	 */
+	private static final Map<UUID, Seen> OPEN = new HashMap<>();
+
+	/** A trader's shop looked at: open or not, at this game time and this day's clock time. */
+	private record Seen(boolean open, long gameTime, long clockTime) {
+		/** Still good: within the signal's period, and the clock not set to another time meanwhile. */
+		boolean fresh(long gameTime, long clockTime, int period) {
+			long passed = gameTime - this.gameTime;
+			return passed >= 0 && passed < period && clockTime - this.clockTime == passed;
+		}
+	}
 
 	private BoardSignal() {
 	}
@@ -51,6 +66,10 @@ public final class BoardSignal {
 	public static int openShops(ServerLevel level, BlockPos board, FairTradeConfig config) {
 		int radius = config.marketBoard.radius;
 		Vec3 center = Vec3.atCenterOf(board);
+		long gameTime = level.getGameTime();
+		long clockTime = level.getOverworldClockTime();
+		int period = Math.max(1, config.marketBoard.signalSeconds * 20);
+		OPEN.values().removeIf(seen -> !seen.fresh(gameTime, clockTime, period));
 		int open = 0;
 		for (Villager villager : level.getEntitiesOfClass(Villager.class, new AABB(board).inflate(radius), MarketBoard::isTrader)) {
 			double dx = villager.getX() - center.x;
@@ -61,9 +80,15 @@ public final class BoardSignal {
 
 			// Open all its working day, as long as it isn't locked up: not only while it stands at its workstation, or the
 			// signal would flicker as the shopkeeper walks about the shop.
-			TraderFacts facts = TraderInspector.inspect(villager, level, config, false).facts();
-			if (facts.hasShop() && facts.workHours() && !facts.confined() && !facts.inVehicle() && !Laws.dayOff(villager, level)
-				&& Laws.level(villager) != FatigueMath.Level.COLLAPSED) {
+			Seen seen = OPEN.get(villager.getUUID());
+			if (seen == null) {
+				TraderFacts facts = TraderInspector.inspect(villager, level, config, false).facts();
+				seen = new Seen(facts.hasShop() && facts.workHours() && !facts.confined() && !facts.inVehicle() && !Laws.dayOff(villager, level)
+					&& Laws.level(villager) != FatigueMath.Level.COLLAPSED, gameTime, clockTime);
+				OPEN.put(villager.getUUID(), seen);
+			}
+
+			if (seen.open()) {
 				open++;
 			}
 		}
@@ -74,5 +99,6 @@ public final class BoardSignal {
 	/** Forgets the counts: a new world. */
 	public static void clear() {
 		COUNTS.clear();
+		OPEN.clear();
 	}
 }

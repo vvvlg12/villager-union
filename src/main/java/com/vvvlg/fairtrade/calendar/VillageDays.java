@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 
 import org.jspecify.annotations.Nullable;
@@ -80,7 +81,8 @@ public final class VillageDays {
 
 		long today = VillageCalendar.day(level.getOverworldClockTime());
 		Announced last = ANNOUNCED.get(entity);
-		if (last != null && last.day() >= today) {
+		// Announced today already. Another day, also one before it (the time set back), is announced anew.
+		if (last != null && last.day() == today) {
 			return;
 		}
 
@@ -101,7 +103,8 @@ public final class VillageDays {
 		}
 
 		FairTradeConfig.Calendar config = ConfigManager.get().calendar;
-		if (market && level.getRandom().nextDouble() < config.wanderingTraderChance) {
+		// The world's spawn_wandering_traders game rule holds for the market's trader too.
+		if (market && level.getGameRules().get(GameRules.SPAWN_WANDERING_TRADERS) && level.getRandom().nextDouble() < config.wanderingTraderChance) {
 			WanderingTrader trader = wanderingTrader(level, bell);
 			FairTrade.debug("A market day at the bell at {}: {}", bell, trader != null ? "a wandering trader came" : "no wandering trader");
 		}

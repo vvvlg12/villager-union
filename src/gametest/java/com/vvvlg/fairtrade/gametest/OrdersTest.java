@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.command.Workshops;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.PriceFloor;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.network.OrderFormPayload;
@@ -36,6 +37,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -77,6 +80,8 @@ public class OrdersTest implements FabricClientGameTest {
 
 	private UUID master;
 	private UUID second;
+	/** The first order's ticket, as the player got it. */
+	private ItemStack ticket = ItemStack.EMPTY;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -106,6 +111,7 @@ public class OrdersTest implements FabricClientGameTest {
 			context.waitTicks(20);
 
 			ItemStack ticket = this.order(context, server);
+			this.ticket = ticket.copy();
 			this.collect(context, server, ticket);
 			this.sharedForge(context, server);
 			this.deposit(context, server);
@@ -409,6 +415,17 @@ public class OrdersTest implements FabricClientGameTest {
 			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 			villager.mobInteract(player, InteractionHand.MAIN_HAND);
 			require(villager.getTradingPlayer() == player, "the stalled master didn't trade");
+
+			// An order's offer row, as a player without the mod gets it, priced with every discount already: vanilla's
+			// hero discount came off it a second time (found in the 0.4.2 review). Vanilla's part as at a trade's start,
+			// then the mod's.
+			MerchantOffer order = new MerchantOffer(new ItemCost(Items.EMERALD, 10), this.ticket.copy(), 1, 0, 0.0F);
+			villager.getOffers().add(order);
+			player.addEffect(new MobEffectInstance(MobEffects.HERO_OF_THE_VILLAGE, 20 * 60, 0));
+			order.addToSpecialPriceDiff(-PriceFloor.heroDiscount(10, 0));
+			TradeController.applySession(villager, player);
+			require(order.getCostA().getCount() == 10, "the hero got the order's discount twice: " + order.getCostA().getCount() + " emeralds, not 10");
+			player.removeEffect(MobEffects.HERO_OF_THE_VILLAGE);
 		});
 		context.waitTicks(40);
 		server.runOnServer(s -> {
