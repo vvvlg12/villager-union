@@ -294,6 +294,8 @@ public final class Crafting {
 				// A key station gone while it worked (the forge's lava taken away): nothing comes of it, the offer
 				// waits for a restock.
 				if (lacks.key() == null) {
+					// As a vanilla restock does it: the demand from the sold-out offer first, then its uses.
+					offers.get(job.offer()).updateDemand();
 					offers.get(job.offer()).resetUses();
 					state = quality(villager, state.on(today(level)).made(job.offer()), job.offer(), lacks.flaws());
 					finished(villager, level);

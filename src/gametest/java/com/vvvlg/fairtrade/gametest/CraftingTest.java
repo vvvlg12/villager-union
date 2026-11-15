@@ -95,6 +95,7 @@ public class CraftingTest implements FabricClientGameTest {
 			crafting.idleRounds = false;
 			try {
 				for (int round = 1; round <= 2; round++) {
+					int demand = server.computeOnServer(s -> this.villager(s).getOffers().get(this.sword).getDemand());
 					this.buyOut(server, this.sword);
 					require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).size() == 1), "round " + round + ": the sold-out sword is not being made");
 					context.waitTicks(100);
@@ -104,6 +105,9 @@ public class CraftingTest implements FabricClientGameTest {
 					int made = round;
 					require(server.computeOnServer(s -> Crafting.STATE.get(this.villager(s)).madeToday(this.sword) == made),
 						"round " + round + ": the sword came back without being made");
+					// Sold out, the demand for it went up, as at a vanilla restock.
+					require(server.computeOnServer(s -> this.villager(s).getOffers().get(this.sword).getDemand() > demand),
+						"round " + round + ": making the sword again lost its demand");
 					require(server.computeOnServer(s -> Crafting.jobs(this.villager(s)).isEmpty()), "round " + round + ": the villager is still making the sword");
 				}
 
