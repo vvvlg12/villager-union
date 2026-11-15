@@ -266,6 +266,9 @@ public final class Crafting {
 			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
 
+		// The same for an oven it lit: it goes out if the game stopped while it worked there.
+		WorkRoutine.putOutLeftLit(villager, level);
+
 		CraftingState state = STATE.get(villager);
 		if (state == null || state.jobs().isEmpty() || !enabled()) {
 			if (enabled() && demo(villager) && villager.getTradingPlayer() == null && working(villager, level)) {

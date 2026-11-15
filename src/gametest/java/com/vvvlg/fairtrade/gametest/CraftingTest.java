@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
+import com.vvvlg.fairtrade.crafting.WorkRoutine.AtWork;
 import com.vvvlg.fairtrade.crafting.WorkSteps;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -160,6 +161,13 @@ public class CraftingTest implements FabricClientGameTest {
 		}
 
 		require(went, "with nothing to make, the weaponsmith never went round its stations");
+		// Found in the 0.4.2 review: an idle round kept its stations from players (and lit ovens). It only looks now.
+		for (int second = 0; second < 8; second++) {
+			AtWork atWork = server.computeOnServer(s -> WorkRoutine.atWorkOf(this.villager(s)));
+			require(atWork == null || atWork.station() == null && atWork.target() == null, "an idle round holds a station: " + atWork);
+			context.waitTicks(20);
+		}
+
 		// No next round: once this one is over, it is done with its stations and has nothing made or in hand.
 		ConfigManager.get().crafting.idleRounds = false;
 		context.waitTicks(20 * 14);
