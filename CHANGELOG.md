@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.4.2 (not released yet)
+## 0.4.2: safer servers, a union that remembers, orders that can be cancelled
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.1 and 0.4.0 load as they are: the union's data moves over by itself.
+
+### New
+- **Cancel a stalled special order.** When the work on an order has stood still for `orders.cancel_after_days` days
+  (2), bring the ticket to the master: the order is cancelled, the deposit comes back and the ticket is stamped
+  CANCELLED. Before that the master says how many days are left; an order going on can't be cancelled.
 
 ### Fixed
 - **Empty chests in rich-village houses.** The chests and barrels of the houses the mod adds to rich villages were
@@ -59,9 +66,6 @@
 - **Special orders and work:**
   - A master whose order can't go on (away from its shop, a key station gone) trades as on a break, and now the trade
     stays open, with all its offers, instead of closing a second later.
-  - **New: cancel a stalled order.** When the work on an order has stood still for `orders.cancel_after_days` days (2),
-    bring the ticket to the master: the order is cancelled, the deposit comes back and the ticket is stamped
-    CANCELLED. Before that the master says how many days are left; an order going on can't be cancelled.
   - Making a sold-out offer again raises its demand as a vanilla restock does: prices of well-sold goods go up again.
   - An idle round (a villager going round its stations with nothing to make) no longer keeps the stations from
     players or other villagers, and lights no ovens. An oven a villager lit for its work goes out if the game stopped
