@@ -10,9 +10,11 @@
   take random loot in Minecraft, so they hold a little coal or charcoal, and smokers and farmers' furnaces some
   cooked food. Only villages generated after the update get it; houses already in a world stay as they are.
 - **Breaking the bell no longer ends a rally or wipes the village.** While a rally is on, its bell can't be broken by
-  players (operators aside) or explosions. A broken bell now drops as a bell that remembers its village: the laws, the
-  owner and council, and what the union holds against players. Put it down elsewhere and the village goes on there
-  (`laws.bell_remembers_village`).
+  players (operators aside) or explosions. A broken bell now drops as a bell that remembers its village's laws, owner
+  and council: put it down elsewhere and the laws go on there (`laws.bell_remembers_village`).
+- **The union lives in the world, not in the bell block,** and follows the villagers: break the bell and put up any
+  bell, a crafted one too, and what the village held against players is still there; its villagers bring it to their
+  next bell (the larger of each grievance when two meet, never twice). Old worlds move over by themselves.
 - **Villagers lost their bell when it was moved.** A villager remembered the old spot until it walked right up to it,
   so the mod saw nobody round a new or moved bell. Now a villager whose bell is gone takes the nearest bell within
   `laws.bell_search_radius` (48 blocks) within a few seconds. A villager whose bell still stands keeps it: a second
@@ -33,6 +35,23 @@
     recent look at a shop instead of looking it over again each click.
   - On Fabric the mod's right-click handlers run after protection mods, and acting on villagers respects spawn
     protection.
+- **Union fixes:**
+  - Rallies ignored are forgotten once nothing is held against the player: the golem no longer comes for ever, and the
+    village can thank somebody again.
+  - Putting things right after a rally earns a small kind word (`rallies.met_gossip`), once a week at most
+    (`rallies.met_gossip_days`), instead of the biggest discount from every rallier each time.
+  - Hits are their own reason: they bring no rally (nothing to put right), the village just won't trade with whoever
+    hits its villagers while the points last. Ten slaps no longer shut the whole village's trade. Old saves are read
+    the new way.
+  - A locked-up child is held against whoever shut it in: the player who put a block close to it
+    (`rallies.child_trace_radius`, within `child_trace_days`) or who put down the boat or minecart it sits in. A
+    player merely standing near is no longer blamed.
+  - A culprit who stays offline through their whole rally has it counted as ignored.
+  - Tips no longer buy off a killing. The payoff grows with the grievance (`rallies.payoff_per_points`) and with each
+    payoff (`payoff_growth`, remembered `payoff_memory_days`).
+  - With the day's clock stopped a rally ends after `rallies.rally_max_minutes`; the once-a-day limits (hits, trades
+    with prisoners, homes wrecked) survive a restart; only the best 32 traders are counted for thanks; the golem's
+    retry is per village.
 
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 

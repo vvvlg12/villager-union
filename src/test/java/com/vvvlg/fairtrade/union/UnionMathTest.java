@@ -259,7 +259,7 @@ class UnionMathTest {
 
 		UnionState.Rally going = rally.started(5L, Optional.empty());
 		assertTrue(going.promiseBroken());
-		assertEquals(CONFIG.payoff * 2, UnionMath.payoff(going, CONFIG));
+		assertEquals(CONFIG.payoff * 2, UnionMath.payoff(UnionState.EMPTY, going, 5L, CONFIG));
 		UnionState ignored = UnionMath.end(state.withRally(Optional.of(going)), UnionMath.Outcome.IGNORED, 5L, CONFIG);
 		assertEquals(2, ignored.grievance(ALEX).ignored());
 	}
@@ -269,7 +269,7 @@ class UnionMathTest {
 		UnionState state = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
 		UnionState.Rally going = state.rally().orElseThrow().started(6L, Optional.empty());
 		assertTrue(going.promiseBroken());
-		assertEquals(CONFIG.payoff * 2, UnionMath.payoff(going, CONFIG));
+		assertEquals(CONFIG.payoff * 2, UnionMath.payoff(UnionState.EMPTY, going, 5L, CONFIG));
 	}
 
 	@Test
@@ -281,7 +281,7 @@ class UnionMathTest {
 		assertFalse(rally.promised());
 		UnionState.Rally going = rally.started(5L, Optional.empty());
 		assertFalse(going.promiseBroken());
-		assertEquals(CONFIG.payoff, UnionMath.payoff(going, CONFIG));
+		assertEquals(CONFIG.payoff, UnionMath.payoff(UnionState.EMPTY, going, 5L, CONFIG));
 		assertEquals(1, UnionMath.end(state.withRally(Optional.of(going)), UnionMath.Outcome.IGNORED, 5L, CONFIG).grievance(ALEX).ignored());
 	}
 
@@ -293,7 +293,7 @@ class UnionMathTest {
 		state = state.withRally(state.rally().map(r -> r.started(5L, Optional.of(PRISONER))));
 
 		var json = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
-		assertEquals(1, json.getAsJsonObject().get("format").getAsInt());
+		assertEquals(2, json.getAsJsonObject().get("format").getAsInt());
 		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
 		assertEquals(state, loaded);
 		assertEquals(Optional.of(PRISONER), loaded.activeRally().orElseThrow().prisoner());
@@ -731,7 +731,7 @@ class UnionMathTest {
 		var json = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
 		UnionState loaded = UnionState.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
 		assertEquals(state, loaded);
-		assertEquals(1, json.getAsJsonObject().getAsJsonObject("history").getAsJsonObject(ALEX.toString()).get("format").getAsInt());
+		assertEquals(2, json.getAsJsonObject().getAsJsonObject("history").getAsJsonObject(ALEX.toString()).get("format").getAsInt());
 		// Saved before the history was kept: none, the rest as it was.
 		var old = json.getAsJsonObject().deepCopy();
 		old.remove("history");
@@ -828,7 +828,7 @@ class UnionMathTest {
 		var json = UnionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
 		assertEquals(state, UnionState.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
 		var saved = json.getAsJsonObject().getAsJsonObject("journal").getAsJsonObject(ALEX.toString());
-		assertEquals(1, saved.get("format").getAsInt());
+		assertEquals(2, saved.get("format").getAsInt());
 		assertEquals("hit", saved.getAsJsonArray("entries").get(0).getAsJsonObject().get("kind").getAsString());
 		// Saved before the journal was kept: none, the rest as it was.
 		var old = json.getAsJsonObject().deepCopy();
@@ -849,12 +849,12 @@ class UnionMathTest {
 		assertTrue(UnionMath.newDay(state, 2L + UnionMath.STALE_DAYS, CONFIG).rally().isPresent());
 		UnionState later = UnionMath.newDay(state, 3L + UnionMath.STALE_DAYS, CONFIG);
 		assertTrue(later.rally().isEmpty());
-		// Not counted as ignored: the culprit wasn't there to ignore it, and is still held to account.
-		assertEquals(0, later.grievance(ALEX).ignored());
+		// Since 0.4.2 counted as ignored (staying offline dodged every rally), and still held to account.
+		assertEquals(1, later.grievance(ALEX).ignored());
 		assertTrue(later.grievance(ALEX).points() > 0);
-		// So another culprit can be rallied against.
+		// So another culprit can be rallied against, after the usual break.
 		later = offend(later, STEVE, UnionState.Reason.PRISONERS, 80, later.day());
-		assertEquals(Optional.of(STEVE), UnionMath.culprit(later, later.day(), CONFIG));
+		assertEquals(Optional.of(STEVE), UnionMath.culprit(later, later.day() + CONFIG.cooldownDays, CONFIG));
 
 		// A signed promise left unkept by a culprit who stays away doesn't hold the village forever either.
 		UnionState signed = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
@@ -949,5 +949,121 @@ class UnionMathTest {
 		// Nothing held against the player: nothing changes, and nothing is written for someone else.
 		assertEquals(state, UnionMath.soften(state, STEVE, 1));
 		assertEquals(state, UnionMath.soften(state, ALEX, 0));
+	}
+
+	// ---- 0.4.2 ------------------------------------------------------------------------------------------------------
+
+	/** 1: rallies ignored are forgotten with the grievance: no golem for ever, thanks possible again. */
+	@Test
+	void ignoredRalliesFadeWithTheGrievance() {
+		UnionState.Grievance g = new UnionState.Grievance("Alex", 2, Set.of(UnionState.Reason.PRISONERS), 10L, 2, 0L);
+		UnionState state = new UnionState(10L, Map.of(ALEX, g), Optional.empty(), 0L);
+		assertEquals(2, UnionMath.newDay(state, 11L, CONFIG).grievance(ALEX).ignored(), "still held against them: the count stays");
+		UnionState faded = UnionMath.newDay(state, 20L, CONFIG);
+		assertTrue(faded.grievances().isEmpty(), "nothing held: ignored rallies forgotten too: " + faded.grievances());
+		assertEquals(UnionMath.GolemReason.NO_GRIEVANCE, UnionMath.golemReason(faded, ALEX, 20L, CONFIG));
+
+		// The same day, before the day turns: points gone, the golem stays home all the same.
+		UnionState spent = new UnionState(10L, Map.of(ALEX, new UnionState.Grievance("Alex", 0, Set.of(), 10L, 5, 0L)), Optional.empty(), 0L);
+		assertEquals(UnionMath.GolemReason.NO_GRIEVANCE, UnionMath.golemReason(spent, ALEX, 10L, CONFIG));
+	}
+
+	/** 2: a moved bell's union merges into the next one: the larger of each, never added up. */
+	@Test
+	void unionsMergeWithoutAddingUp() {
+		UnionState old = offend(UnionState.EMPTY, ALEX, UnionState.Reason.PRISONERS, 8, 5L);
+		old = offend(old, STEVE, UnionState.Reason.KILLING, 6, 5L);
+		UnionState there = offend(UnionState.EMPTY, ALEX, UnionState.Reason.HOMES, 5, 5L);
+		UnionState merged = UnionMath.merge(there, old);
+		assertEquals(8, merged.grievance(ALEX).points());
+		assertEquals(Set.of(UnionState.Reason.PRISONERS, UnionState.Reason.HOMES), merged.grievance(ALEX).reasons());
+		assertEquals(6, merged.grievance(STEVE).points());
+		assertEquals(merged, UnionMath.merge(merged, old), "merging again changes nothing");
+	}
+
+	/** 3: the kind word for putting things right comes once in met_gossip_days at most. */
+	@Test
+	void theKindWordComesOnceAWeek() {
+		UnionState state = UnionState.EMPTY;
+		assertTrue(UnionMath.metGossipDue(state, ALEX, 10L, CONFIG));
+		state = state.withStanding(ALEX, state.standingOf(ALEX).withMetGossip(10L));
+		assertFalse(UnionMath.metGossipDue(state, ALEX, 16L, CONFIG));
+		assertTrue(UnionMath.metGossipDue(state, ALEX, 17L, CONFIG));
+		assertTrue(UnionMath.metGossipDue(state, STEVE, 16L, CONFIG), "somebody else's week");
+	}
+
+	/** 4: hits bring no rally (nothing to put right); the hitter alone is refused trade. */
+	@Test
+	void hitsBringNoRallyButNoTrade() {
+		UnionState state = UnionMath.offend(UnionState.EMPTY, ALEX, "Alex", UnionState.Reason.HITS, UnionState.Cause.HIT, 20, 1L);
+		assertEquals(Optional.empty(), UnionMath.culprit(state, 1L, CONFIG));
+		assertTrue(UnionMath.refusedForHits(state, ALEX));
+		assertFalse(UnionMath.refusedForHits(state, STEVE));
+
+		state = offend(state, ALEX, UnionState.Reason.PRISONERS, 2, 1L);
+		assertEquals(Optional.of(ALEX), UnionMath.culprit(state, 1L, CONFIG));
+		assertEquals(Set.of(UnionState.Reason.PRISONERS), UnionMath.plan(state, ALEX, 1L).rally().orElseThrow().demands(), "hits are no demand");
+	}
+
+	/** 4: a save of format 1 counted hits as a killing; read now, they are hits. */
+	@Test
+	void oldHitsReadAsHits() {
+		String json = """
+			{"format": 1, "day": 3, "grievances": {"00000000-0000-0000-0000-00000000a1e5": {"name": "Alex", "points": 12,
+			"reasons": ["killing"], "causes": {"hit": 12}}, "00000000-0000-0000-0000-0000000057e5": {"name": "Steve", "points": 9,
+			"reasons": ["killing"], "causes": {"killing": 5, "hit": 4}}}}""";
+		UnionState state = UnionState.CODEC.parse(JsonOps.INSTANCE, com.google.gson.JsonParser.parseString(json)).getOrThrow();
+		assertEquals(Set.of(UnionState.Reason.HITS), state.grievance(ALEX).reasons());
+		assertEquals(Set.of(UnionState.Reason.KILLING, UnionState.Reason.HITS), state.grievance(STEVE).reasons());
+	}
+
+	/** 5: a locked-up child is held against whoever shut it in, by their trace; without one, nobody. */
+	@Test
+	void aChildIsBlamedOnItsJailerOnly() {
+		ChildTrace built = new ChildTrace(ALEX, "Alex", 10L);
+		ChildTrace boat = new ChildTrace(STEVE, "Steve", 9L);
+		assertEquals(Optional.of(built), UnionMath.childCulprit(null, false, built, 11L, 1));
+		assertEquals(Optional.empty(), UnionMath.childCulprit(null, false, built, 12L, 1), "too old a trace");
+		assertEquals(Optional.of(boat), UnionMath.childCulprit(boat, true, built, 10L, 1), "in a boat: who put the boat down");
+		assertEquals(Optional.empty(), UnionMath.childCulprit(null, true, built, 10L, 1), "a boat nobody put down");
+		assertEquals(Optional.empty(), UnionMath.childCulprit(null, false, null, 10L, 1));
+	}
+
+	/** 6: a culprit who stayed away for the whole of a rally has it counted as ignored. */
+	@Test
+	void stayingAwayCountsAsIgnored() {
+		UnionState state = offend(UnionState.EMPTY.withDay(1L, Map.of(), 0L), ALEX, UnionState.Reason.PRISONERS, 30, 1L);
+		state = UnionMath.plan(state, ALEX, 1L);
+		assertEquals(0, UnionMath.newDay(state, 2L + UnionMath.STALE_DAYS, CONFIG).grievance(ALEX).ignored(), "still waiting for them");
+		UnionState after = UnionMath.newDay(state, 3L + UnionMath.STALE_DAYS, CONFIG);
+		assertTrue(after.rally().isEmpty());
+		assertEquals(1, after.grievance(ALEX).ignored());
+	}
+
+	/** 7: tips don't buy off a killing; a payoff grows with the grievance and with each payoff. */
+	@Test
+	void tipsSpareKillingsAndPayoffsGrow() {
+		UnionState state = UnionMath.offend(UnionState.EMPTY, ALEX, "Alex", UnionState.Reason.KILLING, UnionState.Cause.KILLING, 10, 1L);
+		state = UnionMath.offend(state, ALEX, "Alex", UnionState.Reason.PRISONERS, UnionState.Cause.CELLS, 6, 1L);
+		assertEquals(10, UnionMath.soften(state, ALEX, 100).grievance(ALEX).points(), "the killing's share stays");
+
+		UnionState.Rally rally = new UnionState.Rally(ALEX, "Alex", Set.of(UnionState.Reason.PRISONERS), 1L, true, Optional.empty(), Optional.empty());
+		UnionState rallying = state.withRally(Optional.of(rally));
+		int first = UnionMath.payoff(rallying, rally, 1L, CONFIG);
+		assertEquals(CONFIG.payoff + 16 / CONFIG.payoffPerPoints, first);
+		UnionState paidOnce = rallying.withStanding(ALEX, rallying.standingOf(ALEX).withPaid(1L));
+		assertEquals((int) Math.ceil(first * 1.5), UnionMath.payoff(paidOnce, rally, 2L, CONFIG));
+		assertEquals(first, UnionMath.payoff(paidOnce, rally, 1L + CONFIG.payoffMemoryDays, CONFIG), "an old payoff is forgotten");
+	}
+
+	/** 8: only the best MAX_PATRONS are counted. */
+	@Test
+	void patronsAreCapped() {
+		UnionState state = UnionState.EMPTY;
+		for (int i = 0; i < UnionMath.MAX_PATRONS + 5; i++) {
+			state = UnionMath.traded(state, new UUID(1L, i), "p" + i, 1L);
+		}
+
+		assertEquals(UnionMath.MAX_PATRONS, state.patrons().size());
 	}
 }

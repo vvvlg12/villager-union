@@ -403,8 +403,30 @@ public final class FairTradeConfig {
 		public int forgivePerDay = 1;
 		/** Days after a rally before the next one. */
 		public int cooldownDays = 3;
-		/** Emeralds that pay the union off and end a rally (right-click the bell with them). */
+		/** Emeralds that pay the union off and end a rally (right-click the bell with them), before what adds to it. */
 		public int payoff = 16;
+		/** One more emerald to pay off for every this many points the village holds against the player; 0: none. */
+		public int payoffPerPoints = 4;
+		/** Percent more to pay off for each time the player paid this village off within payoff_memory_days. */
+		public int payoffGrowth = 50;
+		/** Days a payoff counts towards the next one's price. */
+		public int payoffMemoryDays = 30;
+		/**
+		 * The ralliers speak this well of a player who put things right (gossip points each, the vanilla kind that lowers
+		 * prices a little), once in met_gossip_days at most; 0: never.
+		 */
+		public int metGossip = 5;
+		public int metGossipDays = 7;
+		/** A rally lasts this many real minutes at most, also with the day's clock stopped; then it ends as at evening. */
+		public int rallyMaxMinutes = 10;
+		/**
+		 * A child locked up is held against the player who put a block this close to it (or placed the boat or minecart
+		 * it sits in) within child_trace_days; nobody's if nobody did.
+		 */
+		public int childTraceRadius = 3;
+		public int childTraceDays = 1;
+		/** Days a union stays remembered at a bell that is gone, for its villagers to take to their next bell. */
+		public int lostBellDays = 14;
 		/** Rallies ignored before the village boycotts the player. */
 		public int boycottAfter = 3;
 		/** Days the village won't trade with a player it boycotts. */
@@ -800,6 +822,15 @@ public final class FairTradeConfig {
 		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
 		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);
 		u.payoff = Math.clamp(u.payoff, 1, 64);
+		u.payoffPerPoints = Math.clamp(u.payoffPerPoints, 0, 100);
+		u.payoffGrowth = Math.clamp(u.payoffGrowth, 0, 500);
+		u.payoffMemoryDays = Math.clamp(u.payoffMemoryDays, 1, 365);
+		u.metGossip = Math.clamp(u.metGossip, 0, 25);
+		u.metGossipDays = Math.clamp(u.metGossipDays, 1, 100);
+		u.rallyMaxMinutes = Math.clamp(u.rallyMaxMinutes, 1, 60);
+		u.childTraceRadius = Math.clamp(u.childTraceRadius, 1, 8);
+		u.childTraceDays = Math.clamp(u.childTraceDays, 0, 7);
+		u.lostBellDays = Math.clamp(u.lostBellDays, 1, 100);
 		u.boycottAfter = Math.clamp(u.boycottAfter, 1, 10);
 		u.boycottDays = Math.clamp(u.boycottDays, 0, 30);
 		u.fairWorkHours = Math.clamp(u.fairWorkHours, 1, 24);

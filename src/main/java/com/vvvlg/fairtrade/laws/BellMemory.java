@@ -6,8 +6,6 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.text.ServerText;
-import com.vvvlg.fairtrade.union.Union;
-import com.vvvlg.fairtrade.union.UnionState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,9 +27,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A bell carries its village with it: broken (by a player, an explosion, anything that drops it), the bell item keeps
- * the village's laws, its owner and council, and what the union holds against players; put down again, the new bell
- * has them. A village can be moved without starting over, and breaking the bell no longer wipes the slate.
+ * A bell carries its village's laws with it: broken (by a player, an explosion, anything that drops it), the bell item
+ * keeps the laws, the owner and the council; put down again, the new bell has them. What the union holds against
+ * players stays with the villagers instead (see {@link BellLink}): a crafted bell in its place gets it all the same.
  *
  * <p>Kept in the item's custom data (a vanilla component, so players without the mod see a plain bell), under
  * {@value #KEY}, with a format number for later changes.
@@ -65,8 +63,7 @@ public final class BellMemory {
 
 	private static List<Carried<?>> carried() {
 		return List.of(
-			new Carried<>("laws", Laws.VILLAGE_LAWS, VillageLaws.CODEC),
-			new Carried<>("union", Union.STATE, UnionState.CODEC)
+			new Carried<>("laws", Laws.VILLAGE_LAWS, VillageLaws.CODEC)
 		);
 	}
 
@@ -81,8 +78,7 @@ public final class BellMemory {
 		}
 
 		VillageLaws laws = Laws.VILLAGE_LAWS.get(bell);
-		UnionState union = Union.STATE.get(bell);
-		if (laws == null && (union == null || union.isEmpty())) {
+		if (laws == null) {
 			return;
 		}
 
@@ -98,15 +94,15 @@ public final class BellMemory {
 				CompoundTag data = drop.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
 				data.put(KEY, village);
 				drop.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-				drop.set(DataComponents.LORE, new ItemLore(lore(laws, union)));
+				drop.set(DataComponents.LORE, new ItemLore(lore(laws)));
 				return;
 			}
 		}
 	}
 
-	private static List<Component> lore(@Nullable VillageLaws laws, @Nullable UnionState union) {
+	private static List<Component> lore(VillageLaws laws) {
 		List<Component> lines = new ArrayList<>();
-		String owner = laws != null && laws.isOwned() ? laws.ownerName() : "";
+		String owner = laws.isOwned() ? laws.ownerName() : "";
 		lines.add((owner.isEmpty() ? ServerText.tr("fairtrade.bell_memory.village") : ServerText.tr("fairtrade.bell_memory.owner", owner))
 			.withStyle(ChatFormatting.GRAY));
 		lines.add(ServerText.tr("fairtrade.bell_memory.hint").withStyle(ChatFormatting.DARK_GRAY));

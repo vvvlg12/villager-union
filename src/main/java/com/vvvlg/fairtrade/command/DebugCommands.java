@@ -397,6 +397,7 @@ final class DebugCommands {
 			case OVERWORK -> UnionState.Cause.OVERWORK;
 			case CHILDREN -> UnionState.Cause.CHILDREN;
 			case HOMES -> UnionState.Cause.HOMES;
+			case HITS -> UnionState.Cause.HIT;
 		};
 	}
 

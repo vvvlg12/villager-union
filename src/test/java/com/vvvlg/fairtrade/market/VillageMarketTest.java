@@ -74,6 +74,6 @@ class VillageMarketTest {
 		VillageMarket market = new VillageMarket(42L, 9, Map.of(STICK, new VillageMarket.Good(77, 32)), List.of(STICK), 12L);
 		var json = VillageMarket.CODEC.encodeStart(JsonOps.INSTANCE, market).getOrThrow();
 		assertEquals(market, VillageMarket.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
-		assertEquals(1, json.getAsJsonObject().get("format").getAsInt());
+		assertEquals(2, json.getAsJsonObject().get("format").getAsInt());
 	}
 }

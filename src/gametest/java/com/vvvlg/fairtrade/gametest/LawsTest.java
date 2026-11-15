@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.inspect.InspectService;
@@ -26,6 +27,9 @@ import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionMath;
+import com.vvvlg.fairtrade.union.UnionState;
 
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
@@ -484,6 +488,19 @@ public class LawsTest implements FabricClientGameTest {
 			ServerLevel level = s.overworld();
 			this.toolsmith(s).setNoAi(false);
 			Laws.setVillageLaws(level, BELL, new VillageLaws(HARSH, Optional.of(player(s).getUUID()), "Player0"));
+			// And a grievance: it stays with the villagers, not with the bell item, and comes to the next bell with them.
+			long today = LeisureMath.day(level.getOverworldClockTime());
+			// Earlier parts (the collapse) may have left some already.
+			int before = Union.at(level, BELL).grievance(player(s).getUUID()).points();
+			Union.STATE.set(level.getBlockEntity(BELL), UnionMath.offend(Union.at(level, BELL), player(s).getUUID(), "Player0",
+				UnionState.Reason.PRISONERS, 7, today));
+			int points = Union.at(level, BELL).grievance(player(s).getUUID()).points();
+			require(points == before + 7, "the grievance wasn't set: " + before + " -> " + points);
+		});
+		// The toolsmith, moving again, notes its bell (every five seconds).
+		context.waitTicks(110);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
 			level.destroyBlock(BELL, true);
 			List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(BELL).inflate(2), item -> item.getItem().is(Items.BELL));
 			require(drops.size() == 1, "the broken bell dropped " + drops.size() + " bells");
@@ -500,6 +517,8 @@ public class LawsTest implements FabricClientGameTest {
 		});
 		this.waitFor(context, server, 20 * 10, s -> moved.equals(Laws.bellOf(this.toolsmith(s), s.overworld())),
 			"the toolsmith didn't take the moved bell as its village's");
+		this.waitFor(context, server, 20 * 10, s -> Union.at(s.overworld(), moved).grievance(player(s).getUUID()).points() > 0,
+			"the grievance didn't come to the new bell with the villagers");
 	}
 
 	/** Primed TNT right next to the second bell, with a stone block two blocks away as a witness. */

@@ -55,8 +55,14 @@ final class GolemWarning {
 
 	/** The golem going to warn a player, by bell. */
 	private static final Map<GlobalPos, Walk> WALKS = new HashMap<>();
-	/** No new try before this game time, by player (after a walk that came to nothing). */
-	private static final Map<UUID, Long> RETRY = new HashMap<>();
+	/**
+	 * No new try before this game time, by player and bell (after a walk that came to nothing): one village's failed
+	 * walk doesn't hold back another's golem.
+	 */
+	private static final Map<Retry, Long> RETRY = new HashMap<>();
+
+	private record Retry(UUID player, GlobalPos bell) {
+	}
 
 	private GolemWarning() {
 	}
@@ -90,7 +96,8 @@ final class GolemWarning {
 		}
 
 		for (UUID uuid : state.grievances().keySet()) {
-			if (!UnionMath.golemDue(state, uuid, state.day(), config) || level.getGameTime() < RETRY.getOrDefault(uuid, Long.MIN_VALUE)) {
+			if (!UnionMath.golemDue(state, uuid, state.day(), config)
+				|| level.getGameTime() < RETRY.getOrDefault(new Retry(uuid, key), Long.MIN_VALUE)) {
 				continue;
 			}
 
@@ -147,7 +154,7 @@ final class GolemWarning {
 			|| !config.golemWarning || !UnionMath.golemDue(state, walk.player(), state.day(), config)
 			|| golem.getTarget() != null || level.getGameTime() - walk.since() > WALK_TICKS) {
 			WALKS.remove(key);
-			RETRY.put(walk.player(), level.getGameTime() + RETRY_TICKS);
+			RETRY.put(new Retry(walk.player(), key), level.getGameTime() + RETRY_TICKS);
 			if (golem != null && golem.getTarget() == null) {
 				golem.getNavigation().stop();
 			}
@@ -212,8 +219,9 @@ final class GolemWarning {
 				line = ServerText.tr(key + "spared", name);
 			} else if (!player.blockPosition().closerThan(bell, PLAYER_RADIUS)) {
 				line = ServerText.tr(key + "away", name, (int) PLAYER_RADIUS);
-			} else if (level.getGameTime() < RETRY.getOrDefault(uuid, Long.MIN_VALUE)) {
-				line = ServerText.tr(key + "retry", name, (RETRY.get(uuid) - level.getGameTime()) / 20);
+			} else if (level.getGameTime() < RETRY.getOrDefault(new Retry(uuid, GlobalPos.of(level.dimension(), bell)), Long.MIN_VALUE)) {
+				long left = RETRY.get(new Retry(uuid, GlobalPos.of(level.dimension(), bell))) - level.getGameTime();
+				line = ServerText.tr(key + "retry", name, left / 20);
 			} else {
 				IronGolem golem = golemNear(level, bell, player);
 				line = golem == null ? ServerText.tr(key + "no_golem", name, (int) GOLEM_RADIUS)

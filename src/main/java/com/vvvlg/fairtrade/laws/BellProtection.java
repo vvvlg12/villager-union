@@ -9,6 +9,7 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -75,11 +76,11 @@ public final class BellProtection {
 
 	/** Whether a rally is going on at this bell. */
 	public static boolean rallying(BlockGetter level, BlockPos bell) {
-		if (!Union.enabled() || !(level.getBlockEntity(bell) instanceof BellBlockEntity entity)) {
+		if (!Union.enabled() || !(level instanceof ServerLevel serverLevel)) {
 			return false;
 		}
 
-		UnionState state = Union.STATE.get(entity);
+		UnionState state = Union.peek(serverLevel, bell);
 		return state != null && state.activeRally().isPresent();
 	}
 

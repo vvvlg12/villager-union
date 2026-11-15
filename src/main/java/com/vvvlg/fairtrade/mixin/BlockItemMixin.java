@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.mixin;
 
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.laws.BellMemory;
+import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,6 +23,7 @@ public abstract class BlockItemMixin {
 	private void fairtrade$placed(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
 		if (cir.getReturnValueZ() && context.getPlayer() instanceof ServerPlayer player && context.getLevel() instanceof ServerLevel level) {
 			JobSites.placed(level, context.getClickedPos(), player);
+			Union.placedBlock(level, context.getClickedPos(), player);
 		}
 
 		// A bell put down from an item that remembers a village brings the village with it.

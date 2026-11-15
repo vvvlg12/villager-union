@@ -925,7 +925,7 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   Захват ничьего колокола (`saveBell`) только при `mayInteract` игрока.
 - **Колокол помнит деревню** (0.4.2, `laws/BellMemory`, `laws.bell_remembers_village`): `BlockDropsMixin` на
   `BlockBehaviour.getDrops` (все пути выпадения: игрок, взрыв) кладёт в предмет колокола `custom_data`
-  `fairtrade_village` = `{format, laws, union}` (кодеки `VillageLaws` и `UnionState`) и строку описания;
+  `fairtrade_village` = `{format, laws}` (кодек `VillageLaws`) и строку описания; профсоюз не в предмете, он у жителей;
   `BlockItemMixin.placeBlock` возвращает их в новый колокол. Ванильный компонент, так что клиенты без мода видят
   обычный колокол.
 - **Жители и колокол** (0.4.2, `laws/BellLink`, из `VillagerMixin.customServerAiStep` раз в 5 с с разносом по id):
@@ -1931,7 +1931,11 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 
 ### Митинги профсоюза
 
-- Пакет `union`. Состояние — вложение `fairtrade:union` на `BellBlockEntity` (`UnionState`): день, обиды по игрокам
+- Пакет `union`. Состояние (`UnionState`) с 0.4.2 — вложение уровня `fairtrade:unions` по позиции колокола
+  (`Union.peek`/`store`; старое `fairtrade:union` на `BellBlockEntity` переезжает при первом чтении). Колокол пропал:
+  жители, взяв новый, переносят его профсоюз (`BellLink.FORMER_BELL`, `Union.carry`, `UnionMath.merge`), ничейные
+  записи чистит `forgetLostBells` через `rallies.lost_bell_days`. Удары — своя причина `HITS` (без митинга, отказ
+  только виновнику), `Standing` хранит день доброго слова и дни откупов. Состояние: день, обиды по игрокам
   (`Grievance`: имя, очки, причины, день последней обиды, проигнорированные митинги, конец бойкота), митинг
   (`Rally`: виновник, требования, день, идёт ли, пикетируемый пленник, петиция) и день, раньше которого новый митинг не
   планируется; сделки по игрокам (`Patron`), сбор благодарности (`Thanks`) и день, раньше которого новой не будет. Пустое состояние не сохраняется. Чистая логика без мира — `UnionMath` (JUnit `UnionMathTest`).

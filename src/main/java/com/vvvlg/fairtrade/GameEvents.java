@@ -160,6 +160,10 @@ public final class GameEvents {
 		ShopHighlights.tick(server);
 		BlueprintBuilder.tick(server);
 		SharedGhosts.tick(server);
+		if (server.getTickCount() % 6000 == 0) {
+			// Every five minutes: unions left where a bell is gone for good.
+			Union.forgetLostBells(server);
+		}
 		Speech.tick(server);
 		ModProfiler.onTick(server);
 	}
