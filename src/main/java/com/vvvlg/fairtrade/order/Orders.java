@@ -471,10 +471,10 @@ public final class Orders {
 
 	/**
 	 * How many of its offers (the first ones) the villager sells in a trade now: all of them, or on a break from an
-	 * order only its first level's.
+	 * order only its first level's. With the order stalled it sells all: nothing gets done meanwhile anyway.
 	 */
 	public static int offersOnSale(Villager villager) {
-		return inProgress(villager) != null ? OrderMath.offersOnBreak(villager.getOffers().size()) : Integer.MAX_VALUE;
+		return inProgress(villager) != null && !stalled(villager) ? OrderMath.offersOnBreak(villager.getOffers().size()) : Integer.MAX_VALUE;
 	}
 
 	/** Ticks of a break after each round of work on an order. */
@@ -530,13 +530,15 @@ public final class Orders {
 		}
 
 		// Back to work: the trade on its break ends, it sells nothing more till the next one.
+		// A stalled order (see stalled) leaves the villager trading as on a break: its trade goes on.
 		boolean onBreak = onBreak(villager, order);
-		if (!onBreak && villager.getTradingPlayer() instanceof ServerPlayer player) {
+		boolean stalled = !onBreak && stalled(villager);
+		if (!onBreak && !stalled && villager.getTradingPlayer() instanceof ServerPlayer player) {
 			player.closeContainer();
 			Speech.sayTo(player, Speech.line(villager, Speech.pick(SpeechLines.BREAK_OVER, villager.getRandom())).overlay());
 		}
 
-		if (onBreak || !Crafting.working(villager, level) || missingStation(villager, level) != null) {
+		if (onBreak || stalled) {
 			return;
 		}
 

@@ -46,6 +46,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Blocks;
@@ -383,6 +384,46 @@ public class OrdersTest implements FabricClientGameTest {
 	private record Pair(WorkRoutine.AtWork first, WorkRoutine.AtWork second) {
 	}
 
+	/**
+	 * Found in the 0.4.2 review: a master away from its shop can't go on with the order, so it trades as on a break, but
+	 * its order's tick closed the trade a second later as if the break were over. Opened the way a right-click does,
+	 * the trade stays open two seconds on, with all the offers on sale.
+	 */
+	private void stalledTrades(ClientGameTestContext context, TestServerContext server) {
+		BlockPos away = ORIGIN.offset(-30, 0, 0);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (BlockPos pos : BlockPos.betweenClosed(away.offset(-2, -1, -2), away.offset(2, -1, 2))) {
+				level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+			}
+
+			Villager villager = Arena.villager(s, this.master);
+			require(Orders.working(villager) != null, "the master is on a break from its second order, not at work");
+			villager.teleportTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
+		});
+		server.runCommand("tp @a " + (away.getX() + 0.5) + " " + away.getY() + " " + (away.getZ() + 2.5) + " 180 10");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			villager.mobInteract(player, InteractionHand.MAIN_HAND);
+			require(villager.getTradingPlayer() == player, "the stalled master didn't trade");
+		});
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			require(villager.getTradingPlayer() == player && player.containerMenu instanceof MerchantMenu,
+				"the stalled master's trade was closed: " + player.containerMenu);
+			require(Orders.offersOnSale(villager) == Integer.MAX_VALUE, "the stalled master sells only some of its offers");
+			player.closeContainer();
+			villager.teleportTo(ORIGIN.getX() + 0.5 + Workshops.COUNTER.getX(), ORIGIN.getY() + Workshops.COUNTER.getY(), ORIGIN.getZ() + 0.5 + Workshops.COUNTER.getZ());
+		});
+		server.runCommand("tp @a " + (ORIGIN.getX() + 0.5) + " 200 " + (ORIGIN.getZ() - 4.5) + " 0 10");
+		context.waitTicks(5);
+	}
+
 	/** A villager that dies with an order on hand drops the deposit. */
 	private void deposit(ClientGameTestContext context, TestServerContext server) {
 		server.runOnServer(s -> {
@@ -394,6 +435,7 @@ public class OrdersTest implements FabricClientGameTest {
 			Orders.accept(player, villager, SIGNATURE);
 			require(Orders.STATE.get(villager) != null, "the master took no second order");
 		});
+		this.stalledTrades(context, server);
 		int deposit = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).deposit());
 		server.runOnServer(s -> Arena.villager(s, this.master).kill(s.overworld()));
 		context.waitTicks(5);
