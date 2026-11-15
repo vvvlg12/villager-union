@@ -56,6 +56,23 @@
   - With the day's clock stopped a rally ends after `rallies.rally_max_minutes`; the once-a-day limits (hits, trades
     with prisoners, homes wrecked) survive a restart; only the best 32 traders are counted for thanks; the golem's
     retry is per village.
+- **Special orders and work:**
+  - A master whose order can't go on (away from its shop, a key station gone) trades as on a break, and now the trade
+    stays open, with all its offers, instead of closing a second later.
+  - Making a sold-out offer again raises its demand as a vanilla restock does: prices of well-sold goods go up again.
+  - An idle round (a villager going round its stations with nothing to make) no longer keeps the stations from
+    players or other villagers, and lights no ovens. An oven a villager lit for its work goes out if the game stopped
+    while it worked there.
+  - A day without sleep hours has no breaks: its free night between two shifts no longer counts as a lunch.
+  - A workstation of the shop's own kind is no decoration: a second barrel by a fisherman's shop is free for the next
+    fisherman.
+  - A Hero of the Village no longer gets the hero discount twice on an order's offer row (players without the mod).
+  - `orders.work_days`, `keep_days` and `price` are kept within sensible bounds.
+  - A villager that loses its job from exhaustion frees the workstation the ledger bound it to.
+  - Market and day-off mornings are announced again after the time is set back, and the market's wandering trader
+    keeps to the `spawnWanderingTraders` game rule.
+  - Fence gates a villager opened no longer stay open for a hostile mob standing in them.
+  - Market boards side by side share what they found about each trader, instead of each looking every trader over.
 
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 
