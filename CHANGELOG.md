@@ -12,9 +12,13 @@
 - **Breaking the bell no longer ends a rally or wipes the village.** While a rally is on, its bell can't be broken by
   players (operators aside) or explosions. A broken bell now drops as a bell that remembers its village's laws, owner
   and council: put it down elsewhere and the laws go on there (`laws.bell_remembers_village`).
+- **The village's old bell is cracked.** Any village's bell taken down (laws, a union or villagers of its own) drops
+  cracked: the icon shows cracks, it no longer stacks with plain bells, and put up again the bell itself shows cracks.
+  A crafted bell stays whole.
 - **The union lives in the world, not in the bell block,** and follows the villagers: break the bell and put up any
   bell, a crafted one too, and what the village held against players is still there; its villagers bring it to their
-  next bell (the larger of each grievance when two meet, never twice). Old worlds move over by themselves.
+  next bell (the larger of each grievance when two meet, never twice). Old worlds move over by themselves. A rally
+  going on or planned goes along too: breaking the bell mid-rally no longer starts it over with a new petition.
 - **Villagers lost their bell when it was moved.** A villager remembered the old spot until it walked right up to it,
   so the mod saw nobody round a new or moved bell. Now a villager whose bell is gone takes the nearest bell within
   `laws.bell_search_radius` (48 blocks) within a few seconds. A villager whose bell still stands keeps it: a second

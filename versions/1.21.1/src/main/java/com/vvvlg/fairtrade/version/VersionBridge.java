@@ -5,12 +5,14 @@ import com.mojang.serialization.MapCodec;
 import java.util.List;
 import java.util.function.Function;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
@@ -38,6 +40,14 @@ public final class VersionBridge {
 
 	/** 1.21.1 has no item model component (1.21.2+): the item keeps the model of its kind (paper). */
 	public static void itemModel(ItemStack stack, ResourceLocation model) {
+	}
+
+	/** The custom model data of a cracked bell: the bell model (assets/minecraft/models/item/bell.json here) switches to the mod's. */
+	public static final int CRACKED_BELL = 73_001;
+
+	/** Shows a cracked bell (see CrackedBell) with the mod's model of it: by custom model data, 1.21.1 has no item model component. */
+	public static void bellModel(ItemStack stack, ResourceLocation model) {
+		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(CRACKED_BELL));
 	}
 
 	/** The structure templates (structure blocks' .nbt) the server knows. */

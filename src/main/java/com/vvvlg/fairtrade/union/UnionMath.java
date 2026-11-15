@@ -312,7 +312,7 @@ public final class UnionMath {
 	/**
 	 * Two unions of one village made one (its bell moved): each player's grievance the larger of the two, field by field
 	 * (points, rallies ignored, boycott), never added up; the reasons, causes, prisoners and homes of both. The rally
-	 * and thanks stay those of the bell the villagers came to; the history and journal of a player there stay, the
+	 * and thanks of the old bell come along, planned or going on, unless the bell the villagers came to has its own; the history and journal of a player there stay, the
 	 * other's fill in for players it hasn't.
 	 */
 	public static UnionState merge(UnionState into, UnionState from) {
@@ -331,8 +331,11 @@ public final class UnionMath {
 			paid.sort(Comparator.naturalOrder());
 			return new UnionState.Standing(Math.max(a.metGossipDay(), b.metGossipDay()), paid);
 		}));
-		return new UnionState(Math.max(into.day(), from.day()), grievances, into.rally(), Math.max(into.nextRallyDay(), from.nextRallyDay()), patrons,
-			into.thanks(), Math.max(into.nextThanksDay(), from.nextThanksDay()), history, journal, standing);
+		// Breaking the bell mid-rally used to drop the rally, and the village planned it again, petition and all.
+		boolean own = into.rally().isPresent() || into.thanks().isPresent();
+		return new UnionState(Math.max(into.day(), from.day()), grievances, own ? into.rally() : from.rally(),
+			Math.max(into.nextRallyDay(), from.nextRallyDay()), patrons, own ? into.thanks() : from.thanks(),
+			Math.max(into.nextThanksDay(), from.nextThanksDay()), history, journal, standing);
 	}
 
 	private static UnionState.Grievance merged(UnionState.Grievance a, UnionState.Grievance b) {

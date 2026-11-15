@@ -927,7 +927,16 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   `BlockBehaviour.getDrops` (все пути выпадения: игрок, взрыв) кладёт в предмет колокола `custom_data`
   `fairtrade_village` = `{format, laws}` (кодек `VillageLaws`) и строку описания; профсоюз не в предмете, он у жителей;
   `BlockItemMixin.placeBlock` возвращает их в новый колокол. Ванильный компонент, так что клиенты без мода видят
-  обычный колокол.
+  обычный колокол. Метку получает любой колокол деревни: законы, запись профсоюза (`Union.keeps`), жители с этим
+  `MEETING_POINT` рядом или уже треснутый. Такой предмет треснутый: модель `fairtrade:cracked_bell` (26.x
+  `ITEM_MODEL` через `VersionBridge.bellModel`; 1.21.1 `custom_model_data` 73001 и свой
+  `assets/minecraft/models/item/bell.json`), с обычными колоколами не стакается.
+- **Треснутый колокол** (0.4.2, `laws/CrackedBell`, `mixin/BellCrackMixin`, своя копия для 1.21.1): флаг на
+  `BellBlockEntity`, сохраняется (`fairtrade_cracked`) и уходит клиенту в `getUpdateTag`/`getUpdatePacket` (ванильный
+  колокол клиенту ничего не шлёт). Ставится в `BellMemory.placed`. Клиент: `BellRendererMixin` рисует тело колокола
+  второй раз текстурой трещин `textures/entity/bell_cracks.png` (той же развёртки 32×32, прозрачной кроме трещин) в
+  `entityCutoutZOffset`; на 26.x через `BellRenderStateMixin` и `PoseBridge.submitModel`, на 1.21.1 прямо из
+  `render`. Трещины нарисованы свои, текстур Mojang в моде нет.
 - **Жители и колокол** (0.4.2, `laws/BellLink`, из `VillagerMixin.customServerAiStep` раз в 5 с с разносом по id):
   ваниль забывает `MEETING_POINT` только рядом с местом, где колокол стоял. Здесь пропавший колокол забывается сразу,
   а взрослый без колокола берёт ближайший `PoiTypes.MEETING` в `laws.bell_search_radius` (48). Стоящий колокол житель

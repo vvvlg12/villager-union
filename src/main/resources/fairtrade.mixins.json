@@ -6,6 +6,7 @@
 		"AbstractVillagerMixin",
 		"AcquirePoiMixin",
 		"BellBlockEntityMixin",
+		"BellCrackMixin",
 		"BellBlockMixin",
 		"BlockDropsMixin",
 		"BlockItemMixin",

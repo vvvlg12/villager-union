@@ -1219,6 +1219,7 @@
 	"fairtrade.laws.bell_protected": "This bell belongs to %s.",
 	"fairtrade.laws.bell_rallying": "A rally is on at this bell: the villagers won't give it up.",
 	"fairtrade.laws.cannot_claim": "You can't take this bell: you may not build here.",
+	"fairtrade.bell_memory.cracked": "Cracked when it was taken down",
 	"fairtrade.bell_memory.owner": "Remembers its village (bell of %s)",
 	"fairtrade.bell_memory.village": "Remembers its village",
 	"fairtrade.bell_memory.hint": "Put it down and the village goes on there",

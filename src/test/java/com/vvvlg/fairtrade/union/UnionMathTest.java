@@ -979,6 +979,13 @@ class UnionMathTest {
 		assertEquals(Set.of(UnionState.Reason.PRISONERS, UnionState.Reason.HOMES), merged.grievance(ALEX).reasons());
 		assertEquals(6, merged.grievance(STEVE).points());
 		assertEquals(merged, UnionMath.merge(merged, old), "merging again changes nothing");
+
+		// The bell broken mid-rally: the rally goes along to the new bell, it isn't planned again.
+		UnionState.Rally going = new UnionState.Rally(ALEX, "Alex", Set.of(UnionState.Reason.PRISONERS), 5L, true, Optional.empty(), Optional.empty());
+		UnionState rallying = old.withRally(Optional.of(going));
+		assertEquals(Optional.of(going), UnionMath.merge(UnionState.EMPTY, rallying).rally());
+		UnionState.Rally own = new UnionState.Rally(STEVE, "Steve", Set.of(UnionState.Reason.KILLING), 6L, false, Optional.empty(), Optional.empty());
+		assertEquals(Optional.of(own), UnionMath.merge(there.withRally(Optional.of(own)), rallying).rally(), "the new bell's own rally stays");
 	}
 
 	/** 3: the kind word for putting things right comes once in met_gossip_days at most. */

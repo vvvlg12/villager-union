@@ -4,6 +4,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.compat.JadeVillagerTooltip;
@@ -17,6 +18,7 @@ import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.laws.BellMemory;
+import com.vvvlg.fairtrade.laws.CrackedBell;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
@@ -514,7 +516,20 @@ public class LawsTest implements FabricClientGameTest {
 			VillageLaws laws = Laws.villageLaws(level, moved);
 			require(laws != null && laws.isOwner(player(s).getUUID()) && laws.schedule().equals(HARSH),
 				"the bell put down again doesn't have the village's laws: " + laws);
+			// The village's old bell comes out cracked, as an item and put up again.
+			require(FairTrade.id("cracked_bell").equals(bell.get(DataComponents.ITEM_MODEL)), "the bell item doesn't look cracked: "
+				+ bell.get(DataComponents.ITEM_MODEL));
+			require(!ItemStack.isSameItemSameComponents(bell, new ItemStack(Items.BELL)), "the cracked bell would stack with a plain one");
+			require(CrackedBell.is(level.getBlockEntity(moved)), "the bell put down again isn't cracked");
 		});
+		// By day, for the screenshot.
+		server.runCommand("time set 6000");
+		server.runCommand(String.format(Locale.ROOT, "tp @a %d.5 %d %d.5", moved.getX(), moved.getY(), moved.getZ() - 3));
+		context.waitTicks(10);
+		context.getInput().lookAt(moved);
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.level != null && CrackedBell.is(mc.level.getBlockEntity(moved))), "the client doesn't know the bell is cracked");
+		context.takeScreenshot("fairtrade_cracked_bell");
 		this.waitFor(context, server, 20 * 10, s -> moved.equals(Laws.bellOf(this.toolsmith(s), s.overworld())),
 			"the toolsmith didn't take the moved bell as its village's");
 		this.waitFor(context, server, 20 * 10, s -> Union.at(s.overworld(), moved).grievance(player(s).getUUID()).points() > 0,

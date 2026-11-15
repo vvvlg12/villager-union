@@ -286,6 +286,11 @@ public final class Union {
 		return kept != null ? kept : UnionState.EMPTY;
 	}
 
+	/** The level keeps a union for this spot, whether a bell still stands there or not. */
+	public static boolean keeps(ServerLevel level, BlockPos bell) {
+		return UNIONS.getOrElse(level, Map.of()).containsKey(key(bell));
+	}
+
 	static void save(ServerLevel level, BlockPos bell, UnionState state) {
 		if (level.getBlockEntity(bell) instanceof BellBlockEntity) {
 			store(level, bell, state);

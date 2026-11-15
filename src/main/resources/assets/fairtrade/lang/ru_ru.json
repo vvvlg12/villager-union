@@ -1219,6 +1219,7 @@
 	"fairtrade.laws.bell_protected": "Этот колокол принадлежит игроку %s.",
 	"fairtrade.laws.bell_rallying": "У колокола идёт митинг: жители его не отдадут.",
 	"fairtrade.laws.cannot_claim": "Этот колокол не взять: здесь тебе нельзя строить.",
+	"fairtrade.bell_memory.cracked": "Треснул, когда его сняли",
 	"fairtrade.bell_memory.owner": "Помнит свою деревню (колокол игрока %s)",
 	"fairtrade.bell_memory.village": "Помнит свою деревню",
 	"fairtrade.bell_memory.hint": "Поставь его, и деревня продолжит жить там",
