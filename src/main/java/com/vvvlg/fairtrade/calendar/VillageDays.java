@@ -79,7 +79,7 @@ public final class VillageDays {
 			return;
 		}
 
-		long today = VillageCalendar.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Announced last = ANNOUNCED.get(entity);
 		// Announced today already. Another day, also one before it (the time set back), is announced anew.
 		if (last != null && last.day() == today) {

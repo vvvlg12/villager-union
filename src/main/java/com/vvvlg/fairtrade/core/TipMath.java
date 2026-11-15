@@ -77,9 +77,11 @@ public final class TipMath {
 		}
 
 		// One chance a day, so more emeralds don't buy more chances; none while a discount is still to come (today's or
-		// tomorrow's), so a lucky tip never takes away the one the villager gives today.
-		boolean lucky = given == 0 && old.discountDay() < today && roll < chance;
-		long discountDay = lucky ? today + 1 : old.discountDay();
+		// tomorrow's), so a lucky tip never takes away the one the villager gives today. A discount further off than
+		// tomorrow can't be (the clock was set back, before the mod kept its own count of days): it is forgotten.
+		long kept = old.discountDay() > today + 1 ? -1L : old.discountDay();
+		boolean lucky = given == 0 && kept < today && roll < chance;
+		long discountDay = lucky ? today + 1 : kept;
 		return new Outcome(new Tip(today, given + 1, carry, discountDay), true, points, lucky);
 	}
 }

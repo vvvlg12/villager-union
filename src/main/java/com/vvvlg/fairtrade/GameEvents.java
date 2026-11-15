@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.BlueprintSelection;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
 import com.vvvlg.fairtrade.calendar.BellSignal;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.command.FairTradeCommand;
 import com.vvvlg.fairtrade.content.LedgerActions;
 import com.vvvlg.fairtrade.content.ShopHighlights;
@@ -157,6 +158,7 @@ public final class GameEvents {
 
 	/** The end of every server tick. */
 	public static void serverTick(MinecraftServer server) {
+		Days.tick(server);
 		ShopHighlights.tick(server);
 		BlueprintBuilder.tick(server);
 		SharedGhosts.tick(server);
@@ -183,6 +185,7 @@ public final class GameEvents {
 		BoardSignal.clear();
 		BellSignal.clear();
 		WorkRoutine.clear();
+		Days.clear();
 	}
 
 	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context, Commands.CommandSelection selection) {

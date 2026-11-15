@@ -74,7 +74,7 @@ public final class Calendars {
 		}
 
 		ServerLevel level = player.level();
-		long today = VillageCalendar.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		if (!Platform.INSTANCE.canSend(player, CalendarPayload.TYPE)) {
 			player.sendOverlayMessage(VillageNews.date(config.calendar.math().date(today)));
 			return;
@@ -101,7 +101,7 @@ public final class Calendars {
 		}
 
 		BlockPos bell = bell(level, calendar);
-		long today = VillageCalendar.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		if (bell == null || !(level.getBlockEntity(bell) instanceof BellBlockEntity entity)
 			|| payload.day() < today - KEEP_DAYS_BACK || payload.day() > today + MARK_DAYS_AHEAD) {
 			return;

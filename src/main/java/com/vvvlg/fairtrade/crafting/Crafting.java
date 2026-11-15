@@ -1,10 +1,10 @@
 package com.vvvlg.fairtrade.crafting;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.market.Markets;
@@ -336,7 +336,7 @@ public final class Crafting {
 	}
 
 	private static long today(ServerLevel level) {
-		return LeisureMath.day(level.getOverworldClockTime());
+		return Days.today(level);
 	}
 
 	/** Minutes until the last job is done, the jobs being made one after another; at least 1. */

@@ -3,10 +3,10 @@ package com.vvvlg.fairtrade.union;
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
@@ -257,7 +257,17 @@ public final class Union {
 			return null;
 		}
 
-		UnionState today = UnionMath.newDay(state, LeisureMath.day(level.getOverworldClockTime()), ConfigManager.get().rallies);
+		long now = Days.today(level);
+		if (state.day() > now && !state.isEmpty()) {
+			// Kept on a day still to come: the world's clock was set back before the mod counted its own days, and the
+			// union stood still since. Its days move back to today, and it goes on from here.
+			FairTrade.LOGGER.info("The union of the bell at {} was kept on day {}, {} days ahead of today: its days are moved back", bell,
+				state.day(), state.day() - now);
+			state = UnionMath.setBack(state, now);
+			store(level, bell, state);
+		}
+
+		UnionState today = UnionMath.newDay(state, now, ConfigManager.get().rallies);
 		if (today != state && !state.isEmpty()) {
 			store(level, bell, today);
 		}
@@ -324,7 +334,8 @@ public final class Union {
 		}
 
 		store(fromLevel, from.pos(), null);
-		store(level, to, UnionMath.merge(there, UnionMath.newDay(left, there.day(), ConfigManager.get().rallies)));
+		// Brought to the new bell's day first: on from its own, or back from a day still to come (see at).
+		store(level, to, UnionMath.merge(there, UnionMath.newDay(UnionMath.setBack(left, there.day()), there.day(), ConfigManager.get().rallies)));
 		FairTrade.debug("The union of the bell that was at {} went with its villagers to {}", from, to);
 		return true;
 	}
@@ -341,10 +352,17 @@ public final class Union {
 				continue;
 			}
 
-			long today = LeisureMath.day(level.getOverworldClockTime());
+			long today = Days.today(level);
 			for (Map.Entry<String, UnionState> entry : unions.entrySet()) {
 				BlockPos bell = BlockPos.of(Long.parseLong(entry.getKey()));
-				if (level.isLoaded(bell) && !(level.getBlockEntity(bell) instanceof BellBlockEntity) && today - entry.getValue().day() > days) {
+				if (!level.isLoaded(bell) || level.getBlockEntity(bell) instanceof BellBlockEntity) {
+					continue;
+				}
+
+				if (entry.getValue().day() > today) {
+					// Kept on a day still to come (see at): its days of waiting start today.
+					store(level, bell, UnionMath.setBack(entry.getValue(), today));
+				} else if (today - entry.getValue().day() > days) {
 					store(level, bell, null);
 				}
 			}
@@ -420,7 +438,7 @@ public final class Union {
 			return;
 		}
 
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Map<UUID, Long> counted = new HashMap<>(PRISONER_TRADES.getOrElse(villager, Map.of()));
 		if (Objects.equals(counted.get(player.getUUID()), today)) {
 			return;
@@ -471,7 +489,7 @@ public final class Union {
 			return;
 		}
 
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Map<UUID, Long> counted = new HashMap<>(HITS.getOrElse(villager, Map.of()));
 		if (Objects.equals(counted.get(player.getUUID()), today)) {
 			return;
@@ -506,7 +524,7 @@ public final class Union {
 				continue;
 			}
 
-			long today = LeisureMath.day(serverLevel.getOverworldClockTime());
+			long today = Days.today(serverLevel);
 			Map<UUID, Long> counted = new HashMap<>(WRECKED.getOrElse(villager, Map.of()));
 			if (Objects.equals(counted.get(player.getUUID()), today)) {
 				continue;
@@ -976,7 +994,7 @@ public final class Union {
 			return;
 		}
 
-		ChildTrace trace = new ChildTrace(player.getUUID(), player.getScoreboardName(), LeisureMath.day(level.getOverworldClockTime()));
+		ChildTrace trace = new ChildTrace(player.getUUID(), player.getScoreboardName(), Days.today(level));
 		for (Villager villager : level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(ConfigManager.get().rallies.childTraceRadius))) {
 			BUILT_NEAR.set(villager, trace);
 		}
@@ -985,7 +1003,7 @@ public final class Union {
 	/** A player put down a boat or a minecart: it remembers who, should a child of a village be found sitting in it. */
 	public static void placedVehicle(Entity vehicle, @Nullable Player player) {
 		if (player instanceof ServerPlayer serverPlayer && serverPlayer.level() instanceof ServerLevel level && enabled()) {
-			PLACED_BY.set(vehicle, new ChildTrace(player.getUUID(), player.getScoreboardName(), LeisureMath.day(level.getOverworldClockTime())));
+			PLACED_BY.set(vehicle, new ChildTrace(player.getUUID(), player.getScoreboardName(), Days.today(level)));
 		}
 	}
 

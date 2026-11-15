@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
@@ -195,7 +196,7 @@ final class DebugCommands {
 		ServerLevel level = source.getLevel();
 		List<Component> lines = new ArrayList<>();
 		long clock = level.getOverworldClockTime();
-		lines.add(ServerText.tr("fairtrade.debug.status.time", LeisureMath.day(clock), clockText(clock), slotName(schedule(source).slotAt(clock)))
+		lines.add(ServerText.tr("fairtrade.debug.status.time", Days.today(level), clockText(clock), slotName(schedule(source).slotAt(clock)))
 			.withStyle(ChatFormatting.WHITE));
 		Optional<BlockPos> bell = FairTradeCommand.nearestBell(source);
 		if (bell.isEmpty()) {
@@ -265,7 +266,7 @@ final class DebugCommands {
 		source.getServer().getCommands().performPrefixedCommand(source.withSuppressedOutput(), "time add " + ticks);
 		String hours = ticks % WorkSchedule.TICKS_PER_HOUR == 0 ? Long.toString(ticks / WorkSchedule.TICKS_PER_HOUR)
 			: String.format(Locale.ROOT, "%.1f", ticks / (double) WorkSchedule.TICKS_PER_HOUR);
-		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.time.skipped", hours, LeisureMath.day(clock), clockText(clock)), false);
+		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.time.skipped", hours, Days.ahead(source.getLevel()) + LeisureMath.day(clock), clockText(clock)), false);
 		return 1;
 	}
 
@@ -284,7 +285,7 @@ final class DebugCommands {
 
 		VillageCalendar calendar = ConfigManager.get().calendar.math();
 		long clock = level.getOverworldClockTime();
-		long today = VillageCalendar.day(clock);
+		long today = Days.today(level);
 		long start = hourTick(laws.schedule().workStart()) + MARGIN_TICKS;
 		long day = calendar.type(today) == type && Math.floorMod(clock, (long) DAY_TICKS) < start ? today : calendar.next(today, type);
 		if (day < 0) {
@@ -292,7 +293,7 @@ final class DebugCommands {
 			return 0;
 		}
 
-		return skip(source, day * DAY_TICKS + start - clock);
+		return skip(source, (day - Days.ahead(level)) * DAY_TICKS + start - clock);
 	}
 
 	/** Moves the clock on to the start of the working day the rally planned at the nearest bell begins on. */
@@ -324,12 +325,12 @@ final class DebugCommands {
 
 		WorkSchedule schedule = schedule(source);
 		long clock = level.getOverworldClockTime();
-		if (LeisureMath.day(clock) >= rally.day() && schedule.slotAt(clock) == WorkSchedule.Slot.WORK) {
+		if (Days.today(level) >= rally.day() && schedule.slotAt(clock) == WorkSchedule.Slot.WORK) {
 			source.sendSuccess(() -> ServerText.tr("fairtrade.debug.time.rally_now"), false);
 			return 1;
 		}
 
-		long day = Math.max(rally.day(), LeisureMath.day(clock));
+		long day = Math.max(rally.day(), Days.today(level)) - Days.ahead(level);
 		long start = day * DAY_TICKS + hourTick(schedule.workStart());
 		if (start <= clock) {
 			start += DAY_TICKS;

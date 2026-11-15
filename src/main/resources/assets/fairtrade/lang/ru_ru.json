@@ -1527,6 +1527,8 @@
 	"fairtrade.config.calendar.wandering_trader_chance.tooltip": "Шанс, что в рыночный день к колоколу придёт странствующий торговец.",
 	"fairtrade.config.calendar.night_shift_price": "Наценка за ночную работу",
 	"fairtrade.config.calendar.night_shift_price.tooltip": "Для жителя, у которого рабочие часы по закону заходят на ночь (с 18:00 до 06:00). Складывается с остальными, как усталость.",
+	"fairtrade.config.calendar.stuck_day_minutes": "День при остановленных часах, минут",
+	"fairtrade.config.calendar.stuck_day_minutes.tooltip": "Пополнения товара, обиды, бойкоты и заказы считают дни. Если часы мира стоят (advance_time выключен, /time pause, командный блок), день для них всё равно проходит раз в столько реальных минут. Перевод часов назад дни не отнимает. 0: пока часы стоят, дни не идут.",
 	"fairtrade.calendar.weekday.1": "День фермера",
 	"fairtrade.calendar.weekday.2": "День кузнеца",
 	"fairtrade.calendar.weekday.3": "День библиотекаря",

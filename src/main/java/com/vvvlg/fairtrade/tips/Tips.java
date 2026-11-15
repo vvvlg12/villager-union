@@ -3,9 +3,9 @@ package com.vvvlg.fairtrade.tips;
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TipMath;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.platform.Attachment;
@@ -73,7 +73,7 @@ public final class Tips {
 
 	private static void tip(ServerPlayer player, ServerLevel level, Villager villager, FairTradeConfig config) {
 		FairTradeConfig.Tips tips = config.tips;
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Map<UUID, TipMath.Tip> all = new HashMap<>(GIVEN.getOrElse(villager, Map.of()));
 		TipMath.Tip old = all.getOrDefault(player.getUUID(), TipMath.Tip.NONE);
 		TipMath.Outcome outcome = TipMath.tip(old, today, tips.emeraldsPerDay, tips.emeraldsPerPoint, tips.discountChance, villager.getRandom().nextDouble());
@@ -119,7 +119,7 @@ public final class Tips {
 		}
 
 		TipMath.Tip tip = GIVEN.getOrElse(villager, Map.<UUID, TipMath.Tip>of()).get(player.getUUID());
-		if (tip == null || !tip.discounted(LeisureMath.day(level.getOverworldClockTime()))) {
+		if (tip == null || !tip.discounted(Days.today(level))) {
 			return 1.0;
 		}
 

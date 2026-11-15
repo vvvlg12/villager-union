@@ -1527,6 +1527,8 @@
 	"fairtrade.config.calendar.wandering_trader_chance.tooltip": "The chance that a wandering trader turns up at the bell on a market day.",
 	"fairtrade.config.calendar.night_shift_price": "Markup for night work",
 	"fairtrade.config.calendar.night_shift_price.tooltip": "For a villager whose working hours under the law reach into the night (18:00 to 06:00). Comes on top of the others, as fatigue does.",
+	"fairtrade.config.calendar.stuck_day_minutes": "A day while the clock is stuck, minutes",
+	"fairtrade.config.calendar.stuck_day_minutes.tooltip": "Restocks, grievances, boycotts and orders count days. If the world clock stands still (advance_time off, /time pause, a command block), a day still passes for them every this many real minutes. The clock set back never takes days away. 0: no day comes while the clock stands still.",
 	"fairtrade.calendar.weekday.1": "Farmer's Day",
 	"fairtrade.calendar.weekday.2": "Smith's Day",
 	"fairtrade.calendar.weekday.3": "Librarian's Day",

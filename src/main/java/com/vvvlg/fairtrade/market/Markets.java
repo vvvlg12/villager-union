@@ -1,9 +1,9 @@
 package com.vvvlg.fairtrade.market;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.laws.Laws;
@@ -86,7 +86,7 @@ public final class Markets {
 			return null;
 		}
 
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		VillageMarket market = MARKET.get(entity);
 		if (market == null || market.day() != today) {
 			market = newDay(market, today, census(level, bell), seed(bell, today), ConfigManager.get().market);

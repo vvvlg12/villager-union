@@ -266,6 +266,12 @@ public final class FairTradeConfig {
 		public double nightShiftPrice = 1.1;
 		/** A comparator by a bell reads the phase of its village's day: 1 free time, 2 work, 3 gathering, 4 sleep, 5 day off, 6 market. */
 		public boolean bellSignal = true;
+		/**
+		 * Real minutes a day lasts for the mod while the world clock is stuck (advance_time off, /time pause, a command
+		 * block pinning it): restocks, grievances, boycotts and orders count days, and would wait for ever. 0: no day
+		 * comes while the clock is stuck.
+		 */
+		public int stuckDayMinutes = 20;
 
 		public VillageCalendar math() {
 			return new VillageCalendar(this.daysPerWeek, this.daysPerMonth, this.monthsPerYear, this.marketEvery, this.dayOffEvery);
@@ -773,6 +779,7 @@ public final class FairTradeConfig {
 		cal.marketEvery = Math.clamp(cal.marketEvery, 0, 30);
 		cal.dayOffEvery = Math.clamp(cal.dayOffEvery, 0, 30);
 		cal.marketRadius = Math.clamp(cal.marketRadius, 4, 64);
+		cal.stuckDayMinutes = Math.clamp(cal.stuckDayMinutes, 0, 1440);
 		cal.marketPrice = clamp(cal.marketPrice, 0.01, 64.0);
 		cal.wanderingTraderChance = clamp(cal.wanderingTraderChance, 0.0, 1.0);
 		cal.nightShiftPrice = clamp(cal.nightShiftPrice, 0.01, 64.0);

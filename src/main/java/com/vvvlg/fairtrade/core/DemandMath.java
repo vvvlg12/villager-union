@@ -42,10 +42,18 @@ public final class DemandMath {
 		).apply(i, (format, day, bought, surge) -> new Demand(day, bought, surge)));
 	}
 
-	/** The demand brought up to today: a new day starts its count again, and the surge cools for each day passed. */
+	/**
+	 * The demand brought up to today: a new day starts its count again, and the surge cools for each day passed. A day
+	 * still to come (the clock was set back, before the mod kept its own count of days) is today: the surge cools from
+	 * here rather than wait for that day.
+	 */
 	public static Demand cooled(Demand demand, long today, Settings settings) {
-		if (demand.day() >= today) {
+		if (demand.day() == today) {
 			return demand;
+		}
+
+		if (demand.day() > today) {
+			return new Demand(today, 0, demand.surge());
 		}
 
 		long days = demand.day() < 0 ? 0 : today - demand.day();

@@ -204,6 +204,47 @@ public final class UnionMath {
 		return brought;
 	}
 
+	/**
+	 * A union whose day is still to come: its world's clock was set back (/time set day) before the mod kept its own
+	 * count of days, and since then nothing of it moved, waiting for the clock to catch up: no grievance faded, no
+	 * boycott ended, no rally came. Every day it keeps moves back by as much, so what was three days off is three days
+	 * off again. Days gone by that would fall before day 0 are forgotten (the golem's last warning, the kind word, old
+	 * journal entries). A union not ahead of today is left as it is.
+	 */
+	public static UnionState setBack(UnionState state, long today) {
+		long shift = today - state.day();
+		if (shift >= 0L) {
+			return state;
+		}
+
+		Map<UUID, UnionState.Grievance> grievances = new LinkedHashMap<>();
+		state.grievances().forEach((player, g) -> grievances.put(player, new UnionState.Grievance(g.name(), g.points(), g.reasons(), g.lastDay() + shift,
+			g.ignored(), g.boycottUntil() > 0L ? Math.max(1L, g.boycottUntil() + shift) : 0L, gone(g.golemDay(), shift), g.causes(), g.prisoners(),
+			g.wrecked())));
+		Optional<UnionState.Rally> rally = state.rally().map(r -> new UnionState.Rally(r.culprit(), r.culpritName(), r.demands(), r.day() + shift, r.active(),
+			r.prisoner(), r.petition().map(p -> new UnionState.Petition(p.id(), p.status(), p.deadline() > 0L ? Math.max(1L, p.deadline() + shift) : 0L))));
+		Map<UUID, UnionState.Patron> patrons = new LinkedHashMap<>();
+		state.patrons().forEach((player, p) -> patrons.put(player, new UnionState.Patron(p.name(), p.trades(),
+			p.since() >= 0L ? Math.max(0L, p.since() + shift) : p.since())));
+		Optional<UnionState.Thanks> thanks = state.thanks().map(t -> new UnionState.Thanks(t.player(), t.name(), t.day() + shift, t.until()));
+		Map<UUID, GrievanceHistory> history = new LinkedHashMap<>();
+		state.history().forEach((player, days) -> history.put(player, days.moved(shift)));
+		history.values().removeIf(GrievanceHistory::allZero);
+		Map<UUID, UnionJournal> journal = new LinkedHashMap<>();
+		state.journal().forEach((player, days) -> journal.put(player, days.moved(shift)));
+		journal.values().removeIf(UnionJournal::isEmpty);
+		Map<UUID, UnionState.Standing> standing = new LinkedHashMap<>();
+		state.standing().forEach((player, s) -> standing.put(player, new UnionState.Standing(gone(s.metGossipDay(), shift),
+			s.paidDays().stream().map(day -> day + shift).toList())));
+		return new UnionState(today, grievances, rally, Math.max(0L, state.nextRallyDay() + shift), patrons, thanks,
+			Math.max(0L, state.nextThanksDay() + shift), history, journal, standing);
+	}
+
+	/** A day gone by, moved by shift: never (-1) if it never was, or would fall before day 0. */
+	private static long gone(long day, long shift) {
+		return day < 0L || day + shift < 0L ? -1L : day + shift;
+	}
+
 	/** A planned rally the culprit never came for, STALE_DAYS after its day. */
 	static boolean keptAway(UnionState.Rally rally, long today) {
 		return !rally.active() && today > rally.day() + STALE_DAYS;

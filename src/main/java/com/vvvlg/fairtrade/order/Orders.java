@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.order;
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -291,7 +292,7 @@ public final class Orders {
 	private static Ticket ticket(Villager villager, int id, int deposit, int remainder, int days, ServerLevel level, int[] signature) {
 		BlockPos shop = shop(villager);
 		return new Ticket(id, villager.getUUID(), WorkRoutine.professionOf(villager), name(villager), deposit, remainder, days,
-			LeisureMath.day(level.getOverworldClockTime()), shop.getX(), shop.getZ(), OrderForm.Stage.WAITING, signature, new int[0]);
+			Days.today(level), shop.getX(), shop.getZ(), OrderForm.Stage.WAITING, signature, new int[0]);
 	}
 
 	/** The ticket as an item: paper that says who makes the order and what is left to pay, and opens its form. */
@@ -532,7 +533,7 @@ public final class Orders {
 			return;
 		}
 
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		if (order.ready()) {
 			// Not collected for too long: given up, deposit and all.
 			if (today - order.readyDay() > ConfigManager.get().orders.keepDays) {
@@ -556,8 +557,10 @@ public final class Orders {
 		}
 
 		// Counted from the first day it stood still in its work hours (asleep, nothing is amiss); its customer may cancel
-		// it after orders.cancel_after_days.
-		if (stalled && !STALLED_SINCE.has(villager) && Laws.slot(villager, level) == WorkSchedule.Slot.WORK) {
+		// it after orders.cancel_after_days. A day still to come (saved before the mod kept its own count of days) starts
+		// the count anew.
+		Long since = STALLED_SINCE.get(villager);
+		if (stalled && (since == null || since > today) && Laws.slot(villager, level) == WorkSchedule.Slot.WORK) {
 			STALLED_SINCE.set(villager, today);
 		}
 
@@ -672,7 +675,7 @@ public final class Orders {
 
 		List<String> flaws = lacks(level, villager).flaws().stream().map(WorkSteps.Step::flaw).toList();
 		Quality quality = Quality.roll(villager.getRandom().nextDouble(), order.strained(), flaws.size());
-		order = order.finished(quality, flaws, villager.getRandom().nextLong(), LeisureMath.day(level.getOverworldClockTime()));
+		order = order.finished(quality, flaws, villager.getRandom().nextLong(), Days.today(level));
 		STATE.set(villager, order);
 		finished(villager, level, order);
 		return true;
@@ -738,7 +741,7 @@ public final class Orders {
 		} else {
 			stage = OrderForm.ofTicket(collected, ticket.stage() == OrderForm.Stage.READY);
 			daysLeft = stage == OrderForm.Stage.WAITING
-				? OrderForm.estimatedDaysLeft(ticket.days(), ticket.ordered(), LeisureMath.day(player.level().getOverworldClockTime())) : 0;
+				? OrderForm.estimatedDaysLeft(ticket.days(), ticket.ordered(), Days.today(player.level())) : 0;
 		}
 
 		return OrderFormPayload.of(master != null ? master.getId() : -1, ticket.id(), master(ticket.profession(), ticket.name()), goods(ticket.profession()),
@@ -825,7 +828,7 @@ public final class Orders {
 			return false;
 		}
 
-		long stood = LeisureMath.day(level.getOverworldClockTime()) - since;
+		long stood = Math.max(0L, Days.today(level) - since);
 		int after = ConfigManager.get().orders.cancelAfterDays;
 		if (stood < after) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.order.stalled", after - stood));

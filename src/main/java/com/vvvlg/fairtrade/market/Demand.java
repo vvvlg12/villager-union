@@ -3,10 +3,10 @@ package com.vvvlg.fairtrade.market;
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.DemandMath;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.PriceMath;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
@@ -179,6 +179,6 @@ public final class Demand {
 	}
 
 	public static long today(ServerLevel level) {
-		return LeisureMath.day(level.getOverworldClockTime());
+		return Days.today(level);
 	}
 }

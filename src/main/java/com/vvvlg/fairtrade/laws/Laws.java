@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.laws;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -215,7 +216,7 @@ public final class Laws {
 			return VillageCalendar.DayType.WORK;
 		}
 
-		return config.calendar.math().type(VillageCalendar.day(level.getOverworldClockTime()));
+		return config.calendar.math().type(Days.today(level));
 	}
 
 	/** What kind of day it is for the villager: its village's, when the laws apply to it. */

@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade;
 import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.calendar.Calendars;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.calendar.VillageDays;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.contract.Contracts;
@@ -46,6 +47,7 @@ public final class FairTrade {
 		// takes none later). Registered even with content off: hired villagers and bell laws live in saved data too.
 		Contracts.init();
 		Laws.init();
+		Days.init();
 		VillageDays.init();
 		Calendars.init();
 		Ownership.init();
