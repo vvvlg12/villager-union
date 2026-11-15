@@ -19,6 +19,7 @@ import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -56,15 +57,31 @@ public final class DecorProtection {
 			return 0;
 		}
 
+		Optional<Holder<PoiType>> own = PoiTypes.forState(level.getBlockState(shop.anchor()));
 		return (int) Stream.concat(shop.required().stream(), shop.scored().stream())
 			.flatMap(report -> report.matches().stream())
 			.filter(pos -> !pos.equals(shop.anchor()))
 			.distinct()
-			.filter(pos -> JobSites.isWorkstation(level.getBlockState(pos)))
+			.filter(pos -> {
+				BlockState state = level.getBlockState(pos);
+				return JobSites.isWorkstation(state) && !(own.isPresent() && sameSite(own.get(), state));
+			})
 			.count();
 	}
 
+	/**
+	 * Whether the block is itself a workstation of the shop's kind (a second lectern by a librarian's): a place of work
+	 * for another villager of the profession, not decoration.
+	 */
+	private static boolean sameSite(Holder<PoiType> shopType, BlockState state) {
+		return PoiTypes.forState(state).filter(type -> type.value() == shopType.value()).isPresent();
+	}
+
 	private static boolean counts(Holder<PoiType> shopType, BlockPos anchor, BlockPos pos, BlockState state) {
+		if (sameSite(shopType, state)) {
+			return false;
+		}
+
 		Optional<ShopRule> rule = Workstations.professionFor(shopType)
 			.map(profession -> ShopRuleManager.INSTANCE.ruleFor(ShopRuleManager.professionId(profession)).rule());
 		if (rule.isEmpty()) {
