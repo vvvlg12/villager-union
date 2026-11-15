@@ -359,6 +359,11 @@ public final class FairTradeConfig {
 		public int keepDays = 10;
 		/** Minutes of a break after each round of work on an order: it trades its first level's offers then. */
 		public double breakMinutes = 1.0;
+		/**
+		 * Days an order may stand still (the master away from its shop, a key station gone) before its customer may
+		 * cancel it with the ticket and get the deposit back.
+		 */
+		public int cancelAfterDays = 2;
 
 		public int deposit() {
 			return Math.clamp(this.price / 2, 1, 64);
@@ -850,6 +855,7 @@ public final class FairTradeConfig {
 		this.orders.breakMinutes = clamp(this.orders.breakMinutes, 0.0, 30.0);
 		this.orders.workDays = clamp(this.orders.workDays, 0.1, 30.0);
 		this.orders.keepDays = Math.clamp(this.orders.keepDays, 1, 365);
+		this.orders.cancelAfterDays = Math.clamp(this.orders.cancelAfterDays, 1, 30);
 		// Half now and half later, a stack at most each time.
 		this.orders.price = Math.clamp(this.orders.price, 2, 128);
 

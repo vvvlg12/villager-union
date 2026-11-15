@@ -82,6 +82,8 @@ public class OrdersTest implements FabricClientGameTest {
 	private UUID second;
 	/** The first order's ticket, as the player got it. */
 	private ItemStack ticket = ItemStack.EMPTY;
+	/** The open ticket of the order the stalled master holds, taken out of the inventory. */
+	private ItemStack open = ItemStack.EMPTY;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -412,6 +414,7 @@ public class OrdersTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			Villager villager = Arena.villager(s, this.master);
 			ServerPlayer player = Arena.player(s);
+			this.open = this.openTicket(player);
 			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 			villager.mobInteract(player, InteractionHand.MAIN_HAND);
 			require(villager.getTradingPlayer() == player, "the stalled master didn't trade");
@@ -435,10 +438,53 @@ public class OrdersTest implements FabricClientGameTest {
 				"the stalled master's trade was closed: " + player.containerMenu);
 			require(Orders.offersOnSale(villager) == Integer.MAX_VALUE, "the stalled master sells only some of its offers");
 			player.closeContainer();
+
+			// The ticket brought back the same day: too early to cancel, the order stays.
+			player.setItemInHand(InteractionHand.MAIN_HAND, this.open);
+			require(Orders.onUseEntity(player, s.overworld(), InteractionHand.MAIN_HAND, villager, null).consumesAction(), "the ticket did nothing");
+			require(Orders.inProgress(villager) != null, "the stalled order was cancelled the day it stalled");
+		});
+
+		// A day on, standing still all the while: the ticket cancels it, the deposit comes back, the ticket is stamped.
+		ConfigManager.get().orders.cancelAfterDays = 1;
+		server.runCommand("time add 24000");
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			int deposit = Orders.STATE.get(villager).deposit();
+			int before = count(player.getInventory(), new ItemStack(Items.EMERALD));
+			require(Orders.onUseEntity(player, s.overworld(), InteractionHand.MAIN_HAND, villager, null).consumesAction(), "the ticket did nothing");
+			require(Orders.STATE.get(villager) == null, "the order that stood still a day was not cancelled");
+			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == before + deposit, "the deposit of " + deposit + " didn't come back");
+			require(Orders.isCancelled(player.getMainHandItem()), "the ticket isn't stamped CANCELLED");
 			villager.teleportTo(ORIGIN.getX() + 0.5 + Workshops.COUNTER.getX(), ORIGIN.getY() + Workshops.COUNTER.getY(), ORIGIN.getZ() + 0.5 + Workshops.COUNTER.getZ());
 		});
+		ConfigManager.get().orders.cancelAfterDays = new FairTradeConfig.Orders().cancelAfterDays;
 		server.runCommand("tp @a " + (ORIGIN.getX() + 0.5) + " 200 " + (ORIGIN.getZ() - 4.5) + " 0 10");
 		context.waitTicks(5);
+
+		// A new order for the part after this one.
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade after the cancelled order");
+			Orders.accept(player, villager, SIGNATURE);
+			require(Orders.inProgress(villager) != null, "the master took no order after the cancelled one");
+		});
+	}
+
+	/** The player's ticket for an order still open (not stamped DONE or CANCELLED), taken out of the inventory. */
+	private ItemStack openTicket(ServerPlayer player) {
+		for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+			ItemStack stack = player.getInventory().getItem(slot);
+			if (Orders.isTicket(stack) && !Orders.isDone(stack) && !Orders.isCancelled(stack)) {
+				player.getInventory().setItem(slot, ItemStack.EMPTY);
+				return stack;
+			}
+		}
+
+		throw new AssertionError("no open order ticket in the inventory");
 	}
 
 	/** A villager that dies with an order on hand drops the deposit. */

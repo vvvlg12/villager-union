@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.order;
 
+import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
@@ -86,6 +87,8 @@ public final class Orders {
 	public static final Attachment<OrderState> STATE = Platform.INSTANCE.attachment(FairTrade.id("order"), OrderState.CODEC);
 	/** Not saved: when the villager last looked whether its shop has the key stations for the order, and what it found. */
 	private static final Attachment<StationCheck> STATIONS = Platform.INSTANCE.attachment(FairTrade.id("order_stations"), null);
+	/** Saved: the day the order has stood still since (see {@link #stalled}); gone once work on it goes on. */
+	private static final Attachment<Long> STALLED_SINCE = Platform.INSTANCE.attachment(FairTrade.id("order_stalled_since"), Codec.LONG);
 	/** Marks an order ticket, with the order's number and the villager it is for. */
 	private static final String MARK = "fairtrade_order";
 	private static final int UPDATE_INTERVAL = 20;
@@ -148,6 +151,11 @@ public final class Orders {
 	 */
 	private record Ticket(int id, UUID villager, String profession, String name, int deposit, int remainder, int days, long ordered, int shopX,
 		int shopZ, OrderForm.Stage stage, int[] signature, int[] received) {
+		/** Stamped DONE or CANCELLED: only paper to read now. */
+		boolean closed() {
+			return this.stage == OrderForm.Stage.DONE || this.stage == OrderForm.Stage.CANCELLED;
+		}
+
 		Ticket at(OrderForm.Stage stage, int[] received) {
 			return new Ticket(this.id, this.villager, this.profession, this.name, this.deposit, this.remainder, this.days, this.ordered, this.shopX,
 				this.shopZ, stage, this.signature, received);
@@ -272,6 +280,7 @@ public final class Orders {
 
 	private static void start(Villager villager, @Nullable ServerPlayer player, int id, int deposit, int remainder, int duration) {
 		STATE.set(villager, OrderState.taken(id, player == null ? new UUID(0, 0) : player.getUUID(), deposit, remainder, duration));
+		STALLED_SINCE.remove(villager);
 		if (player != null) {
 			player.sendSystemMessage(ServerText.tr("fairtrade.order.taken", villager.getDisplayName(), timeLeft(duration), remainder));
 			FairTradeAdvancements.award(player, FairTradeAdvancements.SPECIAL_ORDER);
@@ -306,9 +315,10 @@ public final class Orders {
 		ItemStack stack = new ItemStack(Items.PAPER);
 		stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 		stack.set(DataComponents.MAX_STACK_SIZE, 1);
-		boolean done = ticket.stage() == OrderForm.Stage.DONE;
-		stack.set(DataComponents.ITEM_NAME, ServerText.tr(done ? "fairtrade.order.ticket.done" : "fairtrade.order.ticket")
-			.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+		boolean done = ticket.closed();
+		boolean cancelled = ticket.stage() == OrderForm.Stage.CANCELLED;
+		stack.set(DataComponents.ITEM_NAME, ServerText.tr(cancelled ? "fairtrade.order.ticket.cancelled" : done ? "fairtrade.order.ticket.done" : "fairtrade.order.ticket")
+			.withStyle(cancelled ? ChatFormatting.RED : done ? ChatFormatting.GREEN : ChatFormatting.GOLD));
 		if (!done) {
 			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 		}
@@ -319,6 +329,7 @@ public final class Orders {
 
 		Component state = switch (ticket.stage()) {
 			case DONE -> ServerText.tr("fairtrade.order.ticket.collected").withStyle(ChatFormatting.DARK_GREEN);
+			case CANCELLED -> ServerText.tr("fairtrade.order.ticket.cancelled_lore", ticket.deposit()).withStyle(ChatFormatting.DARK_RED);
 			case READY -> ServerText.tr("fairtrade.order.ticket.ready").withStyle(ChatFormatting.GREEN);
 			default -> ServerText.tr("fairtrade.order.ticket.remainder", ticket.remainder()).withStyle(ChatFormatting.GRAY);
 		};
@@ -359,6 +370,12 @@ public final class Orders {
 	/** Whether the stack is a special order's ticket. */
 	public static boolean isTicket(ItemStack stack) {
 		return ticket(stack) != null;
+	}
+
+	/** Whether the stack is a cancelled order's ticket, stamped CANCELLED. */
+	public static boolean isCancelled(ItemStack stack) {
+		Ticket ticket = ticket(stack);
+		return ticket != null && ticket.stage() == OrderForm.Stage.CANCELLED;
 	}
 
 	/** Whether the stack is a collected order's ticket, stamped DONE. */
@@ -538,9 +555,17 @@ public final class Orders {
 			Speech.sayTo(player, Speech.line(villager, Speech.pick(SpeechLines.BREAK_OVER, villager.getRandom())).overlay());
 		}
 
+		// Counted from the first day it stood still in its work hours (asleep, nothing is amiss); its customer may cancel
+		// it after orders.cancel_after_days.
+		if (stalled && !STALLED_SINCE.has(villager) && Laws.slot(villager, level) == WorkSchedule.Slot.WORK) {
+			STALLED_SINCE.set(villager, today);
+		}
+
 		if (onBreak || stalled) {
 			return;
 		}
+
+		STALLED_SINCE.remove(villager);
 
 		int before = order.progress();
 		order = order.worked(UPDATE_INTERVAL, strain(villager));
@@ -696,10 +721,13 @@ public final class Orders {
 	 */
 	private static OrderFormPayload form(ServerPlayer player, Ticket ticket, OrderForm.Mode mode) {
 		boolean collected = ticket.stage() == OrderForm.Stage.DONE;
-		Villager master = collected ? null : findMaster(player.level().getServer(), ticket.villager());
+		Villager master = ticket.closed() ? null : findMaster(player.level().getServer(), ticket.villager());
 		OrderForm.Stage stage;
 		int daysLeft;
-		if (master != null) {
+		if (ticket.stage() == OrderForm.Stage.CANCELLED) {
+			stage = OrderForm.Stage.CANCELLED;
+			daysLeft = 0;
+		} else if (master != null) {
 			OrderState order = STATE.get(master);
 			boolean exists = order != null && order.id() == ticket.id();
 			stage = OrderForm.ofOrder(false, exists, exists && order.ready());
@@ -746,6 +774,7 @@ public final class Orders {
 			case READY -> ServerText.tr("fairtrade.order.form.status.ready").withStyle(ChatFormatting.DARK_GREEN);
 			case DONE -> ServerText.tr("fairtrade.order.form.status.done").withStyle(ChatFormatting.DARK_GREEN);
 			case GONE -> ServerText.tr("fairtrade.order.form.status.gone").withStyle(ChatFormatting.DARK_RED);
+			case CANCELLED -> ServerText.tr("fairtrade.order.form.status.cancelled").withStyle(ChatFormatting.DARK_RED);
 			case DRAFT -> ServerText.tr("fairtrade.order.form.status.draft");
 		};
 	}
@@ -759,11 +788,15 @@ public final class Orders {
 	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
 		ItemStack held = player.getItemInHand(hand);
 		Ticket ticket = ticket(held);
-		if (player.isSpectator() || ticket == null || ticket.stage() == OrderForm.Stage.DONE || !(entity instanceof Villager villager)) {
+		if (player.isSpectator() || ticket == null || ticket.closed() || !(entity instanceof Villager villager)) {
 			return InteractionResult.PASS;
 		}
 
 		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+			if (cancel(serverPlayer, serverLevel, villager, ticket, held)) {
+				return InteractionResult.SUCCESS;
+			}
+
 			OrderState order = collectable(serverPlayer, villager, ticket);
 			if (order != null) {
 				if (Platform.INSTANCE.canSend(serverPlayer, OrderFormPayload.TYPE)) {
@@ -777,6 +810,35 @@ public final class Orders {
 		}
 
 		return InteractionResult.SUCCESS;
+	}
+
+	/**
+	 * The ticket brought to its master while the order stands still: once it has for orders.cancel_after_days, the
+	 * order is cancelled, the deposit comes back and the ticket is stamped CANCELLED; before that the player hears how
+	 * long. True if this was such a ticket (nothing else to do with it then).
+	 */
+	private static boolean cancel(ServerPlayer player, ServerLevel level, Villager villager, Ticket ticket, ItemStack held) {
+		OrderState order = STATE.get(villager);
+		Long since = STALLED_SINCE.get(villager);
+		if (!villager.getUUID().equals(ticket.villager()) || order == null || order.id() != ticket.id() || order.ready() || since == null
+			|| CEREMONY.has(villager)) {
+			return false;
+		}
+
+		long stood = LeisureMath.day(level.getOverworldClockTime()) - since;
+		int after = ConfigManager.get().orders.cancelAfterDays;
+		if (stood < after) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.order.stalled", after - stood));
+			return true;
+		}
+
+		STATE.remove(villager);
+		STALLED_SINCE.remove(villager);
+		replace(player.getInventory(), held, item(ticket.at(OrderForm.Stage.CANCELLED, ticket.received())));
+		give(player, level, new ItemStack(Items.EMERALD, order.deposit()));
+		villager.makeSound(SoundEvents.VILLAGER_NO);
+		player.sendSystemMessage(ServerText.tr("fairtrade.order.cancelled", order.deposit()).withStyle(ChatFormatting.GOLD));
+		return true;
 	}
 
 	/** The player signed for the order on its form. A signature that isn't one (a client sending rubbish) is ignored. */
@@ -942,7 +1004,7 @@ public final class Orders {
 		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
 			ItemStack stack = inventory.getItem(slot);
 			Ticket ticket = ticket(stack);
-			if (ticket != null && ticket.id() == id && ticket.villager().equals(villager) && ticket.stage() != OrderForm.Stage.DONE) {
+			if (ticket != null && ticket.id() == id && ticket.villager().equals(villager) && !ticket.closed()) {
 				return stack;
 			}
 		}

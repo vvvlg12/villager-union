@@ -24,7 +24,9 @@ public final class OrderForm {
 		/** Signed for and collected: the ticket is stamped DONE. */
 		DONE("done"),
 		/** The order is no more: not collected in time, or the master is gone. */
-		GONE("gone");
+		GONE("gone"),
+		/** Cancelled by the customer, the work having stood still too long: the deposit came back. */
+		CANCELLED("cancelled");
 
 		private final String key;
 
