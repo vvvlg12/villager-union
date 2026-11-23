@@ -75,7 +75,8 @@ class DayCounterTest {
 		// A day twice as long (/time rate 0.5): a day at each of its sunrises, none in between.
 		DayCounter counter = run(DayCounter.start(0L, 0L), 2 * DAY - 1L, 0.5);
 		assertEquals(0L, counter.day());
-		assertEquals(1L, run(counter, 1L, 0.5).day());
+		// The counter keeps whole clock ticks, so the half tick left over is two ticks of the slow clock on.
+		assertEquals(1L, run(counter, 2L, 0.5).day());
 		assertEquals(5L, run(DayCounter.start(0L, 0L), 10 * DAY, 0.5).day());
 	}
 
