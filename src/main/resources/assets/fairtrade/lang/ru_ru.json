@@ -1432,6 +1432,8 @@
 	"fairtrade.config.contract.signing_bonus.tooltip": "Сколько изумрудов стоит нанять новичка, ученика, подмастерья, эксперта и мастера. Пять чисел через запятую.",
 	"fairtrade.config.contract.teleport_distance": "Нанятый догоняет телепортом от, блоков",
 	"fairtrade.config.contract.teleport_distance.tooltip": "Если нанятый житель отстал больше чем на столько блоков, он телепортируется к тебе, как приручённый волк.",
+	"fairtrade.config.contract.absent_days": "Договор кончается, если нанимателя нет, дней",
+	"fairtrade.config.contract.absent_days.tooltip": "Если нанимателя нет в сети в мире жителя столько дней, договор расторгается, и житель снова может искать работу.",
 	"fairtrade.config.laws.enabled": "Законы деревни",
 	"fairtrade.config.laws.enabled.tooltip": "Рабочий день у колокола деревни и личные графики жителей. Если выключить, жители живут по обычному расписанию и не устают.",
 	"fairtrade.config.laws.fatigue_enabled": "Усталость",

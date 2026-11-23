@@ -597,6 +597,8 @@ public final class FairTradeConfig {
 		public List<Integer> signingBonus = new ArrayList<>(DEFAULT_SIGNING_BONUS);
 		/** A hired villager farther than this from its employer teleports next to them, like a tamed wolf. */
 		public double teleportDistance = 12.0;
+		/** A contract lapses when its employer has not been near the villager (online, in its world) for this many days. */
+		public int absentDays = 14;
 
 		public int bonusFor(int villagerLevel) {
 			int index = Math.clamp(villagerLevel, 1, this.signingBonus.size()) - 1;
@@ -696,6 +698,7 @@ public final class FairTradeConfig {
 
 		c.signingBonus.replaceAll(bonus -> Math.clamp(bonus, 0, 64));
 		c.teleportDistance = clamp(c.teleportDistance, 6.0, 64.0);
+		c.absentDays = Math.clamp(c.absentDays, 1, 365);
 
 		if (this.shops == null) {
 			this.shops = new Shops();

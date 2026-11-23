@@ -148,7 +148,7 @@ public final class Contracts {
 		}
 
 		ResourceKey<VillagerProfession> profession = villager.getVillagerData().profession().unwrapKey().orElse(VillagerProfession.NONE);
-		EMPLOYMENT.set(villager, new Employment(employer.getUUID(), formerJobSite, profession));
+		EMPLOYMENT.set(villager, new Employment(employer.getUUID(), formerJobSite, profession, employer.level().getGameTime()));
 		// A workstation the ledger bound it to is free for others now; it gets a new one near its employer.
 		if (villager.level() instanceof ServerLevel level) {
 			JobSites.unbind(level, villager.getUUID());

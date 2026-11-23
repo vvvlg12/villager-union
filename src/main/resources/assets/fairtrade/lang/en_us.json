@@ -1432,6 +1432,8 @@
 	"fairtrade.config.contract.signing_bonus.tooltip": "Emeralds it costs to hire a novice, apprentice, journeyman, expert and master. Five numbers separated by commas.",
 	"fairtrade.config.contract.teleport_distance": "A hired villager teleports from, blocks",
 	"fairtrade.config.contract.teleport_distance.tooltip": "A hired villager left this far behind teleports next to you, like a tamed wolf.",
+	"fairtrade.config.contract.absent_days": "Contract lapses after, days away",
+	"fairtrade.config.contract.absent_days.tooltip": "If the employer is not online in the villager's world for this many days, the contract ends and the villager may take a job again.",
 	"fairtrade.config.laws.enabled": "Village laws",
 	"fairtrade.config.laws.enabled.tooltip": "The working day set at the village bell, and villagers' own schedules. When off, villagers keep vanilla's schedule and never get tired.",
 	"fairtrade.config.laws.fatigue_enabled": "Fatigue",
