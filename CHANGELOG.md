@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.3: days that never get stuck, small fixes
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.2 and older load as they are.
+
+### Fixed
+- **Days no longer get stuck.** The village's day count (grievances, rallies, petitions, orders' days) followed the
+  world clock, so on a server whose clock stands still or was set back the days stopped, and a rally or a grievance
+  could last for ever. The mod now counts days on its own: when the world clock stands still, a day passes after
+  `calendar.stuck_day_minutes` real minutes (20); when it is set back, the count simply goes on.
+- **A payoff never costs more than one stack.** With a high payoff setting, a broken promise or many earlier payoffs
+  the price could pass 64 emeralds, which can't be held in a hand: the rally could not be paid off. It is capped at 64.
+- **A hired villager no longer waits for good.** If the employer stays away (offline or in another world) for
+  `contract.absent_days` days (14), the contract lapses and the villager may take a job again.
+- **No rally in an empty village.** A rally now waits until a villager of the village is about, instead of starting
+  with nobody and ending as ignored.
+
 ## 0.4.2: safer servers, a union that remembers, orders that can be cancelled
 
 For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.1 and 0.4.0 load as they are: the union's data moves over by itself.
