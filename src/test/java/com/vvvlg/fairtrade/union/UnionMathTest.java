@@ -273,6 +273,16 @@ class UnionMathTest {
 	}
 
 	@Test
+	void aPayoffNeverCostsMoreThanOneStack() {
+		UnionState state = UnionMath.sign(petitioned(UnionState.Reason.PRISONERS), 4L, 2);
+		UnionState.Rally going = state.rally().orElseThrow().started(6L, Optional.empty());
+		assertTrue(going.promiseBroken());
+		FairTradeConfig.Rallies dear = new FairTradeConfig.Rallies();
+		dear.payoff = 64;
+		assertEquals(UnionMath.MAX_PAYOFF, UnionMath.payoff(UnionState.EMPTY, going, 5L, dear));
+	}
+
+	@Test
 	void refusingKeepsTheRallyAsPlanned() {
 		UnionState state = UnionMath.refuse(petitioned(UnionState.Reason.PRISONERS));
 		UnionState.Rally rally = state.rally().orElseThrow();

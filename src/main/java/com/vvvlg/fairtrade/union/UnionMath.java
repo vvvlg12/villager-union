@@ -496,8 +496,12 @@ public final class UnionMath {
 		int base = Math.max(0, config.payoff) + (config.payoffPerPoints > 0 ? Math.max(0, points) / config.payoffPerPoints : 0);
 		long paid = state.standingOf(rally.culprit()).paidDays().stream().filter(day -> day > today - Math.max(1, config.payoffMemoryDays)).count();
 		double growth = 1.0 + paid * Math.max(0, config.payoffGrowth) / 100.0;
-		return (int) Math.ceil(base * growth) * (rally.promiseBroken() ? 2 : 1);
+		long price = (long) Math.ceil(base * growth) * (rally.promiseBroken() ? 2 : 1);
+		return (int) Math.min(price, MAX_PAYOFF);
 	}
+
+	/** One emerald stack: the payoff is paid from the stack in hand, so a dearer one could never be paid. */
+	public static final int MAX_PAYOFF = 64;
 
 	/**
 	 * Whether the ralliers speak well of the culprit who put things right (rally met): met_gossip above 0, and once in
