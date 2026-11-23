@@ -765,7 +765,8 @@ public final class Union {
 				}
 			}
 
-			if (today < r.day() || !workHours || culprit == null) {
+			// Nobody of this village is about: there is nobody to rally (the culprit would just be ignored for nothing).
+			if (today < r.day() || !workHours || culprit == null || villagersOf(level, bell).isEmpty()) {
 				return state;
 			}
 
