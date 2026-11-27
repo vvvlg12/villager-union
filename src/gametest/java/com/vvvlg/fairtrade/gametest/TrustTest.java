@@ -32,12 +32,13 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Village trust: a village of three thinks of the player what its three villagers do. One friend makes an acquaintance,
  * three make one of the village's own, deeds on top a keeper of the bell; a grievance takes a step away, a friend's
- * death lowers the bonds, another player has a standing of their own, and the bell tells Jade only the step of the
- * player who looks.
+ * death lowers the bonds, another player has a standing of their own, the bell tells Jade only the step of the
+ * player who looks, and a bell broken and put up elsewhere keeps what the village knew.
  */
 public class TrustTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 0);
 	private static final BlockPos BELL = CENTER.offset(3, 0, 3);
+	private static final BlockPos NEW_BELL = CENTER.offset(-3, 0, -3);
 	private static final int VILLAGERS = 3;
 	private static final double EPSILON = 1e-6;
 
@@ -46,13 +47,13 @@ public class TrustTest implements FabricClientGameTest {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			TestServerContext server = singleplayer.getServer();
 			TradingScenariosTest.prepareWorld(server);
-			server.runCommand("gamemode survival @a");
 			server.runCommand("tp @a 0 200 -2 0 0");
 			context.waitTicks(5);
 			UUID[] id = new UUID[VILLAGERS];
 			server.runOnServer(s -> {
 				ServerLevel level = s.overworld();
-				Arena.build(level, CENTER, 8, false);
+				// Walled: the villagers walk about once they get their AI.
+				Arena.build(level, CENTER, 8, true);
 				level.setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState());
 				for (int i = 0; i < VILLAGERS; i++) {
 					BlockPos station = CENTER.offset(-4 + 3 * i, 0, 2);
@@ -63,6 +64,11 @@ public class TrustTest implements FabricClientGameTest {
 					id[i] = villager.getUUID();
 				}
 			});
+			context.waitTicks(5);
+			// The player stands on the floor only now: put there before it was built, they fell to their death halfway
+			// through the test.
+			server.runCommand("tp @a 0 200 -2 0 0");
+			server.runCommand("gamemode survival @a");
 			context.waitTicks(5);
 
 			FairTradeConfig config = ConfigManager.get();
@@ -132,6 +138,36 @@ public class TrustTest implements FabricClientGameTest {
 				require(Math.abs(view.standing().bonds() - bonds) < EPSILON, "after a friend's death the bonds are " + view.standing().bonds() + ", expected " + bonds);
 			});
 
+			// The bell broken and put up a few blocks off: the villagers bring the village's memory along. Villagers look
+			// for their bell only while they think, so the two left get their AI now, and first look at the bell once, so
+			// each knows which it had.
+			server.runOnServer(s -> {
+				Arena.villager(s, id[0]).setNoAi(false);
+				Arena.villager(s, id[1]).setNoAi(false);
+			});
+			context.waitTicks(110);
+			double[] deeds = new double[1];
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				deeds[0] = VillageTrust.view(level, BELL, player(s)).standing().deeds();
+				require(deeds[0] > 0.0, "no deeds to carry");
+				level.setBlockAndUpdate(BELL, Blocks.AIR.defaultBlockState());
+				require(VillageTrust.view(level, BELL, player(s)) == null, "a standing where no bell is");
+				level.setBlockAndUpdate(NEW_BELL, Blocks.BELL.defaultBlockState());
+			});
+			// A villager looks for a bell every few seconds.
+			context.waitTicks(220);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				VillageTrust.View view = VillageTrust.view(level, NEW_BELL, player(s));
+				require(view != null && view.standing().deeds() == deeds[0], "after the bell moved the standing is " + view + ", deeds were " + deeds[0]);
+				// Nothing is left behind: a bell back on the old spot knows nothing of the deeds.
+				level.setBlockAndUpdate(BELL, Blocks.BELL.defaultBlockState());
+				VillageTrust.View old = VillageTrust.view(level, BELL, player(s));
+				require(old != null && old.standing().deeds() == 0.0, "the old spot kept the standing too: " + old);
+				level.setBlockAndUpdate(BELL, Blocks.AIR.defaultBlockState());
+			});
+
 			// In creative mode Jade gets the number too.
 			server.runCommand("gamemode creative @a");
 			context.waitTicks(5);
@@ -139,16 +175,16 @@ public class TrustTest implements FabricClientGameTest {
 				ServerLevel level = s.overworld();
 				ServerPlayer player = player(s);
 				CompoundTag data = new CompoundTag();
-				VillageTrust.describe(data, level, BELL, player);
-				VillageTrust.View view = VillageTrust.view(level, BELL, player);
+				VillageTrust.describe(data, level, NEW_BELL, player);
+				VillageTrust.View view = VillageTrust.view(level, NEW_BELL, player);
 				require(data.getIntOr(VillageTrust.TRUST, Integer.MIN_VALUE) == (int) Math.floor(view.trust()), "Jade hears " + data + ", trust is " + view.trust());
 
 				// With the setting off nothing is told.
 				config.trust.enabled = false;
 				try {
 					CompoundTag off = new CompoundTag();
-					VillageTrust.describe(off, level, BELL, player);
-					require(off.isEmpty() && VillageTrust.view(level, BELL, player) == null, "the bell tells of trust with it off: " + off);
+					VillageTrust.describe(off, level, NEW_BELL, player);
+					require(off.isEmpty() && VillageTrust.view(level, NEW_BELL, player) == null, "the bell tells of trust with it off: " + off);
 				} finally {
 					config.trust.enabled = true;
 				}

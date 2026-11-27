@@ -1,10 +1,11 @@
 package com.vvvlg.fairtrade.trust;
 
+import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.affinity.Affinity;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.platform.Attachment;
@@ -25,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -36,12 +38,15 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Village trust: what the village at a bell thinks of each player, kept on the bell. Mostly it is how many of the
- * village's people are the player's friends ({@link Affinity}), plus the player's deeds for the village, minus what the
- * village's union holds against them; the number maps to a step with a name ({@link TrustMath}). The bonds live on the
- * villagers, so the village's part is counted from the villagers in sight whenever a bond changes, once a day, and now
- * and then while the player is about, and kept. Nothing reads the step yet but what shows it: who may ask for a bell and
- * the rest come next (docs/design/0.5.0-trust.md).
+ * Village trust: what the village at a bell thinks of each player. Mostly it is how many of the village's people are the
+ * player's friends ({@link Affinity}), plus the player's deeds for the village, minus what the village's union holds
+ * against them; the number maps to a step with a name ({@link TrustMath}). The bonds live on the villagers, so the
+ * village's part is counted from the villagers in sight whenever a bond changes, once a day, and now and then while the
+ * player is about, and kept. Nothing reads the step yet but what shows it: who may ask for a bell and the rest come next
+ * (docs/design/0.5.0-trust.md).
+ *
+ * <p>As the union, the memory is kept in the level by the bell's position, not on the bell: breaking a bell wipes
+ * nothing, and its villagers take the memory to their next bell ({@link #carry}).
  */
 public final class VillageTrust {
 	/** How near the bell a player counts as being at the village: the same reach the village's villagers are found in. */
@@ -59,7 +64,11 @@ public final class VillageTrust {
 	public static final String PROGRESS = "fairtrade_trust_progress";
 	public static final String TRUST = "fairtrade_trust";
 
-	private static final Attachment<TrustMath.Village> VILLAGE = Platform.INSTANCE.attachment(FairTrade.id("village_trust"), TrustMath.Village.CODEC);
+	/** On the bell's block entity, in the 0.5.0 test builds up to dev4: read once and moved to {@link #VILLAGES}. */
+	private static final Attachment<TrustMath.Village> ON_BELL = Platform.INSTANCE.attachment(FairTrade.id("village_trust"), TrustMath.Village.CODEC);
+	/** On each level: what the villages of its bells think of players, by the bell's position. */
+	private static final Attachment<Map<String, TrustMath.Village>> VILLAGES = Platform.INSTANCE.attachment(FairTrade.id("village_trusts"),
+		Codec.unboundedMap(Codec.STRING, TrustMath.Village.CODEC));
 	/** When each village last looked at the players about it, in game time. */
 	private static final Map<GlobalPos, Long> LOOKED = new HashMap<>();
 
@@ -92,10 +101,6 @@ public final class VillageTrust {
 	public record View(TrustMath.Standing standing, double trust, TrustMath.Step step, double progress, int grievance, int adults) {
 	}
 
-	private static long today(ServerLevel level) {
-		return LeisureMath.day(level.getOverworldClockTime());
-	}
-
 	/**
 	 * The village's memory at this bell, or null if there is no bell there. The first time it is asked for, the trades
 	 * players made with the village before it kept standings give them a start.
@@ -105,16 +110,37 @@ public final class VillageTrust {
 			return null;
 		}
 
-		TrustMath.Village village = VILLAGE.getOrElse(entity, TrustMath.Village.NEW);
+		TrustMath.Village onBell = ON_BELL.get(entity);
+		if (onBell != null) {
+			ON_BELL.remove(entity);
+			entity.setChanged();
+			store(level, bell, onBell);
+		}
+
+		TrustMath.Village kept = kept(level, bell);
+		TrustMath.Village village = kept != null ? kept : TrustMath.Village.NEW;
+		// A bell stands here (again): it is not gone any more.
+		TrustMath.Village here = village.goneSince(-1L);
+		if (!here.seeded()) {
+			here = seeded(here, Union.at(level, bell), Days.today(level));
+		}
+
+		if (!here.equals(village)) {
+			store(level, bell, here);
+		}
+
+		return here;
+	}
+
+	/** The memory with the trades of the union's patrons counted in, if they were not yet. */
+	private static TrustMath.Village seeded(TrustMath.Village village, @Nullable UnionState union, long today) {
 		if (village.seeded()) {
 			return village;
 		}
 
 		TrustMath math = ConfigManager.get().trust.math();
 		Map<String, TrustMath.Standing> players = new HashMap<>(village.players());
-		UnionState union = Union.at(level, bell);
 		if (union != null) {
-			long today = today(level);
 			union.patrons().forEach((id, patron) -> {
 				double deeds = math.patronDeeds(patron.trades());
 				if (deeds > 0.0 && !players.containsKey(id.toString())) {
@@ -123,14 +149,93 @@ public final class VillageTrust {
 			});
 		}
 
-		TrustMath.Village seeded = new TrustMath.Village(true, village.adults(), players);
-		save(entity, seeded);
-		return seeded;
+		return new TrustMath.Village(true, village.adults(), players, village.goneDay());
 	}
 
-	private static void save(BellBlockEntity entity, TrustMath.Village village) {
-		VILLAGE.set(entity, village);
-		entity.setChanged();
+	private static TrustMath.@Nullable Village kept(ServerLevel level, BlockPos bell) {
+		return VILLAGES.getOrElse(level, Map.of()).get(key(bell));
+	}
+
+	/** Keeps the memory of the bell there in the level; null drops it. */
+	private static void store(ServerLevel level, BlockPos bell, TrustMath.@Nullable Village village) {
+		Map<String, TrustMath.Village> villages = new HashMap<>(VILLAGES.getOrElse(level, Map.of()));
+		if (village == null) {
+			if (villages.remove(key(bell)) == null) {
+				return;
+			}
+		} else {
+			villages.put(key(bell), village);
+		}
+
+		VILLAGES.set(level, villages.isEmpty() ? null : villages);
+	}
+
+	private static String key(BlockPos bell) {
+		return Long.toString(bell.asLong());
+	}
+
+	/**
+	 * A villager whose bell is gone took another (see {@link com.vvvlg.fairtrade.laws.BellLink}): what the village
+	 * thought of players at the old bell goes to the new one ({@link TrustMath#merge}). Called before the union goes
+	 * ({@link Union#carry}), while the old bell's patrons are still there to be counted in. True once done, or nothing to
+	 * do; false while the old spot isn't loaded, to try again later.
+	 */
+	public static boolean carry(ServerLevel level, GlobalPos from, BlockPos to) {
+		ServerLevel fromLevel = level.getServer().getLevel(from.dimension());
+		if (fromLevel == null) {
+			return true;
+		}
+
+		if (!fromLevel.isLoaded(from.pos())) {
+			return false;
+		}
+
+		TrustMath.Village left = kept(fromLevel, from.pos());
+		UnionState union = Union.kept(fromLevel, from.pos());
+		if (left == null && union == null || fromLevel.getBlockEntity(from.pos()) instanceof BellBlockEntity) {
+			// Nothing left there, or the bell still stands (the villager just took to another one).
+			return true;
+		}
+
+		TrustMath.Village there = village(level, to);
+		if (there == null) {
+			return true;
+		}
+
+		long today = Days.today(level);
+		TrustMath.Village brought = seeded(left != null ? left : TrustMath.Village.NEW, union, today);
+		store(fromLevel, from.pos(), null);
+		store(level, to, ConfigManager.get().trust.math().merge(there, brought, today));
+		return true;
+	}
+
+	/**
+	 * Once in a while: the memories kept where a bell was and is no longer (its spot loaded, no bell there) are marked,
+	 * and dropped after lost_bell_days, as the unions are; their villagers had time to take them to another bell.
+	 */
+	public static void forgetLostBells(MinecraftServer server) {
+		int days = ConfigManager.get().rallies.lostBellDays;
+		for (ServerLevel level : server.getAllLevels()) {
+			Map<String, TrustMath.Village> villages = VILLAGES.get(level);
+			if (villages == null) {
+				continue;
+			}
+
+			long today = Days.today(level);
+			for (Map.Entry<String, TrustMath.Village> entry : villages.entrySet()) {
+				BlockPos bell = BlockPos.of(Long.parseLong(entry.getKey()));
+				if (!level.isLoaded(bell) || level.getBlockEntity(bell) instanceof BellBlockEntity) {
+					continue;
+				}
+
+				TrustMath.Village village = entry.getValue();
+				if (village.players().isEmpty() || village.goneDay() >= 0L && today - village.goneDay() > days) {
+					store(level, bell, null);
+				} else if (village.goneDay() < 0L) {
+					store(level, bell, village.goneSince(today));
+				}
+			}
+		}
 	}
 
 	private static int grievance(ServerLevel level, BlockPos bell, UUID player) {
@@ -159,7 +264,7 @@ public final class VillageTrust {
 		}
 
 		TrustMath math = ConfigManager.get().trust.math();
-		long today = today(level);
+		long today = Days.today(level);
 		TrustMath.Standing standing = village.standing(player.getUUID().toString());
 		if (standing.bondsDay() != today && !standing.isEmpty() || standing != math.faded(standing, today)) {
 			return refresh(level, bell, player.getUUID(), player instanceof ServerPlayer online ? online : null, null);
@@ -176,17 +281,13 @@ public final class VillageTrust {
 	 * @param except  a villager to leave out (one that is just going), or null
 	 */
 	public static @Nullable View refresh(ServerLevel level, BlockPos bell, UUID player, @Nullable ServerPlayer online, @Nullable Villager except) {
-		if (!enabled() || !(level.getBlockEntity(bell) instanceof BellBlockEntity entity)) {
-			return null;
-		}
-
-		TrustMath.Village village = village(level, bell);
+		TrustMath.Village village = enabled() ? village(level, bell) : null;
 		if (village == null) {
 			return null;
 		}
 
 		TrustMath math = ConfigManager.get().trust.math();
-		long today = today(level);
+		long today = Days.today(level);
 		String key = player.toString();
 		List<Villager> adults = new ArrayList<>(Union.villagersOf(level, bell));
 		adults.removeIf(villager -> villager.isBaby() || villager == except);
@@ -221,7 +322,7 @@ public final class VillageTrust {
 
 		TrustMath.Village result = counted.with(key, standing);
 		if (!result.equals(village)) {
-			save(entity, result);
+			store(level, bell, result);
 		}
 
 		if (step != old.step() && near) {
@@ -265,12 +366,12 @@ public final class VillageTrust {
 
 		BlockPos bell = Laws.bellOf(villager, level);
 		TrustMath.Village village = bell != null ? village(level, bell) : null;
-		if (village == null || !(level.getBlockEntity(bell) instanceof BellBlockEntity holder)) {
+		if (village == null) {
 			return;
 		}
 
 		// The village knows it is one short, whoever is in sight.
-		save(holder, village.lost());
+		store(level, bell, village.lost());
 		for (String key : List.copyOf(village.players().keySet())) {
 			UUID player;
 			try {
@@ -320,20 +421,16 @@ public final class VillageTrust {
 	 * @return the standing after it, or null if trust is off or there is no bell
 	 */
 	public static @Nullable View deed(ServerLevel level, BlockPos bell, ServerPlayer player, double amount) {
-		if (!enabled() || !(level.getBlockEntity(bell) instanceof BellBlockEntity entity)) {
-			return null;
-		}
-
-		TrustMath.Village village = village(level, bell);
+		TrustMath.Village village = enabled() ? village(level, bell) : null;
 		if (village == null) {
 			return null;
 		}
 
 		TrustMath math = ConfigManager.get().trust.math();
 		String key = player.getUUID().toString();
-		TrustMath.Standing standing = math.deed(math.visited(village.standing(key), today(level)), amount).withName(player.getScoreboardName());
+		TrustMath.Standing standing = math.deed(math.visited(village.standing(key), Days.today(level)), amount).withName(player.getScoreboardName());
 		// Kept even if nothing else is known of the player yet: the count that follows drops what is empty.
-		save(entity, new TrustMath.Village(village.seeded(), village.adults(), with(village.players(), key, standing)));
+		store(level, bell, new TrustMath.Village(village.seeded(), village.adults(), with(village.players(), key, standing)));
 		return refresh(level, bell, player.getUUID(), player, null);
 	}
 

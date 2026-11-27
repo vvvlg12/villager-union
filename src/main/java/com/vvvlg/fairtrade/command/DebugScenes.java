@@ -3,10 +3,10 @@ package com.vvvlg.fairtrade.command;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.affinity.Affinity;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.AffinityMath;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.order.Orders;
@@ -373,7 +373,7 @@ final class DebugScenes {
 
 		FairTradeConfig.Affinity config = ConfigManager.get().affinity;
 		AffinityMath.Bond bond = Affinity.bond(villager, player.getUUID());
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Component band = ServerText.tr("fairtrade.affinity.band." + config.math().band(bond.points()).key());
 		AffinityMath.Conditions kept = Affinity.conditions(villager, level, null);
 		Component conditions = kept == AffinityMath.Conditions.MISTREATED

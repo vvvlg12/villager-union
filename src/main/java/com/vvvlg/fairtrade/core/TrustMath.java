@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Village trust: what one village thinks of one player, as a number that maps to a step with a name. It is built mostly
  * from how many of the village's people are the player's friends ({@link AffinityMath}), plus what the player did for
@@ -119,18 +121,30 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 	 * @param seeded   the trades made before the update were counted in already
 	 * @param adults   how many grown-up villagers the village is known to have
 	 * @param players  each player's standing
+	 * @param goneDay  the day the bell was first found gone; negative while it stands
 	 */
-	public record Village(boolean seeded, int adults, Map<String, Standing> players) {
+	public record Village(boolean seeded, int adults, Map<String, Standing> players, long goneDay) {
 		public static final Village NEW = new Village(false, 0, Map.of());
 		public static final Codec<Village> CODEC = RecordCodecBuilder.create(i -> i.group(
 			DataFormat.field(),
 			Codec.BOOL.optionalFieldOf("seeded", false).forGetter(Village::seeded),
 			Codec.INT.optionalFieldOf("adults", 0).forGetter(Village::adults),
-			Codec.unboundedMap(Codec.STRING, Standing.CODEC).optionalFieldOf("players", Map.of()).forGetter(Village::players)
-		).apply(i, (format, seeded, adults, players) -> new Village(seeded, adults, players)));
+			Codec.unboundedMap(Codec.STRING, Standing.CODEC).optionalFieldOf("players", Map.of()).forGetter(Village::players),
+			Codec.LONG.optionalFieldOf("gone_day", -1L).forGetter(Village::goneDay)
+		).apply(i, (format, seeded, adults, players, goneDay) -> new Village(seeded, adults, players, goneDay)));
 
 		public Village {
 			players = Map.copyOf(players);
+		}
+
+		/** A village whose bell stands. */
+		public Village(boolean seeded, int adults, Map<String, Standing> players) {
+			this(seeded, adults, players, -1L);
+		}
+
+		/** The village with the day its bell was found gone; negative: the bell stands. */
+		public Village goneSince(long day) {
+			return day == this.goneDay ? this : new Village(this.seeded, this.adults, this.players, day);
 		}
 
 		public Standing standing(String player) {
@@ -149,18 +163,22 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 				result.put(player, standing);
 			}
 
-			while (result.size() > MAX_PLAYERS) {
+			trim(result, player);
+			return new Village(this.seeded, this.adults, result, this.goneDay);
+		}
+
+		/** Drops the least known players past {@link #MAX_PLAYERS}, never {@code keep}. */
+		private static void trim(Map<String, Standing> players, @Nullable String keep) {
+			while (players.size() > MAX_PLAYERS) {
 				String least = null;
-				for (Map.Entry<String, Standing> entry : result.entrySet()) {
-					if (!entry.getKey().equals(player) && (least == null || weight(entry.getValue()) < weight(result.get(least)))) {
+				for (Map.Entry<String, Standing> entry : players.entrySet()) {
+					if (!entry.getKey().equals(keep) && (least == null || weight(entry.getValue()) < weight(players.get(least)))) {
 						least = entry.getKey();
 					}
 				}
 
-				result.remove(least);
+				players.remove(least);
 			}
-
-			return new Village(this.seeded, this.adults, result);
 		}
 
 		private static double weight(Standing standing) {
@@ -176,13 +194,42 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		 */
 		public Village counted(int seen, boolean whole) {
 			int known = whole ? seen : Math.max(this.adults, seen);
-			return known == this.adults ? this : new Village(this.seeded, known, this.players);
+			return known == this.adults ? this : new Village(this.seeded, known, this.players, this.goneDay);
 		}
 
 		/** The village after one of its grown-ups died or was lost to it. */
 		public Village lost() {
-			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players);
+			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players, this.goneDay);
 		}
+	}
+
+	/**
+	 * Two memories become one: the villagers of a bell that is gone brought what their village knew to another. A player
+	 * is kept once and nothing is added up: the better of the two, except that bad deeds win over good ones, so moving a
+	 * bell wipes no slate and earns nothing twice.
+	 *
+	 * @param into  the memory at the bell they came to
+	 * @param from  the memory they brought
+	 * @param today the day, for what faded on either side
+	 */
+	public Village merge(Village into, Village from, long today) {
+		Map<String, Standing> players = new HashMap<>();
+		into.players().forEach((player, standing) -> players.put(player, this.faded(standing, today)));
+		from.players().forEach((player, standing) -> players.merge(player, this.faded(standing, today), TrustMath::merged));
+		Village.trim(players, null);
+		return new Village(into.seeded() || from.seeded(), Math.max(into.adults(), from.adults()), players);
+	}
+
+	private static Standing merged(Standing a, Standing b) {
+		Standing recent = b.lastVisitDay() > a.lastVisitDay() ? b : a;
+		Standing older = recent == a ? b : a;
+		double worse = Math.min(a.deeds(), b.deeds());
+		double deeds = worse < 0.0 ? worse : Math.max(a.deeds(), b.deeds());
+		boolean aHigher = a.step().ordinal() >= b.step().ordinal();
+		// With bad deeds the lower step goes on, else the higher one: the next count settles it either way.
+		Step step = aHigher == (worse >= 0.0) ? a.step() : b.step();
+		return new Standing(recent.name().isEmpty() ? older.name() : recent.name(), deeds, Math.max(a.bonds(), b.bonds()),
+			Math.max(a.bondsDay(), b.bondsDay()), step, recent.lastVisitDay());
 	}
 
 	/**

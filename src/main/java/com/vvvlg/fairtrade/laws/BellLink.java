@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Union;
 
 import java.util.Optional;
@@ -27,8 +28,8 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
  * keeps it: a second bell put up nearby doesn't lure a village away.
  *
  * <p>The villager also remembers the bell it had ({@link #FORMER_BELL}): once it has another, what the union held
- * against players at the old one goes along to the new one ({@link Union#carry}), so breaking the bell and putting up a
- * new one doesn't wipe the slate.
+ * against players at the old one and the village's trust in them go along to the new one ({@link Union#carry},
+ * {@link VillageTrust#carry}), so breaking the bell and putting up a new one doesn't wipe the slate.
  */
 public final class BellLink {
 	/** Ticks between two looks of one villager; spread over villagers by their ids. */
@@ -83,7 +84,8 @@ public final class BellLink {
 			return;
 		}
 
-		if (former == null || Union.carry(level, former, bell.pos())) {
+		// Trust goes first: it counts the patrons the union still keeps at the old bell.
+		if (former == null || VillageTrust.carry(level, former, bell.pos()) && Union.carry(level, former, bell.pos())) {
 			FORMER_BELL.set(villager, bell);
 		}
 	}

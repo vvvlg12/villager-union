@@ -175,6 +175,50 @@ class TrustMathTest {
 	}
 
 	@Test
+	void aMovedBellKeepsTheBetterStandingAndAddsNothingUp() {
+		Village here = new Village(false, 2, Map.of("a", new Standing("", 5.0, 30.0, 9L, Step.ACQUAINTANCE, 9L),
+			"b", new Standing("Bo", 3.0, 0.0, 10L, Step.STRANGER, 10L)));
+		Village brought = new Village(true, 6, Map.of("a", new Standing("Ann", 12.0, 20.0, 10L, Step.REGULAR, 10L),
+			"c", new Standing("Cy", 1.0, 5.0, 8L, Step.STRANGER, 8L)));
+		Village merged = MATH.merge(here, brought, 10L);
+		assertTrue(merged.seeded());
+		assertEquals(6, merged.adults());
+		assertEquals(3, merged.players().size());
+		// The larger of each, not the sum; the name from the later visit.
+		assertEquals(new Standing("Ann", 12.0, 30.0, 10L, Step.REGULAR, 10L), merged.standing("a"));
+		assertEquals(brought.standing("c"), merged.standing("c"));
+		// Merging the same memory again changes nothing.
+		assertEquals(merged, MATH.merge(merged, brought, 10L));
+	}
+
+	@Test
+	void aMovedBellWipesNoBadDeeds() {
+		Village clean = new Village(true, 4, Map.of("a", new Standing("Ann", 20.0, 10.0, 10L, Step.REGULAR, 10L)));
+		Village bad = new Village(true, 4, Map.of("a", new Standing("Ann", -30.0, 0.0, 10L, Step.OUTCAST, 10L)));
+		for (Village merged : List.of(MATH.merge(clean, bad, 10L), MATH.merge(bad, clean, 10L))) {
+			assertEquals(-30.0, merged.standing("a").deeds());
+			assertEquals(Step.OUTCAST, merged.standing("a").step());
+		}
+	}
+
+	@Test
+	void whatFadedHasFadedBeforeTwoMemoriesMeet() {
+		// Away 25 days, 5 of grace: 10 of the 12 deeds are gone.
+		Village old = new Village(true, 4, Map.of("a", new Standing("Ann", 12.0, 0.0, 0L, Step.STRANGER, 0L)));
+		assertEquals(2.0, MATH.merge(Village.NEW, old, 25L).standing("a").deeds(), 1e-9);
+	}
+
+	@Test
+	void theDayABellWasFoundGoneIsKept() {
+		Village village = new Village(true, 3, Map.of()).goneSince(14L);
+		assertEquals(14L, village.counted(5, false).goneDay());
+		assertEquals(14L, village.lost().goneDay());
+		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();
+		assertEquals(village, Village.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(-1L, village.goneSince(-1L).goneDay());
+	}
+
+	@Test
 	void aVillageIsSavedWithItsFormatAndReadBack() {
 		Village village = new Village(true, 6, Map.of("a", new Standing("Ann", 7.5, 42.0, 12L, Step.REGULAR, 11L)));
 		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();

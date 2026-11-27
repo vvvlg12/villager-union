@@ -2,12 +2,12 @@ package com.vvvlg.fairtrade.affinity;
 
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.core.AffinityMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.StateResolver;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderState;
@@ -83,7 +83,7 @@ public final class Affinity {
 	}
 
 	private static long today(ServerLevel level) {
-		return LeisureMath.day(level.getOverworldClockTime());
+		return Days.today(level);
 	}
 
 	public static double points(Villager villager, UUID player) {

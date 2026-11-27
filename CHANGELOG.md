@@ -22,8 +22,9 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   friends: the mean of your best bonds, over as many villagers as the village has (no fewer than 3, no more than 8),
   so one caged villager is not a village's trust. Deeds for the village add to it, what the village holds against
   you takes from it. A step is told with a nod and a line over the hotbar when you gain or lose it. In a world from
-  an older version, trades already made with a village give its old customers a start. For now the step is shown
-  only; what it opens comes next. Settings under `trust`.
+  an older version, trades already made with a village give its old customers a start. Breaking the bell wipes
+  nothing: the villagers take the village's trust to their next bell, as they do the union. For now the step is
+  shown only; what it opens comes next. Settings under `trust`.
 - **Jade on a bell** shows your standing with that village and a bar to the next step, only to you; the union tablet
   shows it as the first line of "My affairs".
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
