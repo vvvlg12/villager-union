@@ -6,8 +6,10 @@ import static com.vvvlg.fairtrade.gametest.Arena.require;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.laws.BellProtection;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
 import com.vvvlg.fairtrade.union.Breakout;
+import com.vvvlg.fairtrade.union.JailbreakMode;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionState;
 
@@ -43,6 +45,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The rally's escalations and the cells they are about, each a bug found in play:
@@ -81,12 +84,16 @@ public class EscalationTest implements FabricClientGameTest {
 			server.runCommand("gamerule mob_griefing true");
 			this.build(context, server);
 
+			// ESCAPE, the default, first: nothing broken, no mob griefing needed. Then the breaking ones.
+			this.prisonerEscapes(context, server);
+			server.runOnServer(s -> ConfigManager.get().rallies.jailbreakMode = JailbreakMode.BREAK);
 			this.cellAtFaceHeight(server);
 			this.glassCellIsBrokenOpen(context, server);
 			this.freedPrisonerDies(context, server);
 			this.swappedBlockIsNotBroken(context, server);
 			this.boatIsBroken(context, server);
 			this.golemWarns(context, server);
+			server.runOnServer(s -> ConfigManager.get().rallies.jailbreakMode = JailbreakMode.ESCAPE);
 		}
 	}
 
@@ -157,6 +164,41 @@ public class EscalationTest implements FabricClientGameTest {
 			level.setBlockAndUpdate(FACE_CELL.north().above(), Blocks.AIR.defaultBlockState());
 			villager.discard();
 		});
+	}
+
+	/**
+	 * jailbreak_mode ESCAPE (0.4.2): with mob griefing off and a glass cell all round, the prisoner turns up at the bell,
+	 * the cell whole, a note left in it, and the rally ends with the prisoner freed.
+	 */
+	private void prisonerEscapes(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("gamerule mob_griefing false");
+		this.glassCell(context, server);
+		this.rallyWithIgnored(server);
+		// A rally holds its bell: explosions spare it and the block it stands on, not the blocks round it (0.4.2).
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			require(BellProtection.isProtected(level, BELL, level.getBlockState(BELL)), "an explosion would take the bell of a rally");
+			require(BellProtection.isProtected(level, BELL.below(), level.getBlockState(BELL.below())), "an explosion would take the floor of a rally's bell");
+			require(!BellProtection.isProtected(level, BELL.east(), level.getBlockState(BELL.east())), "a block beside the bell is spared too");
+		});
+		this.waitFor(context, server, 20 * 120, s -> this.state(s).rally().isEmpty(),
+			() -> "the prisoner didn't escape: " + server.computeOnServer(s -> Union.debug(s.overworld(), BELL).toString()));
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				require(level.getBlockState(CELL.relative(side)).is(Blocks.GLASS) && level.getBlockState(CELL.relative(side).above()).is(Blocks.GLASS),
+					"the cell was broken on its " + side + " side in ESCAPE mode");
+			}
+
+			Villager prisoner = Arena.villager(s, this.prisonerId);
+			require(prisoner.position().closerThan(Vec3.atCenterOf(BELL), 4.0), "the prisoner isn't at the bell: " + prisoner.position());
+			boolean note = !level.getEntitiesOfClass(ItemEntity.class, new AABB(CELL).inflate(3), item -> item.getItem().is(Items.PAPER)).isEmpty();
+			require(note, "no note left in the cell");
+			AdvancementsTest.require(player(s), FairTradeAdvancements.JAILBREAK);
+			prisoner.discard();
+			level.getEntitiesOfClass(ItemEntity.class, new AABB(CELL).inflate(3)).forEach(ItemEntity::discard);
+		});
+		server.runCommand("gamerule mob_griefing true");
 	}
 
 	/** The bug: a 1x1 glass cell two blocks high was never broken, one block being no way out. */

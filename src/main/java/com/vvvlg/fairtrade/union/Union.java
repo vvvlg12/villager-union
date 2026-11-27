@@ -1,11 +1,12 @@
 package com.vvvlg.fairtrade.union;
 
+import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderAssessment;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
@@ -23,6 +24,7 @@ import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.ConfinementCheck;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,11 +37,13 @@ import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -83,16 +87,34 @@ import org.jspecify.annotations.Nullable;
  * <p>Nothing ticks on its own: the villagers of a village bring their union up to date once a second between them.
  */
 public final class Union {
-	/** On the bell's block entity. Registered even with rallies off, so saved data survives. */
+	/**
+	 * On the bell's block entity, before 0.4.2: read once and moved to {@link #UNIONS} (see {@link #peek}). Registered
+	 * even with rallies off, so saved data survives.
+	 */
 	public static final Attachment<UnionState> STATE = Platform.INSTANCE.attachment(FairTrade.id("union"), UnionState.CODEC);
+	/**
+	 * On each level: the unions of its bells, by the bell's position (since 0.4.2). Kept apart from the bell, so breaking
+	 * a bell and putting one up again doesn't wipe what the village holds against players; a bell gone, its villagers
+	 * take the union to their next bell (see {@link #carry}).
+	 */
+	private static final Attachment<Map<String, UnionState>> UNIONS = Platform.INSTANCE.attachment(FairTrade.id("unions"),
+		Codec.unboundedMap(Codec.STRING, UnionState.CODEC));
 	/** On a villager taking part in a rally now (not saved: the next update sets it again). */
 	private static final Attachment<Rallying> RALLYING = Platform.INSTANCE.attachment(FairTrade.id("rallying"), null);
-	/** On a villager (not saved): the day each player last traded with it while it was kept locked up. */
-	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), null);
-	/** On a villager (not saved): the day each player last hit it, so a hit is held against them once a day. */
-	private static final Attachment<Map<UUID, Long>> HITS = Platform.INSTANCE.attachment(FairTrade.id("hits"), null);
-	/** On a villager (not saved): the day each player last wrecked its home, so it is held against them once a day. */
-	private static final Attachment<Map<UUID, Long>> WRECKED = Platform.INSTANCE.attachment(FairTrade.id("homes_wrecked"), null);
+	/** Day by player, saved with a villager (since 0.4.2: a restart no longer lets the once-a-day limits count again). */
+	private static final Codec<Map<UUID, Long>> DAYS = Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.LONG);
+	/** On a villager: the day each player last traded with it while it was kept locked up. */
+	private static final Attachment<Map<UUID, Long>> PRISONER_TRADES = Platform.INSTANCE.attachment(FairTrade.id("prisoner_trades"), DAYS);
+	/** On a villager: the day each player last hit it, so a hit is held against them once a day. */
+	private static final Attachment<Map<UUID, Long>> HITS = Platform.INSTANCE.attachment(FairTrade.id("hits"), DAYS);
+	/** On a villager: the day each player last wrecked its home, so it is held against them once a day. */
+	private static final Attachment<Map<UUID, Long>> WRECKED = Platform.INSTANCE.attachment(FairTrade.id("homes_wrecked"), DAYS);
+	/** On a villager: the last player to put a block close to it (saved; see {@link #placedBlock}). */
+	private static final Attachment<ChildTrace> BUILT_NEAR = Platform.INSTANCE.attachment(FairTrade.id("built_near"), ChildTrace.CODEC);
+	/** On a boat or a minecart: the player who put it down (saved). */
+	private static final Attachment<ChildTrace> PLACED_BY = Platform.INSTANCE.attachment(FairTrade.id("placed_by"), ChildTrace.CODEC);
+	/** When each rally going on started (game time; not saved): it ends after rally_max_minutes, the clock stopped or not. */
+	private static final Map<GlobalPos, Long> RALLY_SINCE = new HashMap<>();
 	/** How far from a broken bed or workstation the villager that claimed it is looked for. */
 	private static final double HOME_SEARCH = 48.0;
 	/** On a child of a village (not saved): what the union saw of it, see {@link #watchChildren}. */
@@ -118,7 +140,8 @@ public final class Union {
 	/** A child first seen locked up younger than this (ticks) was born there. */
 	private static final int NEWBORN_TICKS = 20 * 60;
 	/** A child locked up is held against the nearest player this close to it. */
-	private static final double CHILD_BLAME_RADIUS = 48.0;
+	/** A newborn's parents: the grown-ups this close to it, whose cell it was born in. */
+	private static final double PARENT_RADIUS = 4.0;
 	/** Ticks the villagers wait at the bell for the player they gathered to thank. */
 	private static final int THANKS_TICKS = 20 * 60 * 3;
 	/** Ticks the villagers take to gather before one of them goes to give the gift. */
@@ -201,6 +224,7 @@ public final class Union {
 
 	public static void clear() {
 		UPDATED.clear();
+		RALLY_SINCE.clear();
 		WARNED.clear();
 		DEMOS.clear();
 		GIVERS.clear();
@@ -228,23 +252,139 @@ public final class Union {
 
 	/** The union at this bell brought up to today, or null if there is no bell there. */
 	public static @Nullable UnionState at(ServerLevel level, BlockPos bell) {
-		if (!(level.getBlockEntity(bell) instanceof BellBlockEntity entity)) {
+		UnionState state = peek(level, bell);
+		if (state == null) {
 			return null;
 		}
 
-		UnionState state = STATE.getOrElse(entity, UnionState.EMPTY);
-		UnionState today = UnionMath.newDay(state, LeisureMath.day(level.getOverworldClockTime()), ConfigManager.get().rallies);
+		long now = Days.today(level);
+		if (state.day() > now && !state.isEmpty()) {
+			// Kept on a day still to come: the world's clock was set back before the mod counted its own days, and the
+			// union stood still since. Its days move back to today, and it goes on from here.
+			FairTrade.LOGGER.info("The union of the bell at {} was kept on day {}, {} days ahead of today: its days are moved back", bell,
+				state.day(), state.day() - now);
+			state = UnionMath.setBack(state, now);
+			store(level, bell, state);
+		}
+
+		UnionState today = UnionMath.newDay(state, now, ConfigManager.get().rallies);
 		if (today != state && !state.isEmpty()) {
-			save(entity, today);
+			store(level, bell, today);
 		}
 
 		return today;
 	}
 
-	static void save(ServerLevel level, BlockPos bell, UnionState state) {
-		if (level.getBlockEntity(bell) instanceof BellBlockEntity entity) {
-			save(entity, state);
+	/**
+	 * The union at this bell as kept, not brought up to today; null if there is no bell there. A union still kept on the
+	 * bell's block entity (before 0.4.2) moves to the level here.
+	 */
+	public static @Nullable UnionState peek(ServerLevel level, BlockPos bell) {
+		if (!(level.getBlockEntity(bell) instanceof BellBlockEntity entity)) {
+			return null;
 		}
+
+		UnionState legacy = STATE.get(entity);
+		if (legacy != null) {
+			STATE.remove(entity);
+			entity.setChanged();
+			store(level, bell, legacy);
+			return legacy;
+		}
+
+		UnionState kept = UNIONS.getOrElse(level, Map.of()).get(key(bell));
+		return kept != null ? kept : UnionState.EMPTY;
+	}
+
+	/** The level keeps a union for this spot, whether a bell still stands there or not. */
+	public static boolean keeps(ServerLevel level, BlockPos bell) {
+		return UNIONS.getOrElse(level, Map.of()).containsKey(key(bell));
+	}
+
+	static void save(ServerLevel level, BlockPos bell, UnionState state) {
+		if (level.getBlockEntity(bell) instanceof BellBlockEntity) {
+			store(level, bell, state);
+		}
+	}
+
+	/**
+	 * A villager whose bell is gone took another (see {@link com.vvvlg.fairtrade.laws.BellLink}): what the village held
+	 * against players at the old bell goes to the new one, merged with what is held there (the larger of each, never
+	 * twice). True once done, or nothing to do; false while the old spot isn't loaded, to try again later.
+	 */
+	public static boolean carry(ServerLevel level, GlobalPos from, BlockPos to) {
+		ServerLevel fromLevel = level.getServer().getLevel(from.dimension());
+		if (fromLevel == null) {
+			return true;
+		}
+
+		if (!fromLevel.isLoaded(from.pos())) {
+			return false;
+		}
+
+		UnionState left = UNIONS.getOrElse(fromLevel, Map.of()).get(key(from.pos()));
+		if (left == null || fromLevel.getBlockEntity(from.pos()) instanceof BellBlockEntity) {
+			// Nothing left there, or the bell still stands (the villager just took to another one).
+			return true;
+		}
+
+		UnionState there = at(level, to);
+		if (there == null) {
+			return true;
+		}
+
+		store(fromLevel, from.pos(), null);
+		// Brought to the new bell's day first: on from its own, or back from a day still to come (see at).
+		store(level, to, UnionMath.merge(there, UnionMath.newDay(UnionMath.setBack(left, there.day()), there.day(), ConfigManager.get().rallies)));
+		FairTrade.debug("The union of the bell that was at {} went with its villagers to {}", from, to);
+		return true;
+	}
+
+	/**
+	 * Once in a while: the unions kept where a bell was and is no longer (its spot loaded, no bell there) for longer than
+	 * lost_bell_days are dropped; their villagers had time to take them to another bell.
+	 */
+	public static void forgetLostBells(MinecraftServer server) {
+		int days = ConfigManager.get().rallies.lostBellDays;
+		for (ServerLevel level : server.getAllLevels()) {
+			Map<String, UnionState> unions = UNIONS.get(level);
+			if (unions == null) {
+				continue;
+			}
+
+			long today = Days.today(level);
+			for (Map.Entry<String, UnionState> entry : unions.entrySet()) {
+				BlockPos bell = BlockPos.of(Long.parseLong(entry.getKey()));
+				if (!level.isLoaded(bell) || level.getBlockEntity(bell) instanceof BellBlockEntity) {
+					continue;
+				}
+
+				if (entry.getValue().day() > today) {
+					// Kept on a day still to come (see at): its days of waiting start today.
+					store(level, bell, UnionMath.setBack(entry.getValue(), today));
+				} else if (today - entry.getValue().day() > days) {
+					store(level, bell, null);
+				}
+			}
+		}
+	}
+
+	/** Keeps the union of the bell there in the level; an empty one is dropped. */
+	private static void store(ServerLevel level, BlockPos bell, @Nullable UnionState state) {
+		Map<String, UnionState> unions = new HashMap<>(UNIONS.getOrElse(level, Map.of()));
+		if (state == null || state.isEmpty()) {
+			if (unions.remove(key(bell)) == null) {
+				return;
+			}
+		} else {
+			unions.put(key(bell), state);
+		}
+
+		UNIONS.set(level, unions.isEmpty() ? null : unions);
+	}
+
+	private static String key(BlockPos bell) {
+		return Long.toString(bell.asLong());
 	}
 
 	/** A tip softens what the village at this bell holds against the player by these points. */
@@ -253,11 +393,6 @@ public final class Union {
 		if (state != null) {
 			save(level, bell, UnionMath.soften(state, player, points));
 		}
-	}
-
-	private static void save(BellBlockEntity entity, UnionState state) {
-		STATE.set(entity, state.isEmpty() ? null : state);
-		entity.setChanged();
 	}
 
 	/** The villagers whose village this bell is. */
@@ -303,7 +438,7 @@ public final class Union {
 			return;
 		}
 
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Map<UUID, Long> counted = new HashMap<>(PRISONER_TRADES.getOrElse(villager, Map.of()));
 		if (Objects.equals(counted.get(player.getUUID()), today)) {
 			return;
@@ -354,7 +489,7 @@ public final class Union {
 			return;
 		}
 
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		Map<UUID, Long> counted = new HashMap<>(HITS.getOrElse(villager, Map.of()));
 		if (Objects.equals(counted.get(player.getUUID()), today)) {
 			return;
@@ -362,7 +497,7 @@ public final class Union {
 
 		counted.put(player.getUUID(), today);
 		HITS.set(villager, Map.copyOf(counted));
-		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.HIT, points, who(villager), null);
+		offend(level, bell, player.getUUID(), player.getScoreboardName(), UnionState.Reason.HITS, UnionState.Cause.HIT, points, who(villager), null);
 	}
 
 	/**
@@ -389,7 +524,7 @@ public final class Union {
 				continue;
 			}
 
-			long today = LeisureMath.day(serverLevel.getOverworldClockTime());
+			long today = Days.today(serverLevel);
 			Map<UUID, Long> counted = new HashMap<>(WRECKED.getOrElse(villager, Map.of()));
 			if (Objects.equals(counted.get(player.getUUID()), today)) {
 				continue;
@@ -461,6 +596,13 @@ public final class Union {
 		long daysLeft = UnionMath.boycottDaysLeft(state, player.getUUID(), state.day());
 		if (daysLeft > 0) {
 			refuse(villager, player, Speech.pick(SpeechLines.BOYCOTTING, villager.getRandom(), daysLeft));
+			return true;
+		}
+
+		// Hits can't be put right, so they bring no rally: the village just won't trade with whoever hits its villagers,
+		// while the points last. Everybody else trades as usual.
+		if (UnionMath.refusedForHits(state, player.getUUID())) {
+			refuse(villager, player, ServerText.tr("fairtrade.union.hits_refused"));
 			return true;
 		}
 
@@ -580,7 +722,11 @@ public final class Union {
 		Optional<UnionState.Rally> rally = state.rally();
 		if (rally.isPresent() && rally.get().active()) {
 			UnionState.Rally r = rally.get();
-			if (r.day() != today || !workHours && !DEMOS.contains(GlobalPos.of(level.dimension(), bell))) {
+			GlobalPos key = GlobalPos.of(level.dimension(), bell);
+			long since = RALLY_SINCE.computeIfAbsent(key, k -> level.getGameTime());
+			// Also when the day's clock stands still (advance_time off): the rally can't wait for an evening that never comes.
+			boolean tooLong = level.getGameTime() - since > config.rallyMaxMinutes * 1200L;
+			if (r.day() != today || (!workHours || tooLong) && !DEMOS.contains(key)) {
 				return finish(level, bell, state, UnionMath.Outcome.IGNORED, null);
 			}
 
@@ -637,7 +783,8 @@ public final class Union {
 				}
 			}
 
-			if (today < r.day() || !workHours || culprit == null) {
+			// Nobody of this village is about: there is nobody to rally (the culprit would just be ignored for nothing).
+			if (today < r.day() || !workHours || culprit == null || villagersOf(level, bell).isEmpty()) {
 				return state;
 			}
 
@@ -659,9 +806,9 @@ public final class Union {
 				award(level, r.culprit(), FairTradeAdvancements.BROKEN_PROMISE);
 			}
 
+			int payoff = UnionMath.payoff(started, going, today, config);
 			tell(level, bell, r.culprit(), ServerText.tr(going.promiseBroken() ? "fairtrade.union.started_broken" : "fairtrade.union.started", bell.getX(),
-				bell.getZ(), r.culpritName(), demands(r.demands()), UnionMath.payoff(going, config)).withStyle(going.promiseBroken() ? ChatFormatting.RED
-				: ChatFormatting.GOLD));
+				bell.getZ(), r.culpritName(), demands(r.demands()), payoff).withStyle(going.promiseBroken() ? ChatFormatting.RED : ChatFormatting.GOLD));
 			return started;
 		}
 
@@ -686,7 +833,7 @@ public final class Union {
 	 */
 	private static boolean breakOut(ServerLevel level, BlockPos bell, UnionState state, UnionState.Rally rally, FairTradeConfig.Rallies config) {
 		if (rally.prisoner().isEmpty() || !(level.getEntity(rally.prisoner().get()) instanceof Villager prisoner) || !prisoner.isAlive()
-			|| !UnionMath.breaksOut(state, config, Breakout.freeing(level, bell) || Breakout.mobGriefing(level))) {
+			|| !UnionMath.breaksOut(state, config, Breakout.mayBreakOut(level, bell))) {
 			return false;
 		}
 
@@ -838,15 +985,51 @@ public final class Union {
 		return state;
 	}
 
-	/** Holds the child locked up against the player nearest to it; nobody near, nobody to blame. */
+	/**
+	 * A player put a block down: the villagers close to it (child_trace_radius) remember who, in case they turn out shut
+	 * in (see {@link #blame}).
+	 */
+	public static void placedBlock(ServerLevel level, BlockPos pos, ServerPlayer player) {
+		if (!enabled()) {
+			return;
+		}
+
+		ChildTrace trace = new ChildTrace(player.getUUID(), player.getScoreboardName(), Days.today(level));
+		for (Villager villager : level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(ConfigManager.get().rallies.childTraceRadius))) {
+			BUILT_NEAR.set(villager, trace);
+		}
+	}
+
+	/** A player put down a boat or a minecart: it remembers who, should a child of a village be found sitting in it. */
+	public static void placedVehicle(Entity vehicle, @Nullable Player player) {
+		if (player instanceof ServerPlayer serverPlayer && serverPlayer.level() instanceof ServerLevel level && enabled()) {
+			PLACED_BY.set(vehicle, new ChildTrace(player.getUUID(), player.getScoreboardName(), Days.today(level)));
+		}
+	}
+
+	/**
+	 * Holds the child locked up against the player who shut it in (see {@link UnionMath#childCulprit}): who put down the
+	 * boat or minecart it sits in, else who last put a block close to it, or, for a newborn, close to a grown-up beside
+	 * it (its parents' cell). Without such a trace, nobody: a player who just stands near is not to blame (0.4.2).
+	 */
 	private static UnionState blame(ServerLevel level, BlockPos bell, UnionState state, Villager child, int points) {
-		Player player = level.getNearestPlayer(child.getX(), child.getY(), child.getZ(), CHILD_BLAME_RADIUS, EntitySelector.NO_SPECTATORS);
-		if (player == null || points <= 0) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		Entity vehicle = child.getVehicle();
+		ChildTrace own = BUILT_NEAR.get(child);
+		if (own == null) {
+			own = level.getEntitiesOfClass(Villager.class, child.getBoundingBox().inflate(PARENT_RADIUS), v -> !v.isBaby() && BUILT_NEAR.has(v))
+				.stream().map(BUILT_NEAR::get).max(Comparator.comparingLong(ChildTrace::day)).orElse(null);
+		}
+
+		Optional<ChildTrace> culprit = UnionMath.childCulprit(vehicle != null ? PLACED_BY.get(vehicle) : null, vehicle != null, own, state.day(),
+			config.childTraceDays);
+		if (culprit.isEmpty() || points <= 0) {
 			return state;
 		}
 
-		FairTrade.debug("The village at {} holds {} against {} for a child locked up", bell, points, player.getScoreboardName());
-		return UnionMath.offend(state, player.getUUID(), player.getScoreboardName(), UnionState.Reason.CHILDREN, UnionState.Cause.CHILDREN, points,
+		ChildTrace trace = culprit.get();
+		FairTrade.debug("The village at {} holds {} against {} for a child locked up", bell, points, trace.name());
+		return UnionMath.offend(state, trace.player(), trace.name(), UnionState.Reason.CHILDREN, UnionState.Cause.CHILDREN, points,
 			state.day(), tick(level), UnionJournal.Entry.CHILD);
 	}
 
@@ -883,15 +1066,24 @@ public final class Union {
 		long today = state.day();
 		UnionState ended = UnionMath.end(state, outcome, today, tick(level), config);
 		save(level, bell, ended);
+		RALLY_SINCE.remove(GlobalPos.of(level.dimension(), bell));
 		Breakout.end(level, bell);
 		FairTrade.debug("The rally at {} against {} ends: {}", bell, rally.culpritName(), outcome);
+
+		// A kind word for putting things right: a little, and once in met_gossip_days at most (it used to be the most a
+		// villager can say, from every rallier, each time: rallies could be set up for the discount).
+		boolean kindWord = outcome == UnionMath.Outcome.MET && UnionMath.metGossipDue(ended, rally.culprit(), today, config);
+		if (kindWord) {
+			ended = ended.withStanding(rally.culprit(), ended.standingOf(rally.culprit()).withMetGossip(today));
+			save(level, bell, ended);
+		}
 
 		List<Villager> villagers = villagersOf(level, bell);
 		for (Villager villager : villagers) {
 			if (RALLYING.has(villager)) {
 				RALLYING.remove(villager);
-				if (outcome == UnionMath.Outcome.MET) {
-					villager.getGossips().add(rally.culprit(), GossipType.MINOR_POSITIVE, GossipType.MINOR_POSITIVE.max);
+				if (kindWord) {
+					villager.getGossips().add(rally.culprit(), GossipType.MINOR_POSITIVE, config.metGossip);
 				}
 			}
 		}
@@ -1381,7 +1573,7 @@ public final class Union {
 			return InteractionResult.PASS;
 		}
 
-		int payoff = UnionMath.payoff(state.activeRally().get(), ConfigManager.get().rallies);
+		int payoff = UnionMath.payoff(state, state.activeRally().get(), state.day(), ConfigManager.get().rallies);
 		if (held.getCount() < payoff && !player.hasInfiniteMaterials()) {
 			serverPlayer.sendOverlayMessage(ServerText.tr("fairtrade.union.payoff_needed", payoff).withStyle(ChatFormatting.RED));
 			return InteractionResult.FAIL;
@@ -1515,7 +1707,8 @@ public final class Union {
 		}
 
 		UnionState.Grievance g = state.grievance(culprit.getUUID());
-		Set<UnionState.Reason> demands = g.reasons().isEmpty() ? Set.of(UnionState.Reason.PRISONERS) : g.reasons();
+		Set<UnionState.Reason> rallying = UnionMath.rallying(g.reasons());
+		Set<UnionState.Reason> demands = rallying.isEmpty() ? Set.of(UnionState.Reason.PRISONERS) : rallying;
 		Optional<UUID> prisoner = prisoner(level, bell, demands, g);
 		UnionState.Rally rally = new UnionState.Rally(culprit.getUUID(), culprit.getScoreboardName(), demands, state.day(), true, prisoner,
 			Optional.empty());
@@ -1524,7 +1717,7 @@ public final class Union {
 		save(level, bell, started);
 		UPDATED.remove(GlobalPos.of(level.dimension(), bell));
 		tell(level, bell, culprit.getUUID(), ServerText.tr("fairtrade.union.started", bell.getX(), bell.getZ(), rally.culpritName(), demands(demands),
-			ConfigManager.get().rallies.payoff).withStyle(ChatFormatting.GOLD));
+			UnionMath.payoff(started, rally, state.day(), ConfigManager.get().rallies)).withStyle(ChatFormatting.GOLD));
 		return true;
 	}
 
@@ -1538,7 +1731,12 @@ public final class Union {
 			return false;
 		}
 
+		// Everything a rally may demand (hits never are).
 		for (UnionState.Reason reason : UnionState.Reason.values()) {
+			if (!reason.rallies()) {
+				continue;
+			}
+
 			state = UnionMath.offend(state, culprit.getUUID(), culprit.getScoreboardName(), reason, 1, state.day());
 		}
 
@@ -1562,8 +1760,9 @@ public final class Union {
 		}
 
 		UnionState.Grievance g = state.grievance(culprit.getUUID());
-		Set<UnionState.Reason> demands = g.reasons().isEmpty()
-			? Set.of(UnionState.Reason.PRISONERS, UnionState.Reason.OVERWORK, UnionState.Reason.CHILDREN) : g.reasons();
+		Set<UnionState.Reason> rallying = UnionMath.rallying(g.reasons());
+		Set<UnionState.Reason> demands = rallying.isEmpty()
+			? Set.of(UnionState.Reason.PRISONERS, UnionState.Reason.OVERWORK, UnionState.Reason.CHILDREN) : rallying;
 		UnionState.Rally rally = new UnionState.Rally(culprit.getUUID(), culprit.getScoreboardName(), demands, state.day() + 1, false, Optional.empty(),
 			Optional.empty());
 		UnionState planned = state.withRally(Optional.of(rally)).withDay(state.day(), state.grievances(), 0L).withThanks(Optional.empty(),

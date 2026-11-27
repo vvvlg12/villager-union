@@ -29,6 +29,103 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
   trust` and `trust deeds <amount>`.
 
+## 0.4.3: days that never get stuck, small fixes
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.2 and older load as they are.
+
+### Fixed
+- **Days no longer get stuck.** The village's day count (grievances, rallies, petitions, orders' days) followed the
+  world clock, so on a server whose clock stands still or was set back the days stopped, and a rally or a grievance
+  could last for ever. The mod now counts days on its own: when the world clock stands still, a day passes after
+  `calendar.stuck_day_minutes` real minutes (20); when it is set back, the count simply goes on.
+- **A payoff never costs more than one stack.** With a high payoff setting, a broken promise or many earlier payoffs
+  the price could pass 64 emeralds, which can't be held in a hand: the rally could not be paid off. It is capped at 64.
+- **A hired villager no longer waits for good.** If the employer stays away (offline or in another world) for
+  `contract.absent_days` days (14), the contract lapses and the villager may take a job again.
+- **No rally in an empty village.** A rally now waits until a villager of the village is about, instead of starting
+  with nobody and ending as ignored.
+
+## 0.4.2: safer servers, a union that remembers, orders that can be cancelled
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.1 and 0.4.0 load as they are: the union's data moves over by itself.
+
+### New
+- **Cancel a stalled special order.** When the work on an order has stood still for `orders.cancel_after_days` days
+  (2), bring the ticket to the master: the order is cancelled, the deposit comes back and the ticket is stamped
+  CANCELLED. Before that the master says how many days are left; an order going on can't be cancelled.
+
+### Fixed
+- **Empty chests in rich-village houses.** The chests and barrels of the houses the mod adds to rich villages were
+  always empty: they were saved without a loot table. Now each one fills itself like a vanilla village chest of its
+  trade (armorer, butcher, cartographer, cleric, fisherman, fletcher, leatherworker, mason, shepherd, toolsmith,
+  weaponsmith; the house chest of the biome for farmers and librarians). Furnaces, smokers and blast furnaces cannot
+  take random loot in Minecraft, so they hold a little coal or charcoal, and smokers and farmers' furnaces some
+  cooked food. Only villages generated after the update get it; houses already in a world stay as they are.
+- **Breaking the bell no longer ends a rally or wipes the village.** While a rally is on, its bell can't be broken by
+  players (operators aside) or explosions. A broken bell now drops as a bell that remembers its village's laws, owner
+  and council: put it down elsewhere and the laws go on there (`laws.bell_remembers_village`).
+- **The village's old bell is cracked.** Any village's bell taken down (laws, a union or villagers of its own) drops
+  cracked: the icon shows cracks, it no longer stacks with plain bells, and put up again the bell itself shows cracks.
+  A crafted bell stays whole.
+- **The union lives in the world, not in the bell block,** and follows the villagers: break the bell and put up any
+  bell, a crafted one too, and what the village held against players is still there; its villagers bring it to their
+  next bell (the larger of each grievance when two meet, never twice). Old worlds move over by themselves. A rally
+  going on or planned goes along too: breaking the bell mid-rally no longer starts it over with a new petition.
+- **Villagers lost their bell when it was moved.** A villager remembered the old spot until it walked right up to it,
+  so the mod saw nobody round a new or moved bell. Now a villager whose bell is gone takes the nearest bell within
+  `laws.bell_search_radius` (48 blocks) within a few seconds. A villager whose bell still stands keeps it: a second
+  bell nearby doesn't lure a village away.
+- **Jailbreak no longer breaks blocks by default.** New setting `rallies.jailbreak_mode`: `ESCAPE` (default), the
+  prisoner slips out and turns up at the bell, leaving a note in the cell; `BREAK`, the old way, now only breaks blocks
+  tagged `fairtrade:cage_breakable` and asks protection mods first (NeoForge grief event, the mobGriefing game rule).
+- **Server holes closed:**
+  - "Build it now" checks every block: spawn protection, the world border, unbreakable blocks and the block a bell
+    hangs on are left alone, and the player hears how many. It is for operators by default now
+    (`blueprints.build_now`); alone in your own world you count as one.
+  - A contract can't hire away a villager working in someone else's shop or village.
+  - An owned bell protects only the block it hangs on, not every block next to it: a bell put against someone's wall
+    no longer makes the wall unbreakable. Taking a free bell needs the right to build there.
+  - A bell can't be given a schedule without work hours.
+  - Shared blueprint ghosts send whole blueprints once a second at most, however the client switches who sees them.
+  - Ledger clicks, the tablet, the calendar and "building done" wait a moment between uses; the ledger reads the
+    recent look at a shop instead of looking it over again each click.
+  - On Fabric the mod's right-click handlers run after protection mods, and acting on villagers respects spawn
+    protection.
+- **Union fixes:**
+  - Rallies ignored are forgotten once nothing is held against the player: the golem no longer comes for ever, and the
+    village can thank somebody again.
+  - Putting things right after a rally earns a small kind word (`rallies.met_gossip`), once a week at most
+    (`rallies.met_gossip_days`), instead of the biggest discount from every rallier each time.
+  - Hits are their own reason: they bring no rally (nothing to put right), the village just won't trade with whoever
+    hits its villagers while the points last. Ten slaps no longer shut the whole village's trade. Old saves are read
+    the new way.
+  - A locked-up child is held against whoever shut it in: the player who put a block close to it
+    (`rallies.child_trace_radius`, within `child_trace_days`) or who put down the boat or minecart it sits in. A
+    player merely standing near is no longer blamed.
+  - A culprit who stays offline through their whole rally has it counted as ignored.
+  - Tips no longer buy off a killing. The payoff grows with the grievance (`rallies.payoff_per_points`) and with each
+    payoff (`payoff_growth`, remembered `payoff_memory_days`).
+  - With the day's clock stopped a rally ends after `rallies.rally_max_minutes`; the once-a-day limits (hits, trades
+    with prisoners, homes wrecked) survive a restart; only the best 32 traders are counted for thanks; the golem's
+    retry is per village.
+- **Special orders and work:**
+  - A master whose order can't go on (away from its shop, a key station gone) trades as on a break, and now the trade
+    stays open, with all its offers, instead of closing a second later.
+  - Making a sold-out offer again raises its demand as a vanilla restock does: prices of well-sold goods go up again.
+  - An idle round (a villager going round its stations with nothing to make) no longer keeps the stations from
+    players or other villagers, and lights no ovens. An oven a villager lit for its work goes out if the game stopped
+    while it worked there.
+  - A day without sleep hours has no breaks: its free night between two shifts no longer counts as a lunch.
+  - A workstation of the shop's own kind is no decoration: a second barrel by a fisherman's shop is free for the next
+    fisherman.
+  - A Hero of the Village no longer gets the hero discount twice on an order's offer row (players without the mod).
+  - `orders.work_days`, `keep_days` and `price` are kept within sensible bounds.
+  - A villager that loses its job from exhaustion frees the workstation the ledger bound it to.
+  - Market and day-off mornings are announced again after the time is set back, and the market's wandering trader
+    keeps to the `spawnWanderingTraders` game rule.
+  - Fence gates a villager opened no longer stay open for a hostile mob standing in them.
+  - Market boards side by side share what they found about each trader, instead of each looking every trader over.
+
 ## 0.4.1: the hourly day, tips, demand and a quieter village
 
 The mod is called **Bellringer** now. For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.0 and 0.3 load as they are: saved schedules are read as before.

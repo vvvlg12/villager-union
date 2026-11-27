@@ -8,10 +8,10 @@ import java.util.Optional;
 /**
  * Version of the data the mod saves in the world (contracts, village laws, schedules, fatigue). Written into every
  * saved record as "format", so a future version can tell old data apart and migrate it. Data saved before the
- * field existed reads as version 1.
+ * field existed reads as version 1. Version 2 (0.4.2): a union grievance tells hits (HITS) apart from killings.
  */
 public final class DataFormat {
-	public static final int VERSION = 1;
+	public static final int VERSION = 2;
 
 	private DataFormat() {
 	}

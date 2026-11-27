@@ -162,6 +162,23 @@ class WorkScheduleTest {
 	}
 
 	@Test
+	void aDayWithoutSleepHasNoBreaks() {
+		// Found in the 0.4.2 review: work 6-18, free the rest, no sleep. The free night has work on both sides round the
+		// clock and read as a lunch break.
+		WorkSchedule sleepless = WorkSchedule.allDay(Slot.IDLE).withHours(6, 18, Slot.WORK);
+		assertEquals(0, sleepless.sleepHours());
+		assertFalse(sleepless.isBreak(22));
+		assertFalse(sleepless.isBreak(2));
+		assertEquals(0, sleepless.breakHours());
+		// Its lunch is no break either: nothing tells its day from its night.
+		assertEquals(0, sleepless.withHour(12, Slot.IDLE).breakHours());
+		// With sleep the lunch is a break again, the evening is not.
+		WorkSchedule slept = sleepless.withHour(12, Slot.IDLE).withHours(22, 6, Slot.REST);
+		assertEquals(1, slept.breakHours());
+		assertTrue(slept.isBreak(12));
+	}
+
+	@Test
 	void templatesAreFairDays() {
 		for (WorkSchedule day : new WorkSchedule[] {WorkSchedule.LUNCH, WorkSchedule.SPLIT, WorkSchedule.NIGHT}) {
 			assertTrue(day.isValid());

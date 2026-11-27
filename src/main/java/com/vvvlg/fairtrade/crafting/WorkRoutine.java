@@ -107,6 +107,8 @@ public final class WorkRoutine extends Behavior<Villager> {
 
 	/** Not saved: the station a villager going round its stations works at now. */
 	private static final Attachment<AtWork> AT_WORK = Platform.INSTANCE.attachment(FairTrade.id("at_work"), null);
+	/** Saved: the oven, campfire or candles a villager lit for its work, put out if the game stopped meanwhile. */
+	private static final Attachment<BlockPos> LIT = Platform.INSTANCE.attachment(FairTrade.id("work_lit"), BlockPos.CODEC);
 
 	private final List<Planned> plan = new ArrayList<>();
 	private List<WorkSteps.Step> steps = List.of();
@@ -622,7 +624,8 @@ public final class WorkRoutine extends Behavior<Villager> {
 			}
 
 			this.ticks = 0;
-			AT_WORK.set(villager, new AtWork(null, this.spot.station(), this.spot.place(), this.plan.size(), this.steps.size()));
+			// An idle round only looks: it keeps no station from another villager.
+			AT_WORK.set(villager, new AtWork(null, this.job == IDLE_KEY ? null : this.spot.station(), this.spot.place(), this.plan.size(), this.steps.size()));
 		}
 
 		Spot spot = this.spot;
@@ -661,13 +664,29 @@ public final class WorkRoutine extends Behavior<Villager> {
 		hold(villager, this.inHand(villager));
 	}
 
-	/** At the step's station: it works there now, and lights it if it is an oven, a campfire or candles. */
+	/**
+	 * At the step's station: it works there now, and lights it if it is an oven, a campfire or candles. An idle round
+	 * only looks: the station stays free for players and other villagers, and nothing is lit.
+	 */
 	private void arrive(ServerLevel level, Villager villager, Spot spot) {
 		this.arrived = true;
 		this.ticks = 0;
-		AT_WORK.set(villager, new AtWork(spot.station(), spot.station(), spot.place(), this.plan.size(), this.steps.size()));
-		if (!this.gaveUp) {
-			this.light(level, spot.station());
+		boolean idle = this.job == IDLE_KEY;
+		AT_WORK.set(villager, new AtWork(idle ? null : spot.station(), idle ? null : spot.station(), spot.place(), this.plan.size(), this.steps.size()));
+		if (!this.gaveUp && !idle) {
+			this.light(level, villager, spot.station());
+		}
+	}
+
+	/**
+	 * An oven the villager lit for its work while the game stopped: out it goes (with no fuel of its own burning), it
+	 * lit nothing now that it isn't at work. Called once a second.
+	 */
+	static void putOutLeftLit(Villager villager, ServerLevel level) {
+		BlockPos pos = LIT.get(villager);
+		if (pos != null && !AT_WORK.has(villager)) {
+			LIT.remove(villager);
+			putOut(level, pos);
 		}
 	}
 
@@ -677,7 +696,12 @@ public final class WorkRoutine extends Behavior<Villager> {
 		this.arrived = false;
 		this.gaveUp = false;
 		this.ticks = 0;
-		this.putOut(level);
+		if (this.lit != null) {
+			putOut(level, this.lit);
+			this.lit = null;
+			LIT.remove(villager);
+		}
+
 		villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
 		if (AT_WORK.has(villager)) {
 			AT_WORK.set(villager, new AtWork(null, null, null, this.plan.size(), this.steps.size()));
@@ -685,29 +709,24 @@ public final class WorkRoutine extends Behavior<Villager> {
 	}
 
 	/** Lights an unlit furnace, smoker, blast furnace, campfire or candles while it works at them. */
-	private void light(ServerLevel level, BlockPos station) {
+	private void light(ServerLevel level, Villager villager, BlockPos station) {
 		BlockState state = level.getBlockState(station);
 		boolean lightable = state.getBlock() instanceof AbstractFurnaceBlock ? !state.getValue(BlockStateProperties.LIT)
 			: state.is(BlockTags.CAMPFIRES) ? CampfireBlock.canLight(state) : state.is(BlockTags.CANDLES) && CandleBlock.canLight(state);
 		if (lightable) {
 			level.setBlockAndUpdate(station, state.setValue(BlockStateProperties.LIT, true));
 			this.lit = station.immutable();
+			LIT.set(villager, this.lit);
 		}
 	}
 
 	/** Puts out what it lit, unless a furnace has fuel of its own burning by now. */
-	private void putOut(ServerLevel level) {
-		if (this.lit == null) {
-			return;
-		}
-
-		BlockState state = level.getBlockState(this.lit);
-		boolean burning = level.getBlockEntity(this.lit) instanceof FurnaceAccessor furnace && furnace.fairtrade$litTimeRemaining() > 0;
+	private static void putOut(ServerLevel level, BlockPos lit) {
+		BlockState state = level.getBlockState(lit);
+		boolean burning = level.getBlockEntity(lit) instanceof FurnaceAccessor furnace && furnace.fairtrade$litTimeRemaining() > 0;
 		if (state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT) && !burning) {
-			level.setBlockAndUpdate(this.lit, state.setValue(BlockStateProperties.LIT, false));
+			level.setBlockAndUpdate(lit, state.setValue(BlockStateProperties.LIT, false));
 		}
-
-		this.lit = null;
 	}
 
 	/** The planned step for this much of the job done, by the steps' shares of the time. */

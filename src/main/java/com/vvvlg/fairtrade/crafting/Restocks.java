@@ -3,9 +3,9 @@ package com.vvvlg.fairtrade.crafting;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.core.DataFormat;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
@@ -67,7 +67,7 @@ public final class Restocks {
 	}
 
 	private static State state(Villager villager, ServerLevel level) {
-		long today = LeisureMath.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		State state = STATE.get(villager);
 		return state == null ? new State(today, 0, Long.MIN_VALUE / 2, -1L, -1L) : state.on(today);
 	}

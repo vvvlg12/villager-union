@@ -38,7 +38,7 @@ public final class VillageNews {
 			return lines;
 		}
 
-		long today = VillageCalendar.day(level.getOverworldClockTime());
+		long today = Days.today(level);
 		lines.add(date(ConfigManager.get().calendar.math().date(today)));
 		VillageLaws laws = bell != null ? Laws.villageLaws(level, bell) : null;
 		if (laws != null && laws.calendar()) {
@@ -69,7 +69,7 @@ public final class VillageNews {
 		}
 
 		if (laws.calendar()) {
-			long today = VillageCalendar.day(level.getOverworldClockTime());
+			long today = Days.today(level);
 			VillageCalendar calendar = ConfigManager.get().calendar.math();
 			VillageCalendar.DayType now = calendar.type(today);
 			if (now != VillageCalendar.DayType.WORK) {

@@ -1,5 +1,6 @@
 package com.vvvlg.fairtrade.contract;
 
+import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.debug.ModProfiler;
@@ -38,6 +39,8 @@ public final class FollowEmployer {
 	/** A free job site this close to the employer may be taken, which ends the contract. */
 	public static final double CLAIM_RADIUS = 8.0;
 	private static final int FOLLOW_INTERVAL = 5;
+	/** Ticks between refreshes of the time the employer was last seen (a minute): it is saved data, so not every tick. */
+	private static final long SEEN_INTERVAL = 1200L;
 	/** Start walking after the employer beyond this distance. */
 	private static final double FOLLOW_DISTANCE = 4.0;
 	/** Stop this close to the employer. */
@@ -63,6 +66,17 @@ public final class FollowEmployer {
 
 				ServerPlayer employer = level.getServer().getPlayerList().getPlayer(employment.employer());
 				boolean present = employer != null && employer.level() == level && employer.isAlive() && !employer.isSpectator();
+
+				// An employer who never comes back must not keep the villager jobless for good.
+				long now = level.getGameTime();
+				if (present ? now - employment.lastSeen() >= SEEN_INTERVAL : employment.lastSeen() == 0) {
+					employment = employment.seenAt(now);
+					Contracts.EMPLOYMENT.set(villager, employment);
+				} else if (!present && employment.lapsed(now, config.contract.absentDays)) {
+					FairTrade.debug("contract of {} lapsed: its employer has been away", villager);
+					Contracts.end(villager);
+					return false;
+				}
 
 				// Claimed last tick (only allowed sites get that far), or some other way: check it anyway.
 				Optional<GlobalPos> claimed = i.tryGet(jobSite);

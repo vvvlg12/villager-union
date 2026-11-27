@@ -134,7 +134,8 @@ class SpeechTest {
 	@Test
 	void everyDemandHasItsChants() {
 		for (UnionState.Reason reason : UnionState.Reason.values()) {
-			assertTrue(SpeechLines.CHANT_TOPICS.contains(reason.key()), reason.key());
+			// Hits are never a demand: no chants for them.
+			assertTrue(!reason.rallies() || SpeechLines.CHANT_TOPICS.contains(reason.key()), reason.key());
 		}
 
 		assertTrue(SpeechLines.CHANTS >= 3 && SpeechLines.CHANTS <= 5);

@@ -205,6 +205,12 @@ public record UnionJournal(List<Entry> entries) {
 		return new UnionJournal(this.entries.stream().filter(entry -> entry.day() >= first).toList());
 	}
 
+	/** The same, every day moved by shift (see {@link UnionMath#setBack}); what would fall before day 0 is dropped. */
+	public UnionJournal moved(long shift) {
+		return new UnionJournal(this.entries.stream().filter(entry -> entry.day() + shift >= 0L)
+			.map(entry -> new Entry(entry.day() + shift, entry.tick(), entry.kind(), entry.who(), entry.count(), entry.delta(), entry.after())).toList());
+	}
+
 	/** The first day of the window that ends today. */
 	public static long firstDay(long today) {
 		return today - DAYS + 1;

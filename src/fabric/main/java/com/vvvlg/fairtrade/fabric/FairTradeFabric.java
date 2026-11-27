@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -29,6 +30,7 @@ import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.CreativeModeTab;
@@ -36,6 +38,9 @@ import net.minecraft.world.item.CreativeModeTabs;
 
 /** The mod on Fabric: hooks the shared code into Fabric API's events and registries. */
 public final class FairTradeFabric implements ModInitializer {
+	/** The phase the mod's use callbacks run in, after Fabric's default one. */
+	private static final Identifier LATE = FairTrade.id("late");
+
 	private static final List<ResourceKey<CreativeModeTab>> TABS = List.of(
 		CreativeModeTabs.TOOLS_AND_UTILITIES, CreativeModeTabs.FUNCTIONAL_BLOCKS, CreativeModeTabs.REDSTONE_BLOCKS);
 
@@ -50,10 +55,14 @@ public final class FairTradeFabric implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(GameEvents::serverTick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameEvents.playerJoined(server, handler.getPlayer()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> GameEvents.playerLeft(server, handler.getPlayer()));
-		// The use callbacks run before the block or the villager reacts, e.g. before the trading screen opens.
-		UseBlockCallback.EVENT.register(GameEvents::useBlock);
-		UseEntityCallback.EVENT.register(GameEvents::useEntity);
-		UseItemCallback.EVENT.register(GameEvents::useItem);
+		// The use callbacks run before the block or the villager reacts, e.g. before the trading screen opens. In a phase
+		// after the default one: protection mods (claims) listen in the default phase and get to say no first.
+		UseBlockCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
+		UseEntityCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
+		UseItemCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
+		UseBlockCallback.EVENT.register(LATE, GameEvents::useBlock);
+		UseEntityCallback.EVENT.register(LATE, GameEvents::useEntity);
+		UseItemCallback.EVENT.register(LATE, GameEvents::useItem);
 		PlayerBlockBreakEvents.BEFORE.register(GameEvents::mayBreak);
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> GameEvents.broken(level, player, pos, state));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> GameEvents.gone(entity));

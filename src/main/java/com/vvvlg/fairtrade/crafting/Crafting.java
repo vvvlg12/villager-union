@@ -1,10 +1,10 @@
 package com.vvvlg.fairtrade.crafting;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.command.DemoBuilder;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
-import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderFacts;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.market.Markets;
@@ -266,6 +266,9 @@ public final class Crafting {
 			villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
 
+		// The same for an oven it lit: it goes out if the game stopped while it worked there.
+		WorkRoutine.putOutLeftLit(villager, level);
+
 		CraftingState state = STATE.get(villager);
 		if (state == null || state.jobs().isEmpty() || !enabled()) {
 			if (enabled() && demo(villager) && villager.getTradingPlayer() == null && working(villager, level)) {
@@ -294,6 +297,8 @@ public final class Crafting {
 				// A key station gone while it worked (the forge's lava taken away): nothing comes of it, the offer
 				// waits for a restock.
 				if (lacks.key() == null) {
+					// As a vanilla restock does it: the demand from the sold-out offer first, then its uses.
+					offers.get(job.offer()).updateDemand();
 					offers.get(job.offer()).resetUses();
 					state = quality(villager, state.on(today(level)).made(job.offer()), job.offer(), lacks.flaws());
 					finished(villager, level);
@@ -331,7 +336,7 @@ public final class Crafting {
 	}
 
 	private static long today(ServerLevel level) {
-		return LeisureMath.day(level.getOverworldClockTime());
+		return Days.today(level);
 	}
 
 	/** Minutes until the last job is done, the jobs being made one after another; at least 1. */

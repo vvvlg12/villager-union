@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.command.Workshops;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.PriceFloor;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.network.OrderFormPayload;
@@ -36,6 +37,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -46,6 +49,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.Blocks;
@@ -76,6 +80,10 @@ public class OrdersTest implements FabricClientGameTest {
 
 	private UUID master;
 	private UUID second;
+	/** The first order's ticket, as the player got it. */
+	private ItemStack ticket = ItemStack.EMPTY;
+	/** The open ticket of the order the stalled master holds, taken out of the inventory. */
+	private ItemStack open = ItemStack.EMPTY;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -105,6 +113,7 @@ public class OrdersTest implements FabricClientGameTest {
 			context.waitTicks(20);
 
 			ItemStack ticket = this.order(context, server);
+			this.ticket = ticket.copy();
 			this.collect(context, server, ticket);
 			this.sharedForge(context, server);
 			this.deposit(context, server);
@@ -383,6 +392,101 @@ public class OrdersTest implements FabricClientGameTest {
 	private record Pair(WorkRoutine.AtWork first, WorkRoutine.AtWork second) {
 	}
 
+	/**
+	 * Found in the 0.4.2 review: a master away from its shop can't go on with the order, so it trades as on a break, but
+	 * its order's tick closed the trade a second later as if the break were over. Opened the way a right-click does,
+	 * the trade stays open two seconds on, with all the offers on sale.
+	 */
+	private void stalledTrades(ClientGameTestContext context, TestServerContext server) {
+		BlockPos away = ORIGIN.offset(-30, 0, 0);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (BlockPos pos : BlockPos.betweenClosed(away.offset(-2, -1, -2), away.offset(2, -1, 2))) {
+				level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+			}
+
+			Villager villager = Arena.villager(s, this.master);
+			require(Orders.working(villager) != null, "the master is on a break from its second order, not at work");
+			villager.teleportTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
+		});
+		server.runCommand("tp @a " + (away.getX() + 0.5) + " " + away.getY() + " " + (away.getZ() + 2.5) + " 180 10");
+		context.waitTicks(5);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			this.open = this.openTicket(player);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			villager.mobInteract(player, InteractionHand.MAIN_HAND);
+			require(villager.getTradingPlayer() == player, "the stalled master didn't trade");
+
+			// An order's offer row, as a player without the mod gets it, priced with every discount already: vanilla's
+			// hero discount came off it a second time (found in the 0.4.2 review). Vanilla's part as at a trade's start,
+			// then the mod's.
+			MerchantOffer order = new MerchantOffer(new ItemCost(Items.EMERALD, 10), this.ticket.copy(), 1, 0, 0.0F);
+			villager.getOffers().add(order);
+			player.addEffect(new MobEffectInstance(MobEffects.HERO_OF_THE_VILLAGE, 20 * 60, 0));
+			order.addToSpecialPriceDiff(-PriceFloor.heroDiscount(10, 0));
+			TradeController.applySession(villager, player);
+			require(order.getCostA().getCount() == 10, "the hero got the order's discount twice: " + order.getCostA().getCount() + " emeralds, not 10");
+			player.removeEffect(MobEffects.HERO_OF_THE_VILLAGE);
+		});
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			require(villager.getTradingPlayer() == player && player.containerMenu instanceof MerchantMenu,
+				"the stalled master's trade was closed: " + player.containerMenu);
+			require(Orders.offersOnSale(villager) == Integer.MAX_VALUE, "the stalled master sells only some of its offers");
+			player.closeContainer();
+
+			// The ticket brought back the same day: too early to cancel, the order stays.
+			player.setItemInHand(InteractionHand.MAIN_HAND, this.open);
+			require(Orders.onUseEntity(player, s.overworld(), InteractionHand.MAIN_HAND, villager, null).consumesAction(), "the ticket did nothing");
+			require(Orders.inProgress(villager) != null, "the stalled order was cancelled the day it stalled");
+		});
+
+		// A day on, standing still all the while: the ticket cancels it, the deposit comes back, the ticket is stamped.
+		ConfigManager.get().orders.cancelAfterDays = 1;
+		server.runCommand("time add 24000");
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			int deposit = Orders.STATE.get(villager).deposit();
+			int before = count(player.getInventory(), new ItemStack(Items.EMERALD));
+			require(Orders.onUseEntity(player, s.overworld(), InteractionHand.MAIN_HAND, villager, null).consumesAction(), "the ticket did nothing");
+			require(Orders.STATE.get(villager) == null, "the order that stood still a day was not cancelled");
+			require(count(player.getInventory(), new ItemStack(Items.EMERALD)) == before + deposit, "the deposit of " + deposit + " didn't come back");
+			require(Orders.isCancelled(player.getMainHandItem()), "the ticket isn't stamped CANCELLED");
+			villager.teleportTo(ORIGIN.getX() + 0.5 + Workshops.COUNTER.getX(), ORIGIN.getY() + Workshops.COUNTER.getY(), ORIGIN.getZ() + 0.5 + Workshops.COUNTER.getZ());
+		});
+		ConfigManager.get().orders.cancelAfterDays = new FairTradeConfig.Orders().cancelAfterDays;
+		server.runCommand("tp @a " + (ORIGIN.getX() + 0.5) + " 200 " + (ORIGIN.getZ() - 4.5) + " 0 10");
+		context.waitTicks(5);
+
+		// A new order for the part after this one.
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, this.master);
+			ServerPlayer player = Arena.player(s);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			require(!TradeController.onVillagerTradeStart(villager, player), "the master refused to trade after the cancelled order");
+			Orders.accept(player, villager, SIGNATURE);
+			require(Orders.inProgress(villager) != null, "the master took no order after the cancelled one");
+		});
+	}
+
+	/** The player's ticket for an order still open (not stamped DONE or CANCELLED), taken out of the inventory. */
+	private ItemStack openTicket(ServerPlayer player) {
+		for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+			ItemStack stack = player.getInventory().getItem(slot);
+			if (Orders.isTicket(stack) && !Orders.isDone(stack) && !Orders.isCancelled(stack)) {
+				player.getInventory().setItem(slot, ItemStack.EMPTY);
+				return stack;
+			}
+		}
+
+		throw new AssertionError("no open order ticket in the inventory");
+	}
+
 	/** A villager that dies with an order on hand drops the deposit. */
 	private void deposit(ClientGameTestContext context, TestServerContext server) {
 		server.runOnServer(s -> {
@@ -394,6 +498,7 @@ public class OrdersTest implements FabricClientGameTest {
 			Orders.accept(player, villager, SIGNATURE);
 			require(Orders.STATE.get(villager) != null, "the master took no second order");
 		});
+		this.stalledTrades(context, server);
 		int deposit = server.computeOnServer(s -> Orders.STATE.get(Arena.villager(s, this.master)).deposit());
 		server.runOnServer(s -> Arena.villager(s, this.master).kill(s.overworld()));
 		context.waitTicks(5);

@@ -212,10 +212,16 @@ public record WorkSchedule(List<Slot> hours) {
 
 	/**
 	 * A break: free time (not a meeting) with work on both sides before sleep, such as a lunch hour. A break rests the
-	 * villager, and with laws.lunch it goes to eat.
+	 * villager, and with laws.lunch it goes to eat. Only in its day, between {@link #wakeUp} and {@link #bedtime}: a day
+	 * without sleep has no breaks (its free night between two shifts is no lunch).
 	 */
 	public boolean isBreak(int clockHour) {
-		if (this.at(clockHour) != Slot.IDLE) {
+		if (this.at(clockHour) != Slot.IDLE || this.sleepHours() == 0) {
+			return false;
+		}
+
+		int wakeUp = this.wakeUp();
+		if (Math.floorMod(clockHour - wakeUp, HOURS_PER_DAY) >= Math.floorMod(this.bedtime() - wakeUp, HOURS_PER_DAY)) {
 			return false;
 		}
 

@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.vvvlg.fairtrade.core.DataFormat;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -31,9 +32,11 @@ import net.minecraft.util.StringRepresentable;
  * @param nextThanksDay  no thanks before this day
  * @param history        by player: what the village held against them at the end of each of the last seven days
  * @param journal        by player: what happened between them and the village over the last two weeks
+ * @param standing       by player: what the village keeps about them beyond a grievance (its kind word, payoffs)
  */
 public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
-	Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history, Map<UUID, UnionJournal> journal) {
+	Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history, Map<UUID, UnionJournal> journal,
+	Map<UUID, Standing> standing) {
 	public static final UnionState EMPTY = new UnionState(0L, Map.of(), Optional.empty(), 0L);
 
 	public static final Codec<UnionState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -46,9 +49,34 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		Thanks.CODEC.optionalFieldOf("thanks").forGetter(UnionState::thanks),
 		Codec.LONG.optionalFieldOf("next_thanks_day", 0L).forGetter(UnionState::nextThanksDay),
 		Codec.unboundedMap(UUIDUtil.STRING_CODEC, GrievanceHistory.CODEC).optionalFieldOf("history", Map.of()).forGetter(UnionState::history),
-		Codec.unboundedMap(UUIDUtil.STRING_CODEC, UnionJournal.CODEC).optionalFieldOf("journal", Map.of()).forGetter(UnionState::journal)
-	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal) -> new UnionState(day, grievances,
-		rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal)));
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, UnionJournal.CODEC).optionalFieldOf("journal", Map.of()).forGetter(UnionState::journal),
+		Codec.unboundedMap(UUIDUtil.STRING_CODEC, Standing.CODEC).optionalFieldOf("standing", Map.of()).forGetter(UnionState::standing)
+	).apply(i, (format, day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal, standing) -> new UnionState(day,
+		format.orElse(1) < 2 ? hitsApart(grievances) : grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal, standing)));
+
+	/**
+	 * Format 1 (before 0.4.2) counted hits as a killing: a grievance whose killing points all came from hits is about
+	 * hits (reason HITS); one with a real killing keeps KILLING and gets HITS too if it had hits.
+	 */
+	static Map<UUID, Grievance> hitsApart(Map<UUID, Grievance> grievances) {
+		Map<UUID, Grievance> moved = new LinkedHashMap<>();
+		grievances.forEach((player, g) -> {
+			if (!g.reasons().contains(Reason.KILLING) || !g.causes().containsKey(Cause.HIT)) {
+				moved.put(player, g);
+				return;
+			}
+
+			Set<Reason> reasons = EnumSet.copyOf(g.reasons());
+			reasons.add(Reason.HITS);
+			if (!g.causes().containsKey(Cause.KILLING)) {
+				reasons.remove(Reason.KILLING);
+			}
+
+			moved.put(player, new Grievance(g.name(), g.points(), reasons, g.lastDay(), g.ignored(), g.boycottUntil(), g.golemDay(), g.causes(),
+				g.prisoners(), g.wrecked()));
+		});
+		return moved;
+	}
 
 	public UnionState {
 		// Kept in the order players gave offence, so equal grievances go to whoever started first.
@@ -57,6 +85,13 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		patrons = Collections.unmodifiableMap(new LinkedHashMap<>(patrons));
 		history = Collections.unmodifiableMap(new LinkedHashMap<>(history));
 		journal = Collections.unmodifiableMap(new LinkedHashMap<>(journal));
+		standing = Collections.unmodifiableMap(new LinkedHashMap<>(standing));
+	}
+
+	/** Without the standing of players (saved before 0.4.2). */
+	public UnionState(long day, Map<UUID, Grievance> grievances, Optional<Rally> rally, long nextRallyDay, Map<UUID, Patron> patrons,
+		Optional<Thanks> thanks, long nextThanksDay, Map<UUID, GrievanceHistory> history, Map<UUID, UnionJournal> journal) {
+		this(day, grievances, rally, nextRallyDay, patrons, thanks, nextThanksDay, history, journal, Map.of());
 	}
 
 	/** Without the good side: nobody counted, no thanks; and no history or journal. */
@@ -83,7 +118,7 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 
 	public boolean isEmpty() {
 		return this.grievances.isEmpty() && this.rally.isEmpty() && this.patrons.isEmpty() && this.thanks.isEmpty() && this.nextThanksDay <= 0L
-			&& this.history.isEmpty() && this.journal.isEmpty();
+			&& this.history.isEmpty() && this.journal.isEmpty() && this.standing.isEmpty();
 	}
 
 	/** What the village held against the player at the end of each of the last days. */
@@ -117,37 +152,51 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		}
 
 		return new UnionState(this.day, grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay,
-			this.history, this.journal);
+			this.history, this.journal, this.standing);
 	}
 
 	public UnionState withRally(Optional<Rally> rally) {
 		return new UnionState(this.day, this.grievances, rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay,
-			this.history, this.journal);
+			this.history, this.journal, this.standing);
 	}
 
 	/** The same, brought to another day, with these grievances and the break before the next rally. */
 	public UnionState withDay(long day, Map<UUID, Grievance> grievances, long nextRallyDay) {
-		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history, this.journal);
+		return new UnionState(day, grievances, this.rally, nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history, this.journal,
+			this.standing);
 	}
 
 	public UnionState withPatrons(Map<UUID, Patron> patrons) {
 		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, patrons, this.thanks, this.nextThanksDay,
-			this.history, this.journal);
+			this.history, this.journal, this.standing);
 	}
 
 	public UnionState withThanks(Optional<Thanks> thanks, long nextThanksDay) {
 		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, thanks, nextThanksDay,
-			this.history, this.journal);
+			this.history, this.journal, this.standing);
 	}
 
 	public UnionState withHistory(Map<UUID, GrievanceHistory> history) {
 		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, history,
-			this.journal);
+			this.journal, this.standing);
 	}
 
 	public UnionState withJournal(Map<UUID, UnionJournal> journal) {
 		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history,
-			journal);
+			journal, this.standing);
+	}
+
+	public UnionState withStanding(UUID player, Standing standing) {
+		Map<UUID, Standing> all = new LinkedHashMap<>(this.standing);
+		all.put(player, standing);
+		return new UnionState(this.day, this.grievances, this.rally, this.nextRallyDay, this.patrons, this.thanks, this.nextThanksDay, this.history,
+			this.journal, all);
+	}
+
+	/** What the village keeps about the player beyond a grievance. */
+	public Standing standingOf(UUID player) {
+		Standing standing = this.standing.get(player);
+		return standing != null ? standing : Standing.NONE;
 	}
 
 	/** The same, with the entry written into the player's journal (see {@link UnionJournal#add}). */
@@ -168,7 +217,12 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		/** Children of the village locked up or in a boat, or born in a cell with no way out, near the player. */
 		CHILDREN("children"),
 		/** The player broke the bed or the workstation of a villager of the village. */
-		HOMES("homes");
+		HOMES("homes"),
+		/**
+		 * The player hit villagers of the village. Nothing to put right, so never a rally (see {@link #rallies}): the
+		 * villagers don't trade with the player while the points last. Saved as KILLING before 0.4.2.
+		 */
+		HITS("hits");
 
 		public static final Codec<Reason> CODEC = StringRepresentable.fromEnum(Reason::values);
 
@@ -176,6 +230,11 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 
 		Reason(String key) {
 			this.key = key;
+		}
+
+		/** Whether a rally may demand this put right: everything but hits. */
+		public boolean rallies() {
+			return this != HITS;
 		}
 
 		public String key() {
@@ -277,7 +336,7 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		KILLING("killing"),
 		/** Children locked up. */
 		CHILDREN("children"),
-		/** A villager hit (counted with killings for the rally's demands). */
+		/** A villager hit (reason HITS since 0.4.2; KILLING before). */
 		HIT("hit"),
 		/** A villager's bed or workstation broken. */
 		HOMES("homes");
@@ -307,6 +366,7 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 				case OVERWORK -> OVERWORK;
 				case CHILDREN -> CHILDREN;
 				case HOMES -> HOMES;
+				case HITS -> HIT;
 			};
 		}
 	}
@@ -458,5 +518,35 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 			Codec.LONG.fieldOf("day").forGetter(Thanks::day),
 			Codec.LONG.optionalFieldOf("until", 0L).forGetter(Thanks::until)
 		).apply(i, Thanks::new));
+	}
+
+	/**
+	 * What the village keeps about a player beyond a grievance (since 0.4.2).
+	 *
+	 * @param metGossipDay  the day its ralliers last spoke well of the player for putting things right (-1: never)
+	 * @param paidDays      the days the player paid a rally off, the latest {@link #MAX_PAID}
+	 */
+	public record Standing(long metGossipDay, List<Long> paidDays) {
+		public static final Standing NONE = new Standing(-1L, List.of());
+		public static final int MAX_PAID = 8;
+
+		public static final Codec<Standing> CODEC = RecordCodecBuilder.create(i -> i.group(
+			Codec.LONG.optionalFieldOf("met_gossip_day", -1L).forGetter(Standing::metGossipDay),
+			Codec.LONG.listOf().optionalFieldOf("paid_days", List.of()).forGetter(Standing::paidDays)
+		).apply(i, Standing::new));
+
+		public Standing {
+			paidDays = paidDays.size() <= MAX_PAID ? List.copyOf(paidDays) : List.copyOf(paidDays.subList(paidDays.size() - MAX_PAID, paidDays.size()));
+		}
+
+		public Standing withMetGossip(long day) {
+			return new Standing(day, this.paidDays);
+		}
+
+		public Standing withPaid(long day) {
+			List<Long> days = new ArrayList<>(this.paidDays);
+			days.add(day);
+			return new Standing(this.metGossipDay, days);
+		}
 	}
 }

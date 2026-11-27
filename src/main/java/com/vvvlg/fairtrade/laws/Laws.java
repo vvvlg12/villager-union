@@ -1,6 +1,7 @@
 package com.vvvlg.fairtrade.laws;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
@@ -8,6 +9,7 @@ import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.debug.ModProfiler;
+import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
@@ -214,7 +216,7 @@ public final class Laws {
 			return VillageCalendar.DayType.WORK;
 		}
 
-		return config.calendar.math().type(VillageCalendar.day(level.getOverworldClockTime()));
+		return config.calendar.math().type(Days.today(level));
 	}
 
 	/** What kind of day it is for the villager: its village's, when the laws apply to it. */
@@ -482,6 +484,8 @@ public final class Laws {
 		if (lostJob) {
 			villager.releasePoi(MemoryModuleType.JOB_SITE);
 			villager.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
+			// A workstation the ledger bound it to is free for others now, as when it is hired away.
+			JobSites.unbind(level, villager.getUUID());
 		}
 
 		String key = lostJob ? "fairtrade.laws.collapsed_lost_job" : "fairtrade.laws.collapsed";

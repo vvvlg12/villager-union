@@ -57,7 +57,7 @@ class VillageLawsTest {
 		VillageLaws laws = LAWS.withCouncilMember(new VillageLaws.Member(FRIEND, "Friend"));
 		JsonElement json = VillageLaws.CODEC.encodeStart(JsonOps.INSTANCE, laws).getOrThrow();
 		assertEquals(laws, VillageLaws.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
-		assertEquals(1, json.getAsJsonObject().get("format").getAsInt());
+		assertEquals(2, json.getAsJsonObject().get("format").getAsInt());
 
 		// Saved by phase 4, before councils and the format field existed.
 		JsonElement old = JsonParser.parseString("""

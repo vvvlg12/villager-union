@@ -86,6 +86,7 @@ public class JobSitesTest implements FabricClientGameTest {
 			this.ledgerSendsVillager(context, server);
 			this.librarianMoves(context, server);
 			this.sharedDecoration(server);
+			this.ownKindIsNoDecoration(server);
 			System.out.println("[fairtrade] job sites: decoration kept, ledger sent a villager, a librarian moved with its offers, neighbours share no decoration");
 		}
 	}
@@ -236,6 +237,24 @@ public class JobSitesTest implements FabricClientGameTest {
 			Holder<VillagerProfession> librarian = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.LIBRARIAN);
 			require(library(ShopEvaluator.evaluate(level, first, librarian)), "the bookshelves next to the first librarian don't count for it");
 			require(!library(ShopEvaluator.evaluate(level, second, librarian)), "the second librarian counted its neighbour's bookshelves");
+		});
+	}
+
+	/**
+	 * Found in the 0.4.2 review: a fisherman's rule counts barrels, its own workstation, as decoration, so a second
+	 * barrel by its shop was kept from the next fisherman. A workstation of the shop's own kind is a place of work.
+	 */
+	private void ownKindIsNoDecoration(TestServerContext server) {
+		BlockPos first = CENTER.offset(10, 0, -10);
+		BlockPos second = first.offset(0, 0, 2);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.setBlockAndUpdate(first, Blocks.BARREL.defaultBlockState());
+			level.setBlockAndUpdate(second, Blocks.BARREL.defaultBlockState());
+			Arena.spawnVillager(level, first.getX() + 0.5, 200, first.getZ() - 0.5, VillagerProfession.FISHERMAN, first, PoiTypes.FISHERMAN, true);
+			require(DecorProtection.decorOf(level, second).isEmpty(), "the fisherman keeps the second barrel as decoration");
+			Holder<VillagerProfession> fisherman = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.FISHERMAN);
+			require(DecorProtection.protectedIn(level, ShopEvaluator.evaluate(level, first, fisherman)) == 0, "the fisherman's shop protects a barrel");
 		});
 	}
 

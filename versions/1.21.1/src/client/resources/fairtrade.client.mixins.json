@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"AbstractContainerScreenAccessor",
+		"BellRendererMixin",
 		"CrossedArmsItemLayerMixin",
 		"MerchantScreenAccessor",
 		"VillagerBlowMixin",

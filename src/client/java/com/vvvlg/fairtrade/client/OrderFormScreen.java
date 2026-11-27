@@ -98,7 +98,8 @@ public class OrderFormScreen extends Screen {
 		}
 
 		if (this.stage != OrderForm.Stage.DRAFT) {
-			lines.add(new Line(this.status(), this.stage == OrderForm.Stage.GONE ? PaperSheet.STAMP : PaperSheet.INK, 0, false));
+			lines.add(new Line(this.status(), this.stage == OrderForm.Stage.GONE || this.stage == OrderForm.Stage.CANCELLED ? PaperSheet.STAMP
+				: PaperSheet.INK, 0, false));
 		}
 
 		return lines;
@@ -115,6 +116,7 @@ public class OrderFormScreen extends Screen {
 				: "fairtrade.order.form.status.ready");
 			case DONE -> Component.translatable("fairtrade.order.form.status.done");
 			case GONE -> Component.translatable("fairtrade.order.form.status.gone");
+			case CANCELLED -> Component.translatable("fairtrade.order.form.status.cancelled");
 			case DRAFT -> Component.empty();
 		};
 	}

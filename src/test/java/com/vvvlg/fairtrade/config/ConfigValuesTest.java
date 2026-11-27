@@ -107,4 +107,22 @@ class ConfigValuesTest {
 		assertFalse(soft.rallies.chants);
 		assertTrue(soft.rallies.enabled && soft.rallies.thanks && soft.rallies.jailbreak && soft.rallies.golemWarning && soft.rallies.tablet);
 	}
+
+	@Test
+	void ordersStayInBounds() {
+		// Found in the 0.4.2 review: an order of no work days, a deposit over a stack, a finished order given up at once.
+		FairTradeConfig config = new FairTradeConfig();
+		config.orders.workDays = Double.NaN;
+		config.orders.keepDays = -3;
+		config.orders.price = 1000;
+		config.sanitize();
+		assertEquals(0.1, config.orders.workDays, EPS);
+		assertEquals(1, config.orders.keepDays);
+		assertEquals(128, config.orders.price);
+		assertEquals(64, config.orders.deposit());
+		assertEquals(64, config.orders.remainder());
+		config.orders.price = 0;
+		config.sanitize();
+		assertEquals(2, config.orders.price);
+	}
 }

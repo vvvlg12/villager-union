@@ -136,6 +136,11 @@ public final class GrievanceHistory {
 		return week;
 	}
 
+	/** The same week, its newest day moved by shift (see {@link UnionMath#setBack}); nothing if that falls before day 0. */
+	public GrievanceHistory moved(long shift) {
+		return this.lastDay < 0L || this.lastDay + shift < 0L ? EMPTY : of(this.lastDay + shift, this.oldestFirst());
+	}
+
 	/** Nothing held against the player all week: no need to keep it. */
 	public boolean allZero() {
 		return Arrays.stream(this.ring).allMatch(points -> points <= 0);

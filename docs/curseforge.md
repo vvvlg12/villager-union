@@ -25,17 +25,17 @@ the game version and the loader of each:
 
 | File | Game version | Loader | Required |
 |---|---|---|---|
-| `bellringer-fabric-0.4.1-mc26.2.jar` | 26.2 | Fabric | Fabric API |
-| `bellringer-fabric-0.4.1-mc26.3.jar` | 26.3 | Fabric | Fabric API |
-| `bellringer-fabric-0.4.1-mc1.21.1.jar` | 1.21.1 | Fabric | Fabric API |
-| `bellringer-neoforge-0.4.1-mc26.2.jar` | 26.2 | NeoForge | |
-| `bellringer-neoforge-0.4.1-mc26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
-| `bellringer-neoforge-0.4.1-mc1.21.1.jar` | 1.21.1 | NeoForge | |
+| `bellringer-fabric-0.4.3-mc26.2.jar` | 26.2 | Fabric | Fabric API |
+| `bellringer-fabric-0.4.3-mc26.3.jar` | 26.3 | Fabric | Fabric API |
+| `bellringer-fabric-0.4.3-mc1.21.1.jar` | 1.21.1 | Fabric | Fabric API |
+| `bellringer-neoforge-0.4.3-mc26.2.jar` | 26.2 | NeoForge | |
+| `bellringer-neoforge-0.4.3-mc26.3.jar` | 26.3 | NeoForge (a beta for 26.3) | |
+| `bellringer-neoforge-0.4.3-mc1.21.1.jar` | 1.21.1 | NeoForge | |
 
 For each:
 - **Release type:** Release (from 0.3.1). Beta files stay hidden for many players: launchers and the site filter them out by default.
 - **Environment:** client and server.
-- **Changelog:** the 0.4.1 section of `CHANGELOG.md` (for 1.21.1 players, who never had the mod, the whole mod is new:
+- **Changelog:** the 0.4.3 section of `CHANGELOG.md` (for 1.21.1 players, who never had the mod, the whole mod is new:
   point them to the description).
 - **Relations:** Fabric API (required, Fabric files only), Mod Menu (optional, Fabric files only), Jade (optional).
-- **Display name:** e.g. `Bellringer 0.4.1 (Fabric 1.21.1)`, so players pick the right one.
+- **Display name:** e.g. `Bellringer 0.4.3 (Fabric 1.21.1)`, so players pick the right one.

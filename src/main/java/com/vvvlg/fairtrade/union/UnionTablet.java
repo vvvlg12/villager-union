@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.network.PlayerCooldown;
 import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionJournalRequestPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
@@ -53,6 +54,8 @@ import net.minecraft.world.level.Level;
 public final class UnionTablet {
 	/** When each player last asked for the journal (game time); not saved. */
 	private static final Map<UUID, Long> JOURNAL_ASKED = new HashMap<>();
+	/** The tablet opens twice a second at most: each opening looks over the village. */
+	private static final PlayerCooldown OPENED = new PlayerCooldown(10L);
 	private static final long JOURNAL_COOLDOWN = 20L;
 
 	/** Forgets who asked when: the server stopped. */
@@ -126,6 +129,10 @@ public final class UnionTablet {
 
 	/** Shows the player the tablet for the nearest bell: its screen with the mod on the client, else lines in the chat. */
 	public static void open(ServerPlayer player, ServerLevel level) {
+		if (OPENED.busy(player)) {
+			return;
+		}
+
 		if (!enabled()) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.tablet.off").withStyle(ChatFormatting.GRAY));
 			return;

@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.inspect.InspectService;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
+import com.vvvlg.fairtrade.network.PlayerCooldown;
 import com.vvvlg.fairtrade.platform.Platform;
 
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +33,12 @@ import org.jspecify.annotations.Nullable;
  * screen and before workstations open their own menus.
  */
 public final class LedgerActions {
+	/** Each ledger click does its work twice a second at most: a looked-over shop is costly, a client may click every tick. */
+	private static final long COOLDOWN_TICKS = 10L;
+	private static final PlayerCooldown ENTITY = new PlayerCooldown(COOLDOWN_TICKS);
+	private static final PlayerCooldown BLOCK = new PlayerCooldown(COOLDOWN_TICKS);
+	private static final PlayerCooldown BOOK = new PlayerCooldown(COOLDOWN_TICKS);
+
 	private LedgerActions() {
 	}
 
@@ -40,12 +47,12 @@ public final class LedgerActions {
 			return InteractionResult.PASS;
 		}
 
-		if (player instanceof ServerPlayer serverPlayer) {
+		if (player instanceof ServerPlayer serverPlayer && !ENTITY.busy(serverPlayer)) {
 			if (player.isShiftKeyDown() && entity instanceof Villager villager && LedgerBinding.enabled()) {
 				LedgerBinding.bind(serverPlayer, villager);
 			} else if (entity instanceof Villager villager && Platform.INSTANCE.canSend(serverPlayer, LedgerBookPayload.TYPE)) {
 				// With the mod on the client the book opens at the villager's page; the shop area lights up all the same.
-				InspectService.Result result = InspectService.inspectEntity(villager);
+				InspectService.Result result = InspectService.inspectEntity(villager, false);
 				Platform.INSTANCE.send(serverPlayer, LedgerCatalog.book(serverPlayer, LedgerBookPayload.villagerPage(villager.getId())));
 				if (result.shop() != null) {
 					ShopHighlights.start(serverPlayer, result.shop());
@@ -53,7 +60,7 @@ public final class LedgerActions {
 
 				level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
 			} else {
-				show(serverPlayer, InspectService.inspectEntity(entity));
+				show(serverPlayer, InspectService.inspectEntity(entity, false));
 			}
 		}
 
@@ -73,7 +80,7 @@ public final class LedgerActions {
 			return InteractionResult.PASS;
 		}
 
-		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel && !BLOCK.busy(serverPlayer)) {
 			if (player.isShiftKeyDown() && LedgerBinding.enabled()) {
 				LedgerBinding.select(serverPlayer, serverLevel, hit.getBlockPos());
 			} else {
@@ -93,6 +100,10 @@ public final class LedgerActions {
 		if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
 			if (!Platform.INSTANCE.canSend(serverPlayer, LedgerBookPayload.TYPE)) {
 				return InteractionResult.PASS;
+			}
+
+			if (BOOK.busy(serverPlayer)) {
+				return InteractionResult.SUCCESS;
 			}
 
 			Platform.INSTANCE.send(serverPlayer, LedgerCatalog.book(serverPlayer, ""));

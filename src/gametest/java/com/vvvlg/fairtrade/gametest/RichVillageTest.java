@@ -31,9 +31,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
@@ -56,6 +59,17 @@ public class RichVillageTest implements FabricClientGameTest {
 	private static final int CHUNK_RADIUS = SectionPos.blockToSectionCoord(VILLAGE_RADIUS) + 1;
 	/** Showcases found in the shop houses (tier 2) of all the villages. */
 	private static final AtomicInteger SHOWCASES = new AtomicInteger();
+	/** Chests, barrels and furnaces found in the friend's houses of all the villages. */
+	private static final AtomicInteger CONTAINERS = new AtomicInteger();
+	/**
+	 * Houses where the villager's connector (a jigsaw block) stands in the place of the workstation and turns into it:
+	 * a jigsaw's final state is a block with no data, so that one barrel or smoker comes out empty. tools/HouseLoot
+	 * names them in its report.
+	 */
+	private static final Map<String, Block> CONNECTOR_STATIONS = Map.of(
+		"desert_fisherman_tier2", Blocks.BARREL,
+		"plains_butcher_tier2", Blocks.SMOKER,
+		"snowy_fisherman_tier1", Blocks.BARREL);
 
 	/** One of the friend's houses as it stands in the world. */
 	private record House(String template, BoundingBox box) {
@@ -133,6 +147,11 @@ public class RichVillageTest implements FabricClientGameTest {
 			problems.add("no showcase in any shop house");
 		}
 
+		System.out.println("[rich village] " + CONTAINERS.get() + " chests, barrels and furnaces in the friend's houses");
+		if (CONTAINERS.get() == 0) {
+			problems.add("no chest, barrel or furnace in any of the friend's houses");
+		}
+
 		require(problems.isEmpty(), "rich villages: " + String.join("; ", problems));
 	}
 
@@ -158,7 +177,9 @@ public class RichVillageTest implements FabricClientGameTest {
 	private static List<String> check(ServerLevel level, House house) {
 		List<String> problems = new ArrayList<>();
 		BoundingBox box = house.box();
-		String trade = house.template().substring(house.template().lastIndexOf('/') + 1).replaceAll("^[a-z]+_|_tier[12]$", "");
+		String name = house.template().substring(house.template().lastIndexOf('/') + 1);
+		String trade = name.replaceAll("^[a-z]+_|_tier[12]$", "");
+		boolean stationSeen = false;
 		for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
 			BlockState state = level.getBlockState(pos);
 			if (state.is(Blocks.JIGSAW)) {
@@ -171,6 +192,24 @@ public class RichVillageTest implements FabricClientGameTest {
 				if (!level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) {
 					problems.add(house.template() + ": a shop sign that never updates at " + pos.toShortString());
 				}
+			}
+
+			// Nobody has opened anything yet: a chest or barrel still names the loot it will fill itself with, and a
+			// furnace (which takes no loot table) has its fuel in it already.
+			boolean lootless = false;
+			if (state.is(Blocks.CHEST) || state.is(Blocks.BARREL)) {
+				CONTAINERS.incrementAndGet();
+				lootless = !(level.getBlockEntity(pos) instanceof RandomizableContainer container) || container.getLootTable() == null;
+			} else if (state.is(Blocks.FURNACE) || state.is(Blocks.SMOKER) || state.is(Blocks.BLAST_FURNACE)) {
+				CONTAINERS.incrementAndGet();
+				lootless = !(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace) || furnace.isEmpty();
+			}
+
+			if (lootless && state.is(CONNECTOR_STATIONS.getOrDefault(name, Blocks.AIR)) && !stationSeen) {
+				// The one workstation of this house the villager's connector block turned into: see CONNECTOR_STATIONS.
+				stationSeen = true;
+			} else if (lootless) {
+				problems.add(house.template() + ": a " + state.getBlock().getName().getString() + " with no loot at " + pos.toShortString());
 			}
 
 			// A shop house has its showcase by the door, in its own trade's look.

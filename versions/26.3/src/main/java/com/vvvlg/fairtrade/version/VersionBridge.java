@@ -50,6 +50,11 @@ public final class VersionBridge {
 		stack.set(DataComponents.ITEM_MODEL, model);
 	}
 
+	/** Shows a cracked bell (see CrackedBell) with the mod's model of it; the same as {@link #itemModel} here. */
+	public static void bellModel(ItemStack stack, Identifier model) {
+		itemModel(stack, model);
+	}
+
 	/** The structure templates (structure blocks' .nbt) the server knows. */
 	public static StructureTemplateManager templates(MinecraftServer server) {
 		return server.getStructureTemplateManager();

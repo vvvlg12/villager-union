@@ -141,6 +141,9 @@ public class RallyTest implements FabricClientGameTest {
 			if (Arena.runs("childrenLockedUp")) {
 				this.childrenLockedUp(context, server);
 			}
+			if (Arena.runs("stoppedClock")) {
+				this.stoppedClock(context, server);
+			}
 			if (Arena.runs("demoShowsEverything")) {
 				this.demoShowsEverything(context, server);
 			}
@@ -213,6 +216,8 @@ public class RallyTest implements FabricClientGameTest {
 			player(s).teleportTo(CENTER.getX() + 0.5, CENTER.getY(), CENTER.getZ() - 3.0);
 			cage(level, NURSERY, true);
 			newborn[0] = child(level, NURSERY);
+			// Since 0.4.2 only the player who shut it in is to blame: as if they put the last block of the cell down.
+			Union.placedBlock(level, NURSERY, player(s));
 		});
 		this.waitFor(context, server, 600, s -> this.state(s).grievance(player(s).getUUID()).reasons().contains(UnionState.Reason.CHILDREN),
 			"a child born in a cell wasn't held against the player");
@@ -227,6 +232,7 @@ public class RallyTest implements FabricClientGameTest {
 			require(child.isBaby(), "the child grew up during the test");
 			child.teleportTo(CHILD_CELL.getX() + 0.5, CHILD_CELL.getY(), CHILD_CELL.getZ() + 0.5);
 			cage(s.overworld(), CHILD_CELL, true);
+			Union.placedBlock(s.overworld(), CHILD_CELL, player(s));
 		});
 		int expected = config.birthPoints + config.childPoints;
 		this.waitFor(context, server, 300, s -> this.state(s).grievance(player(s).getUUID()).points() >= expected,
@@ -279,7 +285,8 @@ public class RallyTest implements FabricClientGameTest {
 		}, "the demo doesn't show every placard picture and three flags");
 		server.runOnServer(s -> {
 			UnionState state = Union.at(s.overworld(), bell);
-			require(state != null && state.activeRally().map(r -> r.demands().size()).orElse(0) == UnionState.Reason.values().length,
+			long demandable = java.util.Arrays.stream(UnionState.Reason.values()).filter(UnionState.Reason::rallies).count();
+			require(state != null && state.activeRally().map(r -> r.demands().size()).orElse(0) == demandable,
 				"the demo rally doesn't demand everything");
 			ServerPlayer player = player(s);
 			player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(bell.north(2)));
@@ -509,9 +516,13 @@ public class RallyTest implements FabricClientGameTest {
 			// Not enough emeralds: the bell doesn't take them.
 			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 5));
 			require(this.useBell(player, level) == InteractionResult.FAIL, "five emeralds paid the union off");
-			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 20));
+			// The price grows with the grievance (0.4.2): the base and one more for every payoff_per_points points.
+			UnionState before = this.state(s);
+			int price = UnionMath.payoff(before, before.activeRally().orElseThrow(), before.day(), ConfigManager.get().rallies);
+			require(price > ConfigManager.get().rallies.payoff, "the payoff doesn't grow with the grievance: " + price);
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 64));
 			require(this.useBell(player, level).consumesAction(), "the bell didn't take the payoff");
-			require(player.getMainHandItem().getCount() == 20 - ConfigManager.get().rallies.payoff, "the payoff wasn't taken");
+			require(player.getMainHandItem().getCount() == 64 - price, "the payoff wasn't taken");
 			UnionState state = this.state(s);
 			require(state.rally().isEmpty(), "paying the union off didn't end the rally");
 			require(state.grievance(player.getUUID()).points() == ConfigManager.get().rallies.killingPoints / 2, "half wasn't forgiven");
@@ -522,6 +533,14 @@ public class RallyTest implements FabricClientGameTest {
 
 	/** Three rallies that end with the working day make a boycott: of that player only. */
 	private void ignoredRalliesEndInABoycott(ClientGameTestContext context, TestServerContext server) {
+		// Something held against the player all three days (0.4.2: with nothing held, ignored rallies are forgotten): a
+		// killing, which can't be put right.
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			UnionState state = this.state(s);
+			Union.STATE.set((BellBlockEntity) level.getBlockEntity(BELL), UnionMath.offend(state, player(s).getUUID(), "Player0",
+				UnionState.Reason.KILLING, UnionState.Cause.KILLING, 30, state.day()));
+		});
 		for (int rally = 1; rally <= 3; rally++) {
 			server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d start @p", BELL.getX(), BELL.getY(), BELL.getZ()));
 			context.waitTicks(25);
@@ -653,10 +672,18 @@ public class RallyTest implements FabricClientGameTest {
 			ServerPlayer player = player(s);
 			AdvancementsTest.require(player, FairTradeAdvancements.BROKEN_PROMISE);
 			player.teleportTo(BELL.getX() + 0.5, BELL.getY(), BELL.getZ() - 2.0);
-			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, config.payoff + 4));
+			// The price as it stands (0.4.2: it grows with the grievance), twice over for the broken promise.
+			UnionState before = this.state(s);
+			UnionState.Rally broken = before.activeRally().orElseThrow();
+			int price = UnionMath.payoff(before, broken, before.day(), config);
+			int once = UnionMath.payoff(before, new UnionState.Rally(broken.culprit(), broken.culpritName(), broken.demands(), broken.day(), true,
+				broken.prisoner(), Optional.empty()), before.day(), config);
+			require(price == once * 2, "a broken promise doesn't double the payoff: " + price + " vs " + once);
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, once + 4));
 			require(this.useBell(player, level) == InteractionResult.FAIL, "the usual payoff ended a rally after a broken promise");
-			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, config.payoff * 2 + 4));
-			require(this.useBell(player, level).consumesAction() && player.getMainHandItem().getCount() == 4, "the bell didn't take twice the payoff");
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, Math.min(64, price + 4)));
+			require(this.useBell(player, level).consumesAction() && player.getMainHandItem().getCount() == Math.min(64, price + 4) - price,
+				"the bell didn't take twice the payoff");
 			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 			setCell(level, false);
 			removePetitions(player);
@@ -772,6 +799,33 @@ public class RallyTest implements FabricClientGameTest {
 	 * own cause, a line in the journal), once a day for that villager; a rally for it ends once the villager has a bed
 	 * again, and not before.
 	 */
+	/**
+	 * 0.4.2: the day's clock stands still here (advance_time off), so a rally never saw its evening and went on for ever.
+	 * It ends after rally_max_minutes all the same, as ignored.
+	 */
+	private void stoppedClock(ClientGameTestContext context, TestServerContext server) {
+		FairTradeConfig.Rallies config = ConfigManager.get().rallies;
+		int minutes = config.rallyMaxMinutes;
+		config.rallyMaxMinutes = 1;
+		try {
+			// A killing: nothing the player could put right ends the rally before its time.
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				Union.forgive(level, BELL, player(s).getUUID());
+				UnionState state = this.state(s);
+				Union.STATE.set((BellBlockEntity) level.getBlockEntity(BELL), UnionMath.offend(state, player(s).getUUID(), "Player0",
+					UnionState.Reason.KILLING, UnionState.Cause.KILLING, 5, state.day()));
+			});
+			server.runCommand(String.format(Locale.ROOT, "fairtrade rally %d %d %d start @p", BELL.getX(), BELL.getY(), BELL.getZ()));
+			this.waitFor(context, server, 60, s -> this.state(s).activeRally().isPresent(), "the rally didn't start");
+			this.waitFor(context, server, 20 * 75, s -> this.state(s).rally().isEmpty(), "the rally went on past rally_max_minutes with the clock stopped");
+			server.runOnServer(s -> require(this.state(s).grievance(player(s).getUUID()).ignored() >= 1, "the rally that ran out wasn't ignored"));
+			server.runOnServer(s -> Union.forgive(s.overworld(), BELL, player(s).getUUID()));
+		} finally {
+			config.rallyMaxMinutes = minutes;
+		}
+	}
+
 	private void homesWrecked(ClientGameTestContext context, TestServerContext server) {
 		BlockPos foot = CENTER.offset(-4, 0, -6);
 		BlockPos head = foot.north();

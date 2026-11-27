@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.behavior.OneShot;
 import net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder;
@@ -141,7 +142,8 @@ public final class Gates {
 				continue;
 			}
 
-			if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(gate).inflate(0.2), LivingEntity::isAlive).isEmpty()) {
+			// Left open while somebody stands in it, but never for a hostile mob: the gate shuts in its face.
+			if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(gate).inflate(0.2), entity -> entity.isAlive() && !(entity instanceof Enemy)).isEmpty()) {
 				left.add(gate);
 				continue;
 			}

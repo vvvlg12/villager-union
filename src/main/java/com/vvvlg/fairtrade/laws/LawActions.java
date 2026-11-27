@@ -163,7 +163,7 @@ public final class LawActions {
 			return;
 		}
 
-		if (!payload.reset() && !payload.schedule().isValid()) {
+		if (!acceptsSchedule(payload.reset(), payload.entityId(), payload.schedule().isValid())) {
 			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.no_work").withStyle(ChatFormatting.RED));
 			return;
 		}
@@ -173,6 +173,14 @@ public final class LawActions {
 		} else if (player.level().getEntity(payload.entityId()) instanceof Villager villager) {
 			saveVillager(player, villager, payload);
 		}
+	}
+
+	/**
+	 * Whether a saved schedule goes through: a real one (with work hours), or for a villager (entityId 0 or more) its
+	 * way back to the village's laws. A bell has no way back: its schedule is always the one saved.
+	 */
+	static boolean acceptsSchedule(boolean reset, int entityId, boolean valid) {
+		return valid || reset && entityId >= 0;
 	}
 
 	/** The player is at a bell: within reach first, so a far position from a client never loads (or generates) the world there. */
@@ -193,6 +201,13 @@ public final class LawActions {
 		}
 
 		boolean claims = old == null || !old.isOwned();
+		if (claims && !player.mayInteract(level, bell)) {
+			// Taking a free bell is taking the village: not where the player may not touch the world (spawn protection,
+			// someone's claim that hooks this check).
+			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.cannot_claim").withStyle(ChatFormatting.RED));
+			return;
+		}
+
 		VillageLaws laws = claims
 			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(), calendar)
 			: old.withSchedule(schedule).withCalendar(calendar);
@@ -215,6 +230,11 @@ public final class LawActions {
 	private static void saveVillager(ServerPlayer player, Villager villager, SaveLawsPayload payload) {
 		if (!Laws.appliesTo(villager) || player.distanceTo(villager) > REACH
 			|| !(FairTradeContent.isWorkSchedule(player.getMainHandItem()) || FairTradeContent.isWorkSchedule(player.getOffhandItem()))) {
+			return;
+		}
+
+		if (!player.mayInteract(player.level(), villager.blockPosition())) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.protected_spot").withStyle(ChatFormatting.RED));
 			return;
 		}
 
@@ -311,7 +331,19 @@ public final class LawActions {
 
 	/** Only the owner, the council and operators may break an owned bell, or the block it hangs on. */
 	public static boolean canBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
-		if (!ConfigManager.get().laws.enabled || !ConfigManager.get().laws.protectOwnedBells || !(player instanceof ServerPlayer serverPlayer)) {
+		if (!(player instanceof ServerPlayer serverPlayer)) {
+			return true;
+		}
+
+		// A rally holds its bell, owned or not: breaking it would end the rally and with it what the village holds
+		// against the player. Only operators may.
+		BlockPos held = blockEntity instanceof BellBlockEntity ? pos : BellProtection.bellHeldBy(level, pos);
+		if (held != null && BellProtection.rallying(level, held) && !Ownership.isOperator(serverPlayer)) {
+			serverPlayer.sendOverlayMessage(ServerText.tr("fairtrade.laws.bell_rallying").withStyle(ChatFormatting.RED));
+			return false;
+		}
+
+		if (!ConfigManager.get().laws.enabled || !ConfigManager.get().laws.protectOwnedBells) {
 			return true;
 		}
 

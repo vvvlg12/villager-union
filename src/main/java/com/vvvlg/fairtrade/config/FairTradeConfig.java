@@ -17,6 +17,7 @@ import com.vvvlg.fairtrade.laws.SchedulePermission;
 import com.vvvlg.fairtrade.speech.ChantSchedule;
 import com.vvvlg.fairtrade.speech.SpeechMode;
 import com.vvvlg.fairtrade.speech.SpeechVoice;
+import com.vvvlg.fairtrade.union.JailbreakMode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -236,6 +237,16 @@ public final class FairTradeConfig {
 		public boolean protectOwnedBells = true;
 		/** Owned bells survive explosions (creepers, TNT, beds and anchors, withers) and withers breaking blocks. */
 		public boolean explosionProofOwnedBells = true;
+		/**
+		 * A broken bell drops as a bell that remembers its village: laws, owner and council, what the union holds against
+		 * players. Put down again, the new bell has them.
+		 */
+		public boolean bellRemembersVillage = true;
+		/**
+		 * Blocks round a villager without a bell (its bell broken or moved) in which it takes the nearest bell as its
+		 * village's. A villager whose bell still stands keeps it.
+		 */
+		public int bellSearchRadius = 48;
 		/** Who may give a villager of a village without an owned bell its own schedule. */
 		public SchedulePermission scheduleWithoutOwner = SchedulePermission.FIRST_SETTER;
 		/**
@@ -294,6 +305,12 @@ public final class FairTradeConfig {
 		public double nightShiftPrice = 1.1;
 		/** A comparator by a bell reads the phase of its village's day: 1 free time, 2 work, 3 gathering, 4 sleep, 5 day off, 6 market. */
 		public boolean bellSignal = true;
+		/**
+		 * Real minutes a day lasts for the mod while the world clock is stuck (advance_time off, /time pause, a command
+		 * block pinning it): restocks, grievances, boycotts and orders count days, and would wait for ever. 0: no day
+		 * comes while the clock is stuck.
+		 */
+		public int stuckDayMinutes = 20;
 
 		public VillageCalendar math() {
 			return new VillageCalendar(this.daysPerWeek, this.daysPerMonth, this.monthsPerYear, this.marketEvery, this.dayOffEvery);
@@ -387,6 +404,11 @@ public final class FairTradeConfig {
 		public int keepDays = 10;
 		/** Minutes of a break after each round of work on an order: it trades its first level's offers then. */
 		public double breakMinutes = 1.0;
+		/**
+		 * Days an order may stand still (the master away from its shop, a key station gone) before its customer may
+		 * cancel it with the ticket and get the deposit back.
+		 */
+		public int cancelAfterDays = 2;
 
 		public int deposit() {
 			return Math.clamp(this.price / 2, 1, 64);
@@ -431,8 +453,30 @@ public final class FairTradeConfig {
 		public int forgivePerDay = 1;
 		/** Days after a rally before the next one. */
 		public int cooldownDays = 3;
-		/** Emeralds that pay the union off and end a rally (right-click the bell with them). */
+		/** Emeralds that pay the union off and end a rally (right-click the bell with them), before what adds to it. */
 		public int payoff = 16;
+		/** One more emerald to pay off for every this many points the village holds against the player; 0: none. */
+		public int payoffPerPoints = 4;
+		/** Percent more to pay off for each time the player paid this village off within payoff_memory_days. */
+		public int payoffGrowth = 50;
+		/** Days a payoff counts towards the next one's price. */
+		public int payoffMemoryDays = 30;
+		/**
+		 * The ralliers speak this well of a player who put things right (gossip points each, the vanilla kind that lowers
+		 * prices a little), once in met_gossip_days at most; 0: never.
+		 */
+		public int metGossip = 5;
+		public int metGossipDays = 7;
+		/** A rally lasts this many real minutes at most, also with the day's clock stopped; then it ends as at evening. */
+		public int rallyMaxMinutes = 10;
+		/**
+		 * A child locked up is held against the player who put a block this close to it (or placed the boat or minecart
+		 * it sits in) within child_trace_days; nobody's if nobody did.
+		 */
+		public int childTraceRadius = 3;
+		public int childTraceDays = 1;
+		/** Days a union stays remembered at a bell that is gone, for its villagers to take to their next bell. */
+		public int lostBellDays = 14;
 		/** Rallies ignored before the village boycotts the player. */
 		public int boycottAfter = 3;
 		/** Days the village won't trade with a player it boycotts. */
@@ -464,11 +508,16 @@ public final class FairTradeConfig {
 		/** Emeralds in the gift. */
 		public int thanksGift = 3;
 		/**
-		 * Picketing a prisoner for a player who ignored rallies before, the villagers break one soft block of the cell
-		 * (wood, glass, a fence, a door, a trapdoor; never stone) or the boat, and walk the prisoner to the bell. Only with
-		 * the mobGriefing game rule on.
+		 * Picketing a prisoner for a player who ignored rallies before, the villagers free it (see jailbreak_mode) and it
+		 * walks to the bell with them.
 		 */
 		public boolean jailbreak = true;
+		/**
+		 * How they free it: ESCAPE, it slips out and turns up at the bell, a note left in the cell, nothing broken; BREAK,
+		 * they break one block of the cell tagged fairtrade:cage_breakable (wood, glass, a fence, a door; never stone) or
+		 * the boat, where mobs may break blocks (mobGriefing, and on NeoForge other mods' say).
+		 */
+		public JailbreakMode jailbreakMode = JailbreakMode.ESCAPE;
 		/** Rallies the player ignored before the picketers break the prisoner out. */
 		public int jailbreakAfter = 1;
 		/**
@@ -493,7 +542,7 @@ public final class FairTradeConfig {
 		/** Larger files are not loaded (blocks each way); the book sends a blueprint's blocks when a player opens it. */
 		public int maxSize = 48;
 		/** Who may build a blueprint at once from its ghost, in creative mode. */
-		public InstantBuild buildNow = InstantBuild.CREATIVE;
+		public InstantBuild buildNow = InstantBuild.OPERATORS;
 		/** Seconds a building built at once from its ghost takes to go up, block by block; 0 puts it all in at once. */
 		public double buildSeconds = 5.0;
 		/** Players may show their blueprint ghosts to others (everyone, or the ones they choose). */
@@ -630,6 +679,8 @@ public final class FairTradeConfig {
 		public List<Integer> signingBonus = new ArrayList<>(DEFAULT_SIGNING_BONUS);
 		/** A hired villager farther than this from its employer teleports next to them, like a tamed wolf. */
 		public double teleportDistance = 12.0;
+		/** A contract lapses when its employer has not been near the villager (online, in its world) for this many days. */
+		public int absentDays = 14;
 
 		public int bonusFor(int villagerLevel) {
 			int index = Math.clamp(villagerLevel, 1, this.signingBonus.size()) - 1;
@@ -768,6 +819,7 @@ public final class FairTradeConfig {
 
 		c.signingBonus.replaceAll(bonus -> Math.clamp(bonus, 0, 64));
 		c.teleportDistance = clamp(c.teleportDistance, 6.0, 64.0);
+		c.absentDays = Math.clamp(c.absentDays, 1, 365);
 
 		if (this.shops == null) {
 			this.shops = new Shops();
@@ -799,6 +851,7 @@ public final class FairTradeConfig {
 		l.sleepRate = clamp(l.sleepRate, 0.0, 100.0);
 		l.exhaustedAt = clamp(l.exhaustedAt, 1.0, FatigueMath.MAX);
 		l.tiredAt = clamp(l.tiredAt, 0.0, l.exhaustedAt);
+		l.bellSearchRadius = Math.clamp(l.bellSearchRadius, 8, 128);
 		l.recoveredAt = clamp(l.recoveredAt, 0.0, FatigueMath.MAX - 1.0);
 		l.tiredPrice = clamp(l.tiredPrice, 0.01, 64.0);
 		l.exhaustedPrice = clamp(l.exhaustedPrice, 0.01, 64.0);
@@ -841,6 +894,7 @@ public final class FairTradeConfig {
 		cal.marketEvery = Math.clamp(cal.marketEvery, 0, 30);
 		cal.dayOffEvery = Math.clamp(cal.dayOffEvery, 0, 30);
 		cal.marketRadius = Math.clamp(cal.marketRadius, 4, 64);
+		cal.stuckDayMinutes = Math.clamp(cal.stuckDayMinutes, 0, 1440);
 		cal.marketPrice = clamp(cal.marketPrice, 0.01, 64.0);
 		cal.wanderingTraderChance = clamp(cal.wanderingTraderChance, 0.0, 1.0);
 		cal.nightShiftPrice = clamp(cal.nightShiftPrice, 0.01, 64.0);
@@ -898,6 +952,15 @@ public final class FairTradeConfig {
 		u.forgivePerDay = Math.clamp(u.forgivePerDay, 0, 100);
 		u.cooldownDays = Math.clamp(u.cooldownDays, 1, 30);
 		u.payoff = Math.clamp(u.payoff, 1, 64);
+		u.payoffPerPoints = Math.clamp(u.payoffPerPoints, 0, 100);
+		u.payoffGrowth = Math.clamp(u.payoffGrowth, 0, 500);
+		u.payoffMemoryDays = Math.clamp(u.payoffMemoryDays, 1, 365);
+		u.metGossip = Math.clamp(u.metGossip, 0, 25);
+		u.metGossipDays = Math.clamp(u.metGossipDays, 1, 100);
+		u.rallyMaxMinutes = Math.clamp(u.rallyMaxMinutes, 1, 60);
+		u.childTraceRadius = Math.clamp(u.childTraceRadius, 1, 8);
+		u.childTraceDays = Math.clamp(u.childTraceDays, 0, 7);
+		u.lostBellDays = Math.clamp(u.lostBellDays, 1, 100);
 		u.boycottAfter = Math.clamp(u.boycottAfter, 1, 10);
 		u.boycottDays = Math.clamp(u.boycottDays, 0, 30);
 		u.fairWorkHours = Math.clamp(u.fairWorkHours, 1, 24);
@@ -915,6 +978,11 @@ public final class FairTradeConfig {
 		}
 
 		this.orders.breakMinutes = clamp(this.orders.breakMinutes, 0.0, 30.0);
+		this.orders.workDays = clamp(this.orders.workDays, 0.1, 30.0);
+		this.orders.keepDays = Math.clamp(this.orders.keepDays, 1, 365);
+		this.orders.cancelAfterDays = Math.clamp(this.orders.cancelAfterDays, 1, 30);
+		// Half now and half later, a stack at most each time.
+		this.orders.price = Math.clamp(this.orders.price, 2, 128);
 
 		if (this.blueprints == null) {
 			this.blueprints = new Blueprints();
@@ -922,7 +990,11 @@ public final class FairTradeConfig {
 
 		this.blueprints.maxSize = Math.clamp(this.blueprints.maxSize, 8, 64);
 		if (this.blueprints.buildNow == null) {
-			this.blueprints.buildNow = InstantBuild.CREATIVE;
+			this.blueprints.buildNow = InstantBuild.OPERATORS;
+		}
+
+		if (this.rallies.jailbreakMode == null) {
+			this.rallies.jailbreakMode = JailbreakMode.ESCAPE;
 		}
 
 		if (BlueprintSelection.color(this.blueprints.selectionColor, 0) == 0) {

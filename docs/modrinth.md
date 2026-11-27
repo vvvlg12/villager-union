@@ -12,14 +12,14 @@ Project settings to fill in on Modrinth:
 - License: MIT
 - Version upload, six files from `Готовый мод/<version>`, one Modrinth version each (Modrinth ties a file to its loaders and
   game versions):
-  - bellringer-fabric-0.4.1-mc26.2.jar: game version 26.2, loader Fabric
-  - bellringer-fabric-0.4.1-mc26.3.jar: game version 26.3, loader Fabric
-  - bellringer-fabric-0.4.1-mc1.21.1.jar: game version 1.21.1, loader Fabric
-  - bellringer-neoforge-0.4.1-mc26.2.jar: game version 26.2, loader NeoForge
-  - bellringer-neoforge-0.4.1-mc26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
-  - bellringer-neoforge-0.4.1-mc1.21.1.jar: game version 1.21.1, loader NeoForge
+  - bellringer-fabric-0.4.3-mc26.2.jar: game version 26.2, loader Fabric
+  - bellringer-fabric-0.4.3-mc26.3.jar: game version 26.3, loader Fabric
+  - bellringer-fabric-0.4.3-mc1.21.1.jar: game version 1.21.1, loader Fabric
+  - bellringer-neoforge-0.4.3-mc26.2.jar: game version 26.2, loader NeoForge
+  - bellringer-neoforge-0.4.3-mc26.3.jar: game version 26.3, loader NeoForge (NeoForge for 26.3 is a beta)
+  - bellringer-neoforge-0.4.3-mc1.21.1.jar: game version 1.21.1, loader NeoForge
   Dependencies: Fabric API (required, Fabric files only), Mod Menu (optional, Fabric), Jade (optional)
-- Version 0.4.1: version number `0.4.1`, release channel Release, changelog: the 0.4.1 section of
+- Version 0.4.3: version number `0.4.3`, release channel Release, changelog: the 0.4.3 section of
   CHANGELOG.md
 - Gallery: your own screenshots from the game, the list below
 

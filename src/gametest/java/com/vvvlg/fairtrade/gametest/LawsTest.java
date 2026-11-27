@@ -4,6 +4,7 @@ import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.compat.JadeVillagerTooltip;
@@ -12,9 +13,12 @@ import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.TraderState;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.inspect.InspectService;
+import com.vvvlg.fairtrade.laws.BellMemory;
+import com.vvvlg.fairtrade.laws.CrackedBell;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
@@ -25,6 +29,9 @@ import com.vvvlg.fairtrade.network.TraderStatusPayload;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
 import com.vvvlg.fairtrade.trader.TradeSession;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.union.Union;
+import com.vvvlg.fairtrade.union.UnionMath;
+import com.vvvlg.fairtrade.union.UnionState;
 
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
@@ -43,6 +50,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -53,6 +61,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -60,11 +69,15 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -153,6 +166,9 @@ public class LawsTest implements FabricClientGameTest {
 			}
 			if (Arena.runs("explosions")) {
 				this.explosions(context, server);
+			}
+			if (Arena.runs("bellMoves")) {
+				this.bellMoves(context, server);
 			}
 		}
 	}
@@ -461,6 +477,63 @@ public class LawsTest implements FabricClientGameTest {
 		} finally {
 			laws.explosionProofOwnedBells = true;
 		}
+	}
+
+	/**
+	 * 0.4.2: the village goes with its bell. Broken, the bell drops as a bell that remembers the laws and their owner;
+	 * put down elsewhere, the new bell has them, and the villagers of the old one take it as theirs (the toolsmith: the librarian died above) (they used to keep
+	 * remembering the empty spot). Last: the main bell is gone after it.
+	 */
+	private void bellMoves(ClientGameTestContext context, TestServerContext server) {
+		BlockPos moved = CENTER.offset(0, 0, -8);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			this.toolsmith(s).setNoAi(false);
+			Laws.setVillageLaws(level, BELL, new VillageLaws(HARSH, Optional.of(player(s).getUUID()), "Player0"));
+			// And a grievance: it stays with the villagers, not with the bell item, and comes to the next bell with them.
+			long today = LeisureMath.day(level.getOverworldClockTime());
+			// Earlier parts (the collapse) may have left some already.
+			int before = Union.at(level, BELL).grievance(player(s).getUUID()).points();
+			Union.STATE.set(level.getBlockEntity(BELL), UnionMath.offend(Union.at(level, BELL), player(s).getUUID(), "Player0",
+				UnionState.Reason.PRISONERS, 7, today));
+			int points = Union.at(level, BELL).grievance(player(s).getUUID()).points();
+			require(points == before + 7, "the grievance wasn't set: " + before + " -> " + points);
+		});
+		// The toolsmith, moving again, notes its bell (every five seconds).
+		context.waitTicks(110);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			level.destroyBlock(BELL, true);
+			List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(BELL).inflate(2), item -> item.getItem().is(Items.BELL));
+			require(drops.size() == 1, "the broken bell dropped " + drops.size() + " bells");
+			ItemStack bell = drops.getFirst().getItem().copy();
+			drops.getFirst().discard();
+			CustomData data = bell.get(DataComponents.CUSTOM_DATA);
+			require(data != null && data.copyTag().contains("fairtrade_village"), "the bell item doesn't remember its village: " + data);
+
+			level.setBlockAndUpdate(moved, Blocks.BELL.defaultBlockState());
+			BellMemory.placed(level, level.getBlockEntity(moved), bell);
+			VillageLaws laws = Laws.villageLaws(level, moved);
+			require(laws != null && laws.isOwner(player(s).getUUID()) && laws.schedule().equals(HARSH),
+				"the bell put down again doesn't have the village's laws: " + laws);
+			// The village's old bell comes out cracked, as an item and put up again.
+			require(FairTrade.id("cracked_bell").equals(bell.get(DataComponents.ITEM_MODEL)), "the bell item doesn't look cracked: "
+				+ bell.get(DataComponents.ITEM_MODEL));
+			require(!ItemStack.isSameItemSameComponents(bell, new ItemStack(Items.BELL)), "the cracked bell would stack with a plain one");
+			require(CrackedBell.is(level.getBlockEntity(moved)), "the bell put down again isn't cracked");
+		});
+		// By day, for the screenshot.
+		server.runCommand("time set 6000");
+		server.runCommand(String.format(Locale.ROOT, "tp @a %d.5 %d %d.5", moved.getX(), moved.getY(), moved.getZ() - 3));
+		context.waitTicks(10);
+		context.getInput().lookAt(moved);
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.level != null && CrackedBell.is(mc.level.getBlockEntity(moved))), "the client doesn't know the bell is cracked");
+		context.takeScreenshot("fairtrade_cracked_bell");
+		this.waitFor(context, server, 20 * 10, s -> moved.equals(Laws.bellOf(this.toolsmith(s), s.overworld())),
+			"the toolsmith didn't take the moved bell as its village's");
+		this.waitFor(context, server, 20 * 10, s -> Union.at(s.overworld(), moved).grievance(player(s).getUUID()).points() > 0,
+			"the grievance didn't come to the new bell with the villagers");
 	}
 
 	/** Primed TNT right next to the second bell, with a stone block two blocks away as a witness. */

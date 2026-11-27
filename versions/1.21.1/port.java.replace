@@ -28,6 +28,7 @@ ChunkPos\.containing\( => new ChunkPos(
 \.identifier\(\) => .location()
 PathType\.FIRE_IN_NEIGHBOR => PathType.DANGER_FIRE
 level\.getGameRules\(\)\.get\(GameRules\.MOB_GRIEFING\) => level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+level\.getGameRules\(\)\.get\(GameRules\.SPAWN_WANDERING_TRADERS\) => level.getGameRules().getBoolean(GameRules.RULE_DO_TRADER_SPAWNING)
 import net\.minecraft\.server\.permissions\.Permissions;\r?\n =>
 (\w+)\.permissions\(\)\.hasPermission\(Permissions\.COMMANDS_GAMEMASTER\) => $1.hasPermissions(2)
 Commands\.hasPermission\(Commands\.LEVEL_GAMEMASTERS\) => com.vvvlg.fairtrade.version.Compat.gamemaster()

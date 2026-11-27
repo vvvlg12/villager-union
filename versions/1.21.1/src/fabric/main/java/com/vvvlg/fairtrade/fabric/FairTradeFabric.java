@@ -16,6 +16,7 @@ import java.util.concurrent.Executor;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -49,6 +50,9 @@ import net.minecraft.world.item.CreativeModeTabs;
  * its own copy of this class (versions/1.21.1/src/fabric): Fabric API's names and result types differ from 26.x.
  */
 public final class FairTradeFabric implements ModInitializer {
+	/** The phase the mod's use callbacks run in, after Fabric's default one. */
+	private static final ResourceLocation LATE = FairTrade.id("late");
+
 	private static final List<ResourceKey<CreativeModeTab>> TABS = List.of(
 		CreativeModeTabs.TOOLS_AND_UTILITIES, CreativeModeTabs.FUNCTIONAL_BLOCKS, CreativeModeTabs.REDSTONE_BLOCKS);
 
@@ -63,10 +67,14 @@ public final class FairTradeFabric implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(GameEvents::serverTick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameEvents.playerJoined(server, handler.getPlayer()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> GameEvents.playerLeft(server, handler.getPlayer()));
-		// The use callbacks run before the block or the villager reacts, e.g. before the trading screen opens.
-		UseBlockCallback.EVENT.register(GameEvents::useBlock);
-		UseEntityCallback.EVENT.register(GameEvents::useEntity);
-		UseItemCallback.EVENT.register((player, level, hand) -> {
+		// The use callbacks run before the block or the villager reacts, e.g. before the trading screen opens. In a phase
+		// after the default one: protection mods (claims) listen in the default phase and get to say no first.
+		UseBlockCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
+		UseEntityCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
+		UseItemCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
+		UseBlockCallback.EVENT.register(LATE, GameEvents::useBlock);
+		UseEntityCallback.EVENT.register(LATE, GameEvents::useEntity);
+		UseItemCallback.EVENT.register(LATE, (player, level, hand) -> {
 			InteractionResult result = GameEvents.useItem(player, level, hand);
 			return new InteractionResultHolder<>(result, player.getItemInHand(hand));
 		});

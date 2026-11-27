@@ -4,12 +4,14 @@ import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.ai.Counter;
 import com.vvvlg.fairtrade.ai.Gates;
 import com.vvvlg.fairtrade.calendar.Calendars;
+import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.calendar.VillageDays;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.jobsite.JobSites;
+import com.vvvlg.fairtrade.laws.BellLink;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.leisure.Leisure;
@@ -47,6 +49,7 @@ public final class FairTrade {
 		// takes none later). Registered even with content off: hired villagers and bell laws live in saved data too.
 		Contracts.init();
 		Laws.init();
+		Days.init();
 		VillageDays.init();
 		Calendars.init();
 		Ownership.init();
@@ -61,6 +64,7 @@ public final class FairTrade {
 		Markets.init();
 		Demand.init();
 		Union.init();
+		BellLink.init();
 		Counter.init();
 		Gates.init();
 		JobSites.init();

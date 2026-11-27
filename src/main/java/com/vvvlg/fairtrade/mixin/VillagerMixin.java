@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.calendar.VillageDays;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.Restocks;
 import com.vvvlg.fairtrade.debug.ModProfiler;
+import com.vvvlg.fairtrade.laws.BellLink;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
 import com.vvvlg.fairtrade.leisure.Leisure;
@@ -63,6 +64,7 @@ public abstract class VillagerMixin {
 	@Inject(method = "customServerAiStep", at = @At("TAIL"))
 	private void fairtrade$tickFatigue(ServerLevel level, CallbackInfo ci) {
 		Laws.tick((Villager) (Object) this, level);
+		BellLink.tick((Villager) (Object) this, level);
 		Leisure.tick((Villager) (Object) this, level);
 		long started = ModProfiler.start();
 		Crafting.tick((Villager) (Object) this, level);

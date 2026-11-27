@@ -332,7 +332,7 @@ public final class Petitions {
 				case OVERWORK -> villagers.stream().filter(v -> Union.overworked(v, level, config)).toList();
 				case HOMES -> grievance.wrecked().stream().filter(home -> level.getEntity(home.villager()) instanceof Villager v && v.isAlive()
 					&& !Union.housed(level, v, home.bed())).map(home -> (Villager) level.getEntity(home.villager())).toList();
-				case KILLING -> List.of();
+				case KILLING, HITS -> List.of();
 			};
 			boolean done = reason != UnionState.Reason.KILLING && unmet.isEmpty();
 			MutableComponent line = ServerText.tr("fairtrade.petition.demand." + reason.key(), config.rallies.fairWorkHours);
