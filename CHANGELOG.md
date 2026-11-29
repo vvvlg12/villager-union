@@ -27,6 +27,9 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   shown only; what it opens comes next. Settings under `trust`.
 - **Jade on a bell** shows your standing with that village and a bar to the next step, only to you; the union tablet
   shows it as the first line of "My affairs".
+- **"Villages" on the union tablet.** A third page: every village that knows you, how far off it is, your step there
+  and a bar to the next one (the numbers too in creative mode). The village you are in comes first, then the nearest;
+  without the mod on the client the same comes as chat lines.
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
   trust` and `trust deeds <amount>`.
 

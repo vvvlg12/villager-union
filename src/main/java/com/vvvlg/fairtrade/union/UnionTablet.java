@@ -48,8 +48,9 @@ import net.minecraft.world.level.Level;
  * The union tablet (fairtrade:union_tablet): a cartographer of level 2 sells it, and a right-click shows the player the
  * village at the nearest bell. "My affairs": what the village holds against them by cause, how far it is from
  * grumbling openly and from a rally, the petition, rallies ignored and a boycott. "Villagers": each villager of the
- * village, its profession, how tired it is, locked up or in a boat, on sick leave. In survival in words ({@link
- * TabletWords}), in creative in numbers.
+ * village, its profession, how tired it is, locked up or in a boat, on sick leave. "Villages": every village that knows
+ * the player, the step there and how far the next one is. In survival in words ({@link TabletWords}), in creative in
+ * numbers.
  */
 public final class UnionTablet {
 	/** When each player last asked for the journal (game time); not saved. */
@@ -159,6 +160,7 @@ public final class UnionTablet {
 		standing(level, bell, player, exact).forEach(player::sendSystemMessage);
 		affairs(state, player, exact, true).forEach(player::sendSystemMessage);
 		villagers(level, bell, exact).forEach(player::sendSystemMessage);
+		villageLines(villages(level, bell, player, exact)).forEach(player::sendSystemMessage);
 	}
 
 	/**
@@ -182,7 +184,74 @@ public final class UnionTablet {
 		List<Component> notes = new ArrayList<>(standing(level, bell, player, exact));
 		notes.addAll(affairs(state, player, exact, false));
 		return new UnionTabletPayload(bell, village, exact, history, List.of(TabletWords.murmurAt(config.threshold), config.threshold), causes,
-			notes, residents(level, bell));
+			notes, residents(level, bell), villages(level, bell, player, exact));
+	}
+
+	/**
+	 * "Villages": the village of this bell first (counted afresh, a stranger there too), then every other village that
+	 * knows the player, nearest first, those in other worlds last. Empty with village trust off.
+	 */
+	static List<UnionTabletPayload.Known> villages(ServerLevel level, BlockPos bell, ServerPlayer player, boolean exact) {
+		VillageTrust.View here = VillageTrust.view(level, bell, player);
+		if (here == null) {
+			return List.of();
+		}
+
+		TrustMath math = ConfigManager.get().trust.math();
+		List<UnionTabletPayload.Known> villages = new ArrayList<>();
+		villages.add(known(math, here, bell, 0, exact));
+		List<VillageTrust.Known> others = new ArrayList<>(VillageTrust.known(player));
+		others.removeIf(other -> other.level() == level && other.bell().equals(bell));
+		others.sort(Comparator.comparingDouble(other -> other.level() == player.level() ? distance(player, other.bell()) : Double.MAX_VALUE));
+		for (VillageTrust.Known other : others) {
+			if (villages.size() >= UnionTabletPayload.MAX_LINES) {
+				break;
+			}
+
+			int distance = other.level() == player.level() ? Math.max(1, (int) Math.round(distance(player, other.bell()))) : UnionTabletPayload.Known.ELSEWHERE;
+			villages.add(known(math, other.view(), other.bell(), distance, exact));
+		}
+
+		return villages;
+	}
+
+	private static UnionTabletPayload.Known known(TrustMath math, VillageTrust.View view, BlockPos bell, int distance, boolean exact) {
+		boolean top = view.step() == TrustMath.Step.KEEPER;
+		return new UnionTabletPayload.Known(ServerText.tr("fairtrade.tablet.village", bell.getX(), bell.getZ()), view.step().key(),
+			(int) Math.round(view.progress() * 100.0), exact ? (int) Math.floor(view.trust()) : 0,
+			exact && !top ? (int) Math.ceil(math.threshold(view.step().next())) : 0, distance);
+	}
+
+	/** Blocks from the player to the bell, across the ground. */
+	private static double distance(ServerPlayer player, BlockPos bell) {
+		double dx = bell.getX() + 0.5 - player.getX();
+		double dz = bell.getZ() + 0.5 - player.getZ();
+		return Math.sqrt(dx * dx + dz * dz);
+	}
+
+	/** "Villages" as lines in the chat, for a client without the mod. */
+	static List<Component> villageLines(List<UnionTabletPayload.Known> villages) {
+		if (villages.isEmpty()) {
+			return List.of();
+		}
+
+		List<Component> lines = new ArrayList<>();
+		lines.add(ServerText.tr("fairtrade.tablet.villages.chat").withStyle(ChatFormatting.GOLD));
+		for (UnionTabletPayload.Known village : villages) {
+			Component where = village.here() ? ServerText.tr("fairtrade.tablet.villages.here")
+				: village.distance() == UnionTabletPayload.Known.ELSEWHERE ? ServerText.tr("fairtrade.tablet.villages.elsewhere")
+				: ServerText.tr("fairtrade.tablet.villages.blocks", village.distance());
+			MutableComponent line = ServerText.tr("fairtrade.tablet.villages.line", village.where(), where,
+				ServerText.tr("fairtrade.trust.step." + village.step()));
+			TrustMath.Step step = TrustMath.Step.byKey(village.step());
+			if (step != TrustMath.Step.KEEPER) {
+				line.append(ServerText.tr("fairtrade.tablet.standing.next", ServerText.tr("fairtrade.trust.step." + step.next().key()), village.progress() + "%"));
+			}
+
+			lines.add(line.withStyle(step == TrustMath.Step.OUTCAST ? ChatFormatting.RED : ChatFormatting.WHITE));
+		}
+
+		return lines;
 	}
 
 	/**

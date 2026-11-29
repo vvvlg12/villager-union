@@ -244,6 +244,48 @@ public final class VillageTrust {
 		return grievance != null ? grievance.points() : 0;
 	}
 
+	/**
+	 * A village that knows a player, for the tablet's "Villages" page.
+	 *
+	 * @param level  the bell's level
+	 * @param bell   the village's bell
+	 * @param view   the player's standing there
+	 */
+	public record Known(ServerLevel level, BlockPos bell, View view) {
+	}
+
+	/**
+	 * Every village that keeps a standing for the player, in every level, whose bell still stands: the standing as last
+	 * counted (the villagers of a far village are not loaded to count it again), the deeds faded to today, and what the
+	 * union keeps against the player there.
+	 */
+	public static List<Known> known(ServerPlayer player) {
+		if (!enabled()) {
+			return List.of();
+		}
+
+		TrustMath math = ConfigManager.get().trust.math();
+		String key = player.getUUID().toString();
+		List<Known> known = new ArrayList<>();
+		for (ServerLevel level : player.level().getServer().getAllLevels()) {
+			long today = Days.today(level);
+			for (Map.Entry<String, TrustMath.Village> entry : VILLAGES.getOrElse(level, Map.of()).entrySet()) {
+				TrustMath.Village village = entry.getValue();
+				TrustMath.Standing standing = village.players().get(key);
+				if (standing == null || village.goneDay() >= 0L) {
+					continue;
+				}
+
+				BlockPos bell = BlockPos.of(Long.parseLong(entry.getKey()));
+				UnionState union = Union.kept(level, bell);
+				UnionState.Grievance grievance = union != null ? union.grievances().get(player.getUUID()) : null;
+				known.add(new Known(level, bell, view(math, village, math.faded(standing, today), grievance != null ? grievance.points() : 0)));
+			}
+		}
+
+		return known;
+	}
+
 	private static View view(TrustMath math, TrustMath.Village village, TrustMath.Standing standing, int grievance) {
 		double trust = math.trust(standing.bonds(), standing.deeds(), grievance);
 		return new View(standing, trust, standing.step(), math.progress(trust, standing.step()), grievance, village.adults());

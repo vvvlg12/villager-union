@@ -29,9 +29,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *                   causes were counted
  * @param notes      the mood, how far off grumbling and a rally are, the petition, ignored rallies, a boycott
  * @param villagers  the villagers of the village, nearest the bell first
+ * @param villages   the villages that know the player: this bell's first, then the others nearest first; empty with
+ *                   village trust off
  */
 public record UnionTabletPayload(BlockPos bell, Component village, boolean exact, List<Integer> history, List<Integer> limits, List<Integer> causes,
-	List<Component> notes, List<Resident> villagers) implements CustomPacketPayload {
+	List<Component> notes, List<Resident> villagers, List<Known> villages) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<UnionTabletPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("union_tablet"));
 	/** Villagers and notes at most. */
 	public static final int MAX_LINES = 64;
@@ -46,6 +48,7 @@ public record UnionTabletPayload(BlockPos bell, Component village, boolean exact
 		ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_NUMBERS)), UnionTabletPayload::causes,
 		ComponentSerialization.TRUSTED_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LINES)), UnionTabletPayload::notes,
 		Resident.CODEC.apply(ByteBufCodecs.list(MAX_LINES)), UnionTabletPayload::villagers,
+		Known.CODEC.apply(ByteBufCodecs.list(MAX_LINES)), UnionTabletPayload::villages,
 		UnionTabletPayload::new
 	);
 
@@ -55,6 +58,36 @@ public record UnionTabletPayload(BlockPos bell, Component village, boolean exact
 		causes = List.copyOf(causes.size() > MAX_NUMBERS ? causes.subList(0, MAX_NUMBERS) : causes);
 		notes = List.copyOf(notes.size() > MAX_LINES ? notes.subList(0, MAX_LINES) : notes);
 		villagers = List.copyOf(villagers.size() > MAX_LINES ? villagers.subList(0, MAX_LINES) : villagers);
+		villages = List.copyOf(villages.size() > MAX_LINES ? villages.subList(0, MAX_LINES) : villages);
+	}
+
+	/**
+	 * A village that knows the player, on the "Villages" page.
+	 *
+	 * @param where     which village: its bell
+	 * @param step      the player's step there ({@link com.vvvlg.fairtrade.core.TrustMath.Step#key})
+	 * @param progress  how far trust is on the way to the next step, in percent
+	 * @param trust     trust itself, in creative mode; 0 in survival
+	 * @param nextAt    the trust the next step starts from, in creative mode; 0 in survival or at the top step
+	 * @param distance  blocks from the player to the bell; 0 for the village the tablet is about; -1 in another world
+	 */
+	public record Known(Component where, String step, int progress, int trust, int nextAt, int distance) {
+		public static final int ELSEWHERE = -1;
+
+		public static final StreamCodec<RegistryFriendlyByteBuf, Known> CODEC = StreamCodec.composite(
+			ComponentSerialization.TRUSTED_STREAM_CODEC, Known::where,
+			ByteBufCodecs.STRING_UTF8, Known::step,
+			ByteBufCodecs.VAR_INT, Known::progress,
+			ByteBufCodecs.VAR_INT, Known::trust,
+			ByteBufCodecs.VAR_INT, Known::nextAt,
+			ByteBufCodecs.VAR_INT, Known::distance,
+			Known::new
+		);
+
+		/** The village the tablet is about: the player is there. */
+		public boolean here() {
+			return this.distance == 0;
+		}
 	}
 
 	/** From the limits: the points from which the villagers grumble. */

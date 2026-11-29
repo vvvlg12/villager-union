@@ -2,6 +2,8 @@ package com.vvvlg.fairtrade.client.union;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.vvvlg.fairtrade.client.platform.ClientPlatform;
+import com.vvvlg.fairtrade.core.TrustMath;
+import com.vvvlg.fairtrade.network.UnionTabletPayload.Known;
 import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionJournalRequestPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
@@ -36,7 +38,8 @@ import org.jspecify.annotations.Nullable;
  * causes as little pictures with hatched bars, and the short lines (mood, the rally, the petition, ignored rallies, a
  * boycott). "Villagers": a head with a nose for each, its profession, how tired as a hatched bar, red bars over one
  * locked up or kept in a boat, a red cross over one on sick leave. In survival only words (see {@link TabletWords}); in
- * creative the numbers on the axes, by the bars and the fatigue in percent. Time is real time, not ticks, so the chalk
+ * creative the numbers on the axes, by the bars and the fatigue in percent. "Villages": every village that knows the
+ * player, the step there and a bar to the next one. Time is real time, not ticks, so the chalk
  * moves as smoothly as the frames.
  *
  * <p>"More", in chalk under the page, grows the board to nearly the whole screen (it doesn't slide in again) and draws
@@ -71,6 +74,10 @@ public class UnionTabletScreen extends Screen {
 	private static final int GRID_W = BOARD_W - 2 * PAD - 8;
 	private static final int CELL_H = 30;
 	private static final int FATIGUE_BAR = 64;
+	/** "Villages": a village to a row of two lines; the step's column, then the bar to the next step. */
+	private static final int VILLAGE_H = 25;
+	private static final int STEP_W = 96;
+	private static final int STEP_BAR = 56;
 	/** The board grows to the detail page's size, or back, this long (milliseconds). */
 	private static final double GROW_MS = 300.0;
 	/** A bubble by a point is drawn this long. */
@@ -99,7 +106,8 @@ public class UnionTabletScreen extends Screen {
 	private double pageStart = ChalkSchedule.SLIDE_MS;
 	/** When the chalk was last heard, in milliseconds into the page's drawing. */
 	private double lastSound = -ChalkSchedule.SOUND_MS;
-	private boolean villagers;
+	/** The short page shown; the button under it turns to the next. */
+	private Side side = Side.AFFAIRS;
 	/** The detail page is shown, on the grown board. */
 	private boolean detail;
 	/** When the board last started to grow or shrink, in milliseconds after opening. */
@@ -127,6 +135,21 @@ public class UnionTabletScreen extends Screen {
 	private int @Nullable [] grainSize;
 	private List<int[]> grain = List.of();
 	private List<int[]> smudges = List.of();
+
+	/** The short pages, in the order the button turns them. */
+	private enum Side {
+		AFFAIRS("fairtrade.tablet.affairs", "fairtrade.tablet.show_affairs"),
+		VILLAGERS("fairtrade.tablet.villagers", "fairtrade.tablet.show_villagers"),
+		VILLAGES("fairtrade.tablet.villages", "fairtrade.tablet.show_villages");
+
+		final String title;
+		final String button;
+
+		Side(String title, String button) {
+			this.title = title;
+			this.button = button;
+		}
+	}
 
 	public UnionTabletScreen(UnionTabletPayload data) {
 		super(Component.translatable("fairtrade.tablet.title"));
@@ -173,7 +196,11 @@ public class UnionTabletScreen extends Screen {
 
 	/** Which page is shown, for tests. */
 	public boolean showsVillagers() {
-		return this.villagers;
+		return this.side == Side.VILLAGERS;
+	}
+
+	public boolean showsVillages() {
+		return this.side == Side.VILLAGES;
 	}
 
 	public boolean showsDetail() {
@@ -259,8 +286,18 @@ public class UnionTabletScreen extends Screen {
 		this.showButtons();
 	}
 
+	/** The button names the page it turns to. */
 	private Component toggleLabel() {
-		return Component.translatable(this.villagers ? "fairtrade.tablet.show_affairs" : "fairtrade.tablet.show_villagers");
+		return Component.translatable(this.next().button);
+	}
+
+	/** The page after this one; "Villages" only with village trust on (the server sent some). */
+	private Side next() {
+		return switch (this.side) {
+			case AFFAIRS -> Side.VILLAGERS;
+			case VILLAGERS -> this.data.villages().isEmpty() ? Side.AFFAIRS : Side.VILLAGES;
+			case VILLAGES -> Side.AFFAIRS;
+		};
 	}
 
 	/** The buttons come with the board, once it is in and grown. */
@@ -283,9 +320,9 @@ public class UnionTabletScreen extends Screen {
 		this.lastSound = -ChalkSchedule.SOUND_MS;
 	}
 
-	/** Switches between the two short pages; the new one is drawn in chalk, the board stays. */
+	/** Turns to the next short page; it is drawn in chalk, the board stays. */
 	public void flip() {
-		this.villagers = !this.villagers;
+		this.side = this.next();
 		this.scroll = 0;
 		this.newPage();
 		if (this.toggle != null) {
@@ -341,7 +378,7 @@ public class UnionTabletScreen extends Screen {
 	/** Lays the page's marks out, in drawing order. */
 	private void layOut() {
 		int[] board = this.rect(this.detail);
-		ChalkSketch sketch = new ChalkSketch(this.detail ? 3L : this.villagers ? 2L : 1L);
+		ChalkSketch sketch = new ChalkSketch(this.detail ? 3L : this.side == Side.VILLAGES ? 4L : this.side == Side.VILLAGERS ? 2L : 1L);
 		this.title(sketch, board);
 		this.page = null;
 		if (this.detail) {
@@ -351,10 +388,12 @@ public class UnionTabletScreen extends Screen {
 			} else {
 				sketch.text("...", board[0] + board[2] / 2 - 6, board[1] + board[3] / 2 - 4, Chalk.WHITE);
 			}
-		} else if (this.villagers) {
-			this.villagerPage(sketch);
 		} else {
-			this.affairsPage(sketch);
+			switch (this.side) {
+				case AFFAIRS -> this.affairsPage(sketch);
+				case VILLAGERS -> this.villagerPage(sketch);
+				case VILLAGES -> this.villagesPage(sketch);
+			}
 		}
 
 		this.chalkButton(sketch, board);
@@ -397,7 +436,7 @@ public class UnionTabletScreen extends Screen {
 		int x = board[0] + PAD;
 		int y = board[1] + TITLE_Y;
 		int width = board[2] - 2 * PAD;
-		String key = this.detail ? "fairtrade.tablet.detail.title" : this.villagers ? "fairtrade.tablet.villagers" : "fairtrade.tablet.affairs";
+		String key = this.detail ? "fairtrade.tablet.detail.title" : this.side.title;
 		String page = Component.translatable(key).getString();
 		sketch.text(page, x, y, Chalk.WHITE);
 		String village = this.fit(this.data.village().getString(), width - this.width(page) - 12);
@@ -575,12 +614,13 @@ public class UnionTabletScreen extends Screen {
 
 	// ---- Villagers -----------------------------------------------------------------------------------------------------
 
+	/** How many rows of the page fit on the board: of villagers, or of villages. */
 	private int rows() {
-		return (CONTENT_BOTTOM - CONTENT_Y) / CELL_H;
+		return (CONTENT_BOTTOM - CONTENT_Y) / (this.side == Side.VILLAGES ? VILLAGE_H : CELL_H);
 	}
 
 	private int maxScroll() {
-		int rows = (this.data.villagers().size() + COLUMNS - 1) / COLUMNS;
+		int rows = this.side == Side.VILLAGES ? this.data.villages().size() : (this.data.villagers().size() + COLUMNS - 1) / COLUMNS;
 		return Math.max(0, rows - this.rows());
 	}
 
@@ -601,14 +641,65 @@ public class UnionTabletScreen extends Screen {
 			this.resident(sketch, residents.get(i), x + cell % COLUMNS * cellW, top + cell / COLUMNS * CELL_H, cellW);
 		}
 
+		this.arrows(sketch, x, top, this.rows() * CELL_H);
+	}
+
+	/** The arrows at the right of a page with more rows above or below. */
+	private void arrows(ChalkSketch sketch, int x, int top, int height) {
 		int arrowX = x + GRID_W + 3;
 		if (this.scroll > 0) {
 			sketch.picture(ChalkPictures.UP, arrowX, top + 1, Chalk.WHITE);
 		}
 
 		if (this.scroll < this.maxScroll()) {
-			sketch.picture(ChalkPictures.DOWN, arrowX, top + this.rows() * CELL_H - 6, Chalk.WHITE);
+			sketch.picture(ChalkPictures.DOWN, arrowX, top + height - 6, Chalk.WHITE);
 		}
+	}
+
+	// ---- Villages ------------------------------------------------------------------------------------------------------
+
+	private void villagesPage(ChalkSketch sketch) {
+		int x = this.left() + PAD;
+		int top = this.top() + CONTENT_Y;
+		List<Known> villages = this.data.villages();
+		int last = Math.min(villages.size(), this.scroll + this.rows());
+		for (int i = this.scroll; i < last; i++) {
+			this.village(sketch, villages.get(i), x, top + (i - this.scroll) * VILLAGE_H);
+		}
+
+		this.arrows(sketch, x, top, this.rows() * VILLAGE_H);
+	}
+
+	/**
+	 * A village that knows the player: which and how far off, then the step there, a hatched bar to the next one and its
+	 * name; in creative the numbers instead of the name.
+	 */
+	private void village(ChalkSketch sketch, Known village, int x, int y) {
+		boolean exact = this.data.exact();
+		TrustMath.Step step = TrustMath.Step.byKey(village.step());
+		boolean top = step == TrustMath.Step.KEEPER;
+		int rgb = step == TrustMath.Step.OUTCAST ? Chalk.RED : top ? Chalk.GREEN : Chalk.WHITE;
+		Component away = village.here() ? Component.translatable("fairtrade.tablet.villages.here")
+			: village.distance() == Known.ELSEWHERE ? Component.translatable("fairtrade.tablet.villages.elsewhere")
+			: Component.translatable("fairtrade.tablet.villages.blocks", village.distance());
+		String distance = away.getString();
+		sketch.text(this.fit(village.where().getString(), GRID_W - this.width(distance) - 8), x, y, Chalk.WHITE);
+		sketch.text(distance, x + GRID_W - this.width(distance), y, Chalk.WHITE);
+		Component name = Component.translatable("fairtrade.trust.step." + village.step());
+		sketch.text(this.fit(name.getString(), STEP_W - 9), x + 5, y + 11, rgb);
+		sketch.hatch(x + STEP_W, y + 12, STEP_BAR, 6, village.progress() / 100.0, rgb);
+		sketch.stroke(x + STEP_W, y + 18, x + STEP_W + STEP_BAR, y + 18, Chalk.WHITE);
+		Component next = top ? Component.translatable("fairtrade.tablet.villages.top")
+			: Component.translatable("fairtrade.tablet.villages.next", Component.translatable("fairtrade.trust.step." + step.next().key()));
+		int nextX = x + STEP_W + STEP_BAR + 6;
+		String after = exact && !top ? village.trust() + " / " + village.nextAt() : next.getString();
+		sketch.text(this.fit(after, x + GRID_W - nextX), nextX, y + 11, Chalk.WHITE);
+		List<Component> hint = new ArrayList<>(List.of(village.where(), name, next));
+		if (exact && !top) {
+			hint.add(Component.translatable("fairtrade.tablet.villages.trust", village.trust(), village.nextAt()));
+		}
+
+		sketch.hint(x, y, GRID_W, VILLAGE_H - 2, hint);
 	}
 
 	/** A villager: its head, who it is, how tired; bars if locked up or in a boat, a red cross if on sick leave. */
@@ -748,7 +839,7 @@ public class UnionTabletScreen extends Screen {
 			return true;
 		}
 
-		if (!this.villagers) {
+		if (this.side == Side.AFFAIRS) {
 			return super.mouseScrolled(x, y, scrollX, scrollY);
 		}
 

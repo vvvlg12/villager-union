@@ -9,10 +9,12 @@ import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.FatigueMath;
+import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.network.UnionJournalPayload;
 import com.vvvlg.fairtrade.network.UnionTabletPayload;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.ChalkSchedule;
 import com.vvvlg.fairtrade.union.GrievanceHistory;
 import com.vvvlg.fairtrade.union.Union;
@@ -57,13 +59,17 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
  * The union tablet's chalk board, for the eye: a village at a bell (a librarian a little tired, an armorer tired, a
  * weaponsmith locked in a glass cell, a fletcher on sick leave, a fisherman kept in a boat, a child) and a week of
  * grievances against the player, with its journal. The player hits the librarian: one point, once a day. The tablet
- * used: the board slides in and is drawn in chalk. Screenshots half drawn, then "My affairs" and "Villagers" drawn in
- * full; then "More": the board grows and the journal is drawn on it, and a bubble by the hit's point; in survival
+ * used: the board slides in and is drawn in chalk. Screenshots half drawn, then "My affairs", "Villagers" and "Villages"
+ * (this one and another that knows the player) drawn in full; then "More": the board grows and the journal is drawn on
+ * it, and a bubble by the hit's point; in survival
  * (words, sticks) and in creative (numbers, "_creative").
  */
 public class TabletTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 2600);
 	private static final BlockPos BELL = CENTER;
+	/** The bell of another village, and the deeds the player did there: enough for an acquaintance. */
+	private static final BlockPos OTHER_BELL = CENTER.offset(40, 0, 0);
+	private static final double OTHER_DEEDS = 12.0;
 	private static final BlockPos LECTERN = CENTER.offset(-6, 0, -2);
 	private static final BlockPos BLAST_FURNACE = CENTER.offset(6, 0, -2);
 	private static final BlockPos FLETCHING_TABLE = CENTER.offset(-6, 0, 4);
@@ -88,6 +94,13 @@ public class TabletTest implements FabricClientGameTest {
 			this.build(context, server);
 			this.grievance(server);
 			this.hit(context, server);
+			// A second village that knows the player, a way off: a bell with a deed done there.
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				level.setBlockAndUpdate(OTHER_BELL.below(), Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(OTHER_BELL, Blocks.BELL.defaultBlockState());
+				require(VillageTrust.deed(level, OTHER_BELL, player(s), OTHER_DEEDS) != null, "no standing at the second bell");
+			});
 
 			server.runCommand("gamemode survival @a");
 			this.board(context, server, "", false);
@@ -272,6 +285,24 @@ public class TabletTest implements FabricClientGameTest {
 		});
 		context.waitTicks(2);
 		context.takeScreenshot("fairtrade_tablet_villagers" + suffix);
+
+		// "Villages": this one first, then the other that knows the player, with how far it is.
+		List<UnionTabletPayload.Known> villages = data.villages();
+		require(villages.size() == 2 && villages.getFirst().here() && villages.getFirst().step().equals(TrustMath.Step.STRANGER.key()),
+			"the board's villages: " + villages);
+		UnionTabletPayload.Known other = villages.getLast();
+		require(other.distance() >= 39 && other.distance() <= 42 && other.step().equals(TrustMath.Step.ACQUAINTANCE.key()),
+			"the other village on the board: " + other);
+		require(exact ? other.trust() == (int) OTHER_DEEDS && other.nextAt() == (int) ConfigManager.get().trust.math().regularAt()
+			: other.trust() == 0 && other.nextAt() == 0, "the numbers don't follow the game mode: " + other);
+		context.runOnClient(mc -> {
+			UnionTabletScreen screen = (UnionTabletScreen) mc.gui.screen();
+			screen.flip();
+			require(screen.showsVillages() && screen.animating(), "the villages' page isn't drawn anew");
+			screen.skipAnimation();
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("fairtrade_tablet_villages" + suffix);
 
 		// "More": the board grows, the journal comes from the server and is drawn on it.
 		context.runOnClient(mc -> ((UnionTabletScreen) mc.gui.screen()).showDetail());
