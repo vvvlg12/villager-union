@@ -63,4 +63,9 @@ case "$1" in
 		step assemble assemble --continue
 		;;
 esac
+# The owner's Prism test instances get the new jars, only from a run that built them with every step passed.
+if grep -q "^assemble exit 0 " $OUT/verify.log && ! grep -qv " exit 0 " $OUT/verify.log; then
+	bash .claude/skills/verify/prism.sh > $OUT/prism.log 2>&1
+	echo "prism exit $? $(date +%H:%M)" >> $OUT/verify.log
+fi
 echo DONE >> $OUT/verify.log

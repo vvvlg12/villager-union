@@ -44,6 +44,8 @@ Each step also has its own log, `build/verify/<step>.log`.
 - `neo-<mc>-*`: the script reads the log itself, `exit smoke-failed` means a check failed: grep the log for
   `SMOKE not ok`, `SMOKE FAILED`, `step failed`. The setup phase starts from a new world each time.
 - `assemble exit 0`: all six jars built.
+- `prism exit 0`: the owner's four Prism instances ("Bellringer <mc> <Loader>") got the new jars (`prism.sh`). After a
+  run with a failure that you then cleared with `quick`, run `bash .claude/skills/verify/prism.sh` yourself.
 - Jars land in `<root>/Готовый мод/<mod_version>/` (six: fabric and neoforge, 26.2, 26.3 and 1.21.1, named
   `villager-union-<loader>-<mod>-mc<minecraft>.jar`). In a worktree that is
   the worktree's own folder: copy them to `C:\Users\vvvlg\Documents\fairtrade\Готовый мод\<mod_version>\`, the one
