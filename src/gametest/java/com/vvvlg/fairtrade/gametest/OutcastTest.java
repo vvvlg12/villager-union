@@ -92,6 +92,7 @@ public class OutcastTest implements FabricClientGameTest {
 				// The slate asks a penance (emeralds: the village's market lacks nothing it knows of yet).
 				ElderSlatePayload slate = ElderSlate.slate(level, BELL, elder, player);
 				require(!slate.penance().isEmpty(), "the slate asks no penance");
+				require(slate.gifts() == com.vvvlg.fairtrade.trust.ElderGifts.NOT_TAKEN, "an outcast may give gifts: " + slate.gifts());
 				int asked = slate.penance().stream().mapToInt(ItemStack::getCount).sum();
 				require(asked == config.outcast.penanceGoods, "the penance asks " + asked + " goods");
 

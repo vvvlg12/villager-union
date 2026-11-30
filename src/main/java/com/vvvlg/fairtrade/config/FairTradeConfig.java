@@ -53,6 +53,7 @@ public final class FairTradeConfig {
 	public Ownership ownership = new Ownership();
 	public Witness witness = new Witness();
 	public Outcast outcast = new Outcast();
+	public Gifts gifts = new Gifts();
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
@@ -686,6 +687,17 @@ public final class FairTradeConfig {
 		public int repeatFactor = 2;
 	}
 
+	/** Gifts to the elder: goods the village needs today, given for nothing, count as deeds for the village. */
+	public static final class Gifts {
+		public boolean enabled = true;
+		/** Deeds one parcel earns. */
+		public double deedsPerParcel = 1.0;
+		/** The most parcels a village's elder takes from one player in a game day. */
+		public int parcelsPerDay = 3;
+		/** A parcel holds as many of the good as this many trades take, never more than a stack. */
+		public int parcelTrades = 1;
+	}
+
 	/** Sounds and particles. */
 	public static final class Effects {
 		/** Tired villagers sigh and yawn now and then. */
@@ -907,6 +919,14 @@ public final class FairTradeConfig {
 		cast.scarPrice = Math.clamp(cast.scarPrice, 1.0, 10.0);
 		cast.scarStepCap = cast.scarStepCap == null ? TrustMath.Step.REGULAR : cast.scarStepCap;
 		cast.repeatFactor = Math.clamp(cast.repeatFactor, 1, 10);
+
+		if (this.gifts == null) {
+			this.gifts = new Gifts();
+		}
+
+		this.gifts.deedsPerParcel = Math.clamp(this.gifts.deedsPerParcel, 0.1, 100.0);
+		this.gifts.parcelsPerDay = Math.clamp(this.gifts.parcelsPerDay, 1, 64);
+		this.gifts.parcelTrades = Math.clamp(this.gifts.parcelTrades, 1, 64);
 
 		if (this.contract == null) {
 			this.contract = new Contract();

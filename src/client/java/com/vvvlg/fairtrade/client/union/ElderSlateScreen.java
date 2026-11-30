@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.market.MarketView;
 import com.vvvlg.fairtrade.network.ElderSlatePayload;
 import com.vvvlg.fairtrade.union.ChalkMath;
 import com.vvvlg.fairtrade.union.ChalkSchedule;
+import com.vvvlg.fairtrade.trust.ElderGifts;
 import com.vvvlg.fairtrade.trust.ElderSlate;
 
 import java.util.ArrayList;
@@ -175,7 +176,22 @@ public class ElderSlateScreen extends Screen {
 		}
 
 		y = this.lines(sketch, needs, x, y, width, Chalk.WHITE) + 2;
-		y = this.icons(sketch, this.data.needs(), List.of(), x, y, width) + 6;
+		// While the elder takes parcels: how many of each make one, in chalk under it, and how many more today.
+		int gifts = this.data.gifts();
+		List<String> parcels = new ArrayList<>();
+		if (gifts > 0) {
+			for (ItemStack good : this.data.needs()) {
+				parcels.add("x" + good.getCount());
+			}
+		}
+
+		y = this.icons(sketch, this.data.needs(), parcels, Chalk.GREEN, x, y, width) + 4;
+		if (!this.data.needs().isEmpty() && gifts != ElderGifts.NOT_TAKEN) {
+			Component line = gifts > 0 ? Component.translatable("fairtrade.elder.slate.gifts.how", gifts)
+				: Component.translatable(gifts == ElderGifts.FULL ? "fairtrade.gift.full" : "fairtrade.gift.day_done");
+			y = this.lines(sketch, line.getString(), x, y, width, gifts > 0 ? Chalk.GREEN : Chalk.WHITE) + 4;
+		}
+
 		if (!this.data.demand().isEmpty()) {
 			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.demand").getString(), x, y, width, Chalk.WHITE) + 2;
 			List<ItemStack> hot = new ArrayList<>();
@@ -185,12 +201,12 @@ public class ElderSlateScreen extends Screen {
 				labels.add("+" + good.percent() + "%");
 			}
 
-			this.icons(sketch, hot, labels, x, y, width);
+			this.icons(sketch, hot, labels, Chalk.RED, x, y, width);
 		}
 	}
 
 	/** A row of goods, each under a chalk box (the item itself is drawn once the chalk is), a label under it if given. */
-	private int icons(ChalkSketch sketch, List<ItemStack> goods, List<String> labels, int x, int y, int width) {
+	private int icons(ChalkSketch sketch, List<ItemStack> goods, List<String> labels, int rgb, int x, int y, int width) {
 		int step = labels.isEmpty() ? ICON + 4 : ICON + 16;
 		int perRow = Math.max(1, width / step);
 		int bottom = y;
@@ -202,13 +218,13 @@ public class ElderSlateScreen extends Screen {
 			this.itemAt.add(new int[] {cellX + 1, cellY + 1});
 			sketch.hint(cellX, cellY, ICON, ICON, List.of(goods.get(i).getHoverName()));
 			if (i < labels.size()) {
-				sketch.text(labels.get(i), cellX, cellY + ICON + 2, Chalk.RED);
+				sketch.text(labels.get(i), cellX, cellY + ICON + 2, rgb);
 			}
 
 			bottom = cellY + ICON + (labels.isEmpty() ? 0 : 12);
 		}
 
-		// The penance's goods are drawn one apiece: the count is in chalk under each.
+		// Goods are drawn one apiece: a count, if there is one to tell, is in chalk under each.
 		for (int i = this.items.size() - goods.size(); i < this.items.size(); i++) {
 			this.items.set(i, this.items.get(i).copyWithCount(1));
 		}
@@ -254,7 +270,7 @@ public class ElderSlateScreen extends Screen {
 				counts.add(Integer.toString(good.getCount()));
 			}
 
-			this.icons(sketch, this.data.penance(), counts, x, y, width);
+			this.icons(sketch, this.data.penance(), counts, Chalk.RED, x, y, width);
 			return;
 		}
 

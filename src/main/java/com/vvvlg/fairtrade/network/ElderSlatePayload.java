@@ -22,14 +22,17 @@ import net.minecraft.world.item.ItemStack;
  * @param elder   the elder's name, or its profession
  * @param exact   creative: the numbers are shown
  * @param keeper  who keeps the village's laws; empty if nobody does, or in single player
- * @param needs   the goods the village's market lacks today
+ * @param needs   the goods the village's market lacks today; while it takes parcels of them ({@code gifts} above zero),
+ *                each as many as a parcel holds
  * @param demand  the goods dearer for being bought a lot
  * @param you      the player's standing
  * @param penance  for an outcast, the goods still asked of them to be taken back (the count is what is missing)
  * @param scarDays game days left before a player taken back is fully forgiven; 0 for none
+ * @param gifts    the parcels the elder still takes from the player today
+ *                 ({@link com.vvvlg.fairtrade.trust.ElderGifts#left}; below zero, none are taken or the deeds are full)
  */
 public record ElderSlatePayload(Component where, Component elder, boolean exact, Component keeper, List<ItemStack> needs, List<MarketView.Hot> demand,
-	You you, List<ItemStack> penance, int scarDays) implements CustomPacketPayload {
+	You you, List<ItemStack> penance, int scarDays, int gifts) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<ElderSlatePayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("elder_slate"));
 	public static final int MAX_GOODS = 16;
 
@@ -43,6 +46,7 @@ public record ElderSlatePayload(Component where, Component elder, boolean exact,
 		You.CODEC, ElderSlatePayload::you,
 		ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_GOODS)), ElderSlatePayload::penance,
 		ByteBufCodecs.VAR_INT, ElderSlatePayload::scarDays,
+		ByteBufCodecs.VAR_INT, ElderSlatePayload::gifts,
 		ElderSlatePayload::new
 	);
 

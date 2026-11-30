@@ -48,6 +48,10 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   given, so `~ ~ ~` works standing on or beside it.
 - The attitude chart on the union tablet runs level up to the first entry of the journal, instead of sloping from the
   left edge across days when nothing happened.
+- **Gifts to the elder.** Sneak and use the elder with a good the village needs today in hand: it takes one parcel (as
+  much as a villager takes in one trade) into the village's warehouse, and the village counts it as a deed for it. Up to
+  3 parcels a day, up to the most deeds a village counts; with deeds a village can name you Keeper of the bell. The
+  elder's slate shows the parcel sizes and how many it still takes. Settings under `gifts`.
 - **Witnesses.** A villager's home wrecked counts only if a villager of the village saw it; a killing counts in full
   only then, half if nobody saw (the village finds the body and suspects). The witness turns to you, gasps and thinks
   less of you, and you are told who saw. Settings under `witness`.

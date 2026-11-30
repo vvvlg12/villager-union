@@ -37,6 +37,7 @@
 			"com.vvvlg.fairtrade.gametest.OwnershipTest",
 			"com.vvvlg.fairtrade.gametest.WitnessTest",
 			"com.vvvlg.fairtrade.gametest.OutcastTest",
+			"com.vvvlg.fairtrade.gametest.GiftTest",
 			"com.vvvlg.fairtrade.gametest.DemandTest",
 			"com.vvvlg.fairtrade.gametest.LunchTest",
 			"com.vvvlg.fairtrade.gametest.MarketExtrasTest",

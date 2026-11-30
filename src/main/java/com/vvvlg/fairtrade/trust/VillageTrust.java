@@ -150,7 +150,7 @@ public final class VillageTrust {
 			});
 		}
 
-		return new TrustMath.Village(true, village.adults(), players, village.goneDay(), village.penances(), village.scars());
+		return new TrustMath.Village(true, village.adults(), players, village.goneDay(), village.penances(), village.scars(), village.gifts());
 	}
 
 	/** The village's memory at this bell (made, and moved off the bell, as needed); null if no bell stands there. */

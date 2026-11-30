@@ -258,6 +258,25 @@ class TrustMathTest {
 	}
 
 	@Test
+	void parcelsAreCountedByTheDayAndNeverAddedUp() {
+		Village village = new Village(true, 3, Map.of()).withGift("a", 10L).withGift("a", 10L).withGift("b", 10L);
+		assertEquals(2, village.giftsOn("a", 10L));
+		assertEquals(0, village.giftsOn("a", 11L));
+		assertEquals(0, village.giftsOn("c", 10L));
+		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();
+		assertEquals(village, Village.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		// Other changes keep them.
+		assertEquals(2, village.counted(5, false).withScar("a", 20L).lost().giftsOn("a", 10L));
+		// Two memories of one player: the larger count of a day, the later of two days.
+		assertEquals(2, MATH.merge(Village.NEW.withGift("a", 10L), village, 10L).giftsOn("a", 10L));
+		assertEquals(1, MATH.merge(village, Village.NEW.withGift("a", 11L), 11L).giftsOn("a", 11L));
+		// A new day forgets the days before.
+		Village next = village.withGift("b", 11L);
+		assertEquals(1, next.giftsOn("b", 11L));
+		assertFalse(next.gifts().containsKey("a"));
+	}
+
+	@Test
 	void aVillageIsSavedWithItsFormatAndReadBack() {
 		Village village = new Village(true, 6, Map.of("a", new Standing("Ann", 7.5, 42.0, 12L, Step.REGULAR, 11L)));
 		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();

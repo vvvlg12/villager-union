@@ -51,7 +51,7 @@ public final class ElderSlate {
 
 	/**
 	 * Sneak + right-click on the elder: with an empty main hand the slate opens; an outcast holding goods of the penance
-	 * gives them.
+	 * gives them; anyone else holding a good the village needs today gives a parcel of it ({@link ElderGifts}).
 	 */
 	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
 		if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || player.isSpectator() || !(entity instanceof Villager villager)
@@ -62,15 +62,16 @@ public final class ElderSlate {
 		ItemStack held = player.getMainHandItem();
 		if (!held.isEmpty()) {
 			BlockPos bell = Laws.bellOf(villager, serverLevel);
-			if (bell == null || Outcasts.penance(serverLevel, bell, player) == null) {
+			if (bell == null || !(player instanceof ServerPlayer serverPlayer)) {
 				return InteractionResult.PASS;
 			}
 
-			if (player instanceof ServerPlayer serverPlayer) {
+			if (Outcasts.penance(serverLevel, bell, player) != null) {
 				Outcasts.give(serverPlayer, serverLevel, villager, held);
+				return InteractionResult.SUCCESS;
 			}
 
-			return InteractionResult.SUCCESS;
+			return ElderGifts.give(serverPlayer, serverLevel, villager, bell, held) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 		}
 
 		if (player instanceof ServerPlayer serverPlayer) {
@@ -102,9 +103,11 @@ public final class ElderSlate {
 		FairTradeConfig config = ConfigManager.get();
 		boolean exact = player.isCreative();
 		MarketView market = Markets.viewAt(level, bell, config);
+		int gifts = ElderGifts.left(level, bell, player);
+		// While the village takes parcels, each need comes as many as a parcel of it holds; else one of each.
 		List<ItemStack> needs = new ArrayList<>();
 		if (market != null) {
-			market.needs().forEach(good -> needs.add(good.item()));
+			market.needs().forEach(good -> needs.add(good.item().copyWithCount(gifts > 0 ? Math.max(1, ElderGifts.parcel(level, bell, good.item())) : 1)));
 		}
 
 		VillageLaws laws = Ownership.isSolo(level.getServer()) ? null : Ownership.current(level, bell);
@@ -112,7 +115,7 @@ public final class ElderSlate {
 		TrustMath.Penance penance = Outcasts.penance(level, bell, player);
 		return new ElderSlatePayload(ServerText.tr("fairtrade.tablet.village", bell.getX(), bell.getZ()), Elders.title(elder), exact, keeper, needs,
 			market != null ? market.demand() : List.of(), you(level, bell, player, exact, config), penance != null ? Outcasts.missing(penance) : List.of(),
-			(int) Outcasts.scarDaysLeft(level, bell, player.getUUID()));
+			(int) Outcasts.scarDaysLeft(level, bell, player.getUUID()), gifts);
 	}
 
 	private static ElderSlatePayload.You you(ServerLevel level, BlockPos bell, ServerPlayer player, boolean exact, FairTradeConfig config) {
@@ -175,6 +178,17 @@ public final class ElderSlate {
 		}
 
 		lines.add(needs);
+		if (!slate.needs().isEmpty() && slate.gifts() > 0) {
+			MutableComponent parcels = ServerText.tr("fairtrade.elder.slate.gifts", slate.gifts());
+			for (int i = 0; i < slate.needs().size(); i++) {
+				ItemStack good = slate.needs().get(i);
+				parcels.append(i == 0 ? Component.literal(" ") : Component.literal(", ")).append(good.getCount() + " ").append(good.getHoverName());
+			}
+
+			lines.add(parcels.withStyle(ChatFormatting.GRAY));
+		} else if (!slate.needs().isEmpty() && slate.gifts() != ElderGifts.NOT_TAKEN) {
+			lines.add(ServerText.tr(slate.gifts() == ElderGifts.FULL ? "fairtrade.gift.full" : "fairtrade.gift.day_done").withStyle(ChatFormatting.GRAY));
+		}
 		ElderSlatePayload.You you = slate.you();
 		if (!you.step().isEmpty()) {
 			lines.add(ServerText.tr("fairtrade.elder.slate.you", ServerText.tr("fairtrade.trust.step." + you.step()), you.progress() + "%").withStyle(ChatFormatting.AQUA));

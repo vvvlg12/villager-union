@@ -124,8 +124,10 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 	 * @param goneDay  the day the bell was first found gone; negative while it stands
 	 * @param penances each outcast's penance: what the village asks of them to take them back
 	 * @param scars    the day each player taken back is fully forgiven
+	 * @param gifts    the parcels each player gave the elder, on the day they were last given
 	 */
-	public record Village(boolean seeded, int adults, Map<String, Standing> players, long goneDay, Map<String, Penance> penances, Map<String, Long> scars) {
+	public record Village(boolean seeded, int adults, Map<String, Standing> players, long goneDay, Map<String, Penance> penances, Map<String, Long> scars,
+		Map<String, Given> gifts) {
 		public static final Village NEW = new Village(false, 0, Map.of());
 		public static final Codec<Village> CODEC = RecordCodecBuilder.create(i -> i.group(
 			DataFormat.field(),
@@ -134,28 +136,30 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 			Codec.unboundedMap(Codec.STRING, Standing.CODEC).optionalFieldOf("players", Map.of()).forGetter(Village::players),
 			Codec.LONG.optionalFieldOf("gone_day", -1L).forGetter(Village::goneDay),
 			Codec.unboundedMap(Codec.STRING, Penance.CODEC).optionalFieldOf("penances", Map.of()).forGetter(Village::penances),
-			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scars", Map.of()).forGetter(Village::scars)
-		).apply(i, (format, seeded, adults, players, goneDay, penances, scars) -> new Village(seeded, adults, players, goneDay, penances, scars)));
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scars", Map.of()).forGetter(Village::scars),
+			Codec.unboundedMap(Codec.STRING, Given.CODEC).optionalFieldOf("gifts", Map.of()).forGetter(Village::gifts)
+		).apply(i, (format, seeded, adults, players, goneDay, penances, scars, gifts) -> new Village(seeded, adults, players, goneDay, penances, scars, gifts)));
 
 		public Village {
 			players = Map.copyOf(players);
 			penances = Map.copyOf(penances);
 			scars = Map.copyOf(scars);
+			gifts = Map.copyOf(gifts);
 		}
 
 		/** A village whose bell stands, with nobody cast out. */
 		public Village(boolean seeded, int adults, Map<String, Standing> players) {
-			this(seeded, adults, players, -1L, Map.of(), Map.of());
+			this(seeded, adults, players, -1L, Map.of(), Map.of(), Map.of());
 		}
 
 		/** The same village with these standings. */
 		public Village withPlayers(Map<String, Standing> players) {
-			return new Village(this.seeded, this.adults, players, this.goneDay, this.penances, this.scars);
+			return new Village(this.seeded, this.adults, players, this.goneDay, this.penances, this.scars, this.gifts);
 		}
 
 		/** The village with the day its bell was found gone; negative: the bell stands. */
 		public Village goneSince(long day) {
-			return day == this.goneDay ? this : new Village(this.seeded, this.adults, this.players, day, this.penances, this.scars);
+			return day == this.goneDay ? this : new Village(this.seeded, this.adults, this.players, day, this.penances, this.scars, this.gifts);
 		}
 
 		/** The village with a player's penance set, or dropped (null). */
@@ -167,7 +171,7 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 				result.put(player, penance);
 			}
 
-			return new Village(this.seeded, this.adults, this.players, this.goneDay, result, this.scars);
+			return new Village(this.seeded, this.adults, this.players, this.goneDay, result, this.scars, this.gifts);
 		}
 
 		/** The village with a player's scar lasting to that day, or dropped (negative). */
@@ -179,7 +183,21 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 				result.put(player, until);
 			}
 
-			return new Village(this.seeded, this.adults, this.players, this.goneDay, this.penances, result);
+			return new Village(this.seeded, this.adults, this.players, this.goneDay, this.penances, result, this.gifts);
+		}
+
+		/** How many parcels the player has given the elder on this day. */
+		public int giftsOn(String player, long today) {
+			Given given = this.gifts.get(player);
+			return given != null && given.day() == today ? given.parcels() : 0;
+		}
+
+		/** The village with one more parcel from the player today; what was given on other days is forgotten. */
+		public Village withGift(String player, long today) {
+			Map<String, Given> result = new HashMap<>(this.gifts);
+			result.values().removeIf(given -> given.day() != today);
+			result.put(player, new Given(today, this.giftsOn(player, today) + 1));
+			return new Village(this.seeded, this.adults, this.players, this.goneDay, this.penances, this.scars, result);
 		}
 
 		/** Whether the player was taken back and is not fully forgiven yet on this day. */
@@ -235,12 +253,35 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		 */
 		public Village counted(int seen, boolean whole) {
 			int known = whole ? seen : Math.max(this.adults, seen);
-			return known == this.adults ? this : new Village(this.seeded, known, this.players, this.goneDay, this.penances, this.scars);
+			return known == this.adults ? this : new Village(this.seeded, known, this.players, this.goneDay, this.penances, this.scars, this.gifts);
 		}
 
 		/** The village after one of its grown-ups died or was lost to it. */
 		public Village lost() {
-			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players, this.goneDay, this.penances, this.scars);
+			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players, this.goneDay, this.penances, this.scars, this.gifts);
+		}
+	}
+
+	/**
+	 * The parcels one player gave a village's elder on one day.
+	 *
+	 * @param day      the day
+	 * @param parcels  how many
+	 */
+	public record Given(long day, int parcels) {
+		public static final Codec<Given> CODEC = RecordCodecBuilder.create(i -> i.group(
+			DataFormat.field(),
+			Codec.LONG.optionalFieldOf("day", -1L).forGetter(Given::day),
+			Codec.INT.optionalFieldOf("parcels", 0).forGetter(Given::parcels)
+		).apply(i, (format, day, parcels) -> new Given(day, parcels)));
+
+		/** Two memories of the same player's parcels: the later day, or of one day the larger count, never the sum. */
+		private static Given merged(Given a, Given b) {
+			if (a.day() != b.day()) {
+				return a.day() > b.day() ? a : b;
+			}
+
+			return a.parcels() >= b.parcels() ? a : b;
 		}
 	}
 
@@ -323,7 +364,9 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		penances.putAll(into.penances());
 		Map<String, Long> scars = new HashMap<>(from.scars());
 		into.scars().forEach((player, until) -> scars.merge(player, until, Math::max));
-		return new Village(into.seeded() || from.seeded(), Math.max(into.adults(), from.adults()), players, -1L, penances, scars);
+		Map<String, Given> gifts = new HashMap<>(from.gifts());
+		into.gifts().forEach((player, given) -> gifts.merge(player, given, Given::merged));
+		return new Village(into.seeded() || from.seeded(), Math.max(into.adults(), from.adults()), players, -1L, penances, scars, gifts);
 	}
 
 	private static Standing merged(Standing a, Standing b) {
