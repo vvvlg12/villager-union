@@ -30,6 +30,11 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
 - **"Villages" on the union tablet.** A third page: every village that knows you, how far off it is, your step there
   and a bar to the next one (the numbers too in creative mode). The village you are in comes first, then the nearest;
   without the mod on the client the same comes as chat lines.
+- **The village elder.** The most experienced working villager of each bell is its elder: sparkles over its head now
+  and then, "Elder of the village" in Jade. Killed, hired away or long gone, the next one takes over, and the players
+  about the bell are told. Sneak and right-click the elder with an empty hand: its chalk slate shows what the village
+  lacks today and what is dearer for being bought a lot, who keeps its laws, and on the second page your step there,
+  your friends, your deeds and what is held against you. Settings under `elder`.
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
   trust` and `trust deeds <amount>`.
 

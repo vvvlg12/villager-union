@@ -33,6 +33,7 @@
 			"com.vvvlg.fairtrade.gametest.TipsTest",
 			"com.vvvlg.fairtrade.gametest.AffinityTest",
 			"com.vvvlg.fairtrade.gametest.TrustTest",
+			"com.vvvlg.fairtrade.gametest.ElderTest",
 			"com.vvvlg.fairtrade.gametest.DemandTest",
 			"com.vvvlg.fairtrade.gametest.LunchTest",
 			"com.vvvlg.fairtrade.gametest.MarketExtrasTest",

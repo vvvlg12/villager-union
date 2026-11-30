@@ -48,6 +48,7 @@ public final class FairTradeConfig {
 	public Tips tips = new Tips();
 	public Affinity affinity = new Affinity();
 	public Trust trust = new Trust();
+	public Elder elder = new Elder();
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
@@ -623,6 +624,15 @@ public final class FairTradeConfig {
 		}
 	}
 
+	/** The village elder: the most experienced working villager of a bell, who shows the player the elder's slate. */
+	public static final class Elder {
+		public boolean enabled = true;
+		/** Game days an elder not seen among its village's loaded villagers (while others are) is kept before the next one takes over. */
+		public int absentDays = 2;
+		/** A trickle of sparkles over the elder's head now and then. */
+		public boolean particles = true;
+	}
+
 	/** Sounds and particles. */
 	public static final class Effects {
 		/** Tired villagers sigh and yawn now and then. */
@@ -807,6 +817,12 @@ public final class FairTradeConfig {
 		standing.deedsCoolingPerDay = Math.clamp(standing.deedsCoolingPerDay, 0.0, 100.0);
 		standing.patronTradesPerDeed = Math.clamp(standing.patronTradesPerDeed, 1, 10000);
 		standing.patronDeedsCap = Math.clamp(standing.patronDeedsCap, 0.0, standing.deedsCap);
+
+		if (this.elder == null) {
+			this.elder = new Elder();
+		}
+
+		this.elder.absentDays = Math.clamp(this.elder.absentDays, 1, 100);
 
 		if (this.contract == null) {
 			this.contract = new Contract();

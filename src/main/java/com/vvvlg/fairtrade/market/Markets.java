@@ -255,7 +255,12 @@ public final class Markets {
 		}
 
 		BlockPos bell = nearestBell(level, board, config.marketBoard.bellRadius);
-		VillageMarket market = bell != null ? at(level, bell) : null;
+		return bell != null ? viewAt(level, bell, config) : null;
+	}
+
+	/** The market of this bell as the board shows it; null with the market off or no market there. */
+	public static @Nullable MarketView viewAt(ServerLevel level, BlockPos bell, FairTradeConfig config) {
+		VillageMarket market = config.enabled && config.market.enabled ? at(level, bell) : null;
 		if (market == null) {
 			return null;
 		}

@@ -24,6 +24,8 @@ import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.tips.Tips;
 import com.vvvlg.fairtrade.trader.Competition;
+import com.vvvlg.fairtrade.trust.ElderSlate;
+import com.vvvlg.fairtrade.trust.Elders;
 import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.ThanksGift;
@@ -99,6 +101,10 @@ public final class GameEvents {
 			result = Tips.onUseEntity(player, level, hand, entity, hit);
 		}
 
+		if (result == InteractionResult.PASS) {
+			result = ElderSlate.onUseEntity(player, level, hand, entity, hit);
+		}
+
 		return result != InteractionResult.PASS ? result : LawActions.onUseEntity(player, level, hand, entity, hit);
 	}
 
@@ -140,6 +146,7 @@ public final class GameEvents {
 	/** A living entity died, or a mob turned into another (a villager into a witch or a zombie villager). */
 	public static void gone(Entity entity) {
 		VillageTrust.gone(entity);
+		Elders.gone(entity);
 		Union.gone(entity);
 		Orders.gone(entity);
 		JobSites.release(entity);
@@ -168,6 +175,7 @@ public final class GameEvents {
 			// Every five minutes: unions and trust left where a bell is gone for good.
 			Union.forgetLostBells(server);
 			VillageTrust.forgetLostBells(server);
+			Elders.forgetLostBells(server);
 		}
 		Speech.tick(server);
 		ModProfiler.onTick(server);
@@ -183,6 +191,7 @@ public final class GameEvents {
 		BlueprintBuilder.clear();
 		Union.clear();
 		VillageTrust.clear();
+		Elders.clear();
 		Speech.clear();
 		Competition.clear();
 		Showcases.clear();

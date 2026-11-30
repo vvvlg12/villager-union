@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.trader.TradeController;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.trust.Elders;
 import com.vvvlg.fairtrade.union.Union;
 
 import net.minecraft.nbt.CompoundTag;
@@ -79,6 +80,7 @@ public final class JadeVillagerData implements IServerDataProvider<EntityAccesso
 
 		// How it treats the player who looks, and nobody else: Jade asks for each viewer on their own.
 		Affinity.describe(data, villager, accessor.getPlayer(), assessment);
+		Elders.describe(data, villager, level);
 	}
 
 	@Override
