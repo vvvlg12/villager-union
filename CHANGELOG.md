@@ -39,10 +39,13 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   village with trust 60 or more, and its elder has to be by the bell, awake, to hand it over: it nods, the bell rings,
   and the players about are told who keeps the laws now. The laws screen says what is missing ("you are Regular, it
   takes One of us"). In single player an Acquaintance is enough and no elder is needed (`ownership.solo`: Off, Easy,
-  Full). A bell nobody meets at is the founder's at once, as before. Bells already owned stay with their owners.
+  Full). Cheats in a single player world don't skip this; operators of a server or a world opened to LAN still pass.
+  A bell nobody meets at is the founder's at once, as before. Bells already owned stay with their owners.
 - **The bell of a village is guarded.** A free bell with villagers can't be broken by a stranger (only by One of us,
-  an Acquaintance in single player), and survives explosions like an owned one. Otherwise anyone could put up a bell
-  of his own and take the village with it. Settings under `ownership`.
+  an Acquaintance in single player; builders in creative mode may), and survives explosions like an owned one.
+  Otherwise anyone could put up a bell of his own and take the village with it. Settings under `ownership`.
+- `/fairtrade rally <bell>` and `/fairtrade laws release|clear <bell>` find the bell within 2 blocks of the position
+  given, so `~ ~ ~` works standing on or beside it.
 - **Witnesses.** A villager's home wrecked counts only if a villager of the village saw it; a killing counts in full
   only then, half if nobody saw (the village finds the body and suspects). The witness turns to you, gasps and thinks
   less of you, and you are told who saw. Settings under `witness`.

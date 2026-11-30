@@ -576,7 +576,8 @@ public class LawsScreen extends Screen {
 
 	private Component subtitle() {
 		if (this.data.isBell()) {
-			if (this.data.rights().solo()) {
+			// "You set the laws" only where that is so: not over a village bell still to be earned.
+			if (this.data.rights().solo() && this.data.rights().locked().isEmpty()) {
 				return Component.translatable("fairtrade.laws.solo");
 			}
 

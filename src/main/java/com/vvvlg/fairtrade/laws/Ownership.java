@@ -77,6 +77,14 @@ public final class Ownership {
 	}
 
 	/**
+	 * An operator on a server others play on needs no village's trust. In a world of one the player with cheats on is
+	 * still just the player, so the village's rule holds for them too; ownership.solo OFF is the way out there.
+	 */
+	private static boolean passesTrust(ServerPlayer player, ServerLevel level) {
+		return isOperator(player) && !isSolo(level.getServer());
+	}
+
+	/**
 	 * The bell's laws, after handing the bell on if its owner has been away too long. Call this where players deal
 	 * with a bell, not every tick.
 	 */
@@ -120,11 +128,11 @@ public final class Ownership {
 
 	/**
 	 * Whether the player may take this free bell (save its laws while nobody keeps them): the village has to trust them
-	 * enough and its elder to be by the bell (see {@link OwnershipMath#claim}). Operators always may.
+	 * enough and its elder to be by the bell (see {@link OwnershipMath#claim}). Operators of a shared world always may.
 	 */
 	public static OwnershipMath.Verdict mayClaim(ServerPlayer player, ServerLevel level, BlockPos bell) {
 		FairTradeConfig config = ConfigManager.get();
-		if (isOperator(player) || !VillageTrust.enabled()) {
+		if (passesTrust(player, level) || !VillageTrust.enabled()) {
 			return OwnershipMath.Verdict.ALLOWED;
 		}
 
@@ -136,10 +144,10 @@ public final class Ownership {
 			Elders.at(level, bell) != null, near);
 	}
 
-	/** Whether the player may break this free bell of a village, or the block it hangs on. */
+	/** Whether the player may break this free bell of a village, or the block it hangs on. Builders in creative may. */
 	public static boolean mayBreakFree(ServerPlayer player, ServerLevel level, BlockPos bell) {
 		FairTradeConfig config = ConfigManager.get();
-		if (isOperator(player) || !VillageTrust.enabled()) {
+		if (player.isCreative() || passesTrust(player, level) || !VillageTrust.enabled()) {
 			return true;
 		}
 

@@ -260,9 +260,10 @@ public final class LawActions {
 		if (elder != null) {
 			elder.getLookControl().setLookAt(player);
 			elder.makeSound(SoundEvents.VILLAGER_YES);
+			// "From the hands of its elder": a bell nobody hands over, a founder's, is not that.
+			FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_GIVEN);
 		}
 
-		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_GIVEN);
 		level.playSound(null, bell, SoundEvents.BELL_RESONATE, SoundSource.BLOCKS, 1.0F, 1.0F);
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, bell.getX() + 0.5, bell.getY() + 1.0, bell.getZ() + 0.5, 16, 0.8, 0.5, 0.8, 0.0);
 		if (Ownership.isSolo(level.getServer())) {

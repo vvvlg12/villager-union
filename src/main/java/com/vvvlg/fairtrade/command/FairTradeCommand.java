@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.blueprint.Blueprint;
@@ -21,6 +22,7 @@ import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.union.Petitions;
 import com.vvvlg.fairtrade.union.Union;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -47,6 +49,8 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 public final class FairTradeCommand {
 	/** How far a rally command given without coordinates looks for a bell, in blocks. */
 	private static final int NEAR_BELL = 32;
+	/** How far off a bell a command's position may be and still mean it. */
+	private static final int BELL_SLACK = 2;
 
 	private FairTradeCommand() {
 	}
@@ -72,10 +76,10 @@ public final class FairTradeCommand {
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("release")
 					.then(Commands.argument("bell", BlockPosArgument.blockPos())
-						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), false))))
+						.executes(ctx -> releaseBell(ctx.getSource(), namedBell(ctx), false))))
 				.then(Commands.literal("clear")
 					.then(Commands.argument("bell", BlockPosArgument.blockPos())
-						.executes(ctx -> releaseBell(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), true)))))
+						.executes(ctx -> releaseBell(ctx.getSource(), namedBell(ctx), true)))))
 			.then(Commands.literal("rally")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				// Without coordinates: the nearest bell.
@@ -101,23 +105,23 @@ public final class FairTradeCommand {
 					.then(Commands.argument("player", EntityArgument.player())
 						.executes(ctx -> nearBell(ctx.getSource(), bell -> rallyForgive(ctx.getSource(), bell, EntityArgument.getPlayer(ctx, "player"))))))
 				.then(Commands.argument("bell", BlockPosArgument.blockPos())
-					.executes(ctx -> rallyStatus(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell")))
+					.executes(ctx -> rallyStatus(ctx.getSource(), namedBell(ctx)))
 					.then(Commands.literal("start")
 						.then(Commands.argument("player", EntityArgument.player())
-							.executes(ctx -> rallyStart(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
+							.executes(ctx -> rallyStart(ctx.getSource(), namedBell(ctx), EntityArgument.getPlayer(ctx, "player")))))
 					.then(Commands.literal("petition")
 						.then(Commands.argument("player", EntityArgument.player())
-							.executes(ctx -> rallyPetition(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
+							.executes(ctx -> rallyPetition(ctx.getSource(), namedBell(ctx), EntityArgument.getPlayer(ctx, "player")))))
 					.then(Commands.literal("thanks")
 						.then(Commands.argument("player", EntityArgument.player())
-							.executes(ctx -> rallyThanks(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))
+							.executes(ctx -> rallyThanks(ctx.getSource(), namedBell(ctx), EntityArgument.getPlayer(ctx, "player")))))
 					.then(Commands.literal("stop")
-						.executes(ctx -> rallyStop(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"))))
+						.executes(ctx -> rallyStop(ctx.getSource(), namedBell(ctx))))
 					.then(Commands.literal("debug")
-						.executes(ctx -> rallyDebug(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"))))
+						.executes(ctx -> rallyDebug(ctx.getSource(), namedBell(ctx))))
 					.then(Commands.literal("forgive")
 						.then(Commands.argument("player", EntityArgument.player())
-							.executes(ctx -> rallyForgive(ctx.getSource(), BlockPosArgument.getLoadedBlockPos(ctx, "bell"), EntityArgument.getPlayer(ctx, "player")))))))
+							.executes(ctx -> rallyForgive(ctx.getSource(), namedBell(ctx), EntityArgument.getPlayer(ctx, "player")))))))
 			.then(Commands.literal("blueprint")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("clear")
@@ -301,6 +305,25 @@ public final class FairTradeCommand {
 
 		source.sendFailure(ServerText.tr("fairtrade.command.laws.no_bell", bell.getX(), bell.getY(), bell.getZ()));
 		return false;
+	}
+
+	/**
+	 * The bell a command names. A position with no bell is taken to mean the bell right by it: "~ ~ ~" of somebody on
+	 * or beside a bell is the block they are in, not the bell.
+	 */
+	private static BlockPos namedBell(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+		BlockPos named = BlockPosArgument.getLoadedBlockPos(ctx, "bell");
+		ServerLevel level = ctx.getSource().getLevel();
+		BlockPos bell = BlockPos.betweenClosedStream(named.offset(-BELL_SLACK, -BELL_SLACK, -BELL_SLACK), named.offset(BELL_SLACK, BELL_SLACK, BELL_SLACK))
+			.filter(pos -> level.getBlockEntity(pos) instanceof BellBlockEntity)
+			.map(BlockPos::immutable)
+			.min(Comparator.comparingDouble(pos -> pos.distSqr(named)))
+			.orElse(named);
+		if (!bell.equals(named)) {
+			ctx.getSource().sendSuccess(() -> ServerText.tr("fairtrade.command.rally.bell", bell.getX(), bell.getY(), bell.getZ()), false);
+		}
+
+		return bell;
 	}
 
 	/** A rally command, run on one bell. */

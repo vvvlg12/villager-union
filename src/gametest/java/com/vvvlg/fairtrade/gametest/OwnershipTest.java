@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -31,12 +32,14 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
  * Taking a village's bell, with the server's rule (ownership.solo FULL): a stranger may neither save the laws of a free
  * village bell nor break it; One of us with trust enough may, once the elder is by the bell, and then owns it. A bell
- * with no villagers is the founder's at once.
+ * with no villagers is the founder's at once. Cheats in a world of one pass nothing; creative may still take a bell
+ * down. A bell command pointed at the block above the bell finds the bell.
  */
 public class OwnershipTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 3800);
@@ -89,12 +92,27 @@ public class OwnershipTest implements FabricClientGameTest {
 				require(BellProtection.isProtected(level, BELL, level.getBlockState(BELL)) == ConfigManager.get().laws.explosionProofOwnedBells,
 					"the village's bell isn't guarded against explosions like an owned one");
 
+				// Cheats on in a world of one: still a stranger to the village.
+				s.getPlayerList().op(player.nameAndId());
+				require(Ownership.isOperator(player), "the test player isn't an operator");
+				LawActions.save(player, new SaveLawsPayload(BELL, -1, LAW, false, true));
+				require(Laws.villageLaws(level, BELL) == null, "cheats took the village's bell in single player");
+				require(!LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)),
+					"cheats broke the village's bell in single player");
+				s.getPlayerList().deop(player.nameAndId());
+				// A builder in creative may take it down, but not take it over.
+				player.setGameMode(GameType.CREATIVE);
+				require(LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)), "creative may not take the bell down");
+				require(Ownership.mayClaim(player, level, BELL) != OwnershipMath.Verdict.ALLOWED, "creative was handed the village's bell");
+				player.setGameMode(GameType.SURVIVAL);
+
 				// A bell nobody meets at: the founder's at once.
 				player.teleportTo(LONE_BELL.getX() + 0.5, LONE_BELL.getY(), LONE_BELL.getZ() + 1.5);
 				LawActions.save(player, new SaveLawsPayload(LONE_BELL, -1, LAW, false, true));
 				player.teleportTo(BELL.getX() + 0.5, BELL.getY(), BELL.getZ() - 1.5);
 				VillageLaws lone = Laws.villageLaws(level, LONE_BELL);
 				require(lone != null && lone.isOwner(player.getUUID()), "a bell with no villagers wasn't the founder's: " + lone);
+				require(!FairTradeAdvancements.isDone(player, FairTradeAdvancements.BELL_GIVEN), "no elder handed that bell over, yet the advancement came");
 
 				// Three friends of three: One of us, trust 60.
 				for (UUID villager : id) {
@@ -113,7 +131,13 @@ public class OwnershipTest implements FabricClientGameTest {
 				LawActions.save(player, new SaveLawsPayload(BELL, -1, LAW, false, true));
 				VillageLaws laws = Laws.villageLaws(level, BELL);
 				require(laws != null && laws.isOwner(player.getUUID()) && laws.schedule().equals(LAW), "One of us didn't get the bell: " + laws);
+				require(FairTradeAdvancements.isDone(player, FairTradeAdvancements.BELL_GIVEN), "the elder handed the bell over without the advancement");
 			});
+
+			// "~ ~ ~" of somebody standing on the bell is the block above it.
+			server.runCommand("fairtrade laws clear " + BELL.getX() + " " + (BELL.getY() + 1) + " " + BELL.getZ());
+			context.waitTicks(5);
+			server.runOnServer(s -> require(Laws.villageLaws(s.overworld(), BELL) == null, "the command didn't find the bell under the position it was given"));
 		} finally {
 			config.solo = solo;
 		}

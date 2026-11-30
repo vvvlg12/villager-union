@@ -2368,8 +2368,8 @@ Mod Menu / Cloth Config — пока не сделано, опционально
 ### Достижения 0.5.0 (шаг 9)
 
 - `first_friend`, `close_friend` (`Affinity.gain`), `acquaintance`, `regular`, `one_of_us`, `keeper`, `two_villages`,
-  `outcast` (`VillageTrust.awards` при смене ступени), `bell_given` (`LawActions.handOver`), `redeemed`
-  (`Outcasts.takeBack`). `outcast` и `redeemed` скрытые.
+  `outcast` (`VillageTrust.awards` при смене ступени), `bell_given` (`LawActions.handOver`, только когда колокол
+  передал староста), `redeemed` (`Outcasts.takeBack`). `outcast` и `redeemed` скрытые.
 
 ### Колокол деревни нужно заслужить (0.5.0, шаг 5)
 
@@ -2377,7 +2377,11 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   не хранит) можно со ступени `ownership.claim_step` (Свой) и доверия `claim_trust_min` (60), и только если староста
   жив, не спит и стоит не дальше `elder_radius` (16) от колокола; нет старосты, ждать некого. Колокол без взрослых
   жителей ещё не деревня: его получает основатель сразу. Одиночка (`Ownership.isSolo`): `ownership.solo` OFF как
-  раньше, EASY ступень `solo_step` (Знакомый) без старосты, FULL как на сервере. Операторы всегда могут.
+  раньше, EASY ступень `solo_step` (Знакомый) без старосты, FULL как на сервере. Операторы проходят мимо правила только
+  в общем мире (сервер или открытый по сети): в одиночке игрок с читами всё тот же игрок, выключатель там
+  `ownership.solo` OFF. Сломать свободный колокол деревни можно и в творческом режиме (строители), забрать его нет.
+- Команды `/fairtrade rally <bell> ...` и `laws release|clear <bell>`: если в названной точке колокола нет, берётся
+  колокол в 2 блоках от неё (`FairTradeCommand.namedBell`): `~ ~ ~` стоящего на колоколе это блок над ним.
 - Сервер (`Ownership.mayClaim`, `lockedReason`): проверка в `LawActions.saveBell` перед захватом, причина уходит на
   экран законов (`LawsScreenPayload.Rights.locked`, вместо «законы задаёт ...»). Удачный захват: староста смотрит и
   соглашается, колокол звенит, частицы, строка игрокам в 48 блоках (`handOver`).
