@@ -52,7 +52,9 @@ public final class Outcasts {
 			return false;
 		}
 
-		VillageTrust.View view = VillageTrust.view(level, bell, player);
+		// Counted afresh: what the village held against the player may have been forgiven a moment ago.
+		VillageTrust.View view = player instanceof ServerPlayer online ? VillageTrust.refresh(level, bell, online.getUUID(), online, null)
+			: VillageTrust.view(level, bell, player);
 		return view != null && view.step() == TrustMath.Step.OUTCAST;
 	}
 
