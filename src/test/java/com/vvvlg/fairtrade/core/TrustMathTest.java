@@ -97,6 +97,10 @@ class TrustMathTest {
 		// A step kept by the margin shows an empty bar, not a negative one.
 		assertEquals(0.0, MATH.progress(23.0, Step.REGULAR));
 		assertEquals(0.5, MATH.progress(-35.0, Step.OUTCAST), 1e-9);
+		// A newcomer is no way to an acquaintance yet; a stranger with something held against him neither.
+		assertEquals(0.0, MATH.progress(0.0, Step.STRANGER));
+		assertEquals(0.0, MATH.progress(-12.0, Step.STRANGER));
+		assertEquals(0.5, MATH.progress(5.0, Step.STRANGER), 1e-9);
 	}
 
 	@Test

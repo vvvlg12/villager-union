@@ -312,7 +312,13 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 			return 1.0;
 		}
 
-		double from = step == Step.OUTCAST ? this.strangerAt - (this.acquaintanceAt - this.strangerAt) : this.threshold(step);
+		// A stranger starts from nothing, not from the outcast line: a newcomer is no way along yet, one with something
+		// held against him shows none.
+		double from = switch (step) {
+			case OUTCAST -> this.strangerAt - (this.acquaintanceAt - this.strangerAt);
+			case STRANGER -> Math.min(0.0, this.acquaintanceAt);
+			default -> this.threshold(step);
+		};
 		double to = this.threshold(step.next());
 		return to <= from ? 1.0 : Math.clamp((trust - from) / (to - from), 0.0, 1.0);
 	}
