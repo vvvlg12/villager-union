@@ -46,10 +46,21 @@ public final class FairTradeAdvancements {
 	public static final Identifier GENEROUS = FairTrade.id("generous");
 	public static final Identifier LUNCH_BREAK = FairTrade.id("lunch_break");
 	public static final Identifier IN_DEMAND = FairTrade.id("in_demand");
+	public static final Identifier FIRST_FRIEND = FairTrade.id("first_friend");
+	public static final Identifier CLOSE_FRIEND = FairTrade.id("close_friend");
+	public static final Identifier ACQUAINTANCE = FairTrade.id("acquaintance");
+	public static final Identifier REGULAR = FairTrade.id("regular");
+	public static final Identifier ONE_OF_US = FairTrade.id("one_of_us");
+	public static final Identifier KEEPER = FairTrade.id("keeper");
+	public static final Identifier TWO_VILLAGES = FairTrade.id("two_villages");
+	public static final Identifier BELL_GIVEN = FairTrade.id("bell_given");
+	public static final Identifier OUTCAST = FairTrade.id("outcast");
+	public static final Identifier REDEEMED = FairTrade.id("redeemed");
 	/** Every advancement of the mod's but the root, for the tests. */
 	public static final List<Identifier> ALL = List.of(EXPLOITER, HONEST_BUSINESS, UNION_APPROVES, WHERE_IS_MY_LIBRARIAN, OPEN_STALL, PROPER_SHOP,
 		HIRED_HAND, SPECIAL_ORDER, MASTERPIECE, FIRST_RALLY, PAID_OFF, DEMANDS_MET, KEPT_WORD, BROKEN_PROMISE, BOYCOTT, GOLEM_LESSON, JAILBREAK, THANKED,
-		THREE_THANKS, UNION_TABLET, FINE_PRINT, BELL_LAW, COUNCIL, BY_THE_BLUEPRINT, QUIET_WEEK, GENEROUS, LUNCH_BREAK, IN_DEMAND);
+		THREE_THANKS, UNION_TABLET, FINE_PRINT, BELL_LAW, COUNCIL, BY_THE_BLUEPRINT, QUIET_WEEK, GENEROUS, LUNCH_BREAK, IN_DEMAND, FIRST_FRIEND, CLOSE_FRIEND,
+		ACQUAINTANCE, REGULAR, ONE_OF_US, KEEPER, TWO_VILLAGES, BELL_GIVEN, OUTCAST, REDEEMED);
 
 	/** Criterion name used by every advancement granted from code at once. */
 	private static final String CRITERION = "fairtrade";

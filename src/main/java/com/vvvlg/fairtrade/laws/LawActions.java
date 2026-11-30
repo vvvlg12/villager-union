@@ -11,6 +11,7 @@ import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.SaveLawsPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trust.Elders;
 
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +19,7 @@ import java.util.Optional;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -95,7 +97,8 @@ public final class LawActions {
 			schedule,
 			schedule,
 			(laws != null ? Laws.Source.VILLAGE : Laws.Source.DEFAULT).ordinal(),
-			rights(player, laws, Ownership.canEdit(player, laws), laws != null && laws.isOwned() ? laws.ownerName() : ""),
+			rights(player, laws, Ownership.canEdit(player, laws) && Ownership.lockedReason(player, player.level(), bell, laws).getString().isEmpty(),
+				laws != null && laws.isOwned() ? laws.ownerName() : "", Ownership.lockedReason(player, player.level(), bell, laws).getString()),
 			LawsScreenPayload.Fatigue.NONE,
 			config.laws.fatigue(),
 			// A bell without laws gets the calendar when they are saved.
@@ -149,12 +152,18 @@ public final class LawActions {
 	 *               whoever set its schedule
 	 */
 	private static LawsScreenPayload.Rights rights(ServerPlayer player, @Nullable VillageLaws laws, boolean canEdit, String ruler) {
+		return rights(player, laws, canEdit, ruler, "");
+	}
+
+	/** @param locked  why the player may not take this free bell, shown instead of who keeps it; empty for none */
+	private static LawsScreenPayload.Rights rights(ServerPlayer player, @Nullable VillageLaws laws, boolean canEdit, String ruler, String locked) {
 		return new LawsScreenPayload.Rights(
 			ruler,
 			laws != null ? laws.council().stream().map(VillageLaws.Member::name).toList() : List.of(),
 			canEdit,
 			Ownership.canManage(player, laws),
-			Ownership.isSolo(player.level().getServer())
+			Ownership.isSolo(player.level().getServer()),
+			locked
 		);
 	}
 
@@ -208,6 +217,13 @@ public final class LawActions {
 			return;
 		}
 
+		// A village is not taken: its trust is earned, and its elder hands the bell over.
+		Component locked = claims ? Ownership.lockedReason(player, level, bell, old) : Component.empty();
+		if (!locked.getString().isEmpty()) {
+			player.sendOverlayMessage(locked.copy().withStyle(ChatFormatting.RED));
+			return;
+		}
+
 		VillageLaws laws = claims
 			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(), calendar)
 			: old.withSchedule(schedule).withCalendar(calendar);
@@ -224,7 +240,41 @@ public final class LawActions {
 			player.sendSystemMessage(ServerText.tr("fairtrade.laws.claimed").withStyle(ChatFormatting.GREEN));
 		}
 
+		if (claims) {
+			handOver(level, bell, player);
+		}
+
 		player.sendOverlayMessage(ServerText.tr("fairtrade.laws.saved").withStyle(ChatFormatting.GREEN));
+	}
+
+	/**
+	 * The village hands its bell to the player: its elder nods at them, the bell rings, the village is glad, and the
+	 * players about it are told who keeps its laws now. No words spoken.
+	 */
+	private static void handOver(ServerLevel level, BlockPos bell, ServerPlayer player) {
+		if (!ConfigManager.get().ownership.enabled) {
+			return;
+		}
+
+		Villager elder = Elders.loaded(level, bell);
+		if (elder != null) {
+			elder.getLookControl().setLookAt(player);
+			elder.makeSound(SoundEvents.VILLAGER_YES);
+		}
+
+		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_GIVEN);
+		level.playSound(null, bell, SoundEvents.BELL_RESONATE, SoundSource.BLOCKS, 1.0F, 1.0F);
+		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, bell.getX() + 0.5, bell.getY() + 1.0, bell.getZ() + 0.5, 16, 0.8, 0.5, 0.8, 0.0);
+		if (Ownership.isSolo(level.getServer())) {
+			return;
+		}
+
+		Component line = ServerText.tr("fairtrade.laws.keeps_laws", player.getDisplayName(), bell.getX(), bell.getZ()).withStyle(ChatFormatting.GOLD);
+		for (ServerPlayer other : level.players()) {
+			if (other != player && other.blockPosition().closerThan(bell, 48.0)) {
+				other.sendSystemMessage(line);
+			}
+		}
 	}
 
 	private static void saveVillager(ServerPlayer player, Villager villager, SaveLawsPayload payload) {
@@ -343,7 +393,22 @@ public final class LawActions {
 			return false;
 		}
 
-		if (!ConfigManager.get().laws.enabled || !ConfigManager.get().laws.protectOwnedBells) {
+		if (!ConfigManager.get().laws.enabled) {
+			return true;
+		}
+
+		// A free bell a village meets at: only its own may take it down, or a stranger could put up his own and own it.
+		if (held != null && level instanceof ServerLevel serverLevel && ConfigManager.get().ownership.enabled) {
+			VillageLaws free = Ownership.current(serverLevel, held);
+			if ((free == null || !free.isOwned()) && !Ownership.mayBreakFree(serverPlayer, serverLevel, held)) {
+				serverPlayer.sendOverlayMessage(ServerText.tr("fairtrade.laws.village_bell", ServerText.tr("fairtrade.trust.step."
+					+ (Ownership.isSolo(serverLevel.getServer()) && ConfigManager.get().ownership.solo == com.vvvlg.fairtrade.core.OwnershipMath.Solo.EASY
+						? ConfigManager.get().ownership.soloStep : ConfigManager.get().ownership.claimStep).key())).withStyle(ChatFormatting.RED));
+				return false;
+			}
+		}
+
+		if (!ConfigManager.get().laws.protectOwnedBells) {
 			return true;
 		}
 

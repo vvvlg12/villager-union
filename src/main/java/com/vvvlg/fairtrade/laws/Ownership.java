@@ -6,6 +6,12 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.core.OwnershipMath;
+import com.vvvlg.fairtrade.core.TrustMath;
+import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trust.Elders;
+import com.vvvlg.fairtrade.trust.VillageTrust;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -14,6 +20,7 @@ import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -109,6 +116,70 @@ public final class Ownership {
 			laws.ownerName(), bell, days, heir != null ? heir.name() : "nobody");
 		Laws.setVillageLaws(level, bell, updated);
 		return updated;
+	}
+
+	/**
+	 * Whether the player may take this free bell (save its laws while nobody keeps them): the village has to trust them
+	 * enough and its elder to be by the bell (see {@link OwnershipMath#claim}). Operators always may.
+	 */
+	public static OwnershipMath.Verdict mayClaim(ServerPlayer player, ServerLevel level, BlockPos bell) {
+		FairTradeConfig config = ConfigManager.get();
+		if (isOperator(player) || !VillageTrust.enabled()) {
+			return OwnershipMath.Verdict.ALLOWED;
+		}
+
+		VillageTrust.View view = VillageTrust.view(level, bell, player);
+		TrustMath.Step step = view != null ? view.step() : TrustMath.Step.STRANGER;
+		Villager elder = Elders.loaded(level, bell);
+		boolean near = elder != null && !elder.isSleeping() && elder.blockPosition().closerThan(bell, config.ownership.elderRadius);
+		return OwnershipMath.claim(config.ownership.rule(isSolo(level.getServer())), adults(level, bell), step, view != null ? view.trust() : 0.0,
+			Elders.at(level, bell) != null, near);
+	}
+
+	/** Whether the player may break this free bell of a village, or the block it hangs on. */
+	public static boolean mayBreakFree(ServerPlayer player, ServerLevel level, BlockPos bell) {
+		FairTradeConfig config = ConfigManager.get();
+		if (isOperator(player) || !VillageTrust.enabled()) {
+			return true;
+		}
+
+		VillageTrust.View view = VillageTrust.view(level, bell, player);
+		return OwnershipMath.mayBreak(config.ownership.rule(isSolo(level.getServer())), config.ownership.protectVillageBells, adults(level, bell),
+			view != null ? view.step() : TrustMath.Step.STRANGER);
+	}
+
+	/** Why the player may not take this free bell, for the laws screen; empty if they may, or the bell is owned. */
+	public static Component lockedReason(ServerPlayer player, ServerLevel level, BlockPos bell, @Nullable VillageLaws laws) {
+		if (laws != null && laws.isOwned()) {
+			return Component.empty();
+		}
+
+		return switch (mayClaim(player, level, bell)) {
+			case ALLOWED -> Component.empty();
+			case NEEDS_ELDER -> ServerText.tr("fairtrade.laws.needs_elder");
+			case NEEDS_TRUST -> {
+				FairTradeConfig.Ownership config = ConfigManager.get().ownership;
+				VillageTrust.View view = VillageTrust.view(level, bell, player);
+				boolean easy = isSolo(level.getServer()) && config.solo == OwnershipMath.Solo.EASY;
+				TrustMath.Step needed = easy ? config.soloStep : config.claimStep;
+				Component now = ServerText.tr("fairtrade.trust.step." + (view != null ? view.step() : TrustMath.Step.STRANGER).key());
+				yield easy || config.claimTrustMin <= ConfigManager.get().trust.math().threshold(needed)
+					? ServerText.tr("fairtrade.laws.needs_trust", now, ServerText.tr("fairtrade.trust.step." + needed.key()))
+					: ServerText.tr("fairtrade.laws.needs_trust_min", now, ServerText.tr("fairtrade.trust.step." + needed.key()), (int) Math.ceil(config.claimTrustMin));
+			}
+		};
+	}
+
+	/** The grown-up villagers of the bell. */
+	private static int adults(ServerLevel level, BlockPos bell) {
+		int adults = 0;
+		for (Villager villager : Union.villagersOf(level, bell)) {
+			if (!villager.isBaby()) {
+				adults++;
+			}
+		}
+
+		return adults;
 	}
 
 	/** Change the schedule and laws: anyone while the bell is free, then the owner, the council and operators. */

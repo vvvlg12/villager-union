@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.trust;
 
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
@@ -149,7 +150,17 @@ public final class VillageTrust {
 			});
 		}
 
-		return new TrustMath.Village(true, village.adults(), players, village.goneDay());
+		return new TrustMath.Village(true, village.adults(), players, village.goneDay(), village.penances(), village.scars());
+	}
+
+	/** The village's memory at this bell (made, and moved off the bell, as needed); null if no bell stands there. */
+	static TrustMath.@Nullable Village memory(ServerLevel level, BlockPos bell) {
+		return village(level, bell);
+	}
+
+	/** Keeps the village's memory at this bell. */
+	static void keep(ServerLevel level, BlockPos bell, TrustMath.Village village) {
+		store(level, bell, village);
 	}
 
 	private static TrustMath.@Nullable Village kept(ServerLevel level, BlockPos bell) {
@@ -360,6 +371,10 @@ public final class VillageTrust {
 		int grievance = grievance(level, bell, player);
 		double trust = math.trust(standing.bonds(), standing.deeds(), grievance);
 		TrustMath.Step step = math.step(trust, standing.step(), standing.deeds(), grievance);
+		// Taken back after a penance: the step stays low for the scar's days.
+		if (village.scarred(key, today)) {
+			step = Outcasts.cap(step);
+		}
 		standing = standing.withStep(step);
 
 		TrustMath.Village result = counted.with(key, standing);
@@ -369,6 +384,10 @@ public final class VillageTrust {
 
 		if (step != old.step() && near) {
 			announce(level, online, adults, old.step(), step);
+		}
+
+		if (step != old.step() && online != null) {
+			awards(online, step);
 		}
 
 		return view(math, result, standing, grievance);
@@ -386,6 +405,25 @@ public final class VillageTrust {
 		player.sendOverlayMessage(ServerText.tr(up ? "fairtrade.trust.up" : "fairtrade.trust.down", ServerText.tr("fairtrade.trust.step." + step.key()))
 			.withStyle(up ? ChatFormatting.GREEN : ChatFormatting.GRAY));
 		FairTrade.debug("{} is now {} to the village (was {})", player.getScoreboardName(), step, old);
+	}
+
+	/** The advancements for a step reached: every step up to it, and being One of us to two villages. */
+	private static void awards(ServerPlayer player, TrustMath.Step step) {
+		if (step == TrustMath.Step.OUTCAST) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.OUTCAST);
+			return;
+		}
+
+		List<net.minecraft.resources.Identifier> earned = List.of(FairTradeAdvancements.ACQUAINTANCE, FairTradeAdvancements.REGULAR,
+			FairTradeAdvancements.ONE_OF_US, FairTradeAdvancements.KEEPER);
+		for (int i = 0; i < earned.size() && step.ordinal() >= TrustMath.Step.ACQUAINTANCE.ordinal() + i; i++) {
+			FairTradeAdvancements.award(player, earned.get(i));
+		}
+
+		if (step.ordinal() >= TrustMath.Step.ONE_OF_US.ordinal()
+			&& known(player).stream().filter(village -> village.view().step().ordinal() >= TrustMath.Step.ONE_OF_US.ordinal()).count() >= 2) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.TWO_VILLAGES);
+		}
 	}
 
 	/** A villager's bond with a player changed: its village counts that player again. */
@@ -472,7 +510,7 @@ public final class VillageTrust {
 		String key = player.getUUID().toString();
 		TrustMath.Standing standing = math.deed(math.visited(village.standing(key), Days.today(level)), amount).withName(player.getScoreboardName());
 		// Kept even if nothing else is known of the player yet: the count that follows drops what is empty.
-		store(level, bell, new TrustMath.Village(village.seeded(), village.adults(), with(village.players(), key, standing)));
+		store(level, bell, village.withPlayers(with(village.players(), key, standing)));
 		return refresh(level, bell, player.getUUID(), player, null);
 	}
 

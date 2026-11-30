@@ -24,10 +24,12 @@ import net.minecraft.world.item.ItemStack;
  * @param keeper  who keeps the village's laws; empty if nobody does, or in single player
  * @param needs   the goods the village's market lacks today
  * @param demand  the goods dearer for being bought a lot
- * @param you     the player's standing
+ * @param you      the player's standing
+ * @param penance  for an outcast, the goods still asked of them to be taken back (the count is what is missing)
+ * @param scarDays game days left before a player taken back is fully forgiven; 0 for none
  */
 public record ElderSlatePayload(Component where, Component elder, boolean exact, Component keeper, List<ItemStack> needs, List<MarketView.Hot> demand,
-	You you) implements CustomPacketPayload {
+	You you, List<ItemStack> penance, int scarDays) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<ElderSlatePayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("elder_slate"));
 	public static final int MAX_GOODS = 16;
 
@@ -39,12 +41,15 @@ public record ElderSlatePayload(Component where, Component elder, boolean exact,
 		ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_GOODS)), ElderSlatePayload::needs,
 		MarketView.Hot.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_GOODS)), ElderSlatePayload::demand,
 		You.CODEC, ElderSlatePayload::you,
+		ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_GOODS)), ElderSlatePayload::penance,
+		ByteBufCodecs.VAR_INT, ElderSlatePayload::scarDays,
 		ElderSlatePayload::new
 	);
 
 	public ElderSlatePayload {
 		needs = List.copyOf(needs.size() > MAX_GOODS ? needs.subList(0, MAX_GOODS) : needs);
 		demand = List.copyOf(demand.size() > MAX_GOODS ? demand.subList(0, MAX_GOODS) : demand);
+		penance = List.copyOf(penance.size() > MAX_GOODS ? penance.subList(0, MAX_GOODS) : penance);
 	}
 
 	/**

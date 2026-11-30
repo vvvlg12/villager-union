@@ -26,7 +26,7 @@ fixes the reason those basements exist: finding the librarian with the right boo
   children with little flags, a petition for you to sign, and nobody trades. Ignore it and the picketers break the cell
   open, the village boycotts you and its iron golem comes to warn you. Treat the village well and one day it gathers
   at the bell to thank you. A union tablet from the cartographer shows where you stand, drawn in chalk. A "Villager
-  Union" advancement tab has 25 to earn.
+  Union" advancement tab has 38 to earn.
 - **Villagers at work.** Buy out a weaponsmith's swords and it forges more in front of you: ingot in the lava, hammer
   on the anvil, quench, grindstone. Every profession has its own round. No forge, no iron sword; no grindstone, a
   dull one. Restocks come twice a day, not every ten minutes.

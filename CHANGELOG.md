@@ -35,6 +35,25 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   about the bell are told. Sneak and right-click the elder with an empty hand: its chalk slate shows what the village
   lacks today and what is dearer for being bought a lot, who keeps its laws, and on the second page your step there,
   your friends, your deeds and what is held against you. Settings under `elder`.
+- **A village's bell has to be earned.** A free bell villagers meet at goes only to a player who is One of us to the
+  village with trust 60 or more, and its elder has to be by the bell, awake, to hand it over: it nods, the bell rings,
+  and the players about are told who keeps the laws now. The laws screen says what is missing ("you are Regular, it
+  takes One of us"). In single player an Acquaintance is enough and no elder is needed (`ownership.solo`: Off, Easy,
+  Full). A bell nobody meets at is the founder's at once, as before. Bells already owned stay with their owners.
+- **The bell of a village is guarded.** A free bell with villagers can't be broken by a stranger (only by One of us,
+  an Acquaintance in single player), and survives explosions like an owned one. Otherwise anyone could put up a bell
+  of his own and take the village with it. Settings under `ownership`.
+- **Witnesses.** A villager's home wrecked counts only if a villager of the village saw it; a killing counts in full
+  only then, half if nobody saw (the village finds the body and suspects). The witness turns to you, gasps and thinks
+  less of you, and you are told who saw. Settings under `witness`.
+- **Outcasts and the way back.** A player whose trust with a village falls to the bottom is its outcast: its
+  villagers turn away, won't trade or take tips, and warm to him no more. The elder's slate lists a penance, goods the
+  village lacks (or emeralds); sneak and right-click the elder with them in hand. Done, the village takes you back,
+  forgives what it held against you, but with a scar: for 20 days its villagers sell to you at half again the price,
+  without discounts, bonds grow slower and the step stays at Regular at most. Falling again during the scar doubles
+  the next penance. Settings under `outcast`.
+- **Ten new advancements:** a friend and a close friend among villagers, each step of a village's trust, One of us in
+  two villages, the bell handed over by the elder, and (hidden) being cast out and taken back.
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
   trust` and `trust deeds <amount>`.
 

@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:one_of_us",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"frame": "goal",
+		"description": { "translate": "advancements.fairtrade.two_villages.description", "fallback": "Be One of us to two villages" },
+		"icon": { "id": "minecraft:map" },
+		"title": { "translate": "advancements.fairtrade.two_villages.title", "fallback": "Known in Two Villages" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 30 }
+}

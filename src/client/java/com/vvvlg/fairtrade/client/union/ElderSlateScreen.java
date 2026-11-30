@@ -208,6 +208,11 @@ public class ElderSlateScreen extends Screen {
 			bottom = cellY + ICON + (labels.isEmpty() ? 0 : 12);
 		}
 
+		// The penance's goods are drawn one apiece: the count is in chalk under each.
+		for (int i = this.items.size() - goods.size(); i < this.items.size(); i++) {
+			this.items.set(i, this.items.get(i).copyWithCount(1));
+		}
+
 		return bottom;
 	}
 
@@ -241,6 +246,22 @@ public class ElderSlateScreen extends Screen {
 		Component grievance = exact ? Component.translatable("fairtrade.elder.slate.grievance.exact", you.grievance())
 			: Component.translatable("fairtrade.elder.slate.grievance", Component.translatable("fairtrade.elder.slate.grievance." + word));
 		y = this.lines(sketch, grievance.getString(), x, y, width, word.equals("nothing") ? Chalk.WHITE : Chalk.RED) + 8;
+		if (!this.data.penance().isEmpty()) {
+			// An outcast: what to bring the elder to be taken back, the count still missing under each.
+			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.penance").getString(), x, y, width, Chalk.RED) + 2;
+			List<String> counts = new ArrayList<>();
+			for (ItemStack good : this.data.penance()) {
+				counts.add(Integer.toString(good.getCount()));
+			}
+
+			this.icons(sketch, this.data.penance(), counts, x, y, width);
+			return;
+		}
+
+		if (this.data.scarDays() > 0) {
+			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.scar", this.data.scarDays()).getString(), x, y, width, Chalk.WHITE) + 4;
+		}
+
 		this.lines(sketch, Component.translatable("fairtrade.elder.slate.how").getString(), x, y, width, Chalk.WHITE);
 	}
 

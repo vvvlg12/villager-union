@@ -122,29 +122,70 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 	 * @param adults   how many grown-up villagers the village is known to have
 	 * @param players  each player's standing
 	 * @param goneDay  the day the bell was first found gone; negative while it stands
+	 * @param penances each outcast's penance: what the village asks of them to take them back
+	 * @param scars    the day each player taken back is fully forgiven
 	 */
-	public record Village(boolean seeded, int adults, Map<String, Standing> players, long goneDay) {
+	public record Village(boolean seeded, int adults, Map<String, Standing> players, long goneDay, Map<String, Penance> penances, Map<String, Long> scars) {
 		public static final Village NEW = new Village(false, 0, Map.of());
 		public static final Codec<Village> CODEC = RecordCodecBuilder.create(i -> i.group(
 			DataFormat.field(),
 			Codec.BOOL.optionalFieldOf("seeded", false).forGetter(Village::seeded),
 			Codec.INT.optionalFieldOf("adults", 0).forGetter(Village::adults),
 			Codec.unboundedMap(Codec.STRING, Standing.CODEC).optionalFieldOf("players", Map.of()).forGetter(Village::players),
-			Codec.LONG.optionalFieldOf("gone_day", -1L).forGetter(Village::goneDay)
-		).apply(i, (format, seeded, adults, players, goneDay) -> new Village(seeded, adults, players, goneDay)));
+			Codec.LONG.optionalFieldOf("gone_day", -1L).forGetter(Village::goneDay),
+			Codec.unboundedMap(Codec.STRING, Penance.CODEC).optionalFieldOf("penances", Map.of()).forGetter(Village::penances),
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scars", Map.of()).forGetter(Village::scars)
+		).apply(i, (format, seeded, adults, players, goneDay, penances, scars) -> new Village(seeded, adults, players, goneDay, penances, scars)));
 
 		public Village {
 			players = Map.copyOf(players);
+			penances = Map.copyOf(penances);
+			scars = Map.copyOf(scars);
 		}
 
-		/** A village whose bell stands. */
+		/** A village whose bell stands, with nobody cast out. */
 		public Village(boolean seeded, int adults, Map<String, Standing> players) {
-			this(seeded, adults, players, -1L);
+			this(seeded, adults, players, -1L, Map.of(), Map.of());
+		}
+
+		/** The same village with these standings. */
+		public Village withPlayers(Map<String, Standing> players) {
+			return new Village(this.seeded, this.adults, players, this.goneDay, this.penances, this.scars);
 		}
 
 		/** The village with the day its bell was found gone; negative: the bell stands. */
 		public Village goneSince(long day) {
-			return day == this.goneDay ? this : new Village(this.seeded, this.adults, this.players, day);
+			return day == this.goneDay ? this : new Village(this.seeded, this.adults, this.players, day, this.penances, this.scars);
+		}
+
+		/** The village with a player's penance set, or dropped (null). */
+		public Village withPenance(String player, @Nullable Penance penance) {
+			Map<String, Penance> result = new HashMap<>(this.penances);
+			if (penance == null) {
+				result.remove(player);
+			} else {
+				result.put(player, penance);
+			}
+
+			return new Village(this.seeded, this.adults, this.players, this.goneDay, result, this.scars);
+		}
+
+		/** The village with a player's scar lasting to that day, or dropped (negative). */
+		public Village withScar(String player, long until) {
+			Map<String, Long> result = new HashMap<>(this.scars);
+			if (until < 0L) {
+				result.remove(player);
+			} else {
+				result.put(player, until);
+			}
+
+			return new Village(this.seeded, this.adults, this.players, this.goneDay, this.penances, result);
+		}
+
+		/** Whether the player was taken back and is not fully forgiven yet on this day. */
+		public boolean scarred(String player, long today) {
+			Long until = this.scars.get(player);
+			return until != null && today < until;
 		}
 
 		public Standing standing(String player) {
@@ -164,7 +205,7 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 			}
 
 			trim(result, player);
-			return new Village(this.seeded, this.adults, result, this.goneDay);
+			return this.withPlayers(result);
 		}
 
 		/** Drops the least known players past {@link #MAX_PLAYERS}, never {@code keep}. */
@@ -194,13 +235,74 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		 */
 		public Village counted(int seen, boolean whole) {
 			int known = whole ? seen : Math.max(this.adults, seen);
-			return known == this.adults ? this : new Village(this.seeded, known, this.players, this.goneDay);
+			return known == this.adults ? this : new Village(this.seeded, known, this.players, this.goneDay, this.penances, this.scars);
 		}
 
 		/** The village after one of its grown-ups died or was lost to it. */
 		public Village lost() {
-			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players, this.goneDay);
+			return this.adults <= 0 ? this : new Village(this.seeded, this.adults - 1, this.players, this.goneDay, this.penances, this.scars);
 		}
+	}
+
+	/**
+	 * What a village asks of an outcast to take them back: goods brought to its elder.
+	 *
+	 * @param need   how many of each good, by item id
+	 * @param given  how many of each have been brought
+	 */
+	public record Penance(Map<String, Integer> need, Map<String, Integer> given) {
+		public static final Codec<Penance> CODEC = RecordCodecBuilder.create(i -> i.group(
+			DataFormat.field(),
+			Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("need", Map.of()).forGetter(Penance::need),
+			Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("given", Map.of()).forGetter(Penance::given)
+		).apply(i, (format, need, given) -> new Penance(need, given)));
+
+		public Penance {
+			need = Map.copyOf(need);
+			given = Map.copyOf(given);
+		}
+
+		/** How many more of this good the village asks for. */
+		public int missing(String item) {
+			return Math.max(0, this.need.getOrDefault(item, 0) - this.given.getOrDefault(item, 0));
+		}
+
+		/** Everything asked for has been brought. */
+		public boolean done() {
+			return this.need.keySet().stream().allMatch(item -> this.missing(item) == 0);
+		}
+
+		/** The penance after this many of a good were brought (no more than asked). */
+		public Penance brought(String item, int count) {
+			int taken = Math.min(count, this.missing(item));
+			if (taken <= 0) {
+				return this;
+			}
+
+			Map<String, Integer> result = new HashMap<>(this.given);
+			result.merge(item, taken, Integer::sum);
+			return new Penance(this.need, result);
+		}
+	}
+
+	/**
+	 * The penance for an outcast: up to three of the goods the village lacks, sharing the count between them; emeralds
+	 * if it lacks nothing. A fall again during the scar asks for more.
+	 *
+	 * @param lacking  item ids of the goods the village lacks, most wanted first
+	 * @param count    how many goods in all
+	 * @param factor   how many times the count (2 for a second fall during the scar)
+	 * @param emerald  the item id asked for when the village lacks nothing
+	 */
+	public static Penance penance(List<String> lacking, int count, int factor, String emerald) {
+		int total = Math.max(1, count * Math.max(1, factor));
+		List<String> goods = lacking.isEmpty() ? List.of(emerald) : lacking.subList(0, Math.min(3, lacking.size()));
+		Map<String, Integer> need = new HashMap<>();
+		for (int i = 0; i < goods.size(); i++) {
+			need.put(goods.get(i), total / goods.size() + (i < total % goods.size() ? 1 : 0));
+		}
+
+		return new Penance(need, Map.of());
 	}
 
 	/**
@@ -217,7 +319,11 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		into.players().forEach((player, standing) -> players.put(player, this.faded(standing, today)));
 		from.players().forEach((player, standing) -> players.merge(player, this.faded(standing, today), TrustMath::merged));
 		Village.trim(players, null);
-		return new Village(into.seeded() || from.seeded(), Math.max(into.adults(), from.adults()), players);
+		Map<String, Penance> penances = new HashMap<>(from.penances());
+		penances.putAll(into.penances());
+		Map<String, Long> scars = new HashMap<>(from.scars());
+		into.scars().forEach((player, until) -> scars.merge(player, until, Math::max));
+		return new Village(into.seeded() || from.seeded(), Math.max(into.adults(), from.adults()), players, -1L, penances, scars);
 	}
 
 	private static Standing merged(Standing a, Standing b) {

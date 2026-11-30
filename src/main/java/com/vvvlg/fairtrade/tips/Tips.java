@@ -12,6 +12,7 @@ import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trust.Outcasts;
 import com.vvvlg.fairtrade.union.Union;
 
 import java.util.HashMap;
@@ -74,6 +75,13 @@ public final class Tips {
 
 	private static void tip(ServerPlayer player, ServerLevel level, Villager villager, FairTradeConfig config) {
 		FairTradeConfig.Tips tips = config.tips;
+		// An outcast's emeralds are not taken.
+		if (Outcasts.outcast(villager, level, player)) {
+			Outcasts.turnAway(villager, level);
+			player.sendOverlayMessage(ServerText.tr("fairtrade.outcast.refused").withStyle(ChatFormatting.RED));
+			return;
+		}
+
 		long today = Days.today(level);
 		Map<UUID, TipMath.Tip> all = new HashMap<>(GIVEN.getOrElse(villager, Map.of()));
 		TipMath.Tip old = all.getOrDefault(player.getUUID(), TipMath.Tip.NONE);

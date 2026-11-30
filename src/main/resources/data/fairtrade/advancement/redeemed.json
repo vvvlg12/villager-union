@@ -1,0 +1,15 @@
+{
+	"parent": "fairtrade:outcast",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"frame": "goal",
+		"hidden": true,
+		"description": { "translate": "advancements.fairtrade.redeemed.description", "fallback": "Bring the elder your penance and be taken back" },
+		"icon": { "id": "minecraft:white_banner" },
+		"title": { "translate": "advancements.fairtrade.redeemed.title", "fallback": "Taken Back" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 20 }
+}

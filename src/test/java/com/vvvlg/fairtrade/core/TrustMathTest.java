@@ -223,6 +223,41 @@ class TrustMathTest {
 	}
 
 	@Test
+	void aPenanceAsksForWhatTheVillageLacks() {
+		TrustMath.Penance penance = TrustMath.penance(List.of("minecraft:wheat", "minecraft:paper", "minecraft:coal", "minecraft:iron_ingot"), 24, 1,
+			"minecraft:emerald");
+		assertEquals(Map.of("minecraft:wheat", 8, "minecraft:paper", 8, "minecraft:coal", 8), penance.need());
+		// A fall again during the scar: twice as much; nothing lacking: emeralds.
+		assertEquals(Map.of("minecraft:emerald", 48), TrustMath.penance(List.of(), 24, 2, "minecraft:emerald").need());
+		assertEquals(Map.of("minecraft:wheat", 3, "minecraft:paper", 2), TrustMath.penance(List.of("minecraft:wheat", "minecraft:paper"), 5, 1, "e").need());
+	}
+
+	@Test
+	void aPenanceIsDoneWhenEverythingIsBrought() {
+		TrustMath.Penance penance = new TrustMath.Penance(Map.of("a", 5, "b", 2), Map.of());
+		penance = penance.brought("a", 64);
+		assertEquals(0, penance.missing("a"));
+		assertEquals(2, penance.missing("b"));
+		assertSame(penance, penance.brought("c", 3));
+		assertFalse(penance.done());
+		assertTrue(penance.brought("b", 2).done());
+	}
+
+	@Test
+	void aScarAndAPenanceAreKeptAndCarried() {
+		Village village = new Village(true, 3, Map.of()).withScar("a", 30L).withPenance("b", new TrustMath.Penance(Map.of("x", 4), Map.of()));
+		assertTrue(village.scarred("a", 29L));
+		assertFalse(village.scarred("a", 30L));
+		assertEquals(village.scars(), village.counted(5, false).with("c", new Standing("", 3.0, 0.0, -1L, Step.STRANGER, 0L)).scars());
+		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();
+		assertEquals(village, Village.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		Village merged = MATH.merge(Village.NEW.withScar("a", 40L), village, 10L);
+		assertEquals(40L, merged.scars().get("a"));
+		assertEquals(village.penances(), merged.penances());
+		assertTrue(village.withScar("a", -1L).scars().isEmpty());
+	}
+
+	@Test
 	void aVillageIsSavedWithItsFormatAndReadBack() {
 		Village village = new Village(true, 6, Map.of("a", new Standing("Ann", 7.5, 42.0, 12L, Step.REGULAR, 11L)));
 		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();

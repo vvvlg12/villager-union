@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:root",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"hidden": true,
+		"description": { "translate": "advancements.fairtrade.outcast.description", "fallback": "Be cast out by a village" },
+		"icon": { "id": "minecraft:wither_rose" },
+		"title": { "translate": "advancements.fairtrade.outcast.title", "fallback": "Not Welcome" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 5 }
+}

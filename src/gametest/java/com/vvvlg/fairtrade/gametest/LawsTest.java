@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.client.TradeStatusBadge;
 import com.vvvlg.fairtrade.client.compat.JadeVillagerTooltip;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.compat.JadeVillagerData;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -201,6 +202,8 @@ public class LawsTest implements FabricClientGameTest {
 			this.toolsmith(s).setNoAi(true);
 			this.librarian(s).snapTo(-2.5, 200, 0.5);
 			this.toolsmith(s).snapTo(2.5, 200, 0.5);
+			// A village's bell goes to a player it knows: in single player an acquaintance (ownership.solo EASY).
+			require(VillageTrust.deed(s.overworld(), BELL, player(s), 15.0) != null, "no standing at the bell");
 		});
 		context.getInput().lookAt(BELL);
 		context.waitTicks(2);
@@ -586,6 +589,8 @@ public class LawsTest implements FabricClientGameTest {
 			return added;
 		});
 		System.out.println("[fairtrade] jade: tooltip lines " + lines);
+		// The librarian may be its village's elder: that line is ElderTest's.
+		lines.remove(Component.translatable("fairtrade.jade.elder").getString());
 		// Tired (+20%) on a night shift (+10%): +32% in all.
 		require(lines.size() == 3 && lines.get(0).contains("+32%") && lines.get(1).equals(Component.translatable("fairtrade.state.night_shift").getString())
 			&& lines.get(2).equals(Component.translatable("fairtrade.fatigue.tired").getString()),

@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:honest_business",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.first_friend.description", "fallback": "Become a friend of a villager: trade with it, tip it, bring it orders" },
+		"icon": { "id": "minecraft:poppy" },
+		"title": { "translate": "advancements.fairtrade.first_friend.title", "fallback": "A Friendly Face" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 10 }
+}

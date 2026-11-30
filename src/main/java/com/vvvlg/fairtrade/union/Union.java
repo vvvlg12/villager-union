@@ -478,8 +478,18 @@ public final class Union {
 
 		Player killer = villager.getLastHurtByPlayer();
 		if (villager.isDeadOrDying() && killer != null && villager.getLastHurtByPlayerMemoryTime() > 0) {
-			offend(level, bell, killer.getUUID(), killer.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.KILLING,
-				ConfigManager.get().rallies.killingPoints, who(villager), null);
+			// Noticed always (the village finds the body), in full only if someone saw it.
+			int points = ConfigManager.get().rallies.killingPoints;
+			if (Witnesses.enabled()) {
+				Villager witness = Witnesses.witness(level, bell, killer, villager.blockPosition(), villager, null);
+				if (witness != null) {
+					Witnesses.saw(witness, killer);
+				}
+
+				points = Witnesses.killingPoints(points, witness != null, ConfigManager.get().witness.unseenKillShare);
+			}
+
+			offend(level, bell, killer.getUUID(), killer.getScoreboardName(), UnionState.Reason.KILLING, UnionState.Cause.KILLING, points, who(villager), null);
 		}
 	}
 
@@ -533,6 +543,16 @@ public final class Union {
 			Map<UUID, Long> counted = new HashMap<>(WRECKED.getOrElse(villager, Map.of()));
 			if (Objects.equals(counted.get(player.getUUID()), today)) {
 				continue;
+			}
+
+			// A home wrecked unseen is a home wrecked by nobody; the one whose bed it is wakes and sees.
+			if (Witnesses.enabled()) {
+				Villager witness = Witnesses.witness(serverLevel, bell, player, home, null, bed ? villager : null);
+				if (witness == null) {
+					continue;
+				}
+
+				Witnesses.saw(witness, player);
 			}
 
 			counted.put(player.getUUID(), today);

@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:one_of_us",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"frame": "goal",
+		"description": { "translate": "advancements.fairtrade.bell_given.description", "fallback": "Have the elder of a village hand you its bell" },
+		"icon": { "id": "minecraft:bell" },
+		"title": { "translate": "advancements.fairtrade.bell_given.title", "fallback": "The Bell Is Yours" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 25 }
+}

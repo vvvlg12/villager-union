@@ -293,6 +293,19 @@ public final class Markets {
 		return new MarketView(market.villagers(), goods, Demand.view(level, bell));
 	}
 
+	/** Goods given to the village (an outcast's penance) go into its warehouse, if it keeps that good. */
+	public static void deliver(ServerLevel level, BlockPos bell, Identifier good, int count) {
+		VillageMarket market = at(level, bell);
+		VillageMarket.Good old = market != null ? market.goods().get(good) : null;
+		if (old == null || count <= 0) {
+			return;
+		}
+
+		Map<Identifier, VillageMarket.Good> goods = new HashMap<>(market.goods());
+		goods.put(good, new VillageMarket.Good(old.stock() + count, old.unit()));
+		save(level, bell, new VillageMarket(market.day(), market.villagers(), goods, market.needs(), market.emeraldsPaid()));
+	}
+
 	/** Sets the stock of a good to last the village this many days: for tests. */
 	public static void setDays(ServerLevel level, BlockPos bell, Identifier good, double days) {
 		VillageMarket market = at(level, bell);

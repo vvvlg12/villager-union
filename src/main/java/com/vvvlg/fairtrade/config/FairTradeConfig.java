@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.core.DemandMath;
 import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.LeisureMath;
 import com.vvvlg.fairtrade.core.MarketMath;
+import com.vvvlg.fairtrade.core.OwnershipMath;
 import com.vvvlg.fairtrade.core.PricingSettings;
 import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.core.VehicleBehavior;
@@ -49,6 +50,9 @@ public final class FairTradeConfig {
 	public Affinity affinity = new Affinity();
 	public Trust trust = new Trust();
 	public Elder elder = new Elder();
+	public Ownership ownership = new Ownership();
+	public Witness witness = new Witness();
+	public Outcast outcast = new Outcast();
 	public Contract contract = new Contract();
 	public Shops shops = new Shops();
 	public Laws laws = new Laws();
@@ -633,6 +637,55 @@ public final class FairTradeConfig {
 		public boolean particles = true;
 	}
 
+	/** Who may take a free village bell and who may break one: a village cannot be taken, its trust has to be earned. */
+	public static final class Ownership {
+		/** Off: anyone takes a free bell by saving its laws, as before 0.5.0. */
+		public boolean enabled = true;
+		/** The step a player needs with a village to take its free bell, and the trust at that step. */
+		public TrustMath.Step claimStep = TrustMath.Step.ONE_OF_US;
+		public double claimTrustMin = 60.0;
+		/** In single player: as before (OFF), an easier step (EASY) or the same rule as on a server (FULL). */
+		public OwnershipMath.Solo solo = OwnershipMath.Solo.EASY;
+		public TrustMath.Step soloStep = TrustMath.Step.ACQUAINTANCE;
+		/** The elder has to be this close to the bell to hand it over. */
+		public int elderRadius = 16;
+		/** A free bell with villagers is guarded like an owned one: only its own may break it. */
+		public boolean protectVillageBells = true;
+
+		public OwnershipMath.Rule rule(boolean solo) {
+			return new OwnershipMath.Rule(this.enabled, solo, this.solo, this.claimStep, this.claimTrustMin, this.soloStep);
+		}
+	}
+
+	/** Some bad deeds count only if a villager saw them: a home wrecked; a killing counts in full only then. */
+	public static final class Witness {
+		public boolean enabled = true;
+		/** Villagers this close to the deed may see it. */
+		public double radius = 16.0;
+		/** The nearest this many are looked at (each a ray of sight). */
+		public int maxChecks = 6;
+		/** A killing nobody saw counts this share of its points: the village finds the body and suspects. */
+		public double unseenKillShare = 0.5;
+		/** How much the witness's bond with the player drops. */
+		public double bondLoss = 10.0;
+	}
+
+	/** An outcast: a player whose trust with a village fell to the bottom, and the way back. */
+	public static final class Outcast {
+		/** The villagers of the village don't trade with an outcast at all. */
+		public boolean refuseTrade = true;
+		/** How many goods (of what the village lacks, or emeralds) the penance asks for. */
+		public int penanceGoods = 24;
+		/** Game days after the penance the village sells dear, without discounts, and the step stays low. */
+		public int scarDays = 20;
+		/** What the prices are multiplied by during the scar. */
+		public double scarPrice = 1.5;
+		/** The highest step during the scar. */
+		public TrustMath.Step scarStepCap = TrustMath.Step.REGULAR;
+		/** A fall again during the scar multiplies the next penance by this. */
+		public int repeatFactor = 2;
+	}
+
 	/** Sounds and particles. */
 	public static final class Effects {
 		/** Tired villagers sigh and yawn now and then. */
@@ -823,6 +876,37 @@ public final class FairTradeConfig {
 		}
 
 		this.elder.absentDays = Math.clamp(this.elder.absentDays, 1, 100);
+
+		if (this.ownership == null) {
+			this.ownership = new Ownership();
+		}
+
+		Ownership owning = this.ownership;
+		owning.claimStep = owning.claimStep == null ? TrustMath.Step.ONE_OF_US : owning.claimStep;
+		owning.soloStep = owning.soloStep == null ? TrustMath.Step.ACQUAINTANCE : owning.soloStep;
+		owning.solo = owning.solo == null ? OwnershipMath.Solo.EASY : owning.solo;
+		owning.claimTrustMin = Math.clamp(owning.claimTrustMin, -1000.0, 1000.0);
+		owning.elderRadius = Math.clamp(owning.elderRadius, 4, 128);
+
+		if (this.witness == null) {
+			this.witness = new Witness();
+		}
+
+		this.witness.radius = Math.clamp(this.witness.radius, 1.0, 64.0);
+		this.witness.maxChecks = Math.clamp(this.witness.maxChecks, 1, 32);
+		this.witness.unseenKillShare = Math.clamp(this.witness.unseenKillShare, 0.0, 1.0);
+		this.witness.bondLoss = Math.clamp(this.witness.bondLoss, 0.0, 1000.0);
+
+		if (this.outcast == null) {
+			this.outcast = new Outcast();
+		}
+
+		Outcast cast = this.outcast;
+		cast.penanceGoods = Math.clamp(cast.penanceGoods, 1, 640);
+		cast.scarDays = Math.clamp(cast.scarDays, 0, 365);
+		cast.scarPrice = Math.clamp(cast.scarPrice, 1.0, 10.0);
+		cast.scarStepCap = cast.scarStepCap == null ? TrustMath.Step.REGULAR : cast.scarStepCap;
+		cast.repeatFactor = Math.clamp(cast.repeatFactor, 1, 10);
 
 		if (this.contract == null) {
 			this.contract = new Contract();

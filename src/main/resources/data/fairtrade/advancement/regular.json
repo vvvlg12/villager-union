@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:acquaintance",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.regular.description", "fallback": "Become a Regular to a village" },
+		"icon": { "id": "minecraft:bread" },
+		"title": { "translate": "advancements.fairtrade.regular.title", "fallback": "A Regular" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 15 }
+}

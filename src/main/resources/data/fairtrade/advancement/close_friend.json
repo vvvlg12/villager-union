@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:first_friend",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"frame": "goal",
+		"description": { "translate": "advancements.fairtrade.close_friend.description", "fallback": "Be as close as can be with a villager" },
+		"icon": { "id": "minecraft:cake" },
+		"title": { "translate": "advancements.fairtrade.close_friend.title", "fallback": "Close Friend" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 20 }
+}

@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:regular",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"frame": "goal",
+		"description": { "translate": "advancements.fairtrade.one_of_us.description", "fallback": "Become One of us to a village" },
+		"icon": { "id": "minecraft:bell" },
+		"title": { "translate": "advancements.fairtrade.one_of_us.title", "fallback": "One of Us" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 25 }
+}

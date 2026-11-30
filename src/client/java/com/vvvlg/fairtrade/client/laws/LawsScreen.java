@@ -546,7 +546,10 @@ public class LawsScreen extends Screen {
 		}
 
 		if (!this.data.rights().canEdit()) {
-			graphics.centeredText(this.font, Component.translatable("fairtrade.laws.read_only", this.ruler()), this.width / 2, infoY + 36, RED);
+			// A free village bell the player may not take yet says why; an owned one, who keeps it.
+			Component line = this.data.rights().locked().isEmpty() ? Component.translatable("fairtrade.laws.read_only", this.ruler())
+				: Component.literal(this.data.rights().locked());
+			graphics.centeredText(this.font, line, this.width / 2, infoY + 36, RED);
 		}
 	}
 

@@ -129,6 +129,8 @@ public class DedicatedServerTest implements FabricClientGameTest {
 	}
 
 	private void laws(ClientGameTestContext context, TestDedicatedServerContext server) {
+		// The packets are what this checks: who may take a village's bell is OwnershipTest's.
+		server.runOnServer(s -> ConfigManager.get().ownership.enabled = false);
 		server.runCommand("tp @a 0.5 200 1.5 0 30");
 		context.waitTicks(10);
 		context.getInput().lookAt(BELL);
@@ -148,6 +150,7 @@ public class DedicatedServerTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			VillageLaws laws = Laws.villageLaws(s.overworld(), BELL);
 			require(laws != null && laws.schedule().equals(LAW) && laws.isOwner(player(s).getUUID()), "the laws were not saved over the network: " + laws);
+			ConfigManager.get().ownership.enabled = true;
 		});
 		context.takeScreenshot("fairtrade_dedicated_laws");
 

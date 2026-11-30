@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.affinity;
 
 import com.mojang.serialization.Codec;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -16,6 +17,7 @@ import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.TraderInspector;
+import com.vvvlg.fairtrade.trust.Outcasts;
 import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.union.Union;
 
@@ -226,10 +228,20 @@ public final class Affinity {
 			return;
 		}
 
+		// An outcast's village warms to them no more; one taken back warms slower, as off its shop, for the scar's days.
+		if (Outcasts.outcast(villager, level, player)) {
+			return;
+		}
+
 		AffinityMath math = ConfigManager.get().affinity.math();
 		long today = today(level);
 		AffinityMath.Bond saved = saved(villager, player.getUUID());
-		AffinityMath.Bond bond = math.gain(saved, today, source, conditions(villager, level, assessment));
+		AffinityMath.Conditions conditions = conditions(villager, level, assessment);
+		if (conditions == AffinityMath.Conditions.DECENT && Outcasts.scarred(villager, level, player.getUUID())) {
+			conditions = AffinityMath.Conditions.OFF_SHOP;
+		}
+
+		AffinityMath.Bond bond = math.gain(saved, today, source, conditions);
 		if (bond == saved) {
 			return;
 		}
@@ -241,6 +253,14 @@ public final class Affinity {
 			villager.makeSound(band.ordinal() >= AffinityMath.Band.FRIEND.ordinal() ? SoundEvents.VILLAGER_CELEBRATE : SoundEvents.VILLAGER_YES);
 			level.sendParticles(ParticleTypes.HEART, villager.getX(), villager.getEyeY() + 0.5, villager.getZ(), 2 + band.ordinal(), 0.3, 0.2, 0.3, 0.0);
 			player.sendOverlayMessage(ServerText.tr("fairtrade.affinity.now." + band.key(), villager.getDisplayName()).withStyle(ChatFormatting.GREEN));
+		}
+
+		if (band.ordinal() >= AffinityMath.Band.FRIEND.ordinal()) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.FIRST_FRIEND);
+		}
+
+		if (bond.points() >= ConfigManager.get().affinity.cap) {
+			FairTradeAdvancements.award(player, FairTradeAdvancements.CLOSE_FRIEND);
 		}
 	}
 

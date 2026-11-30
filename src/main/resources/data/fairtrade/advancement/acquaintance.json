@@ -1,0 +1,13 @@
+{
+	"parent": "fairtrade:first_friend",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.acquaintance.description", "fallback": "Become an Acquaintance to a village" },
+		"icon": { "id": "minecraft:paper" },
+		"title": { "translate": "advancements.fairtrade.acquaintance.title", "fallback": "They Know You Here" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 10 }
+}

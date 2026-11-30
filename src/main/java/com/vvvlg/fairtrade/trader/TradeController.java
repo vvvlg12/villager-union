@@ -31,6 +31,7 @@ import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.tips.Tips;
+import com.vvvlg.fairtrade.trust.Outcasts;
 import com.vvvlg.fairtrade.union.Union;
 import com.vvvlg.fairtrade.union.UnionTablet;
 
@@ -98,7 +99,7 @@ public final class TradeController {
 			return true;
 		}
 
-		if (Orders.busy(villager, player) || Union.refuses(villager, level, player)) {
+		if (Orders.busy(villager, player) || Union.refuses(villager, level, player) || Outcasts.refuses(villager, level, player)) {
 			return true;
 		}
 
@@ -386,7 +387,9 @@ public final class TradeController {
 		FairTradeConfig.Laws laws = config.laws;
 		// This part of the change, cut back if the total would leave the configured bounds.
 		double multiplier = totalMultiplier(assessment.multiplier(), wellbeingMultiplier(villager, level, laws) * competitionMultiplier(villager, level, assessment, config)
-				* Tips.priceMultiplier(villager, player, level, config) * Affinity.priceMultiplier(villager, level, player, assessment),
+				// Taken back after a penance: dear, and no friend's or tip's discount, for the scar's days.
+				* (Outcasts.scarred(villager, level, player.getUUID()) ? Outcasts.priceMultiplier(villager, level, player)
+					: Tips.priceMultiplier(villager, player, level, config) * Affinity.priceMultiplier(villager, level, player, assessment)),
 			config.pricing) / assessment.multiplier();
 		// Whatever an earlier trade left mixed up goes back first.
 		Laws.restoreConfused(villager);

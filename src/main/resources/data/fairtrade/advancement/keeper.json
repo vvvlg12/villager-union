@@ -1,0 +1,14 @@
+{
+	"parent": "fairtrade:one_of_us",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"frame": "challenge",
+		"description": { "translate": "advancements.fairtrade.keeper.description", "fallback": "Earn the highest trust of a village" },
+		"icon": { "id": "minecraft:gold_block" },
+		"title": { "translate": "advancements.fairtrade.keeper.title", "fallback": "Keeper of the Bell" }
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 50 }
+}

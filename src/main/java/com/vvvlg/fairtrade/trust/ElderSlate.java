@@ -49,11 +49,28 @@ public final class ElderSlate {
 	private ElderSlate() {
 	}
 
-	/** Sneak + right-click with an empty main hand on the elder opens the slate. */
+	/**
+	 * Sneak + right-click on the elder: with an empty main hand the slate opens; an outcast holding goods of the penance
+	 * gives them.
+	 */
 	public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult hit) {
-		if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || player.isSpectator() || !player.getMainHandItem().isEmpty()
-			|| !(entity instanceof Villager villager) || !(level instanceof ServerLevel serverLevel) || !Elders.isElder(villager, serverLevel)) {
+		if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || player.isSpectator() || !(entity instanceof Villager villager)
+			|| !(level instanceof ServerLevel serverLevel) || !Elders.isElder(villager, serverLevel)) {
 			return InteractionResult.PASS;
+		}
+
+		ItemStack held = player.getMainHandItem();
+		if (!held.isEmpty()) {
+			BlockPos bell = Laws.bellOf(villager, serverLevel);
+			if (bell == null || Outcasts.penance(serverLevel, bell, player) == null) {
+				return InteractionResult.PASS;
+			}
+
+			if (player instanceof ServerPlayer serverPlayer) {
+				Outcasts.give(serverPlayer, serverLevel, villager, held);
+			}
+
+			return InteractionResult.SUCCESS;
 		}
 
 		if (player instanceof ServerPlayer serverPlayer) {
@@ -92,8 +109,10 @@ public final class ElderSlate {
 
 		VillageLaws laws = Ownership.isSolo(level.getServer()) ? null : Ownership.current(level, bell);
 		Component keeper = laws != null && laws.owner().isPresent() ? Component.literal(laws.ownerName()) : Component.empty();
+		TrustMath.Penance penance = Outcasts.penance(level, bell, player);
 		return new ElderSlatePayload(ServerText.tr("fairtrade.tablet.village", bell.getX(), bell.getZ()), Elders.title(elder), exact, keeper, needs,
-			market != null ? market.demand() : List.of(), you(level, bell, player, exact, config));
+			market != null ? market.demand() : List.of(), you(level, bell, player, exact, config), penance != null ? Outcasts.missing(penance) : List.of(),
+			(int) Outcasts.scarDaysLeft(level, bell, player.getUUID()));
 	}
 
 	private static ElderSlatePayload.You you(ServerLevel level, BlockPos bell, ServerPlayer player, boolean exact, FairTradeConfig config) {
@@ -163,6 +182,20 @@ public final class ElderSlate {
 			lines.add(ServerText.tr("fairtrade.elder.slate.deeds", ServerText.tr("fairtrade.elder.slate.deeds." + deedsWord(you.deeds(), you.deedsCap()))));
 			lines.add(ServerText.tr("fairtrade.elder.slate.grievance",
 				ServerText.tr("fairtrade.elder.slate.grievance." + grievanceWord(you.grievance(), you.threshold()))));
+		}
+
+		if (!slate.penance().isEmpty()) {
+			MutableComponent penance = ServerText.tr("fairtrade.elder.slate.penance");
+			for (int i = 0; i < slate.penance().size(); i++) {
+				ItemStack good = slate.penance().get(i);
+				penance.append(i == 0 ? Component.literal(" ") : Component.literal(", ")).append(good.getCount() + " ").append(good.getHoverName());
+			}
+
+			lines.add(penance.withStyle(ChatFormatting.RED));
+		}
+
+		if (slate.scarDays() > 0) {
+			lines.add(ServerText.tr("fairtrade.elder.slate.scar", slate.scarDays()).withStyle(ChatFormatting.GRAY));
 		}
 
 		return lines;

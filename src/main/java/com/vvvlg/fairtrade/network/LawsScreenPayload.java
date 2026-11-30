@@ -68,15 +68,21 @@ public record LawsScreenPayload(
 	 * @param canManage  the viewer may change the council, hand the bell over or give it up (owner, operator)
 	 * @param solo       a single player world nobody else can join: no council, no ownership talk
 	 */
-	public record Rights(String owner, List<String> council, boolean canEdit, boolean canManage, boolean solo) {
+	/** @param locked  why the player may not take this free bell (the village does not know them well enough); empty for none */
+	public record Rights(String owner, List<String> council, boolean canEdit, boolean canManage, boolean solo, String locked) {
 		public static final StreamCodec<ByteBuf, Rights> CODEC = StreamCodec.composite(
 			ByteBufCodecs.STRING_UTF8, Rights::owner,
 			ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(64)), Rights::council,
 			ByteBufCodecs.BOOL, Rights::canEdit,
 			ByteBufCodecs.BOOL, Rights::canManage,
 			ByteBufCodecs.BOOL, Rights::solo,
+			ByteBufCodecs.STRING_UTF8, Rights::locked,
 			Rights::new
 		);
+
+		public Rights(String owner, List<String> council, boolean canEdit, boolean canManage, boolean solo) {
+			this(owner, council, canEdit, canManage, solo, "");
+		}
 	}
 
 	/**
