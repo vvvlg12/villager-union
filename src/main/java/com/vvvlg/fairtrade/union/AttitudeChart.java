@@ -7,8 +7,8 @@ import java.util.List;
  * The union tablet's "attitude of the village" chart laid out, without the screen. Up is how the village feels about
  * the player: the rally threshold less the points it holds against them, so 0 is where a rally is planned and lower is
  * worse. Across, the two weeks of the journal, a day apart. Each entry of the journal is a point, joined to the one
- * before; a segment going down (worse) is drawn in red, up (better) in green. The line starts where the two weeks start
- * and runs on, level, to now.
+ * before; a segment going down (worse) is drawn in red, up (better) in green. The line starts where the two weeks start,
+ * runs level to the first entry (nothing happened before it), and from the last one level on to now.
  */
 public final class AttitudeChart {
 	/** The trend compares now with this many days back. */
@@ -44,7 +44,7 @@ public final class AttitudeChart {
 	/**
 	 * A point of the line.
 	 *
-	 * @param entry  the journal entry it is (its index), or -1 where the line starts or now
+	 * @param entry  the journal entry it is (its index), or -1 where the line starts, just before the first entry, or now
 	 */
 	public record Point(int x, int y, int attitude, int entry) {
 		public boolean event() {
@@ -168,7 +168,13 @@ public final class AttitudeChart {
 		long now = today * UnionJournal.DAY_TICKS + Math.clamp(tick, 0, UnionJournal.DAY_TICKS - 1);
 
 		List<int[]> line = new ArrayList<>();
-		line.add(new int[] {0, attitude(rally, entries.isEmpty() ? points : entries.getFirst().before()), -1});
+		int before = attitude(rally, entries.isEmpty() ? points : entries.getFirst().before());
+		line.add(new int[] {0, before, -1});
+		if (!entries.isEmpty()) {
+			// Level up to the first entry: a slope from the left edge would draw days of change that never were.
+			line.add(new int[] {3, before, -1});
+		}
+
 		for (int i = 0; i < entries.size(); i++) {
 			line.add(new int[] {1, attitude(rally, entries.get(i).after()), i});
 		}
@@ -186,8 +192,12 @@ public final class AttitudeChart {
 		Layout box = new Layout(left, top, Math.max(1, width), Math.max(1, height), low, high, start, end, List.of());
 		List<Point> placed = new ArrayList<>();
 		for (int[] point : line) {
-			long time = point[0] == 0 ? start : point[0] == 2 ? Math.max(now, entries.isEmpty() ? start : entries.getLast().time())
-				: entries.get(point[2]).time();
+			long time = switch (point[0]) {
+				case 0 -> start;
+				case 2 -> Math.max(now, entries.isEmpty() ? start : entries.getLast().time());
+				case 3 -> entries.getFirst().time();
+				default -> entries.get(point[2]).time();
+			};
 			placed.add(new Point(box.x(time), box.y(point[1]), point[1], point[2]));
 		}
 

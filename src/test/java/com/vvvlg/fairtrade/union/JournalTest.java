@@ -101,13 +101,17 @@ class JournalTest {
 	void eachEntryIsAPointJoinedToTheOneBefore() {
 		AttitudeChart.Layout chart = AttitudeChart.layout(twoWeeks(), 0, 10, 20L, 12000, 0, 0, 280, 100);
 		List<AttitudeChart.Point> points = chart.points();
-		// Where the two weeks start, the five entries, now.
-		assertEquals(7, points.size());
+		// Where the two weeks start, just before the first entry, the five entries, now.
+		assertEquals(8, points.size());
 		assertFalse(points.getFirst().event());
 		assertFalse(points.getLast().event());
 		assertEquals(0, points.getFirst().x());
 		assertEquals(10, points.getFirst().attitude());
-		assertEquals(List.of(7, 6, 7, 8, 10), points.subList(1, 6).stream().map(AttitudeChart.Point::attitude).toList());
+		// Level until the first entry, straight above it: no slope over the days nothing happened.
+		assertFalse(points.get(1).event());
+		assertEquals(10, points.get(1).attitude());
+		assertEquals(points.get(2).x(), points.get(1).x());
+		assertEquals(List.of(7, 6, 7, 8, 10), points.subList(2, 7).stream().map(AttitudeChart.Point::attitude).toList());
 		// Left to right by time, a day apart.
 		for (int i = 1; i < points.size(); i++) {
 			assertTrue(points.get(i).x() >= points.get(i - 1).x());
@@ -118,21 +122,21 @@ class JournalTest {
 		// Lower is worse: the rally line (0) is above the bottom, no grievance at the top.
 		assertEquals(0, chart.y(10));
 		assertTrue(chart.y(0) < chart.bottom());
-		assertEquals(3, chart.pointOf(2));
+		assertEquals(4, chart.pointOf(2));
 	}
 
 	@Test
 	void segmentsDownAreWorseUpBetter() {
 		AttitudeChart.Layout chart = AttitudeChart.layout(twoWeeks(), 0, 10, 20L, 12000, 0, 0, 280, 100);
-		assertEquals(List.of(AttitudeChart.Change.WORSE, AttitudeChart.Change.WORSE, AttitudeChart.Change.BETTER, AttitudeChart.Change.BETTER,
-			AttitudeChart.Change.BETTER, AttitudeChart.Change.LEVEL), chart.segments());
+		assertEquals(List.of(AttitudeChart.Change.LEVEL, AttitudeChart.Change.WORSE, AttitudeChart.Change.WORSE, AttitudeChart.Change.BETTER,
+			AttitudeChart.Change.BETTER, AttitudeChart.Change.BETTER, AttitudeChart.Change.LEVEL), chart.segments());
 	}
 
 	@Test
 	void aGrudgeOverTheThresholdGoesBelowTheRallyLine() {
 		List<UnionJournal.Entry> entries = List.of(entry(19, 100, UnionJournal.Kind.KILLING, "", 15, 15));
 		AttitudeChart.Layout chart = AttitudeChart.layout(entries, 15, 10, 20L, 0, 0, 0, 280, 100);
-		assertEquals(-5, chart.points().get(1).attitude());
+		assertEquals(-5, chart.points().get(2).attitude());
 		assertTrue(chart.low() < -5);
 		assertTrue(chart.y(-5) < chart.bottom() && chart.y(-5) > chart.y(0));
 	}

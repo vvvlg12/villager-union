@@ -46,6 +46,8 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   Otherwise anyone could put up a bell of his own and take the village with it. Settings under `ownership`.
 - `/fairtrade rally <bell>` and `/fairtrade laws release|clear <bell>` find the bell within 2 blocks of the position
   given, so `~ ~ ~` works standing on or beside it.
+- The attitude chart on the union tablet runs level up to the first entry of the journal, instead of sloping from the
+  left edge across days when nothing happened.
 - **Witnesses.** A villager's home wrecked counts only if a villager of the village saw it; a killing counts in full
   only then, half if nobody saw (the village finds the body and suspects). The witness turns to you, gasps and thinks
   less of you, and you are told who saw. Settings under `witness`.
