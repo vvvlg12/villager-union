@@ -13,11 +13,13 @@ import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
 import com.vvvlg.fairtrade.client.speech.SpeechBubbles;
+import com.vvvlg.fairtrade.client.union.ElderSlateScreen;
 import com.vvvlg.fairtrade.client.union.PetitionScreen;
 import com.vvvlg.fairtrade.client.union.UnionTabletScreen;
 import com.vvvlg.fairtrade.client.version.Gfx;
 import com.vvvlg.fairtrade.network.BlueprintPlanPayload;
 import com.vvvlg.fairtrade.network.DebugPanelPayload;
+import com.vvvlg.fairtrade.network.ElderSlatePayload;
 import com.vvvlg.fairtrade.network.CalendarPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
@@ -75,6 +77,7 @@ public final class FairTradeClient {
 		new Handler<>(OrderQuotePayload.TYPE, SpecialOrderButton::receive),
 		new Handler<>(OrderFormPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new OrderFormScreen(payload))),
 		new Handler<>(UnionTabletPayload.TYPE, payload -> Minecraft.getInstance().setScreen(new UnionTabletScreen(payload))),
+		new Handler<>(ElderSlatePayload.TYPE, payload -> Minecraft.getInstance().setScreen(new ElderSlateScreen(payload))),
 		new Handler<>(UnionJournalPayload.TYPE, payload -> {
 			if (Minecraft.getInstance().screen instanceof UnionTabletScreen tablet) {
 				tablet.receive(payload);
