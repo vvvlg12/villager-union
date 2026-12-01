@@ -70,6 +70,10 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
   trust` and `trust deeds <amount>`.
 
+### Fixed
+- **Rallying villagers walk to the rally.** One that earlier found no way somewhere (to its shop or bed) could stay
+  where it stood with its placard for the whole rally.
+
 ## 0.4.3: days that never get stuck, small fixes
 
 For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.2 and older load as they are.

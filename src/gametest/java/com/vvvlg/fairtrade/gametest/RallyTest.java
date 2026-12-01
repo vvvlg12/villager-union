@@ -402,6 +402,8 @@ public class RallyTest implements FabricClientGameTest {
 		this.waitFor(context, server, 60, s -> this.state(s).rally().flatMap(UnionState.Rally::petition).isPresent() && petitionSlot(player(s)) >= 0,
 			"no villager handed the petition over");
 
+		// A villager that couldn't get somewhere before the rally (its shop, a bed) still walks to the picket.
+		server.runOnServer(s -> this.librarian(s).getBrain().setMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, s.overworld().getGameTime() - 1000L));
 		server.runCommand("time add 24000");
 		this.waitFor(context, server, 60, s -> this.state(s).activeRally().isPresent(), "the rally didn't start the next working day");
 		server.runOnServer(s -> {
@@ -410,8 +412,14 @@ public class RallyTest implements FabricClientGameTest {
 		});
 
 		// The free villagers walk to the cell and stand round it, placards up.
-		this.waitFor(context, server, 600, s -> this.picketing(s, this.librarian(s)) && this.picketing(s, this.armorer(s)),
-			"the villagers didn't picket the cell");
+		try {
+			this.waitFor(context, server, 600, s -> this.picketing(s, this.librarian(s)) && this.picketing(s, this.armorer(s)),
+				"the villagers didn't picket the cell");
+		} catch (AssertionError e) {
+			// Where each got to, and why it may have stopped there.
+			throw new AssertionError(e.getMessage() + ": " + server.computeOnServer(s -> "librarian " + this.whereabouts(this.librarian(s)) + "; armorer "
+				+ this.whereabouts(this.armorer(s))));
+		}
 		// The child runs round them with a little flag.
 		this.waitFor(context, server, 600, s -> {
 			Union.Rallying rallying = Union.rallying(this.child(s));
@@ -992,6 +1000,17 @@ public class RallyTest implements FabricClientGameTest {
 		Union.Rallying rallying = Union.rallying(villager);
 		return rallying != null && rallying.picket() && villager.distanceToSqr(Vec3.atBottomCenterOf(CELL)) < 4.5 * 4.5
 			&& RallyBehavior.isPlacard(villager.getMainHandItem());
+	}
+
+	private String whereabouts(Villager villager) {
+		Union.Rallying rallying = Union.rallying(villager);
+		Vec3 from = villager.position().subtract(Vec3.atBottomCenterOf(CELL));
+		return String.format(Locale.ROOT, "at %.1f %.1f %.1f of the cell, rallying %s, walk target %s, can't reach since %s (now %d), holds %s", from.x, from.y,
+			from.z, rallying == null ? "no" : rallying.picket() ? "picket" : "bell",
+			villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentBlockPosition().subtract(CELL).toShortString())
+				.orElse("none"),
+			villager.getBrain().getMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE).map(String::valueOf).orElse("never"), villager.level().getGameTime(),
+			villager.getMainHandItem());
 	}
 
 	private int points(TestServerContext server) {

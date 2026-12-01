@@ -229,6 +229,8 @@ public final class RallyBehavior extends Behavior<Villager> {
 			this.ticks = 0;
 			this.arrived = false;
 			this.gaveUp = false;
+			// A note from before (a shop or a bed it found no way to) says nothing of this place.
+			villager.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
 		}
 
 		if (!this.arrived) {
