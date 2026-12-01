@@ -650,8 +650,18 @@ public final class FairTradeConfig {
 		public TrustMath.Step soloStep = TrustMath.Step.ACQUAINTANCE;
 		/** The elder has to be this close to the bell to hand it over. */
 		public int elderRadius = 16;
+		/** Called from the bell screen, an elder this close to the bell comes to it (the player has to stay as close). */
+		public int elderCallRadius = 48;
+		/** The seconds a called elder has to get there. */
+		public int elderCallSeconds = 60;
 		/** A free bell with villagers is guarded like an owned one: only its own may break it. */
 		public boolean protectVillageBells = true;
+		/**
+		 * In a world from an older version: how well a village knows, to begin with, the player who owns its bell and the
+		 * members of its council. STRANGER for no such start.
+		 */
+		public TrustMath.Step ownerStep = TrustMath.Step.ONE_OF_US;
+		public TrustMath.Step councilStep = TrustMath.Step.REGULAR;
 
 		public OwnershipMath.Rule rule(boolean solo) {
 			return new OwnershipMath.Rule(this.enabled, solo, this.solo, this.claimStep, this.claimTrustMin, this.soloStep);
@@ -897,8 +907,12 @@ public final class FairTradeConfig {
 		owning.claimStep = owning.claimStep == null ? TrustMath.Step.ONE_OF_US : owning.claimStep;
 		owning.soloStep = owning.soloStep == null ? TrustMath.Step.ACQUAINTANCE : owning.soloStep;
 		owning.solo = owning.solo == null ? OwnershipMath.Solo.EASY : owning.solo;
+		owning.ownerStep = owning.ownerStep == null ? TrustMath.Step.ONE_OF_US : owning.ownerStep;
+		owning.councilStep = owning.councilStep == null ? TrustMath.Step.REGULAR : owning.councilStep;
 		owning.claimTrustMin = Math.clamp(owning.claimTrustMin, -1000.0, 1000.0);
 		owning.elderRadius = Math.clamp(owning.elderRadius, 4, 128);
+		owning.elderCallRadius = Math.clamp(owning.elderCallRadius, owning.elderRadius, 128);
+		owning.elderCallSeconds = Math.clamp(owning.elderCallSeconds, 5, 600);
 
 		if (this.witness == null) {
 			this.witness = new Witness();

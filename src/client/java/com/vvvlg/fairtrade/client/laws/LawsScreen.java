@@ -6,6 +6,7 @@ import com.vvvlg.fairtrade.core.FatigueMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.network.CouncilPayload;
+import com.vvvlg.fairtrade.network.ElderAskPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.SaveLawsPayload;
 
@@ -150,16 +151,35 @@ public class LawsScreen extends Screen {
 		buttonsY += 24;
 
 		boolean villagerWithOwn = !this.data.isBell() && this.data.lawSource() == Laws.Source.PERSONAL;
-		boolean third = villagerWithOwn || this.hasCouncil();
-		int buttonWidth = third ? 84 : 126;
-		this.save = this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.laws.save"), button -> this.send(false))
-			.bounds(left, buttonsY, buttonWidth, 20).build());
+		// Save (on a free village bell only the elder can hand over: call it), what else there is here, and Cancel.
+		boolean elder = this.data.isBell() && this.data.rights().slate();
+		int count = 2 + (villagerWithOwn ? 1 : 0) + (this.hasCouncil() ? 1 : 0) + (elder ? 1 : 0);
+		int buttonWidth = count == 2 ? 126 : (PANEL_WIDTH - 4 * (count - 1)) / count;
+		if (this.data.isBell() && this.data.rights().call()) {
+			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.laws.call"), button -> this.callElder())
+				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.call.tooltip")))
+				.bounds(left, buttonsY, buttonWidth, 20).build());
+		} else {
+			this.save = this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.laws.save"), button -> this.send(false))
+				.bounds(left, buttonsY, buttonWidth, 20).build());
+		}
+
+		int x = left + buttonWidth + 4;
 		if (villagerWithOwn) {
 			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.laws.reset"), button -> this.send(true))
-				.bounds(left + buttonWidth + 4, buttonsY, buttonWidth, 20).build()).active = this.data.rights().canEdit();
-		} else if (this.hasCouncil()) {
+				.bounds(x, buttonsY, buttonWidth, 20).build()).active = this.data.rights().canEdit();
+		}
+
+		if (this.hasCouncil()) {
 			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.council.title"), button -> this.showCouncil(true))
-				.bounds(left + buttonWidth + 4, buttonsY, buttonWidth, 20).build());
+				.bounds(x, buttonsY, buttonWidth, 20).build());
+			x += buttonWidth + 4;
+		}
+
+		if (elder) {
+			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.laws.elder"), button -> this.elderSlate())
+				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.elder.tooltip")))
+				.bounds(x, buttonsY, buttonWidth, 20).build());
 		}
 
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose())
@@ -242,6 +262,24 @@ public class LawsScreen extends Screen {
 		if ((action == CouncilPayload.Action.RELEASE || !name.isEmpty()) && ClientPlatform.INSTANCE.canSend(CouncilPayload.TYPE)) {
 			ClientPlatform.INSTANCE.send(new CouncilPayload(this.data.bell(), action, name));
 		}
+	}
+
+	/** Calls the elder to this free bell, as its button does. Public for tests. */
+	public void callElder() {
+		this.elder(ElderAskPayload.Action.CALL);
+	}
+
+	/** Asks for the elder's slate, as its button does. Public for tests. */
+	public void elderSlate() {
+		this.elder(ElderAskPayload.Action.SLATE);
+	}
+
+	private void elder(ElderAskPayload.Action action) {
+		if (ClientPlatform.INSTANCE.canSend(ElderAskPayload.TYPE)) {
+			ClientPlatform.INSTANCE.send(new ElderAskPayload(this.data.bell(), action));
+		}
+
+		this.onClose();
 	}
 
 	/** A day to fill the screen with: its name's key and the day. */
@@ -581,9 +619,12 @@ public class LawsScreen extends Screen {
 				return Component.translatable("fairtrade.laws.solo");
 			}
 
-			return this.data.rights().owner().isEmpty()
-				? Component.translatable("fairtrade.laws.unclaimed")
-				: Component.translatable("fairtrade.laws.owner", this.data.rights().owner());
+			if (!this.data.rights().owner().isEmpty()) {
+				return Component.translatable("fairtrade.laws.owner", this.data.rights().owner());
+			}
+
+			// "Save the laws to become its owner" only where saving does that.
+			return Component.translatable(this.data.rights().locked().isEmpty() ? "fairtrade.laws.unclaimed" : "fairtrade.laws.free");
 		}
 
 		return Component.translatable("fairtrade.laws.source." + this.data.lawSource().key());

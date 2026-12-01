@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -123,7 +124,7 @@ public final class VillageTrust {
 		// A bell stands here (again): it is not gone any more.
 		TrustMath.Village here = village.goneSince(-1L);
 		if (!here.seeded()) {
-			here = seeded(here, Union.at(level, bell), Days.today(level));
+			here = regarded(seeded(here, Union.at(level, bell), Days.today(level)), Laws.villageLaws(level, bell), Days.today(level));
 		}
 
 		if (!here.equals(village)) {
@@ -151,6 +152,39 @@ public final class VillageTrust {
 		}
 
 		return new TrustMath.Village(true, village.adults(), players, village.goneDay(), village.penances(), village.scars(), village.gifts());
+	}
+
+	/**
+	 * The memory with the bell's keepers of before known: whoever owns the bell when the village first keeps standings
+	 * (a world from an older version) starts no lower than ownership.owner_step, its council no lower than council_step.
+	 */
+	private static TrustMath.Village regarded(TrustMath.Village village, @Nullable VillageLaws laws, long today) {
+		if (laws == null || laws.owner().isEmpty()) {
+			return village;
+		}
+
+		FairTradeConfig config = ConfigManager.get();
+		TrustMath math = config.trust.math();
+		for (VillageLaws.Member member : laws.council()) {
+			village = village.withRegard(member.id().toString(), member.name(), regard(math, config.ownership.councilStep), today);
+		}
+
+		return village.withRegard(laws.owner().get().toString(), laws.ownerName(), regard(math, config.ownership.ownerStep), today);
+	}
+
+	/** The trust a step starts from, to be given as a floor; nothing for a stranger or an outcast. */
+	private static double regard(TrustMath math, TrustMath.Step step) {
+		return step.ordinal() <= TrustMath.Step.STRANGER.ordinal() ? 0.0 : Math.max(0.0, math.threshold(step));
+	}
+
+	/**
+	 * Makes the village's memory now if it was not made yet. Called before the bell's laws change, so that only those who
+	 * kept the bell before the village kept standings are regarded for it, not one who takes it afterwards.
+	 */
+	public static void settle(ServerLevel level, BlockPos bell) {
+		if (enabled()) {
+			village(level, bell);
+		}
 	}
 
 	/** The village's memory at this bell (made, and moved off the bell, as needed); null if no bell stands there. */
@@ -298,7 +332,7 @@ public final class VillageTrust {
 	}
 
 	private static View view(TrustMath math, TrustMath.Village village, TrustMath.Standing standing, int grievance) {
-		double trust = math.trust(standing.bonds(), standing.deeds(), grievance);
+		double trust = math.trust(standing, grievance);
 		return new View(standing, trust, standing.step(), math.progress(trust, standing.step()), grievance, village.adults());
 	}
 
@@ -369,7 +403,7 @@ public final class VillageTrust {
 
 		standing = standing.withBonds(value, today);
 		int grievance = grievance(level, bell, player);
-		double trust = math.trust(standing.bonds(), standing.deeds(), grievance);
+		double trust = math.trust(standing, grievance);
 		TrustMath.Step step = math.step(trust, standing.step(), standing.deeds(), grievance);
 		// Taken back after a penance: the step stays low for the scar's days.
 		if (village.scarred(key, today)) {

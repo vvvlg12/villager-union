@@ -261,7 +261,12 @@ public class ElderSlateScreen extends Screen {
 		String word = ElderSlate.grievanceWord(you.grievance(), you.threshold());
 		Component grievance = exact ? Component.translatable("fairtrade.elder.slate.grievance.exact", you.grievance())
 			: Component.translatable("fairtrade.elder.slate.grievance", Component.translatable("fairtrade.elder.slate.grievance." + word));
-		y = this.lines(sketch, grievance.getString(), x, y, width, word.equals("nothing") ? Chalk.WHITE : Chalk.RED) + 8;
+		y = this.lines(sketch, grievance.getString(), x, y, width, word.equals("nothing") ? Chalk.WHITE : Chalk.RED) + 2;
+		if (you.remembered()) {
+			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.remembered").getString(), x, y, width, Chalk.GREEN) + 2;
+		}
+
+		y += 6;
 		if (!this.data.penance().isEmpty()) {
 			// An outcast: what to bring the elder to be taken back, the count still missing under each.
 			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.penance").getString(), x, y, width, Chalk.RED) + 2;

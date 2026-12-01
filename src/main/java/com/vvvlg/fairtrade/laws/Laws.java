@@ -14,6 +14,7 @@ import com.vvvlg.fairtrade.leisure.Leisure;
 import com.vvvlg.fairtrade.order.Orders;
 import com.vvvlg.fairtrade.platform.Attachment;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.trust.VillageTrust;
 import com.vvvlg.fairtrade.shop.ShopRegistry;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trader.FairTradeMerchant;
@@ -124,6 +125,8 @@ public final class Laws {
 	}
 
 	public static void setVillageLaws(ServerLevel level, BlockPos bell, @Nullable VillageLaws laws) {
+		// The village makes its memory of players while the old keepers are still the keepers.
+		VillageTrust.settle(level, bell);
 		if (level.getBlockEntity(bell) instanceof BellBlockEntity entity) {
 			VILLAGE_LAWS.set(entity, laws);
 			entity.setChanged();

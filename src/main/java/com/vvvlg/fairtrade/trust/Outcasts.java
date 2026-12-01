@@ -209,7 +209,7 @@ public final class Outcasts {
 
 	/**
 	 * The village takes the outcast back: what it held against them is forgiven, bad deeds wiped to nothing, the step
-	 * back to stranger, and a scar for scar_days.
+	 * back to stranger (whatever regard they had from keeping its bell is gone), and a scar for scar_days.
 	 */
 	private static void takeBack(ServerLevel level, BlockPos bell, ServerPlayer player, TrustMath.Village village) {
 		String key = player.getUUID().toString();

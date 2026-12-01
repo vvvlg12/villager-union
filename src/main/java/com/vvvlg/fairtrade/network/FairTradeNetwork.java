@@ -48,6 +48,7 @@ public final class FairTradeNetwork {
 		new ToServer<>(CalendarMarkPayload.TYPE, CalendarMarkPayload.CODEC, Calendars::mark),
 		new ToServer<>(SaveLawsPayload.TYPE, SaveLawsPayload.CODEC, LawActions::save),
 		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council),
+		new ToServer<>(ElderAskPayload.TYPE, ElderAskPayload.CODEC, LawActions::elder),
 		new ToServer<>(BlueprintRequestPayload.TYPE, BlueprintRequestPayload.CODEC, BlueprintManager::sendPlan),
 		new ToServer<>(BuildBlueprintPayload.TYPE, BuildBlueprintPayload.CODEC, BlueprintBuilder::build),
 		new ToServer<>(GhostDonePayload.TYPE, GhostDonePayload.CODEC, BlueprintBuilder::built),

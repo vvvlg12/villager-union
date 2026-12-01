@@ -34,13 +34,17 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   and then, "Elder of the village" in Jade. Killed, hired away or long gone, the next one takes over, and the players
   about the bell are told. Sneak and right-click the elder with an empty hand: its chalk slate shows what the village
   lacks today and what is dearer for being bought a lot, who keeps its laws, and on the second page your step there,
-  your friends, your deeds and what is held against you. Settings under `elder`.
+  your friends, your deeds and what is held against you. The same slate opens from the **Elder** button on the laws
+  screen of the bell. Settings under `elder`.
 - **A village's bell has to be earned.** A free bell villagers meet at goes only to a player who is One of us to the
   village with trust 60 or more, and its elder has to be by the bell, awake, to hand it over: it nods, the bell rings,
   and the players about are told who keeps the laws now. The laws screen says what is missing ("you are Regular, it
   takes One of us"). In single player an Acquaintance is enough and no elder is needed (`ownership.solo`: Off, Easy,
   Full). Cheats in a single player world don't skip this; operators of a server or a world opened to LAN still pass.
-  A bell nobody meets at is the founder's at once, as before. Bells already owned stay with their owners.
+  A bell nobody meets at is the founder's at once, as before. If the elder is away, **Call elder** on the laws screen
+  brings it: it walks to the bell and hands the village over, the laws as they stood.
+- **Bells already owned stay with their owners**, and their villages start out knowing them: the owner as One of us,
+  the council members as Regulars. That regard fades while the player stays away, as deeds do.
 - **The bell of a village is guarded.** A free bell with villagers can't be broken by a stranger (only by One of us,
   an Acquaintance in single player; builders in creative mode may), and survives explosions like an owned one.
   Otherwise anyone could put up a bell of his own and take the village with it. Settings under `ownership`.

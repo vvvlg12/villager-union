@@ -141,7 +141,7 @@ public final class Ownership {
 		Villager elder = Elders.loaded(level, bell);
 		boolean near = elder != null && !elder.isSleeping() && elder.blockPosition().closerThan(bell, config.ownership.elderRadius);
 		return OwnershipMath.claim(config.ownership.rule(isSolo(level.getServer())), adults(level, bell), step, view != null ? view.trust() : 0.0,
-			Elders.at(level, bell) != null, near);
+			Elders.enabled() && Elders.at(level, bell) != null, near);
 	}
 
 	/** Whether the player may break this free bell of a village, or the block it hangs on. Builders in creative may. */

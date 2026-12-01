@@ -5,12 +5,16 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.core.OwnershipMath;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.network.CouncilPayload;
+import com.vvvlg.fairtrade.network.ElderAskPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.SaveLawsPayload;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
+import com.vvvlg.fairtrade.trust.ElderCall;
+import com.vvvlg.fairtrade.trust.ElderSlate;
 import com.vvvlg.fairtrade.trust.Elders;
 
 import java.util.List;
@@ -90,6 +94,10 @@ public final class LawActions {
 
 		VillageLaws laws = Ownership.current(player.level(), bell);
 		WorkSchedule schedule = laws != null ? laws.schedule() : WorkSchedule.VANILLA;
+		String locked = Ownership.lockedReason(player, player.level(), bell, laws).getString();
+		// The elder's buttons: its slate while it is about; calling it to a free bell it has to hand over.
+		boolean slate = Elders.loaded(player.level(), bell) != null;
+		boolean call = (laws == null || !laws.isOwned()) && Ownership.mayClaim(player, player.level(), bell) == OwnershipMath.Verdict.NEEDS_ELDER;
 		Platform.INSTANCE.send(player, new LawsScreenPayload(
 			bell,
 			-1,
@@ -97,8 +105,7 @@ public final class LawActions {
 			schedule,
 			schedule,
 			(laws != null ? Laws.Source.VILLAGE : Laws.Source.DEFAULT).ordinal(),
-			rights(player, laws, Ownership.canEdit(player, laws) && Ownership.lockedReason(player, player.level(), bell, laws).getString().isEmpty(),
-				laws != null && laws.isOwned() ? laws.ownerName() : "", Ownership.lockedReason(player, player.level(), bell, laws).getString()),
+			rights(player, laws, Ownership.canEdit(player, laws) && locked.isEmpty(), laws != null && laws.isOwned() ? laws.ownerName() : "", locked, slate, call),
 			LawsScreenPayload.Fatigue.NONE,
 			config.laws.fatigue(),
 			// A bell without laws gets the calendar when they are saved.
@@ -152,19 +159,80 @@ public final class LawActions {
 	 *               whoever set its schedule
 	 */
 	private static LawsScreenPayload.Rights rights(ServerPlayer player, @Nullable VillageLaws laws, boolean canEdit, String ruler) {
-		return rights(player, laws, canEdit, ruler, "");
+		return rights(player, laws, canEdit, ruler, "", false, false);
 	}
 
 	/** @param locked  why the player may not take this free bell, shown instead of who keeps it; empty for none */
-	private static LawsScreenPayload.Rights rights(ServerPlayer player, @Nullable VillageLaws laws, boolean canEdit, String ruler, String locked) {
+	private static LawsScreenPayload.Rights rights(ServerPlayer player, @Nullable VillageLaws laws, boolean canEdit, String ruler, String locked,
+		boolean slate, boolean call) {
 		return new LawsScreenPayload.Rights(
 			ruler,
 			laws != null ? laws.council().stream().map(VillageLaws.Member::name).toList() : List.of(),
 			canEdit,
 			Ownership.canManage(player, laws),
 			Ownership.isSolo(player.level().getServer()),
-			locked
+			locked,
+			slate,
+			call
 		);
+	}
+
+	/** The bell screen's elder buttons: show the elder's slate, or call the elder to hand a free bell over. */
+	public static void elder(ServerPlayer player, ElderAskPayload payload) {
+		BlockPos bell = payload.bell();
+		if (!ConfigManager.get().laws.enabled || player.isSpectator() || !nearBell(player, bell)) {
+			return;
+		}
+
+		switch (payload.elderAction()) {
+			case SLATE -> {
+				Villager elder = Elders.loaded(player.level(), bell);
+				if (elder != null) {
+					ElderSlate.open(player, player.level(), elder);
+				} else {
+					player.sendOverlayMessage(ServerText.tr("fairtrade.elder.call.far").withStyle(ChatFormatting.RED));
+				}
+			}
+			case CALL -> ElderCall.call(player, bell);
+		}
+	}
+
+	/**
+	 * The elder, called to a free bell, hands it to the player who asked: theirs now, the laws as they stood. The same
+	 * rules as saving the laws of a free bell.
+	 */
+	public static void handBell(ServerPlayer player, BlockPos bell) {
+		ServerLevel level = player.level();
+		VillageLaws old = Ownership.current(level, bell);
+		if (!ConfigManager.get().laws.enabled || !(level.getBlockEntity(bell) instanceof BellBlockEntity) || old != null && old.isOwned()) {
+			return;
+		}
+
+		if (!player.mayInteract(level, bell)) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.laws.cannot_claim").withStyle(ChatFormatting.RED));
+			return;
+		}
+
+		Component locked = Ownership.lockedReason(player, level, bell, old);
+		if (!locked.getString().isEmpty()) {
+			player.sendOverlayMessage(locked.copy().withStyle(ChatFormatting.RED));
+			return;
+		}
+
+		Laws.setVillageLaws(level, bell, new VillageLaws(old != null ? old.schedule() : WorkSchedule.VANILLA, Optional.of(player.getUUID()),
+			player.getScoreboardName(), old != null ? old.council() : List.of(), old == null || old.calendar()));
+		FairTrade.debug("The elder handed the bell at {} to {}", bell, player.getScoreboardName());
+		claimed(level, bell, player);
+	}
+
+	/** The bell is the player's now: they are told, and the village hands it over. */
+	private static void claimed(ServerLevel level, BlockPos bell, ServerPlayer player) {
+		// In a world of one there is nobody to own the bell against.
+		if (!Ownership.isSolo(level.getServer())) {
+			player.sendSystemMessage(ServerText.tr("fairtrade.laws.claimed").withStyle(ChatFormatting.GREEN));
+		}
+
+		handOver(level, bell, player);
 	}
 
 	public static void save(ServerPlayer player, SaveLawsPayload payload) {
@@ -235,13 +303,8 @@ public final class LawActions {
 
 		FairTrade.debug("{} set the laws of the bell at {}: {}", player.getScoreboardName(), bell, schedule);
 		level.playSound(null, bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.0F, 1.0F);
-		// In a world of one there is nobody to own the bell against.
-		if (claims && !Ownership.isSolo(level.getServer())) {
-			player.sendSystemMessage(ServerText.tr("fairtrade.laws.claimed").withStyle(ChatFormatting.GREEN));
-		}
-
 		if (claims) {
-			handOver(level, bell, player);
+			claimed(level, bell, player);
 		}
 
 		player.sendOverlayMessage(ServerText.tr("fairtrade.laws.saved").withStyle(ChatFormatting.GREEN));

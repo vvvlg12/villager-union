@@ -142,6 +142,7 @@ public final class Elders {
 			return;
 		}
 
+		ElderCall.tick(villager, level, bell);
 		GlobalPos village = GlobalPos.of(level.dimension(), bell);
 		long now = level.getGameTime();
 		Long looked = LOOKED.get(village);

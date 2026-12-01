@@ -136,13 +136,13 @@ public final class ElderSlate {
 
 		int of = Math.clamp(adults, config.trust.friendsMin, Math.max(config.trust.friendsMin, config.trust.friendsMax));
 		if (view == null) {
-			return new ElderSlatePayload.You("", 0, 0, 0, friends, of, 0, (int) config.trust.deedsCap, 0, config.rallies.threshold);
+			return new ElderSlatePayload.You("", 0, 0, 0, friends, of, 0, (int) config.trust.deedsCap, 0, config.rallies.threshold, false);
 		}
 
 		boolean top = view.step() == TrustMath.Step.KEEPER;
 		return new ElderSlatePayload.You(view.step().key(), (int) Math.round(view.progress() * 100.0), exact ? (int) Math.floor(view.trust()) : 0,
 			exact && !top ? (int) Math.ceil(math.threshold(view.step().next())) : 0, friends, of, (int) Math.round(view.standing().deeds()),
-			(int) config.trust.deedsCap, view.grievance(), config.rallies.threshold);
+			(int) config.trust.deedsCap, view.grievance(), config.rallies.threshold, view.standing().floor() >= 1.0);
 	}
 
 	/** How much the deeds are, in a word: none, a little, some, a lot (a share of deeds_cap); bad ones below nothing. */
@@ -196,6 +196,9 @@ public final class ElderSlate {
 			lines.add(ServerText.tr("fairtrade.elder.slate.deeds", ServerText.tr("fairtrade.elder.slate.deeds." + deedsWord(you.deeds(), you.deedsCap()))));
 			lines.add(ServerText.tr("fairtrade.elder.slate.grievance",
 				ServerText.tr("fairtrade.elder.slate.grievance." + grievanceWord(you.grievance(), you.threshold()))));
+			if (you.remembered()) {
+				lines.add(ServerText.tr("fairtrade.elder.slate.remembered"));
+			}
 		}
 
 		if (!slate.penance().isEmpty()) {

@@ -80,8 +80,11 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 	 * @param step          the step last told to the player
 	 * @param lastVisitDay  the day the deeds are counted from when fading: the last day the player was at the village, or
 	 *                      the day fading was last worked out up to; negative if not known, and then deeds do not fade
+	 * @param floor         trust the village still gives the player for keeping its bell before it kept standings: trust is
+	 *                      never counted from less than this (bad deeds and grievances still take from it); it fades as
+	 *                      good deeds do
 	 */
-	public record Standing(String name, double deeds, double bonds, long bondsDay, Step step, long lastVisitDay) {
+	public record Standing(String name, double deeds, double bonds, long bondsDay, Step step, long lastVisitDay, double floor) {
 		public static final Standing NONE = new Standing("", 0.0, 0.0, -1L, Step.STRANGER, -1L);
 		public static final Codec<Standing> CODEC = RecordCodecBuilder.create(i -> i.group(
 			DataFormat.field(),
@@ -90,28 +93,41 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 			Codec.DOUBLE.optionalFieldOf("bonds", 0.0).forGetter(Standing::bonds),
 			Codec.LONG.optionalFieldOf("bonds_day", -1L).forGetter(Standing::bondsDay),
 			Codec.STRING.optionalFieldOf("step", Step.STRANGER.key()).forGetter(standing -> standing.step().key()),
-			Codec.LONG.optionalFieldOf("last_visit_day", -1L).forGetter(Standing::lastVisitDay)
-		).apply(i, (format, name, deeds, bonds, bondsDay, step, lastVisitDay) -> new Standing(name, deeds, bonds, bondsDay, Step.byKey(step), lastVisitDay)));
+			Codec.LONG.optionalFieldOf("last_visit_day", -1L).forGetter(Standing::lastVisitDay),
+			Codec.DOUBLE.optionalFieldOf("floor", 0.0).forGetter(Standing::floor)
+		).apply(i, (format, name, deeds, bonds, bondsDay, step, lastVisitDay, floor) -> new Standing(name, deeds, bonds, bondsDay, Step.byKey(step), lastVisitDay,
+			floor)));
+
+		/** A standing with no old regard behind it. */
+		public Standing(String name, double deeds, double bonds, long bondsDay, Step step, long lastVisitDay) {
+			this(name, deeds, bonds, bondsDay, step, lastVisitDay, 0.0);
+		}
 
 		/** Nothing worth keeping: a stranger the village has no memory of. */
 		public boolean isEmpty() {
-			return this.deeds == 0.0 && this.bonds <= 0.0 && this.step == Step.STRANGER;
+			return this.deeds == 0.0 && this.bonds <= 0.0 && this.step == Step.STRANGER && this.floor <= 0.0;
 		}
 
 		public Standing withName(String name) {
-			return name.isEmpty() || name.equals(this.name) ? this : new Standing(name, this.deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay);
+			return name.isEmpty() || name.equals(this.name) ? this
+				: new Standing(name, this.deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay, this.floor);
 		}
 
 		public Standing withDeeds(double deeds) {
-			return new Standing(this.name, deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay);
+			return new Standing(this.name, deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay, this.floor);
 		}
 
 		public Standing withBonds(double bonds, long day) {
-			return new Standing(this.name, this.deeds, bonds, day, this.step, this.lastVisitDay);
+			return new Standing(this.name, this.deeds, bonds, day, this.step, this.lastVisitDay, this.floor);
 		}
 
 		public Standing withStep(Step step) {
-			return step == this.step ? this : new Standing(this.name, this.deeds, this.bonds, this.bondsDay, step, this.lastVisitDay);
+			return step == this.step ? this : new Standing(this.name, this.deeds, this.bonds, this.bondsDay, step, this.lastVisitDay, this.floor);
+		}
+
+		/** The standing with a floor under its trust, its fading counted from that day if it was not counted yet. */
+		public Standing withFloor(double floor, long today) {
+			return new Standing(this.name, this.deeds, this.bonds, this.bondsDay, this.step, this.lastVisitDay < 0L ? today : this.lastVisitDay, floor);
 		}
 	}
 
@@ -192,6 +208,19 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 			return given != null && given.day() == today ? given.parcels() : 0;
 		}
 
+		/**
+		 * The village that gives a player a floor under their trust (never lowering one they have): what an owner or a
+		 * council member of before gets, so that nobody keeps the bell of a village that takes them for a stranger.
+		 */
+		public Village withRegard(String player, String name, double floor, long today) {
+			Standing standing = this.standing(player);
+			if (floor <= standing.floor()) {
+				return this;
+			}
+
+			return this.with(player, standing.withName(name).withFloor(floor, today));
+		}
+
 		/** The village with one more parcel from the player today; what was given on other days is forgotten. */
 		public Village withGift(String player, long today) {
 			Map<String, Given> result = new HashMap<>(this.gifts);
@@ -241,7 +270,7 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		}
 
 		private static double weight(Standing standing) {
-			return Math.abs(standing.deeds()) + standing.bonds();
+			return Math.abs(standing.deeds()) + standing.bonds() + standing.floor();
 		}
 
 		/**
@@ -378,7 +407,7 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		// With bad deeds the lower step goes on, else the higher one: the next count settles it either way.
 		Step step = aHigher == (worse >= 0.0) ? a.step() : b.step();
 		return new Standing(recent.name().isEmpty() ? older.name() : recent.name(), deeds, Math.max(a.bonds(), b.bonds()),
-			Math.max(a.bondsDay(), b.bondsDay()), step, recent.lastVisitDay());
+			Math.max(a.bondsDay(), b.bondsDay()), step, recent.lastVisitDay(), Math.max(a.floor(), b.floor()));
 	}
 
 	/**
@@ -404,6 +433,19 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 	/** Trust: the bonds, the deeds no higher than deeds_cap, and what the village holds against the player. */
 	public double trust(double bonds, double deeds, int grievancePoints) {
 		return this.bondWeight * bonds + Math.clamp(deeds, DEEDS_FLOOR, this.deedsCap) - this.grievanceWeight * Math.max(0, grievancePoints);
+	}
+
+	/**
+	 * A standing's trust: what its bonds and deeds earn, but not less than its floor (less any bad deeds); what the
+	 * village holds against the player comes off either.
+	 */
+	public double trust(Standing standing, int grievancePoints) {
+		double earned = this.trust(standing.bonds(), standing.deeds(), 0);
+		if (standing.floor() > 0.0) {
+			earned = Math.max(earned, standing.floor() + Math.clamp(standing.deeds(), DEEDS_FLOOR, 0.0));
+		}
+
+		return earned - this.grievanceWeight * Math.max(0, grievancePoints);
 	}
 
 	/** Trust from which a step holds; the outcast has no lower end. */
@@ -479,7 +521,7 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 	 * @return the same standing if nothing faded
 	 */
 	public Standing faded(Standing standing, long today) {
-		if (this.deedsCoolingPerDay <= 0.0 || standing.deeds() == 0.0 || standing.lastVisitDay() < 0L) {
+		if (this.deedsCoolingPerDay <= 0.0 || standing.deeds() == 0.0 && standing.floor() <= 0.0 || standing.lastVisitDay() < 0L) {
 			return standing;
 		}
 
@@ -491,13 +533,14 @@ public record TrustMath(double bondWeight, double grievanceWeight, int friendsMi
 		double lost = away * this.deedsCoolingPerDay;
 		double deeds = standing.deeds() > 0.0 ? Math.max(0.0, standing.deeds() - lost) : Math.min(0.0, standing.deeds() + lost);
 		// Counted up to today: working it out again the same day changes nothing.
-		return new Standing(standing.name(), deeds, standing.bonds(), standing.bondsDay(), standing.step(), today - this.awayGraceDays);
+		return new Standing(standing.name(), deeds, standing.bonds(), standing.bondsDay(), standing.step(), today - this.awayGraceDays,
+			Math.max(0.0, standing.floor() - lost));
 	}
 
 	/** The standing after the player was at the village on the given day: what faded while away has faded, and the count starts again. */
 	public Standing visited(Standing standing, long today) {
 		Standing now = this.faded(standing, today);
-		return now.lastVisitDay() == today ? now : new Standing(now.name(), now.deeds(), now.bonds(), now.bondsDay(), now.step(), today);
+		return now.lastVisitDay() == today ? now : new Standing(now.name(), now.deeds(), now.bonds(), now.bondsDay(), now.step(), today, now.floor());
 	}
 
 	/** The standing with deeds added (or taken, if negative), within {@link #DEEDS_FLOOR} and deeds_cap. */

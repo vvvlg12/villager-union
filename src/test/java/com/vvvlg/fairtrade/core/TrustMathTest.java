@@ -277,6 +277,34 @@ class TrustMathTest {
 	}
 
 	@Test
+	void anOldKeeperStartsFromAFloorThatFades() {
+		Village village = Village.NEW.withRegard("a", "Ann", 50.0, 10L);
+		Standing standing = village.standing("a");
+		assertEquals(50.0, MATH.trust(standing, 0));
+		// Not added to what is earned: 0.6 * 50 + 10 is under the floor, 0.6 * 90 + 10 is past it.
+		assertEquals(50.0, MATH.trust(standing.withBonds(50.0, 10L).withDeeds(10.0), 0), 1e-9);
+		assertEquals(64.0, MATH.trust(standing.withBonds(90.0, 10L).withDeeds(10.0), 0), 1e-9);
+		// Bad deeds and grievances take from it.
+		assertEquals(40.0, MATH.trust(standing.withDeeds(-10.0), 0), 1e-9);
+		assertEquals(40.0, MATH.trust(standing, 5), 1e-9);
+		// Without a floor, trust is what is earned.
+		assertEquals(MATH.trust(50.0, 15.0, 3), MATH.trust(new Standing("", 15.0, 50.0, 1L, Step.STRANGER, 1L), 3), 1e-9);
+		// It fades as good deeds do, and is gone in the end.
+		assertEquals(50.0, MATH.faded(standing, 15L).floor());
+		assertEquals(45.0, MATH.faded(standing, 25L).floor());
+		assertEquals(0.0, MATH.faded(standing, 1000L).floor());
+		assertEquals(50.0, MATH.visited(standing, 12L).floor());
+		// Never lowered, and nothing is remembered for no regard at all.
+		assertSame(village, village.withRegard("a", "Ann", 25.0, 12L));
+		assertSame(Village.NEW, Village.NEW.withRegard("b", "Bo", 0.0, 10L));
+		// Kept through a save, other changes and a move to another bell.
+		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();
+		assertEquals(village, Village.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertEquals(50.0, standing.withName("Anne").withStep(Step.ONE_OF_US).withDeeds(1.0).withBonds(2.0, 11L).floor());
+		assertEquals(50.0, MATH.merge(Village.NEW.with("a", new Standing("Ann", 3.0, 0.0, 10L, Step.STRANGER, 10L)), village, 10L).standing("a").floor());
+	}
+
+	@Test
 	void aVillageIsSavedWithItsFormatAndReadBack() {
 		Village village = new Village(true, 6, Map.of("a", new Standing("Ann", 7.5, 42.0, 12L, Step.REGULAR, 11L)));
 		JsonElement json = Village.CODEC.encodeStart(JsonOps.INSTANCE, village).getOrThrow();

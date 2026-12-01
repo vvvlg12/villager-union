@@ -69,8 +69,10 @@ public record ElderSlatePayload(Component where, Component elder, boolean exact,
 	 * @param deedsCap   the most deeds count for
 	 * @param grievance  what the village's union holds against the player
 	 * @param threshold  the points from which the union plans a rally
+	 * @param remembered the village still counts that the player kept its bell before it kept standings
 	 */
-	public record You(String step, int progress, int trust, int nextAt, int friends, int of, int deeds, int deedsCap, int grievance, int threshold) {
+	public record You(String step, int progress, int trust, int nextAt, int friends, int of, int deeds, int deedsCap, int grievance, int threshold,
+		boolean remembered) {
 		public static final StreamCodec<RegistryFriendlyByteBuf, You> CODEC = StreamCodec.composite(
 			ByteBufCodecs.STRING_UTF8, You::step,
 			ByteBufCodecs.VAR_INT, You::progress,
@@ -82,6 +84,7 @@ public record ElderSlatePayload(Component where, Component elder, boolean exact,
 			ByteBufCodecs.VAR_INT, You::deedsCap,
 			ByteBufCodecs.VAR_INT, You::grievance,
 			ByteBufCodecs.VAR_INT, You::threshold,
+			ByteBufCodecs.BOOL, You::remembered,
 			You::new
 		);
 	}
