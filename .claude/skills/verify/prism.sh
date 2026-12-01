@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../../.." || exit 1
 INSTANCES="$APPDATA/PrismLauncher/instances"
 version=$(sed -n 's/^mod_version=\([^[:space:]]*\).*/\1/p' gradle.properties)
 status=0
-for mc in 26.2 26.3; do
+for mc in 26.2 26.3 1.21.1; do
 	for loader in fabric neoforge; do
 		label=Fabric
 		[[ $loader == neoforge ]] && label=NeoForge
