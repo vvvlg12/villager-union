@@ -12,6 +12,7 @@
 		"BlockItemMixin",
 		"BoatPlacementMixin",
 		"BrainMixin",
+		"DestroyProgressMixin",
 		"EntityMixin",
 		"FurnaceAccessor",
 		"MinecartPlacementMixin",

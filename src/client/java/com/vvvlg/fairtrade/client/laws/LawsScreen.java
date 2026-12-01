@@ -171,7 +171,7 @@ public class LawsScreen extends Screen {
 		}
 
 		if (this.hasCouncil()) {
-			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.council.title"), button -> this.showCouncil(true))
+			this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.council.button"), button -> this.showCouncil(true))
 				.bounds(x, buttonsY, buttonWidth, 20).build());
 			x += buttonWidth + 4;
 		}

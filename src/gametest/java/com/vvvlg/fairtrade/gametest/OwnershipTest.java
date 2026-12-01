@@ -44,17 +44,18 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Taking a village's bell, with the server's rule (ownership.solo FULL): a stranger may neither save the laws of a free
- * village bell nor break it; One of us with trust enough may, once the elder is by the bell, and then owns it. A bell
- * with no villagers is the founder's at once. Cheats in a world of one pass nothing; creative may still take a bell
- * down. A bell command pointed at the block above the bell finds the bell. The keepers of a bell from an older version
- * start trusted; an elder away from a free bell is called from the bell screen and walks over to hand it over.
+ * Taking a village's bell, with the server's rule (ownership.solo FULL): a stranger may not save the laws of a free
+ * village bell, nor of a new bell put up in the village, though anybody may break a free bell; One of us with trust
+ * enough may take it, once the elder is by the bell, and then owns it. A bell with no villagers about is the founder's at
+ * once. Cheats in a world of one pass nothing. Another player's bell gives way to nobody but its keepers. A bell command
+ * pointed at the block above the bell finds the bell. The keepers of a bell from an older version start trusted; an
+ * elder away from a free bell is called from the bell screen and walks over to hand it over.
  */
 public class OwnershipTest implements FabricClientGameTest {
 	private static final BlockPos CENTER = new BlockPos(0, 200, 3800);
 	private static final BlockPos BELL = CENTER.offset(0, 0, 3);
 	/** A bell nobody meets at, far enough not to be the village's. */
-	private static final BlockPos LONE_BELL = CENTER.offset(-7, 0, -7);
+	private static final BlockPos LONE_BELL = CENTER.offset(-60, 0, -7);
 	/** More bells nobody meets at: one owned since an older version, one taken now. */
 	private static final BlockPos OLD_BELL = CENTER.offset(7, 0, -7);
 	private static final BlockPos NEW_BELL = CENTER.offset(7, 0, 7);
@@ -101,21 +102,24 @@ public class OwnershipTest implements FabricClientGameTest {
 				LawActions.save(player, new SaveLawsPayload(BELL, -1, LAW, false, true));
 				require(Laws.villageLaws(level, BELL) == null, "a stranger took the village's bell");
 				require(!Ownership.lockedReason(player, level, BELL, null).getString().isEmpty(), "the laws screen gives the stranger no reason");
-				require(!LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)), "a stranger may break the village's bell");
-				require(BellProtection.isProtected(level, BELL, level.getBlockState(BELL)) == ConfigManager.get().laws.explosionProofOwnedBells,
-					"the village's bell isn't guarded against explosions like an owned one");
+				// A free bell is anybody's to break, and nothing shields it.
+				require(LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)), "a free bell can't be broken");
+				require(level.getBlockState(BELL).getDestroyProgress(player, level, BELL) > 0.0F, "a free bell makes no way under blows");
+				require(!BellProtection.isProtected(level, BELL, level.getBlockState(BELL)), "a free bell is shielded from explosions");
+				// A new bell put up in the village is not its builder's for the asking.
+				level.setBlockAndUpdate(NEW_BELL.below(), Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(NEW_BELL, Blocks.BELL.defaultBlockState());
+				require(Ownership.mayClaim(player, level, NEW_BELL) == OwnershipMath.Verdict.NEEDS_TRUST, "a new bell in the village is anybody's: "
+					+ Ownership.mayClaim(player, level, NEW_BELL));
 
 				// Cheats on in a world of one: still a stranger to the village.
 				s.getPlayerList().op(player.nameAndId());
 				require(Ownership.isOperator(player), "the test player isn't an operator");
 				LawActions.save(player, new SaveLawsPayload(BELL, -1, LAW, false, true));
 				require(Laws.villageLaws(level, BELL) == null, "cheats took the village's bell in single player");
-				require(!LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)),
-					"cheats broke the village's bell in single player");
 				s.getPlayerList().deop(player.nameAndId());
-				// A builder in creative may take it down, but not take it over.
+				// A builder in creative is not handed it either.
 				player.setGameMode(GameType.CREATIVE);
-				require(LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)), "creative may not take the bell down");
 				require(Ownership.mayClaim(player, level, BELL) != OwnershipMath.Verdict.ALLOWED, "creative was handed the village's bell");
 				player.setGameMode(GameType.SURVIVAL);
 
@@ -138,7 +142,6 @@ public class OwnershipTest implements FabricClientGameTest {
 				elder.snapTo(CENTER.getX() + 30.5, CENTER.getY(), CENTER.getZ() + 0.5);
 				require(Ownership.mayClaim(player, level, BELL) == OwnershipMath.Verdict.NEEDS_ELDER, "the bell was handed over without the elder: "
 					+ Ownership.mayClaim(player, level, BELL));
-				require(LawActions.canBreak(level, player, BELL, level.getBlockState(BELL), level.getBlockEntity(BELL)), "one of the village's own may not break its bell");
 				elder.snapTo(BELL.getX() + 1.5, BELL.getY(), BELL.getZ() + 0.5);
 
 				LawActions.save(player, new SaveLawsPayload(BELL, -1, LAW, false, true));
@@ -152,6 +155,7 @@ public class OwnershipTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			server.runOnServer(s -> require(Laws.villageLaws(s.overworld(), BELL) == null, "the command didn't find the bell under the position it was given"));
 			server.runOnServer(s -> oldKeepers(s.overworld(), player(s)));
+			keptBell(context, server);
 			calledElder(context, server, config, id);
 		} finally {
 			config.solo = solo;
@@ -188,6 +192,43 @@ public class OwnershipTest implements FabricClientGameTest {
 		// Nor did the bells taken in this world: the founder's and the one the elder handed over.
 		require(VillageTrust.view(level, LONE_BELL, player).standing().floor() == 0.0, "the founder was given a start");
 		require(VillageTrust.view(level, BELL, player).standing().floor() == 0.0, "the new owner was given a start");
+	}
+
+	/**
+	 * Another player's bell makes no way under the player's blows, nor does the block it stands on, on the server and on
+	 * the client alike; a member of its council breaks it.
+	 */
+	private static void keptBell(ClientGameTestContext context, TestServerContext server) {
+		UUID other = UUID.randomUUID();
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			Laws.setVillageLaws(level, OLD_BELL, new VillageLaws(LAW, Optional.of(other), "Alex"));
+			for (BlockPos pos : new BlockPos[] {OLD_BELL, OLD_BELL.below()}) {
+				require(level.getBlockState(pos).getDestroyProgress(player, level, pos) == 0.0F, "another's bell gives way at " + pos);
+				require(!LawActions.canBreak(level, player, pos, level.getBlockState(pos), level.getBlockEntity(pos)), "another's bell may be broken at " + pos);
+			}
+		});
+		context.waitTicks(5);
+		require(clientProgress(context, OLD_BELL) == 0.0F && clientProgress(context, OLD_BELL.below()) == 0.0F, "the client breaks another's bell");
+
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			Laws.setVillageLaws(level, OLD_BELL, new VillageLaws(LAW, Optional.of(other), "Alex",
+				List.of(new VillageLaws.Member(player.getUUID(), player.getScoreboardName())), true));
+			require(level.getBlockState(OLD_BELL).getDestroyProgress(player, level, OLD_BELL) > 0.0F, "a council member can't break the bell");
+		});
+		context.waitTicks(5);
+		require(clientProgress(context, OLD_BELL) > 0.0F, "the client holds the bell against a council member");
+		// Given up, it is anybody's again.
+		server.runOnServer(s -> Laws.setVillageLaws(s.overworld(), OLD_BELL, null));
+		context.waitTicks(5);
+		require(clientProgress(context, OLD_BELL) > 0.0F, "the client holds a free bell");
+	}
+
+	private static float clientProgress(ClientGameTestContext context, BlockPos pos) {
+		return context.computeOnClient(mc -> mc.level.getBlockState(pos).getDestroyProgress(mc.player, mc.level, pos));
 	}
 
 	/**

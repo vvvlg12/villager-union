@@ -443,7 +443,11 @@ public final class LawActions {
 		}
 	}
 
-	/** Only the owner, the council and operators may break an owned bell, or the block it hangs on. */
+	/**
+	 * Only the owner, the council and operators may break an owned bell, or the block it hangs on; a free bell anybody
+	 * may. A kept block makes no way under others' blows already ({@link BellLocks}); this stops what breaks at once
+	 * (creative mode, a client without the mod).
+	 */
 	public static boolean canBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) {
 		if (!(player instanceof ServerPlayer serverPlayer)) {
 			return true;
@@ -459,17 +463,6 @@ public final class LawActions {
 
 		if (!ConfigManager.get().laws.enabled) {
 			return true;
-		}
-
-		// A free bell a village meets at: only its own may take it down, or a stranger could put up his own and own it.
-		if (held != null && level instanceof ServerLevel serverLevel && ConfigManager.get().ownership.enabled) {
-			VillageLaws free = Ownership.current(serverLevel, held);
-			if ((free == null || !free.isOwned()) && !Ownership.mayBreakFree(serverPlayer, serverLevel, held)) {
-				serverPlayer.sendOverlayMessage(ServerText.tr("fairtrade.laws.village_bell", ServerText.tr("fairtrade.trust.step."
-					+ (Ownership.isSolo(serverLevel.getServer()) && ConfigManager.get().ownership.solo == com.vvvlg.fairtrade.core.OwnershipMath.Solo.EASY
-						? ConfigManager.get().ownership.soloStep : ConfigManager.get().ownership.claimStep).key())).withStyle(ChatFormatting.RED));
-				return false;
-			}
 		}
 
 		if (!ConfigManager.get().laws.protectOwnedBells) {

@@ -15,6 +15,7 @@ import com.vvvlg.fairtrade.crafting.WorkRoutine;
 import com.vvvlg.fairtrade.debug.ModProfiler;
 import com.vvvlg.fairtrade.jobsite.JobSites;
 import com.vvvlg.fairtrade.jobsite.LedgerBinding;
+import com.vvvlg.fairtrade.laws.BellLocks;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.laws.Ownership;
 import com.vvvlg.fairtrade.ledger.LedgerCatalog;
@@ -194,6 +195,7 @@ public final class GameEvents {
 		VillageTrust.clear();
 		Elders.clear();
 		ElderCall.clear();
+		BellLocks.clear();
 		Speech.clear();
 		Competition.clear();
 		Showcases.clear();

@@ -34,17 +34,11 @@ public final class BellProtection {
 		FairTradeConfig.Laws config = ConfigManager.get().laws;
 		boolean owned = config.enabled && config.explosionProofOwnedBells;
 		if (state.is(Blocks.BELL)) {
-			return owned && (ownedLaws(level, pos) != null || villageBell(level, pos)) || rallying(level, pos);
+			return owned && ownedLaws(level, pos) != null || rallying(level, pos);
 		}
 
 		BlockPos bell = bellHeldBy(level, pos);
-		return bell != null && (owned && (ownedLaws(level, bell) != null || villageBell(level, bell)) || rallying(level, bell));
-	}
-
-	/** A free bell a village meets at, guarded like an owned one (ownership.protect_village_bells). */
-	private static boolean villageBell(BlockGetter level, BlockPos bell) {
-		FairTradeConfig.Ownership config = ConfigManager.get().ownership;
-		return config.enabled && config.protectVillageBells && level instanceof ServerLevel server && Union.villagersOf(server, bell).stream().anyMatch(v -> !v.isBaby());
+		return bell != null && (owned && ownedLaws(level, bell) != null || rallying(level, bell));
 	}
 
 	/** The owned bell this block holds up, or null. */

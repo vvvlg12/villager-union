@@ -130,6 +130,7 @@ public final class Laws {
 		if (level.getBlockEntity(bell) instanceof BellBlockEntity entity) {
 			VILLAGE_LAWS.set(entity, laws);
 			entity.setChanged();
+			BellLocks.send(level, bell);
 		}
 	}
 

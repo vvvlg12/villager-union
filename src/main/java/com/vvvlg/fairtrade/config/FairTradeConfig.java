@@ -638,7 +638,7 @@ public final class FairTradeConfig {
 		public boolean particles = true;
 	}
 
-	/** Who may take a free village bell and who may break one: a village cannot be taken, its trust has to be earned. */
+	/** Who may take a free village bell: a village cannot be taken, its trust has to be earned. */
 	public static final class Ownership {
 		/** Off: anyone takes a free bell by saving its laws, as before 0.5.0. */
 		public boolean enabled = true;
@@ -654,8 +654,8 @@ public final class FairTradeConfig {
 		public int elderCallRadius = 48;
 		/** The seconds a called elder has to get there. */
 		public int elderCallSeconds = 60;
-		/** A free bell with villagers is guarded like an owned one: only its own may break it. */
-		public boolean protectVillageBells = true;
+		/** A bell nobody meets at, with grown villagers this close, still counts as a village's: it takes their trust. */
+		public int founderRadius = 32;
 		/**
 		 * In a world from an older version: how well a village knows, to begin with, the player who owns its bell and the
 		 * members of its council. STRANGER for no such start.
@@ -913,6 +913,7 @@ public final class FairTradeConfig {
 		owning.elderRadius = Math.clamp(owning.elderRadius, 4, 128);
 		owning.elderCallRadius = Math.clamp(owning.elderCallRadius, owning.elderRadius, 128);
 		owning.elderCallSeconds = Math.clamp(owning.elderCallSeconds, 5, 600);
+		owning.founderRadius = Math.clamp(owning.founderRadius, 0, 128);
 
 		if (this.witness == null) {
 			this.witness = new Witness();

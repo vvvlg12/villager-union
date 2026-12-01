@@ -26,6 +26,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 
 import org.jspecify.annotations.Nullable;
 
@@ -72,7 +74,7 @@ public final class Ownership {
 		return !server.isDedicatedServer() && !server.isPublished();
 	}
 
-	public static boolean isOperator(ServerPlayer player) {
+	public static boolean isOperator(Player player) {
 		return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
 	}
 
@@ -144,18 +146,6 @@ public final class Ownership {
 			Elders.enabled() && Elders.at(level, bell) != null, near);
 	}
 
-	/** Whether the player may break this free bell of a village, or the block it hangs on. Builders in creative may. */
-	public static boolean mayBreakFree(ServerPlayer player, ServerLevel level, BlockPos bell) {
-		FairTradeConfig config = ConfigManager.get();
-		if (player.isCreative() || passesTrust(player, level) || !VillageTrust.enabled()) {
-			return true;
-		}
-
-		VillageTrust.View view = VillageTrust.view(level, bell, player);
-		return OwnershipMath.mayBreak(config.ownership.rule(isSolo(level.getServer())), config.ownership.protectVillageBells, adults(level, bell),
-			view != null ? view.step() : TrustMath.Step.STRANGER);
-	}
-
 	/** Why the player may not take this free bell, for the laws screen; empty if they may, or the bell is owned. */
 	public static Component lockedReason(ServerPlayer player, ServerLevel level, BlockPos bell, @Nullable VillageLaws laws) {
 		if (laws != null && laws.isOwned()) {
@@ -178,7 +168,10 @@ public final class Ownership {
 		};
 	}
 
-	/** The grown-up villagers of the bell. */
+	/**
+	 * The grown-ups that make a bell a village's: those who meet at it, or those close by, so that a new bell put up in
+	 * a village (its old one just taken down) is nobody's for the asking.
+	 */
 	private static int adults(ServerLevel level, BlockPos bell) {
 		int adults = 0;
 		for (Villager villager : Union.villagersOf(level, bell)) {
@@ -187,7 +180,9 @@ public final class Ownership {
 			}
 		}
 
-		return adults;
+		int radius = ConfigManager.get().ownership.founderRadius;
+		return radius <= 0 ? adults
+			: Math.max(adults, level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(radius), villager -> villager.isAlive() && !villager.isBaby()).size());
 	}
 
 	/** Change the schedule and laws: anyone while the bell is free, then the owner, the council and operators. */

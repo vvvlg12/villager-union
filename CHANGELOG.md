@@ -41,13 +41,14 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   and the players about are told who keeps the laws now. The laws screen says what is missing ("you are Regular, it
   takes One of us"). In single player an Acquaintance is enough and no elder is needed (`ownership.solo`: Off, Easy,
   Full). Cheats in a single player world don't skip this; operators of a server or a world opened to LAN still pass.
-  A bell nobody meets at is the founder's at once, as before. If the elder is away, **Call elder** on the laws screen
-  brings it: it walks to the bell and hands the village over, the laws as they stood.
+  A bell with no villagers about (none meeting at it, none grown within 32 blocks) is the founder's at once, as
+  before; a new bell put up in a village is not. If the elder is away, **Call elder** on the laws screen brings it: it
+  walks to the bell and hands the village over, the laws as they stood.
 - **Bells already owned stay with their owners**, and their villages start out knowing them: the owner as One of us,
   the council members as Regulars. That regard fades while the player stays away, as deeds do.
-- **The bell of a village is guarded.** A free bell with villagers can't be broken by a stranger (only by One of us,
-  an Acquaintance in single player; builders in creative mode may), and survives explosions like an owned one.
-  Otherwise anyone could put up a bell of his own and take the village with it. Settings under `ownership`.
+- **A kept bell doesn't give way.** Another player's bell, and the block it hangs on, can be hit for ever without
+  cracking, instead of breaking and coming back; its owner, its council and operators break it. So does a bell with a
+  rally going on, for all but operators. A free bell anybody may break, and it still remembers its village.
 - `/fairtrade rally <bell>` and `/fairtrade laws release|clear <bell>` find the bell within 2 blocks of the position
   given, so `~ ~ ~` works standing on or beside it.
 - The attitude chart on the union tablet runs level up to the first entry of the journal, instead of sloping from the
@@ -73,6 +74,7 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
 ### Fixed
 - **Rallying villagers walk to the rally.** One that earlier found no way somewhere (to its shop or bed) could stay
   where it stood with its placard for the whole rally.
+- The Russian line of the union tablet on how far a rally is reads correctly with any numbers.
 
 ## 0.4.3: days that never get stuck, small fixes
 

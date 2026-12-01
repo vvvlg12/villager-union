@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.calendar.VillageDays;
 import com.vvvlg.fairtrade.crafting.Crafting;
 import com.vvvlg.fairtrade.crafting.Restocks;
 import com.vvvlg.fairtrade.debug.ModProfiler;
+import com.vvvlg.fairtrade.laws.BellLocks;
 import com.vvvlg.fairtrade.laws.BellLink;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.ScheduleOverride;
@@ -76,6 +77,7 @@ public abstract class VillagerMixin {
 		VillageDays.tick((Villager) (Object) this, level);
 		VillageTrust.tick((Villager) (Object) this, level);
 		Elders.tick((Villager) (Object) this, level);
+		BellLocks.tick((Villager) (Object) this, level);
 		ModProfiler.stop(ModProfiler.Section.UNION, started);
 	}
 

@@ -10,6 +10,7 @@
 		"BellBlockMixin",
 		"BlockItemMixin",
 		"BrainMixin",
+		"DestroyProgressMixin",
 		"EntityMixin",
 		"FurnaceAccessor",
 		"LivingEntityAccessor",

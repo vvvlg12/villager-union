@@ -192,6 +192,11 @@ public class ElderSlateScreen extends Screen {
 			y = this.lines(sketch, line.getString(), x, y, width, gifts > 0 ? Chalk.GREEN : Chalk.WHITE) + 4;
 		}
 
+		if (!this.data.penance().isEmpty()) {
+			// What the village lacks today is not what an outcast was asked for: say where that is.
+			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.penance.see").getString(), x, y, width, Chalk.RED) + 4;
+		}
+
 		if (!this.data.demand().isEmpty()) {
 			y = this.lines(sketch, Component.translatable("fairtrade.elder.slate.demand").getString(), x, y, width, Chalk.WHITE) + 2;
 			List<ItemStack> hot = new ArrayList<>();

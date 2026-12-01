@@ -1,7 +1,7 @@
 package com.vvvlg.fairtrade.core;
 
 /**
- * Who may take a free village bell (save its laws while nobody keeps them) and who may break one: a village cannot be
+ * Who may take a free village bell (save its laws while nobody keeps them): a village cannot be
  * taken, its trust has to be earned. A bell with no grown-up villagers is no village yet: whoever sets its laws keeps
  * them at once (the founder of a village built from nothing).
  */
@@ -70,19 +70,5 @@ public final class OwnershipMath {
 
 		// With no elder there is nobody to hand it over, and nobody to wait for.
 		return !hasElder || elderNear ? Verdict.ALLOWED : Verdict.NEEDS_ELDER;
-	}
-
-	/**
-	 * Whether the player may break a free bell of a village (or the block it hangs on): with the bell protection on,
-	 * only from the step asked (the solo step in EASY, anyone in OFF).
-	 *
-	 * @param protect  ownership.protect_village_bells
-	 */
-	public static boolean mayBreak(Rule rule, boolean protect, int adults, TrustMath.Step step) {
-		if (!protect || rule.free() || adults <= 0) {
-			return true;
-		}
-
-		return step.ordinal() >= (rule.easy() ? rule.soloStep() : rule.step()).ordinal();
 	}
 }

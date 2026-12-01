@@ -1,11 +1,14 @@
 package com.vvvlg.fairtrade.mixin;
 
+import com.vvvlg.fairtrade.laws.BellLocks;
 import com.vvvlg.fairtrade.laws.CrackedBell;
+import com.vvvlg.fairtrade.laws.KeptBell;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -21,9 +24,16 @@ import org.spongepowered.asm.mixin.Unique;
  * loads and when it changes. Vanilla's bell sends nothing, so only a cracked one has anything to send.
  */
 @Mixin(BellBlockEntity.class)
-public abstract class BellCrackMixin extends BlockEntity implements CrackedBell {
+public abstract class BellCrackMixin extends BlockEntity implements CrackedBell, KeptBell {
 	@Unique
 	private boolean fairtrade$cracked;
+	@Unique
+	private String fairtrade$keepers = "";
+
+	@Override
+	public String fairtrade$keepers() {
+		return this.fairtrade$keepers;
+	}
 
 	private BellCrackMixin(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -43,6 +53,7 @@ public abstract class BellCrackMixin extends BlockEntity implements CrackedBell 
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
 		this.fairtrade$cracked = input.getBooleanOr(CrackedBell.KEY, false);
+		this.fairtrade$keepers = input.getStringOr(BellLocks.KEY, "");
 	}
 
 	@Override
@@ -63,6 +74,11 @@ public abstract class BellCrackMixin extends BlockEntity implements CrackedBell 
 		CompoundTag tag = new CompoundTag();
 		if (this.fairtrade$cracked) {
 			tag.putBoolean(CrackedBell.KEY, true);
+		}
+
+		// Always there, empty for a free bell: a client hears of a bell given up too.
+		if (this.level instanceof ServerLevel server) {
+			tag.putString(BellLocks.KEY, BellLocks.lock(server, this.worldPosition));
 		}
 
 		return tag;

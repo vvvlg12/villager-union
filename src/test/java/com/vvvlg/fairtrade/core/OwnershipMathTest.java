@@ -44,14 +44,4 @@ class OwnershipMathTest {
 			-50.0, true, false));
 	}
 
-	@Test
-	void aVillageBellIsBrokenOnlyByItsOwn() {
-		Rule server = rule(false, Solo.EASY);
-		assertFalse(OwnershipMath.mayBreak(server, true, 4, Step.REGULAR));
-		assertTrue(OwnershipMath.mayBreak(server, true, 4, Step.ONE_OF_US));
-		assertTrue(OwnershipMath.mayBreak(server, false, 4, Step.STRANGER));
-		assertTrue(OwnershipMath.mayBreak(server, true, 0, Step.STRANGER));
-		assertTrue(OwnershipMath.mayBreak(rule(true, Solo.EASY), true, 4, Step.ACQUAINTANCE));
-		assertTrue(OwnershipMath.mayBreak(rule(true, Solo.OFF), true, 4, Step.OUTCAST));
-	}
 }
