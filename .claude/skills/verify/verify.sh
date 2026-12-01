@@ -20,6 +20,10 @@ step() {
 	if [[ $name == neo-* && $code == 0 ]] && ! grep -q "SMOKE PASSED" "$OUT/$name.log"; then
 		code=smoke-failed
 	fi
+	# Jade drops a whole plugin on one bad registration, with only an error line in the log.
+	if [[ $name == neo-* && $code == 0 ]] && grep -q "Error loading plugin" "$OUT/$name.log"; then
+		code=jade-plugin-failed
+	fi
 	echo "$name exit $code $(date +%H:%M)" >> $OUT/verify.log
 }
 neo() {

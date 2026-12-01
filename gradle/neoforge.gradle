@@ -122,6 +122,8 @@ neoForge {
 dependencies {
 	// Optional: the mod works without it. Compile-only, so it is never bundled or required.
 	compileOnly "maven.modrinth:jade:${mc.jade_neoforge_version}"
+	// And in the dev game, so that the smoke test loads its plugin the way a player's game does.
+	runtimeOnly "maven.modrinth:jade:${mc.jade_neoforge_version}"
 	if (ported) {
 		// The 26.x sources annotate with JSpecify; 1.21.1 does not ship it.
 		compileOnly "org.jspecify:jspecify:1.0.0"

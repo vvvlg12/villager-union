@@ -183,3 +183,6 @@ getAnalogOutputSignal\(BlockState state, Level level, BlockPos pos, Direction di
 
 # Item particles: 1.21.1 takes a stack, not an item
 new ItemParticleOption\(ParticleTypes\.ITEM, Items\.(\w+)\) => new ItemParticleOption(ParticleTypes.ITEM, new net.minecraft.world.item.ItemStack(Items.$1))
+
+# Jade 15 (1.21.1) adds the config of a toggleable provider by itself: adding it again fails the whole plugin
+{**/JadePlugin.java} [ \t]*registration\.addConfig\(Jade(?:Villager|Bell)Data\.UID, true\);\r?\n =>
