@@ -72,7 +72,10 @@ Build it in steps, check in game after each one (agreed order, details need a sh
 6. **Rumours between villages:** reputation spreads to the nearest villages, bad news fast and weak, good news slow
    and weak. The hardest part (find the neighbouring villages and link their bells), so last, possibly 0.5.x.
 
-Also in 0.5.0:
+**Moved to 0.5.1 (owner, 2026-12-01):** the effects of step 3 beyond the discount (greetings, protection, the
+best-offer tip, cheaper special orders), village orders (step 4), and the repair and showcase items below.
+
+Also in 0.5.0 at first:
 - **Repair at masters** (armorer, toolsmith, weaponsmith) from level 4 only, by ticket like special orders, at most 6
   working hours, netherite refused ("I have no idea what this material is"), enchantments kept, price by wear. May
   be tied to a trust step.
