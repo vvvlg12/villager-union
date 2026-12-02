@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased: 0.5.0 "Village trust" (in progress)
+## 0.5.0: village trust, an elder, and a bell you have to earn
 
-Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds.
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.4.x and 0.3 load as they are:
+villagers start with no bonds, the owners of bells keep them and start trusted, and old customers of a village start as
+acquaintances.
 
-### Added
+### New
 - **Villager affinity.** Every villager has its own attitude to every player. It grows from trades with that villager
   (+1), tip emeralds (+1.5) and special orders collected (+8), up to 6 a day from trades and tips and 100 in all, and
   half as fast away from its own shop. A villager kept locked up or in a boat, tired, overworked, on strike or hired

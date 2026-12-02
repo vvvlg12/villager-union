@@ -27,6 +27,11 @@ fixes the reason those basements exist: finding the librarian with the right boo
   open, the village boycotts you and its iron golem comes to warn you. Treat the village well and one day it gathers
   at the bell to thank you. A union tablet from the cartographer shows where you stand, drawn in chalk. A "Villager
   Union" advancement tab has 38 to earn.
+- **Village trust.** Every villager has its own attitude to you and sells a little cheaper to a friend; the village as a
+  whole has one opinion of you, from Stranger to Keeper of the bell. Each village has an elder: sneak and use it with an
+  empty hand for a chalk slate that tells what the village lacks and where you stand, and bring it the goods it needs to
+  earn the village's trust. A village's bell is not taken, it is handed over by the elder to a player the village trusts;
+  cross the village and you become an outcast until you make it right.
 - **Villagers at work.** Buy out a weaponsmith's swords and it forges more in front of you: ingot in the lava, hammer
   on the anvil, quench, grindstone. Every profession has its own round. No forge, no iron sword; no grindstone, a
   dull one. Restocks come twice a day, not every ten minutes.
@@ -82,6 +87,10 @@ placeholders.
 
 Профсоюз помнит, кто держит жителей в клетках, бьёт, убивает, ломает кровати или заставляет работать без отдыха:
 митинг с табличками, петиция, бойкот, железный голем. А если в деревне всё хорошо, жители соберутся и поблагодарят.
+
+Деревня теперь знает вас: у каждого жителя своё отношение к игроку, у деревни одно мнение от «Чужого» до «Хранителя
+колокола». У деревни есть староста с меловой доской: что ей нужно, как к вам относятся. Колокол деревни не забирают,
+его передаёт староста тому, кому деревня доверяет. Обидели деревню, вы изгой, пока не искупите вину.
 
 Ещё в моде: особые заказы мастеров, календарь деревни с рыночными днями и выходными, соперничество лавок, витрины,
 богатые деревни со 130 домами ручной работы, гроссбух, чертежи 13 мастерских с призраком постройки, доска
