@@ -36,6 +36,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -267,17 +268,30 @@ public class OwnershipTest implements FabricClientGameTest {
 		context.runOnClient(mc -> ((LawsScreen) mc.gui.screen()).callElder());
 
 		boolean[] owned = new boolean[1];
+		boolean[] glowed = new boolean[1];
 		for (int waited = 0; !owned[0]; waited += 10) {
 			require(waited < 600, "the called elder didn't hand the bell over");
 			context.waitTicks(10);
 			server.runOnServer(s -> {
 				VillageLaws laws = Laws.villageLaws(s.overworld(), BELL);
 				owned[0] = laws != null && laws.isOwner(player(s).getUUID());
+				Villager coming = Elders.loaded(s.overworld(), BELL);
+				glowed[0] |= coming != null && coming.hasEffect(MobEffects.GLOWING);
 			});
 		}
 
+		require(glowed[0], "the elder didn't glow on its way");
+		// It stays by the bell for the ceremony, facing the player, then goes.
+		server.runOnServer(s -> require(ElderCall.ceremony(s.overworld(), BELL), "no ceremony after the bell was handed over"));
+		context.waitTicks(40);
+		server.runOnServer(s -> {
+			Villager elder = Elders.loaded(s.overworld(), BELL);
+			require(elder != null && elder.blockPosition().closerThan(BELL, 6.0), "the elder left in the middle of the ceremony");
+		});
+		context.waitTicks(20 * (config.ceremonySeconds + 2));
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
+			require(!ElderCall.ceremony(level, BELL), "the ceremony goes on");
 			require(!ElderCall.coming(level, BELL), "the call goes on after the bell was handed over");
 			Villager elder = Elders.loaded(level, BELL);
 			require(elder != null && elder.blockPosition().closerThan(BELL, 6.0), "the elder handed the bell over from " + elder);

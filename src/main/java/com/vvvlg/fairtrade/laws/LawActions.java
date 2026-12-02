@@ -25,6 +25,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -233,6 +236,12 @@ public final class LawActions {
 		}
 
 		handOver(level, bell, player);
+		// The elder handed it over: a title says so, for whoever got it.
+		if (ConfigManager.get().ownership.enabled && Elders.loaded(level, bell) != null) {
+			player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
+			player.connection.send(new ClientboundSetSubtitleTextPacket(ServerText.tr("fairtrade.laws.handed_subtitle").withStyle(ChatFormatting.GRAY)));
+			player.connection.send(new ClientboundSetTitleTextPacket(ServerText.tr("fairtrade.laws.handed_title").withStyle(ChatFormatting.GOLD)));
+		}
 	}
 
 	public static void save(ServerPlayer player, SaveLawsPayload payload) {

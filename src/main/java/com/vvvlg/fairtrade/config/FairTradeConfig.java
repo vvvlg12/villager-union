@@ -654,6 +654,8 @@ public final class FairTradeConfig {
 		public int elderCallRadius = 48;
 		/** The seconds a called elder has to get there. */
 		public int elderCallSeconds = 60;
+		/** The seconds the elder stays by the bell, facing the new owner, after handing it over (0: it goes at once). */
+		public int ceremonySeconds = 5;
 		/** A bell nobody meets at, with grown villagers this close, still counts as a village's: it takes their trust. */
 		public int founderRadius = 32;
 		/**
@@ -913,6 +915,7 @@ public final class FairTradeConfig {
 		owning.elderRadius = Math.clamp(owning.elderRadius, 4, 128);
 		owning.elderCallRadius = Math.clamp(owning.elderCallRadius, owning.elderRadius, 128);
 		owning.elderCallSeconds = Math.clamp(owning.elderCallSeconds, 5, 600);
+		owning.ceremonySeconds = Math.clamp(owning.ceremonySeconds, 0, 60);
 		owning.founderRadius = Math.clamp(owning.founderRadius, 0, 128);
 
 		if (this.witness == null) {
