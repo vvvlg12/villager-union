@@ -9,6 +9,7 @@ import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.LeisureMath;
+import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.core.VillageCalendar;
 import com.vvvlg.fairtrade.core.WorkSchedule;
 import com.vvvlg.fairtrade.laws.Laws;
@@ -148,12 +149,25 @@ final class DebugCommands {
 				.executes(ctx -> DebugScenes.trust(ctx.getSource(), null))
 				.then(Commands.literal("deeds")
 					.then(Commands.argument("amount", DoubleArgumentType.doubleArg(-200.0, 200.0))
-						.executes(ctx -> DebugScenes.trust(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "amount"))))));
+						.executes(ctx -> DebugScenes.trust(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "amount")))))
+				.then(grant()));
 	}
 
 	// ---- The panel ---------------------------------------------------------------------------------------------------
 
 	/** Opens the panel on the player's client, or brings the open one up to date, with what the last command said. */
+	/** {@code trust grant <step>}: the village at once thinks of you as that step, with no friends or deeds needed. */
+	private static LiteralArgumentBuilder<CommandSourceStack> grant() {
+		LiteralArgumentBuilder<CommandSourceStack> grant = Commands.literal("grant");
+		for (TrustMath.Step step : TrustMath.Step.values()) {
+			if (step != TrustMath.Step.OUTCAST) {
+				grant.then(Commands.literal(step.key()).executes(ctx -> DebugScenes.grant(ctx.getSource(), step)));
+			}
+		}
+
+		return grant;
+	}
+
 	private static int panel(CommandSourceStack source, boolean open) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		List<Component> log = ANSWERS.getOrDefault(player.getUUID(), List.of());

@@ -69,7 +69,7 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
 - **Ten new advancements:** a friend and a close friend among villagers, each step of a village's trust, One of us in
   two villages, the bell handed over by the elder, and (hidden) being cast out and taken back.
 - `/fairtrade debug affinity`, `affinity set <points>` and `affinity idle <days>` for testing; `/fairtrade debug
-  trust` and `trust deeds <amount>`.
+  trust`, `trust deeds <amount>` and `trust grant <step>` (the village at once thinks of you as that step).
 
 ### Fixed
 - **Rallying villagers walk to the rally.** One that earlier found no way somewhere (to its shop or bed) could stay

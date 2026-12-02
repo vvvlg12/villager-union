@@ -161,6 +161,11 @@ public final class Ownership {
 				boolean easy = isSolo(level.getServer()) && config.solo == OwnershipMath.Solo.EASY;
 				TrustMath.Step needed = easy ? config.soloStep : config.claimStep;
 				Component now = ServerText.tr("fairtrade.trust.step." + (view != null ? view.step() : TrustMath.Step.STRANGER).key());
+				if (!easy && view != null && view.step().ordinal() >= needed.ordinal()) {
+					// The step is there, the number is not: "you are One of us, it takes One of us" would say nothing.
+					yield ServerText.tr("fairtrade.laws.needs_more_trust", now, (int) Math.ceil(config.claimTrustMin));
+				}
+
 				yield easy || config.claimTrustMin <= ConfigManager.get().trust.math().threshold(needed)
 					? ServerText.tr("fairtrade.laws.needs_trust", now, ServerText.tr("fairtrade.trust.step." + needed.key()))
 					: ServerText.tr("fairtrade.laws.needs_trust_min", now, ServerText.tr("fairtrade.trust.step." + needed.key()), (int) Math.ceil(config.claimTrustMin));

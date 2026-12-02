@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.calendar.Days;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.core.AffinityMath;
+import com.vvvlg.fairtrade.core.TrustMath;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.PersonalSchedule;
 import com.vvvlg.fairtrade.order.Orders;
@@ -403,6 +404,30 @@ final class DebugScenes {
 
 		BlockPos bell = Laws.bellOf(found.get(), level);
 		VillageTrust.View view = deeds != null ? VillageTrust.deed(level, bell, player, deeds) : VillageTrust.refresh(level, bell, player.getUUID(), player, null);
+		if (view == null) {
+			source.sendFailure(ServerText.tr("fairtrade.debug.trust.off"));
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.debug.trust", number(view.trust()), ServerText.tr("fairtrade.trust.step." + view.step().key()),
+			number(view.standing().bonds()), number(view.standing().deeds()), view.grievance(), view.adults()), false);
+		return 1;
+	}
+
+	/**
+	 * {@code /fairtrade debug trust grant <step>}: the village at the nearest villager's bell thinks of the player as
+	 * that step at once (a floor under their trust, as an old bell owner has), whatever friends and deeds they have.
+	 */
+	static int grant(CommandSourceStack source, TrustMath.Step step) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		ServerLevel level = source.getLevel();
+		Optional<Villager> found = nearest(source, player, v -> true);
+		if (found.isEmpty()) {
+			return 0;
+		}
+
+		BlockPos bell = Laws.bellOf(found.get(), level);
+		VillageTrust.View view = bell != null ? VillageTrust.grant(level, bell, player, Math.max(0.0, ConfigManager.get().trust.math().threshold(step))) : null;
 		if (view == null) {
 			source.sendFailure(ServerText.tr("fairtrade.debug.trust.off"));
 			return 0;

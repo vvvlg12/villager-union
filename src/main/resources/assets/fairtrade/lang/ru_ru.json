@@ -1030,6 +1030,7 @@
 	"fairtrade.config.enum.keeper": "Хранитель колокола",
 	"fairtrade.laws.needs_trust": "Деревня тебя ещё мало знает: ты для неё «%1$s», а нужно «%2$s».",
 	"fairtrade.laws.needs_trust_min": "Деревня тебя ещё мало знает: ты для неё «%1$s», а нужно «%2$s» и доверие %3$s.",
+	"fairtrade.laws.needs_more_trust": "Ты уже «%1$s», но колокол отдают при доверии выше: нужно %2$s (на доске старосты оно в творческом числом). Дружи с жителями и помогай деревне.",
 	"fairtrade.laws.needs_elder": "Колокол передаёт староста: позови его, пока он не спит.",
 	"fairtrade.laws.keeps_laws": "%1$s теперь хранит законы деревни на %2$s, %3$s.",
 	"fairtrade.config.section.witness": "Свидетели",

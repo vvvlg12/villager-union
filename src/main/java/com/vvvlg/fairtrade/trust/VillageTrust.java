@@ -548,6 +548,19 @@ public final class VillageTrust {
 		return refresh(level, bell, player.getUUID(), player, null);
 	}
 
+	/** For testing: puts a floor of this trust under the player at this village (0 takes it away), and counts the standing afresh. */
+	public static @Nullable View grant(ServerLevel level, BlockPos bell, ServerPlayer player, double floor) {
+		TrustMath.Village village = enabled() ? village(level, bell) : null;
+		if (village == null) {
+			return null;
+		}
+
+		String key = player.getUUID().toString();
+		TrustMath.Standing standing = village.standing(key).withName(player.getScoreboardName()).withFloor(floor, Days.today(level));
+		store(level, bell, village.with(key, standing));
+		return refresh(level, bell, player.getUUID(), player, null);
+	}
+
 	private static Map<String, TrustMath.Standing> with(Map<String, TrustMath.Standing> players, String key, TrustMath.Standing standing) {
 		Map<String, TrustMath.Standing> result = new HashMap<>(players);
 		result.put(key, standing);

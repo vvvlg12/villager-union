@@ -1030,6 +1030,7 @@
 	"fairtrade.config.enum.keeper": "Keeper of the bell",
 	"fairtrade.laws.needs_trust": "The village doesn't know you well enough: you are %1$s, it takes %2$s.",
 	"fairtrade.laws.needs_trust_min": "The village doesn't know you well enough: you are %1$s, it takes %2$s and trust %3$s.",
+	"fairtrade.laws.needs_more_trust": "You are %1$s already, but the bell goes to those the village trusts more: it takes trust %2$s (the elder's slate shows it as a number in creative mode). Make friends and help the village.",
 	"fairtrade.laws.needs_elder": "The elder hands the bell over: call it to the bell.",
 	"fairtrade.laws.keeps_laws": "%1$s now keeps the laws of the village at %2$s, %3$s.",
 	"fairtrade.config.section.witness": "Witnesses",

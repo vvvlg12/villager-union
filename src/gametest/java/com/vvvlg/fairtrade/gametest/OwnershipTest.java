@@ -123,6 +123,14 @@ public class OwnershipTest implements FabricClientGameTest {
 				require(Ownership.mayClaim(player, level, BELL) != OwnershipMath.Verdict.ALLOWED, "creative was handed the village's bell");
 				player.setGameMode(GameType.SURVIVAL);
 
+				// One of us, yet short of the trust a bell takes (50 of 60): the screen says so, not "you are X, it takes X".
+				VillageTrust.View granted = VillageTrust.grant(level, BELL, player, ConfigManager.get().trust.oneOfUsAt);
+				require(granted != null && granted.step() == TrustMath.Step.ONE_OF_US, "grant didn't make the player One of us: " + granted);
+				require(Ownership.mayClaim(player, level, BELL) == OwnershipMath.Verdict.NEEDS_TRUST, "50 trust took the bell");
+				String reason = Ownership.lockedReason(player, level, BELL, null).getString();
+				require(reason.contains(Integer.toString((int) config.claimTrustMin)) && !reason.contains("it takes One of us"), "the reason is: " + reason);
+				VillageTrust.grant(level, BELL, player, 0.0);
+
 				// A bell nobody meets at: the founder's at once.
 				player.teleportTo(LONE_BELL.getX() + 0.5, LONE_BELL.getY(), LONE_BELL.getZ() + 1.5);
 				LawActions.save(player, new SaveLawsPayload(LONE_BELL, -1, LAW, false, true));
