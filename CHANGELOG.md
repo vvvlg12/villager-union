@@ -44,8 +44,8 @@ Worlds from 0.4.x and 0.3 load as they are: villagers simply start with no bonds
   A bell with no villagers about (none meeting at it, none grown within 32 blocks) is the founder's at once, as
   before; a new bell put up in a village is not. If the elder is away, **Call elder** on the laws screen brings it: it
   glows and leaves sparkles on its way, walks to the bell and hands the village over, the laws as they stood. The bell
-  rings three times, a title says "The bell is yours", and the elder stays by the bell facing you for a few seconds
-  (`ownership.ceremony_seconds`) before it goes.
+  rings three times and the elder, in a few words over the hotbar (a speech bubble with `speech_style` Normal), tells you
+  the bell is yours; it stays by the bell facing you for a few seconds (`ownership.ceremony_seconds`) before it goes.
 - **Bells already owned stay with their owners**, and their villages start out knowing them: the owner as One of us,
   the council members as Regulars. That regard fades while the player stays away, as deeds do.
 - **A kept bell doesn't give way.** Another player's bell, and the block it hangs on, can be hit for ever without

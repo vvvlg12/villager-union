@@ -16,6 +16,8 @@ public final class SpeechLines {
 	}
 
 	public static final Family MASTERED = new Family("fairtrade.order.mastered.", 3);
+	/** The elder handing a village's bell to a player. */
+	public static final Family HANDOVER = new Family("fairtrade.elder.handover.", 3);
 	public static final Family BUSY = new Family("fairtrade.order.busy.", 3);
 	public static final Family BREAK_OVER = new Family("fairtrade.order.break_over.", 3);
 	public static final Family ON_BREAK = new Family("fairtrade.order.on_break.", 3);
@@ -46,7 +48,7 @@ public final class SpeechLines {
 
 	/** Every family of fixed lines, for the lang files' test. */
 	public static List<Family> all() {
-		List<Family> fixed = List.of(MASTERED, BUSY, BREAK_OVER, ON_BREAK, STRIKING, BOYCOTTING, REFUSAL, THANKS, CRAFTING_STARTED, CRAFTING_BUSY);
+		List<Family> fixed = List.of(MASTERED, HANDOVER, BUSY, BREAK_OVER, ON_BREAK, STRIKING, BOYCOTTING, REFUSAL, THANKS, CRAFTING_STARTED, CRAFTING_BUSY);
 		return Stream.concat(fixed.stream(), Stream.concat(CHANT_TOPICS.stream(), PERSONAL_TOPICS.stream()).map(SpeechLines::chant)).toList();
 	}
 }

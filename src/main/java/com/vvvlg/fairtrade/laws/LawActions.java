@@ -12,6 +12,8 @@ import com.vvvlg.fairtrade.network.ElderAskPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.SaveLawsPayload;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.speech.Speech;
+import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
 import com.vvvlg.fairtrade.trust.ElderCall;
 import com.vvvlg.fairtrade.trust.ElderSlate;
@@ -25,9 +27,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -236,11 +235,10 @@ public final class LawActions {
 		}
 
 		handOver(level, bell, player);
-		// The elder handed it over: a title says so, for whoever got it.
-		if (ConfigManager.get().ownership.enabled && Elders.loaded(level, bell) != null) {
-			player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
-			player.connection.send(new ClientboundSetSubtitleTextPacket(ServerText.tr("fairtrade.laws.handed_subtitle").withStyle(ChatFormatting.GRAY)));
-			player.connection.send(new ClientboundSetTitleTextPacket(ServerText.tr("fairtrade.laws.handed_title").withStyle(ChatFormatting.GOLD)));
+		// The elder handed it over: it says so, in a bubble with the speech on, else over the hotbar in a few words.
+		Villager giver = ConfigManager.get().ownership.enabled ? Elders.loaded(level, bell) : null;
+		if (giver != null) {
+			Speech.say(Speech.line(giver, Speech.pick(SpeechLines.HANDOVER, giver.getRandom(), player.getDisplayName())).overlay().tone(ChatFormatting.GOLD));
 		}
 	}
 
