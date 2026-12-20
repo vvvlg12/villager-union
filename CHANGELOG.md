@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.7.0 (in work)
+## 0.7.0: villages have names and ranks
+
+For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds from 0.6.0 and older load as they are.
 
 ### New
 - **Villages have names.** Every village with a bell gets a made-up name by its type (plains, desert, savanna, snow, taiga,
