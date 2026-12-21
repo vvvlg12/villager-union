@@ -42,9 +42,9 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   in the lang files, `fairtrade.village.name.<type>.<number>`. The ranks are in
   `data/<namespace>/fairtrade/village_ranks/`: what each asks for and gives, and a pack can add its own. A town's
   fair is `data/<namespace>/fairtrade/fairs/town.json`, its offers are written as a holiday's.
-- **The singing fish.** A fish on a wooden plaque with a red button. Press it: the fish turns out from the board, opens
-  its mouth in time with the notes, beats its tail and sings one of six songs of its own with a little band of note
-  block sounds. Sneak and press for the next song. A redstone signal starts it too, and a comparator reads the song's
+- **The singing fish.** A fish on a wooden plaque with a red button. Press it: the fish turns its head out from the board,
+  opens its mouth in time with the notes, beats its tail and sings one of eleven songs of its own with a little band of
+  note block sounds. Sneak and press for the next song. A redstone signal starts it too, and a comparator reads the song's
   number while it sings.
 - **Two kinds of fish.** The crafted one (planks, a button, a note block and a cod, a salmon, a tropical fish or a
   pufferfish) is that very fish, the game's own, hung side on: it flops, shakes its head with the notes and beats its
@@ -53,9 +53,18 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   one.
 - **The fish lives in the village.** Villagers come to listen and dance; after too many songs in a day they grumble
   instead. At night it wakes the villagers around, and the union holds it against whoever pressed the button (or hung
-  the fish, for redstone). Cats come and stare. On the New Year it sings a holiday song and wears a hat.
+  the fish, for redstone). Cats come, sit down in front and watch till the song ends. Villagers asleep don't get up to
+  dance. On the New Year it sings a holiday song and wears a hat.
+- **Every fish has a homeland.** The cod sings fado with a guitar, the salmon a jig on a flute and a drone, the
+  tropical fish a calypso on xylophones and a cowbell, the pufferfish a lantern song on a banjo and flute, the golden
+  fish a lantern tune on bells. Each has a song of its homeland (a crafted fish sings just that one), and plays the
+  other songs with its own band.
+- **The village protests.** A fish that woke the village three nights gets a protest the next day: the villagers come
+  out with placards of the fish crossed out and chant at it. Take it down and they cheer. An advancement for its owner.
+- **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the
+  village is sick of and one they protest against.
 - **It runs on a battery.** 30 songs, then it only twitches; low, it sings slower and lower. Redstone dust charges it.
-  Name it on an anvil and it says its name when it sings. Two advancements, one for the first song and one for fifty.
+  Name it on an anvil and it says its name when it sings. Advancements for the first song, for fifty and for a protest.
   Settings are under Singing fish. Songs are datapack files: `data/<namespace>/fairtrade/fish_songs/`.
 - **Your own songs.** Put Note Block Studio songs (.nbs) in `config/fairtrade/fish_songs/` of the game or the server and
   run /reload: deluxe fish sing them too. The server plays the notes, so everyone around hears them. Up to 5 minutes and
