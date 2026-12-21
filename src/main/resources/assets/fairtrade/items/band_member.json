@@ -1,0 +1,13 @@
+{
+	"model": {
+		"type": "minecraft:select",
+		"property": "minecraft:block_state",
+		"block_state_property": "kind",
+		"cases": [
+			{ "when": "crab", "model": { "type": "minecraft:model", "model": "fairtrade:item/band_crab" } },
+			{ "when": "frog", "model": { "type": "minecraft:model", "model": "fairtrade:item/band_frog" } },
+			{ "when": "turtle", "model": { "type": "minecraft:model", "model": "fairtrade:item/band_turtle" } }
+		],
+		"fallback": { "type": "minecraft:model", "model": "fairtrade:item/band_crab" }
+	}
+}

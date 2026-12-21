@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.core.FishCraze;
 import com.vvvlg.fairtrade.core.FishFame;
@@ -158,6 +159,8 @@ public final class SingingFish {
 		/** The most villagers that danced to this song at once, and whether it was the hit of the week. */
 		public int dancers;
 		public boolean hit;
+		/** The wall band members that play along with this song, found when it starts. */
+		final List<BlockPos> band = new ArrayList<>();
 		/** The cats that sat down to watch this song: they get up when it ends. */
 		final java.util.Set<UUID> cats = new java.util.HashSet<>();
 
@@ -264,6 +267,7 @@ public final class SingingFish {
 		show.hated = false;
 		show.dancers = 0;
 		show.hit = isHit(level, entry);
+		gatherBand(level, pos, show, config);
 		show.transpose = 0;
 		show.sour = thunder;
 		show.hoarse = hoarse;
@@ -333,6 +337,10 @@ public final class SingingFish {
 
 			if (festival) {
 				FairTradeAdvancements.award(credited, FairTradeAdvancements.FISH_DAY);
+			}
+
+			if (!show.band.isEmpty()) {
+				FairTradeAdvancements.award(credited, FairTradeAdvancements.FISH_BAND);
 			}
 		}
 
@@ -811,6 +819,7 @@ public final class SingingFish {
 		if (!show.on(now)) {
 			// The fish lies flat again: the comparator goes quiet, and the fish rests a little.
 			show.ended = true;
+			bandRest(level, show);
 			show.restUntil = now + ConfigManager.get().fish.pauseSeconds * 20L;
 			if (!show.follower) {
 				finish(level, pos, state, fish);
@@ -862,6 +871,10 @@ public final class SingingFish {
 				// A note particle out of the mouth, its colour by the note as a note block's.
 				level.sendParticles(ParticleTypes.NOTE, mouth.x, mouth.y + 0.25, mouth.z, 0, voice / 24.0, 0.0, 0.0, 1.0);
 			}
+		}
+
+		if (!show.follower) {
+			band(level, show, step, loud);
 		}
 
 		if (show.follower) {
@@ -1131,6 +1144,91 @@ public final class SingingFish {
 		}
 
 		player.sendSystemMessage(ServerText.tr(paid > 0 ? "fairtrade.fish.quiet.fined" : "fairtrade.fish.quiet.broken", paid).withStyle(ChatFormatting.RED));
+	}
+
+	// ---- The wall band ---------------------------------------------------------------------------------------------------
+
+	/** Finds the wall band members within reach of a fish that starts a song. */
+	private static void gatherBand(ServerLevel level, BlockPos pos, Show show, FairTradeConfig.Fish config) {
+		show.band.clear();
+		Block member = FairTradeContent.bandMember();
+		if (member == null || config.bandRadius <= 0) {
+			return;
+		}
+
+		int r = config.bandRadius;
+		for (BlockPos at : BlockPos.betweenClosed(pos.offset(-r, -r, -r), pos.offset(r, r, r))) {
+			if (level.getBlockState(at).is(member)) {
+				show.band.add(at.immutable());
+			}
+		}
+	}
+
+	/**
+	 * The band plays a step of the song: the crab drums (a bass drum on the bar, a snare on the off beat), the frog plays the
+	 * bass a step in two under the tune, the turtle crashes its cymbals on the bar; each moves between its two beat poses.
+	 */
+	private static void band(ServerLevel level, Show show, int step, float loud) {
+		if (show.band.isEmpty()) {
+			return;
+		}
+
+		int voice = FishScore.noteAt(show.voiceSteps(), step);
+		for (BlockPos at : show.band) {
+			BlockState state = level.getBlockState(at);
+			if (!(state.getBlock() instanceof BandMemberBlock)) {
+				continue;
+			}
+
+			Vec3 spot = Vec3.atCenterOf(at);
+			int pose = 1;
+			switch (state.getValue(BandMemberBlock.KIND)) {
+				case CRAB -> {
+					pose = 1 + (step / 2) % 2;
+					if (step % 4 == 0) {
+						strike(level, spot, NoteBlockInstrument.BASEDRUM, loud * 0.9F, 0.9F);
+					} else if (step % 4 == 2) {
+						strike(level, spot, NoteBlockInstrument.SNARE, loud * 0.8F, 1.0F);
+					}
+				}
+				case FROG -> {
+					pose = 1 + (step / 4) % 2;
+					if (step % 2 == 0 && voice >= 0) {
+						strike(level, spot, NoteBlockInstrument.BASS, loud, FishScore.pitch(voice % 12));
+					}
+				}
+				case TURTLE -> {
+					pose = step % 8 < 4 ? 1 : 2;
+					if (step % 8 == 0) {
+						strike(level, spot, NoteBlockInstrument.CHIME, loud * 0.7F, 1.0F);
+						strike(level, spot, NoteBlockInstrument.HAT, loud * 0.8F, 1.3F);
+					} else if (step % 8 == 4) {
+						strike(level, spot, NoteBlockInstrument.HAT, loud * 0.6F, 1.5F);
+					}
+				}
+			}
+
+			if (state.getValue(BandMemberBlock.POSE) != pose) {
+				level.setBlockAndUpdate(at, state.setValue(BandMemberBlock.POSE, pose));
+			}
+		}
+	}
+
+	private static void strike(ServerLevel level, Vec3 at, NoteBlockInstrument instrument, float volume, float pitch) {
+		level.playSound(null, at.x, at.y, at.z, instrument.getSoundEvent().value(), SoundSource.RECORDS, volume, pitch);
+		level.sendParticles(ParticleTypes.NOTE, at.x, at.y + 0.7, at.z, 0, level.getRandom().nextDouble(), 0.0, 0.0, 1.0);
+	}
+
+	/** The song is over: the band members are at rest again. */
+	private static void bandRest(ServerLevel level, Show show) {
+		for (BlockPos at : show.band) {
+			BlockState state = level.getBlockState(at);
+			if (state.getBlock() instanceof BandMemberBlock && state.getValue(BandMemberBlock.POSE) != 0) {
+				level.setBlockAndUpdate(at, state.setValue(BandMemberBlock.POSE, 0));
+			}
+		}
+
+		show.band.clear();
 	}
 
 	// ---- Fame, the hit of the week and Fish Day ---------------------------------------------------------------------------

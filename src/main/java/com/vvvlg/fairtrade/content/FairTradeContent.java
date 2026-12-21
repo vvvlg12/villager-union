@@ -60,6 +60,8 @@ public final class FairTradeContent {
 	public static final ResourceKey<Block> SINGING_FISH_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("singing_fish"));
 	public static final ResourceKey<Item> SINGING_FISH_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("singing_fish"));
 	public static final ResourceKey<Item> SONG_SHEET_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("song_sheet"));
+	public static final ResourceKey<Block> BAND_MEMBER_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("band_member"));
+	public static final ResourceKey<Item> BAND_MEMBER_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("band_member"));
 	public static final ResourceKey<BlockEntityType<?>> SINGING_FISH_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("singing_fish"));
 	public static final ResourceKey<BlockEntityType<?>> STOCKING_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("stocking"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
@@ -85,6 +87,8 @@ public final class FairTradeContent {
 	private static @Nullable Block singingFish;
 	private static @Nullable Item singingFishItem;
 	private static @Nullable Item songSheet;
+	private static @Nullable Block bandMember;
+	private static @Nullable Item bandMemberItem;
 	private static @Nullable BlockEntityType<SingingFishBlockEntity> singingFishEntity;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
@@ -181,6 +185,15 @@ public final class FairTradeContent {
 			.noCollision()
 			.ignitedByLava());
 		registry.accept(SINGING_FISH_BLOCK, singingFish);
+		bandMember = new com.vvvlg.fairtrade.fish.BandMemberBlock(BlockBehaviour.Properties.of()
+			.setId(BAND_MEMBER_BLOCK)
+			.mapColor(MapColor.WOOD)
+			.strength(0.8F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.noCollision()
+			.ignitedByLava());
+		registry.accept(BAND_MEMBER_BLOCK, bandMember);
 		winterKeys.add(stockingKey);
 		showcase = counter;
 		calendar = wallCalendar;
@@ -223,6 +236,11 @@ public final class FairTradeContent {
 			registry.accept(SINGING_FISH_ITEM, singingFishItem);
 			songSheet = new com.vvvlg.fairtrade.fish.SongSheet(hint(new Item.Properties().setId(SONG_SHEET_ITEM).stacksTo(16), "item.fairtrade.song_sheet.hint"));
 			registry.accept(SONG_SHEET_ITEM, songSheet);
+			if (bandMember != null) {
+				bandMemberItem = new com.vvvlg.fairtrade.fish.BandMemberItem(bandMember, hint(new Item.Properties().setId(BAND_MEMBER_ITEM).useBlockDescriptionPrefix().stacksTo(16),
+					"block.fairtrade.band_member.hint"));
+				registry.accept(BAND_MEMBER_ITEM, bandMemberItem);
+			}
 		}
 
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
@@ -314,6 +332,22 @@ public final class FairTradeContent {
 		return singingFish;
 	}
 
+	/** A wall band member of this kind as an item; EMPTY with the mod's content off. */
+	public static ItemStack bandMember(com.vvvlg.fairtrade.fish.BandKind kind) {
+		if (bandMemberItem == null) {
+			return ItemStack.EMPTY;
+		}
+
+		ItemStack stack = new ItemStack(bandMemberItem);
+		stack.set(DataComponents.BLOCK_STATE, new BlockItemStateProperties(Map.of(com.vvvlg.fairtrade.fish.BandMemberBlock.KIND.getName(), kind.getSerializedName())));
+		return stack;
+	}
+
+	/** The wall band member block, or null with the mod's content off. */
+	public static @Nullable Block bandMember() {
+		return bandMember;
+	}
+
 	/** The sheet of music a deluxe singing fish learns a song from; null with the mod's content off. */
 	public static @Nullable Item songSheet() {
 		return songSheet;
@@ -380,6 +414,13 @@ public final class FairTradeContent {
 				if (!fish.isEmpty() && (fancy || kind != FishKind.GOLDEN)) {
 					stacks.add(fish);
 				}
+			}
+		}
+
+		for (com.vvvlg.fairtrade.fish.BandKind kind : com.vvvlg.fairtrade.fish.BandKind.values()) {
+			ItemStack member = bandMember(kind);
+			if (!member.isEmpty()) {
+				stacks.add(member);
 			}
 		}
 

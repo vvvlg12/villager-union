@@ -10,6 +10,9 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.FishFame;
 import com.vvvlg.fairtrade.core.FishScore;
+import com.vvvlg.fairtrade.fish.BandKind;
+import com.vvvlg.fairtrade.fish.BandMemberBlock;
+import com.vvvlg.fairtrade.fish.BandMemberItem;
 import com.vvvlg.fairtrade.fish.FishKind;
 import com.vvvlg.fairtrade.fish.FishProtest;
 import com.vvvlg.fairtrade.fish.FishSongs;
@@ -130,6 +133,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.extras(context, server, config, choir);
 				this.medium(context, server, config);
 				this.fame(context, server, config);
+				this.band(context, server, config);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
@@ -647,6 +651,11 @@ public class SingingFishTest implements FabricClientGameTest {
 					}
 				}
 
+				// A floor for the player in front of the wall.
+				for (BlockPos floor : BlockPos.betweenClosed(wall.offset(-2, -1, 1), wall.offset(10, -1, 10))) {
+					level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+				}
+
 				level.setBlockAndUpdate(bell.below(), Blocks.STONE.defaultBlockState());
 				level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
 				level.setBlockAndUpdate(fish, FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH)
@@ -730,6 +739,62 @@ public class SingingFishTest implements FabricClientGameTest {
 		} finally {
 			config.choirRadius = choir;
 			config.fameStep = step;
+		}
+	}
+
+	/** The wall band: a crab, a frog and a turtle near a singing fish move and play while it sings, and rest when it is over. */
+	private void band(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
+		BlockPos wall = new BlockPos(-12, 200, 15606);
+		BlockPos fish = wall.offset(0, 1, 1);
+		BlockPos[] members = {wall.offset(2, 1, 1), wall.offset(4, 1, 1), wall.offset(6, 1, 1)};
+		BandKind[] kinds = BandKind.values();
+		int choir = config.choirRadius;
+		config.choirRadius = 0;
+		int[] ticks = new int[1];
+		try {
+			// The fish may still be singing from Fish Day.
+			for (int i = 0; i < 40 && server.computeOnServer(s -> ((SingingFishBlockEntity) s.overworld().getBlockEntity(fish)).show().on(s.overworld().getGameTime())); i++) {
+				context.waitTicks(20);
+			}
+
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (int i = 0; i < members.length; i++) {
+					ItemStack stack = FairTradeContent.bandMember(kinds[i]);
+					require(!stack.isEmpty() && BandMemberItem.kind(stack) == kinds[i], "the " + kinds[i] + " item is wrong");
+					level.setBlockAndUpdate(members[i], FairTradeContent.bandMember().defaultBlockState().setValue(BandMemberBlock.FACING, Direction.SOUTH)
+						.setValue(BandMemberBlock.KIND, kinds[i]));
+				}
+
+				SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				entity.memory().song = "";
+				SingingFish.press(level, fish, level.getBlockState(fish), entity, player(s));
+				ticks[0] = FishScore.showTicks(entity.show().steps, entity.show().stepTicks);
+			});
+			server.runCommand("tp @a -8.5 200 15612.5 180 8");
+			context.waitTicks(40);
+			context.takeScreenshot("fairtrade_fish_band");
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				boolean moved = false;
+				for (BlockPos at : members) {
+					moved |= level.getBlockState(at).getValue(BandMemberBlock.POSE) != 0;
+				}
+
+				SingingFishBlockEntity singer = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				require(moved, "the band doesn't move while the fish sings (signal " + SingingFish.signal(singer, level.getGameTime()) + ", blocks " + level.getBlockState(members[0]) + ")");
+				AdvancementHolder advancement = s.getAdvancements().get(FairTradeAdvancements.FISH_BAND);
+				require(advancement != null && player(s).getAdvancements().getOrStartProgress(advancement).isDone(), "no advancement for the band");
+			});
+			context.waitTicks(ticks[0] + 20);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (BlockPos at : members) {
+					require(level.getBlockState(at).getValue(BandMemberBlock.POSE) == 0, "a band member is still playing after the song");
+				}
+			});
+		} finally {
+			config.choirRadius = choir;
 		}
 	}
 
