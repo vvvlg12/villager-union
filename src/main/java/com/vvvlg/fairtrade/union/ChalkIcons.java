@@ -140,7 +140,7 @@ public final class ChalkIcons {
 		new int[] {6, 4, 6, 2, 8, 1});
 
 	/** The causes' signs, in {@link UnionState.Cause} order, then "from before". */
-	public static final List<List<Stroke>> CAUSES = List.of(LOCK, BOAT, CLOCK, CROSS, CHILD, FIST, BED, APPLE, HOURGLASS);
+	public static final List<List<Stroke>> CAUSES = List.of(LOCK, BOAT, CLOCK, CROSS, CHILD, FIST, BED, APPLE, NOTE, HOURGLASS);
 
 	private ChalkIcons() {
 	}

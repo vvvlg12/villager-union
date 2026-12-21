@@ -102,7 +102,7 @@ public record UnionJournal(List<Entry> entries) {
 
 		/** An offence: what the player did to the village. */
 		public boolean offence() {
-			return this.ordinal() <= HOMES.ordinal() || this == CURE;
+			return this.ordinal() <= HOMES.ordinal() || this == CURE || this == NOISE;
 		}
 
 		/** The offence of a grievance's cause. */
