@@ -23,6 +23,12 @@ public final class SpeechLines {
 	public static final Family FISH_PROTEST_TOMORROW = new Family("fairtrade.fish.protest.tomorrow.", 3);
 	public static final Family FISH_PROTEST = new Family("fairtrade.fish.protest.chant.", 6);
 	public static final Family FISH_PROTEST_WON = new Family("fairtrade.fish.protest.won.", 3);
+	/** A villager's favourite song: glad to hear it, asking for it (the song's title as an argument), glad it was played. */
+	public static final Family FISH_FAVORITE = new Family("fairtrade.fish.favorite.", 4);
+	public static final Family FISH_REQUEST = new Family("fairtrade.fish.request.", 3);
+	public static final Family FISH_REQUEST_DONE = new Family("fairtrade.fish.request_done.", 3);
+	/** A villager woken by a fish's morning song that isn't its favourite. */
+	public static final Family FISH_ALARM = new Family("fairtrade.fish.alarm.grumble.", 3);
 	/** The elder handing a village's bell to a player. */
 	public static final Family HANDOVER = new Family("fairtrade.elder.handover.", 3);
 	public static final Family BUSY = new Family("fairtrade.order.busy.", 3);

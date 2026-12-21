@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
@@ -34,6 +35,7 @@ import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -80,6 +82,9 @@ public class SingingFishTest implements FabricClientGameTest {
 			FairTradeConfig.Fish config = ConfigManager.get().fish;
 			int pause = config.pauseSeconds;
 			config.pauseSeconds = 0;
+			// The fish here hang close: each sings alone till the choir's turn.
+			int choir = config.choirRadius;
+			config.choirRadius = 0;
 			try {
 				this.songs();
 				this.songFile(context, server);
@@ -113,9 +118,11 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.redstone(context, server);
 				this.protest(context, server);
 				this.testZone(context, server);
+				this.extras(context, server, config, choir);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
+				config.choirRadius = choir;
 			}
 		}
 	}
@@ -358,6 +365,79 @@ public class SingingFishTest implements FabricClientGameTest {
 	 * The village's protest against a fish: villagers come out with placards of the fish struck through and stand round it;
 	 * the fish taken down, the protest is over and they cheer.
 	 */
+	/**
+	 * The little things: fish near one that starts a song sing along (three of them earn an advancement), a villager is
+	 * glad of its favourite song and warms to whoever played it, a honey bottle cures a hoarse fish, a clock sets one to
+	 * sing at sunrise.
+	 */
+	private void extras(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config, int choirRadius) {
+		BlockPos wall = new BlockPos(-14, 200, 15588);
+		BlockPos[] choir = {wall.offset(0, 1, 1), wall.offset(2, 1, 1), wall.offset(4, 1, 1)};
+		UUID fan = server.computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Arena.build(level, wall.offset(3, 0, 3), 4, false);
+			for (int x = -1; x <= 5; x++) {
+				for (int y = 0; y <= 3; y++) {
+					level.setBlockAndUpdate(wall.offset(x, y, 0), Blocks.SPRUCE_PLANKS.defaultBlockState());
+				}
+			}
+
+			for (BlockPos at : choir) {
+				level.setBlockAndUpdate(at, FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH)
+					.setValue(SingingFishBlock.KIND, FishKind.COD).setValue(SingingFishBlock.FANCY, true));
+			}
+
+			Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			require(villager != null, "no villager");
+			villager.snapTo(choir[0].getX() + 0.5, wall.getY(), choir[0].getZ() + 2.5, 180.0F, 0.0F);
+			level.addFreshEntity(villager);
+			Identifier favorite = SingingFish.favorite(villager);
+			require(favorite != null, "the villager has no favourite song");
+			((SingingFishBlockEntity) level.getBlockEntity(choir[0])).memory().song = favorite.toString();
+			return villager.getUUID();
+		});
+		config.choirRadius = choirRadius;
+		server.runCommand("tp @a -10.5 200 15595.5 180 10");
+		context.waitTicks(10);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			SingingFish.press(level, choir[0], level.getBlockState(choir[0]), (SingingFishBlockEntity) level.getBlockEntity(choir[0]), player(s));
+			long now = level.getGameTime();
+			for (BlockPos at : choir) {
+				require(SingingFish.signal((SingingFishBlockEntity) level.getBlockEntity(at), now) > 0, "the fish at " + at + " doesn't sing along");
+			}
+
+			AdvancementHolder advancement = s.getAdvancements().get(FairTradeAdvancements.FISH_CHOIR);
+			require(advancement != null && player(s).getAdvancements().getOrStartProgress(advancement).isDone(), "no advancement for the choir");
+		});
+		context.waitTicks(80);
+		context.takeScreenshot("fairtrade_fish_choir");
+		server.runOnServer(s -> {
+			Villager villager = Arena.villager(s, fan);
+			require(Affinity.points(villager, player(s).getUUID()) > 0.0, "the villager didn't warm to whoever played its favourite song");
+			villager.discard();
+
+			ServerLevel level = s.overworld();
+			SingingFishBlockEntity fish = (SingingFishBlockEntity) level.getBlockEntity(choir[1]);
+			fish.memory().wear = Math.max(1, config.hoarseAfter);
+			require(SingingFish.honey(level, choir[1], fish, player(s), new ItemStack(Items.HONEY_BOTTLE)) && fish.memory().wear == 0, "the honey didn't cure the fish");
+			require(SingingFish.alarm(level, choir[1], fish, player(s)) && fish.memory().alarm, "the clock didn't set the alarm");
+		});
+		// The choir done, sunrise: the fish set with the clock sings.
+		context.waitTicks(320);
+		long clock = server.computeOnServer(s -> s.overworld().getOverworldClockTime());
+		server.runCommand("time set " + (config.alarmTime + 50));
+		context.waitTicks(30);
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			SingingFishBlockEntity fish = (SingingFishBlockEntity) level.getBlockEntity(choir[1]);
+			require(fish.memory().lastAlarm >= 0 && SingingFish.signal(fish, level.getGameTime()) > 0, "the alarm didn't sing at sunrise");
+			fish.memory().alarm = false;
+		});
+		server.runCommand("time set " + clock);
+		server.runCommand("tp @a 6.5 200 15599.5 180 15");
+	}
+
 	/** The test zone: {@code /fairtrade demo fish} builds every fish, villagers and cats. */
 	private void testZone(ClientGameTestContext context, TestServerContext server) {
 		server.runCommand("tp @a 200.5 200 15600.5 180 20");
@@ -375,7 +455,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				}
 			}
 
-			require(fish == 16, "the test zone has " + fish + " fish, not 16");
+			require(fish == 18, "the test zone has " + fish + " fish, not 18");
 			require(level.getEntitiesOfClass(Villager.class, zone).size() == 10, "the test zone's villagers are missing");
 			require(level.getEntitiesOfClass(Cat.class, zone).size() == 2, "the test zone's cats are missing");
 			for (Entity entity : level.getEntitiesOfClass(Entity.class, zone, e -> !(e instanceof ServerPlayer))) {

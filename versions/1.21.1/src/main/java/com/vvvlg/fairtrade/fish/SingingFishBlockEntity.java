@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
 public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 	static final int FORMAT = 1;
 	static final String CHARGE = "fairtrade_fish_charge";
+	static final String WEAR = "fairtrade_fish_wear";
+	static final String ALARM = "fairtrade_fish_alarm";
 	final SingingFish.Memory memory = new SingingFish.Memory();
 	final SingingFish.Show show = new SingingFish.Show();
 
@@ -52,6 +54,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.lastWake = tag.contains("last_wake") ? tag.getLong("last_wake") : -1L;
 		m.protestDay = tag.contains("protest_day") ? tag.getLong("protest_day") : -1L;
 		m.protestCulprit = tag.getString("protest_culprit");
+		m.alarm = tag.getBoolean("alarm");
+		m.lastAlarm = tag.contains("last_alarm") ? tag.getLong("last_alarm") : -1L;
+		m.wear = tag.getInt("wear");
 		SingingFish.Show s = this.show;
 		s.start = tag.contains("start") ? tag.getLong("start") : -1L;
 		s.stepTicks = tag.contains("step") ? tag.getInt("step") : 3;
@@ -78,6 +83,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		tag.putLong("last_wake", m.lastWake);
 		tag.putLong("protest_day", m.protestDay);
 		tag.putString("protest_culprit", m.protestCulprit);
+		tag.putBoolean("alarm", m.alarm);
+		tag.putLong("last_alarm", m.lastAlarm);
+		tag.putInt("wear", m.wear);
 	}
 
 	@Override
@@ -107,6 +115,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		if (data != null) {
 			CompoundTag tag = data.copyTag();
 			this.memory.charge = tag.contains(CHARGE) ? tag.getInt(CHARGE) : -1;
+			this.memory.wear = tag.getInt(WEAR);
+			this.memory.alarm = tag.getBoolean(ALARM);
 		}
 	}
 
@@ -117,9 +127,20 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 			components.set(DataComponents.CUSTOM_NAME, Component.literal(this.memory.name));
 		}
 
+		CompoundTag tag = new CompoundTag();
 		if (this.memory.charge >= 0) {
-			CompoundTag tag = new CompoundTag();
 			tag.putInt(CHARGE, this.memory.charge);
+		}
+
+		if (this.memory.wear > 0) {
+			tag.putInt(WEAR, this.memory.wear);
+		}
+
+		if (this.memory.alarm) {
+			tag.putBoolean(ALARM, true);
+		}
+
+		if (!tag.isEmpty()) {
 			components.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 		}
 	}

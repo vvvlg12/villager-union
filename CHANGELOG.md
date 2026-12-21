@@ -61,6 +61,13 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   other songs with its own band.
 - **The village protests.** A fish that woke the village three nights gets a protest the next day: the villagers come
   out with placards of the fish crossed out and chant at it. Take it down and they cheer. An advancement for its owner.
+- **Fish sing together.** Fish near one you press sing along, each in its own voice (a fifth up, an octave down...).
+  Three at once earn an advancement.
+- **Favourite songs.** Every villager has one: it cheers when it plays and warms to whoever pressed the button. Now and
+  then a villager asks for its song; play it and it is truly glad.
+- **Weather, alarm, honey.** In the rain the fish sings slower and lower, in a thunderstorm off key. Click it with a clock
+  and it sings at sunrise: the villagers whose favourite it is start the day rested, the rest grumble. After many songs
+  it goes hoarse and coughs; a honey bottle cures it.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the
   village is sick of and one they protest against.
 - **It runs on a battery.** 30 songs, then it only twitches; low, it sings slower and lower. Redstone dust charges it.

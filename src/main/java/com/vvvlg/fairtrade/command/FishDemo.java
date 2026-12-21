@@ -32,9 +32,10 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * The singing fish's test zone, for {@code /fairtrade demo fish}: on a flat floor north of the player, a wall with every
- * fish (the four plain ones, the five deluxe ones) and a row of odd ones (a dead battery, one nearly flat, one with a
- * name, one on a lever), villagers in front to come and dance; and three booths: a fish the villagers are sick of, a fish
- * with cats round it, and a fish the village protests against (as soon as its villagers are up).
+ * fish (the four plain ones, the five deluxe ones, which sing as a choir) and a row of odd ones (a dead battery, one
+ * nearly flat, one with a name, one on a lever, a hoarse one, one set with a clock), villagers in front to come and
+ * dance; and three booths: a fish the villagers are sick of, a fish with cats round it, and a fish the village protests
+ * against (as soon as its villagers are up).
  */
 final class FishDemo {
 	/** Half its width (x) and half its length (z), and how high it is cleared. */
@@ -101,6 +102,9 @@ final class FishDemo {
 		fish(level, origin.offset(-10, 3, WALL_Z + 1), FishKind.COD, true).memory().charge = 0;
 		fish(level, origin.offset(-8, 3, WALL_Z + 1), FishKind.SALMON, false).memory().charge = 2;
 		fish(level, origin.offset(-6, 3, WALL_Z + 1), FishKind.GOLDEN, true).memory().name = "Wanda";
+		// On the right, above the deluxe fish: a hoarse one (honey cures it) and one set with a clock.
+		fish(level, origin.offset(4, 3, WALL_Z + 1), FishKind.PUFFERFISH, true).memory().wear = Math.max(1, config.hoarseAfter);
+		fish(level, origin.offset(8, 3, WALL_Z + 1), FishKind.SALMON, true).memory().alarm = true;
 		BlockPos levered = origin.offset(-4, 3, WALL_Z + 1);
 		fish(level, levered, FishKind.TROPICAL, false);
 		level.setBlockAndUpdate(levered.east(), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.WALL)
@@ -143,6 +147,8 @@ final class FishDemo {
 		}
 
 		player.getInventory().add(new ItemStack(Items.REDSTONE, 16));
+		player.getInventory().add(new ItemStack(Items.HONEY_BOTTLE, 2));
+		player.getInventory().add(new ItemStack(Items.CLOCK));
 	}
 
 	private static void wall(ServerLevel level, BlockPos from, BlockPos to) {

@@ -951,6 +951,24 @@ public final class FairTradeConfig {
 		public int protestSeconds = 90;
 		/** How many villagers come out at most. */
 		public int protesters = 8;
+		/** Fish this many blocks around one that starts a song sing along, in harmony; 0: each sings alone. */
+		public int choirRadius = 4;
+		/** How many fish sing together at most, the first one counted. */
+		public int choirSize = 4;
+		/** Every villager has a favourite song: it is gladder to hear it, and asks for it now and then. */
+		public boolean favorites = true;
+		/** Chance that a villager dancing to some other song asks for its favourite. */
+		public double requestChance = 0.15;
+		/** The fish feels the weather: slower and lower in the rain, off key in a thunderstorm. */
+		public boolean weather = true;
+		/** Chance of each note to come out off key in a thunderstorm. */
+		public double thunderSour = 0.3;
+		/** When a fish set with a clock sings, in ticks of the day (0 is sunrise, 1000 an hour later). */
+		public int alarmTime = 100;
+		/** Fatigue a villager whose favourite song the alarm sings sheds. */
+		public double alarmRest = 10.0;
+		/** After this many songs the fish goes hoarse till it gets a honey bottle; 0: never. */
+		public int hoarseAfter = 150;
 	}
 
 	/** Sounds and particles. */
@@ -1273,6 +1291,13 @@ public final class FairTradeConfig {
 		this.fish.protestNights = Math.clamp(this.fish.protestNights, 0, 100);
 		this.fish.protestSeconds = Math.clamp(this.fish.protestSeconds, 10, 600);
 		this.fish.protesters = Math.clamp(this.fish.protesters, 1, 32);
+		this.fish.choirRadius = Math.clamp(this.fish.choirRadius, 0, 16);
+		this.fish.choirSize = Math.clamp(this.fish.choirSize, 1, 16);
+		this.fish.requestChance = Math.clamp(this.fish.requestChance, 0.0, 1.0);
+		this.fish.thunderSour = Math.clamp(this.fish.thunderSour, 0.0, 1.0);
+		this.fish.alarmTime = Math.clamp(this.fish.alarmTime, 0, 23999);
+		this.fish.alarmRest = Math.clamp(this.fish.alarmRest, 0.0, 100.0);
+		this.fish.hoarseAfter = Math.clamp(this.fish.hoarseAfter, 0, 100000);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";

@@ -31,6 +31,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 	static final int FORMAT = 1;
 	/** In the item's custom data: the battery's charge. */
 	static final String CHARGE = "fairtrade_fish_charge";
+	/** In the item's custom data: songs since its last honey, and whether it is set with a clock. */
+	static final String WEAR = "fairtrade_fish_wear";
+	static final String ALARM = "fairtrade_fish_alarm";
 	final SingingFish.Memory memory = new SingingFish.Memory();
 	final SingingFish.Show show = new SingingFish.Show();
 
@@ -61,6 +64,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.lastWake = input.getLongOr("last_wake", -1L);
 		m.protestDay = input.getLongOr("protest_day", -1L);
 		m.protestCulprit = input.getStringOr("protest_culprit", "");
+		m.alarm = input.getBooleanOr("alarm", false);
+		m.lastAlarm = input.getLongOr("last_alarm", -1L);
+		m.wear = input.getIntOr("wear", 0);
 		// Only the update a client gets has the show.
 		SingingFish.Show s = this.show;
 		s.start = input.getLongOr("start", -1L);
@@ -88,6 +94,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		output.putLong("last_wake", m.lastWake);
 		output.putLong("protest_day", m.protestDay);
 		output.putString("protest_culprit", m.protestCulprit);
+		output.putBoolean("alarm", m.alarm);
+		output.putLong("last_alarm", m.lastAlarm);
+		output.putInt("wear", m.wear);
 	}
 
 	@Override
@@ -118,7 +127,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		this.memory.name = name != null ? name.getString() : "";
 		CustomData data = components.get(DataComponents.CUSTOM_DATA);
 		if (data != null) {
-			this.memory.charge = data.copyTag().getIntOr(CHARGE, -1);
+			CompoundTag tag = data.copyTag();
+			this.memory.charge = tag.getIntOr(CHARGE, -1);
+			this.memory.wear = tag.getIntOr(WEAR, 0);
+			this.memory.alarm = tag.getBooleanOr(ALARM, false);
 		}
 	}
 
@@ -130,9 +142,20 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 			components.set(DataComponents.CUSTOM_NAME, Component.literal(this.memory.name));
 		}
 
+		CompoundTag tag = new CompoundTag();
 		if (this.memory.charge >= 0) {
-			CompoundTag tag = new CompoundTag();
 			tag.putInt(CHARGE, this.memory.charge);
+		}
+
+		if (this.memory.wear > 0) {
+			tag.putInt(WEAR, this.memory.wear);
+		}
+
+		if (this.memory.alarm) {
+			tag.putBoolean(ALARM, true);
+		}
+
+		if (!tag.isEmpty()) {
 			components.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 		}
 	}

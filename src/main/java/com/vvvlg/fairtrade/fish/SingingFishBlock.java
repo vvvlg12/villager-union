@@ -126,6 +126,14 @@ public class SingingFishBlock extends HorizontalDirectionalBlock implements Enti
 			return InteractionResult.SUCCESS;
 		}
 
+		if (held.is(Items.CLOCK) && SingingFish.alarm(serverLevel, pos, fish, player)) {
+			return InteractionResult.SUCCESS;
+		}
+
+		if (held.is(Items.HONEY_BOTTLE) && SingingFish.honey(serverLevel, pos, fish, player, held)) {
+			return InteractionResult.SUCCESS;
+		}
+
 		if (player.isSecondaryUseActive()) {
 			SingingFish.cycle(serverLevel, pos, state, fish, serverPlayer);
 		} else {
