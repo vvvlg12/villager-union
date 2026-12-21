@@ -60,6 +60,10 @@ public final class FairTradeNeoForgeClient {
 			if (FairTradeContent.singingFishEntity() != null) {
 				event.registerBlockEntityRenderer(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 			}
+
+			if (FairTradeContent.chessTableEntity() != null) {
+				event.registerBlockEntityRenderer(FairTradeContent.chessTableEntity(), com.vvvlg.fairtrade.client.ChessTableRenderer::new);
+			}
 		});
 		// The frames of the ledger and the tablet in the hand and the tablet's modules, the models their 26.x item definitions name (ItemFrames).
 		modBus.addListener(ModelEvent.RegisterAdditional.class, event -> ItemFrames.load(Minecraft.getInstance().getResourceManager())

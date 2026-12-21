@@ -63,6 +63,10 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 			BlockEntityRenderers.register(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 		}
 
+		if (FairTradeContent.chessTableEntity() != null) {
+			BlockEntityRenderers.register(FairTradeContent.chessTableEntity(), com.vvvlg.fairtrade.client.ChessTableRenderer::new);
+		}
+
 		// The frames of the ledger and the tablet in the hand and the tablet's modules, the models their 26.x item definitions name (ItemFrames).
 		ModelLoadingPlugin.register(context -> context.addModels(ItemFrames.load(Minecraft.getInstance().getResourceManager())));
 		ItemFrames.models = id -> Minecraft.getInstance().getModelManager().getModel(id);

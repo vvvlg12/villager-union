@@ -35,6 +35,10 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 			BlockEntityRenderers.register(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 		}
 
+		if (FairTradeContent.chessTableEntity() != null) {
+			BlockEntityRenderers.register(FairTradeContent.chessTableEntity(), com.vvvlg.fairtrade.client.ChessTableRenderer::new);
+		}
+
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);
 		LevelRenderEvents.COLLECT_SUBMITS.register(context -> FairTradeClient.submitLevel(context.submitNodeCollector(), context.poseStack(),
 			context.levelState().cameraRenderState));

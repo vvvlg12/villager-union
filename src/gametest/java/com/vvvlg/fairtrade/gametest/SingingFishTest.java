@@ -855,6 +855,8 @@ public class SingingFishTest implements FabricClientGameTest {
 	 * with the fish's, refuses an illegal one, and a mate by the player wins the game and the advancement.
 	 */
 	private static final long[] STARTED = new long[1];
+	/** The chess table in front of the Stalefish, on the floor. */
+	private static final BlockPos TABLE = new BlockPos(0, 200, 15608);
 
 	private void stalefish(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
 		BlockPos wall = new BlockPos(-12, 200, 15606);
@@ -892,13 +894,21 @@ public class SingingFishTest implements FabricClientGameTest {
 				level.setBlockAndUpdate(fish.east(2).north(), Blocks.STONE.defaultBlockState());
 				level.setBlockAndUpdate(fish.east(2).below(), Blocks.CAMPFIRE.defaultBlockState());
 				level.setBlockAndUpdate(fish.east(2), FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH));
+				// Without a chess table the fish won't play; with one in front of it, white sits to the south.
 				Stalefish.open(player(s), fish);
+				require(Stalefish.fen(player(s)) == null, "the fish played without a table");
+				level.setBlockAndUpdate(TABLE, FairTradeContent.chessTable().defaultBlockState().setValue(com.vvvlg.fairtrade.fish.ChessTableBlock.FACING, Direction.SOUTH));
+				com.vvvlg.fairtrade.fish.Stalefish.openAtTable(player(s), TABLE);
+				require(TABLE.equals(Stalefish.table(player(s))), "the game isn't at the table");
 			});
 			context.waitTicks(10);
 			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen), "the chess screen did not open over the network");
 			// e2-e4: the fish answers, and it is white's move again.
 			require(context.computeOnClient(mc -> ((ChessScreen) mc.gui.screen()).play(12, 28)), "the screen didn't send e2-e4");
-			context.waitTicks(10);
+			// The fish thinks a moment first: white's move is shown, black hasn't moved.
+			context.waitTicks(4);
+			server.runOnServer(s -> require(Stalefish.fen(player(s)).contains(" b "), "the fish answered without thinking: " + Stalefish.fen(player(s))));
+			context.waitTicks(30);
 			server.runOnServer(s -> {
 				ServerLevel level = s.overworld();
 				require(level.getBlockState(fish.east(2)).getBlock() instanceof SingingFishBlock, "a fish that is no legend dried");
@@ -911,9 +921,21 @@ public class SingingFishTest implements FabricClientGameTest {
 				Stalefish.move(player(s), new ChessMovePayload(fish, ChessBoard.move(4, 20, 0)));
 				Stalefish.move(player(s), new ChessMovePayload(fish.east(2), ChessBoard.move(11, 27, 0)));
 				require(fen.equals(Stalefish.fen(player(s))), "an illegal move went through: " + Stalefish.fen(player(s)));
+				require(level.getBlockEntity(TABLE) instanceof com.vvvlg.fairtrade.fish.ChessTableBlockEntity table && table.board().fen().equals(fen), "the table doesn't show the game");
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("fairtrade_stalefish_game");
+			// The game on the table, as everyone around sees it.
+			context.runOnClient(mc -> mc.gui.setScreen(null));
+			server.runCommand("setblock 0 200 15607 minecraft:air");
+			server.runCommand("setblock 2 200 15607 minecraft:air");
+			server.runCommand("kill @e[type=minecraft:item]");
+			server.runCommand("tp @a 0.5 200 15610.2 180 32");
+			context.waitTicks(60);
+			context.takeScreenshot("fairtrade_chess_table");
+			server.runCommand("tp @a -0.5 200 15611.5 180 10");
+			server.runOnServer(s -> Stalefish.open(player(s), fish));
+			context.waitTicks(5);
 			// A ginger cat at the board takes the game over: the player's moves wait, the cat plays and its win is its own.
 			server.runOnServer(s -> Stalefish.openAt(player(s), fish, ChessBoard.START));
 			server.runCommand("summon minecraft:cat 0.5 200 15609.5 {variant:\"minecraft:red\",NoAI:1b,Tags:[\"fairtrade_chess_cat\"]}");

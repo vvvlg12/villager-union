@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"facing=south": { "model": "fairtrade:block/chess_table" },
+		"facing=west": { "model": "fairtrade:block/chess_table", "y": 90 },
+		"facing=north": { "model": "fairtrade:block/chess_table", "y": 180 },
+		"facing=east": { "model": "fairtrade:block/chess_table", "y": 270 }
+	}
+}

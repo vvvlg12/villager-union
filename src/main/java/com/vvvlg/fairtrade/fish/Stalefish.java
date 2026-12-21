@@ -73,6 +73,10 @@ public final class Stalefish {
 		/** The cat made a move in this game: a win is the cat's then. */
 		boolean catPlayed;
 		long catNext;
+		/** The chess table the game is played at; its board shows the game to everyone around. */
+		@Nullable BlockPos table;
+		/** When the fish answers white's last move (it takes a moment to think); 0 when it is not to move. */
+		long replyAt;
 
 		Game(GlobalPos fish, long seed) {
 			this.fish = fish;
@@ -161,15 +165,77 @@ public final class Stalefish {
 			return;
 		}
 
-		GlobalPos at = GlobalPos.of(player.level().dimension(), pos.immutable());
+		BlockPos table = table(player.level(), pos);
+		if (table == null) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.stalefish.need_table"));
+			return;
+		}
+
+		start(player, pos, table);
+	}
+
+	/** A click on a chess table: the game against the Stalefish near it. */
+	public static void openAtTable(ServerPlayer player, BlockPos table) {
+		if (!enabled()) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.stalefish.off"));
+			return;
+		}
+
+		if (!Platform.INSTANCE.canSend(player, ChessPayload.TYPE)) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.stalefish.no_screen"));
+			return;
+		}
+
+		BlockPos fish = near(player.level(), table, StalefishBlock.class);
+		if (fish == null) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.chess_table.no_fish"));
+			return;
+		}
+
+		start(player, fish, table);
+	}
+
+	private static void start(ServerPlayer player, BlockPos pos, BlockPos table) {
+		ServerLevel level = player.level();
+		// One game at a table: someone else's going on there keeps it.
+		for (Map.Entry<UUID, Game> entry : GAMES.entrySet()) {
+			Game other = entry.getValue();
+			ServerPlayer rival = level.getServer().getPlayerList().getPlayer(entry.getKey());
+			if (!entry.getKey().equals(player.getUUID()) && other.result == ChessPayload.PLAYING && table.equals(other.table) && rival != null
+				&& rival.level() == level && near(rival, other.fish.pos())) {
+				player.sendOverlayMessage(ServerText.tr("fairtrade.chess_table.busy", rival.getDisplayName()));
+				return;
+			}
+		}
+
+		GlobalPos at = GlobalPos.of(level.dimension(), pos.immutable());
 		Game game = GAMES.get(player.getUUID());
 		if (game == null || !game.fish.equals(at) || game.result != ChessPayload.PLAYING) {
-			game = new Game(at, player.level().getGameTime() ^ player.getUUID().getLeastSignificantBits());
+			game = new Game(at, level.getGameTime() ^ player.getUUID().getLeastSignificantBits());
 			GAMES.put(player.getUUID(), game);
 		}
 
-		player.level().playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.7F, 0.8F);
+		game.table = table.immutable();
+		level.playSound(null, table, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.7F, 0.8F);
 		send(player, game, pos);
+	}
+
+	/** The chess table nearest the fish, within {@code chess_table_reach}; null with none. */
+	public static @Nullable BlockPos table(ServerLevel level, BlockPos fish) {
+		return near(level, fish, ChessTableBlock.class);
+	}
+
+	/** The nearest block of that kind within {@code chess_table_reach} of a place; null with none. */
+	private static @Nullable BlockPos near(ServerLevel level, BlockPos from, Class<? extends Block> kind) {
+		int reach = (int) Math.ceil(ConfigManager.get().fish.chessTableReach);
+		BlockPos best = null;
+		for (BlockPos at : BlockPos.betweenClosed(from.offset(-reach, -reach, -reach), from.offset(reach, reach, reach))) {
+			if (kind.isInstance(level.getBlockState(at).getBlock()) && at.distSqr(from) <= reach * reach && (best == null || at.distSqr(from) < best.distSqr(from))) {
+				best = at.immutable();
+			}
+		}
+
+		return best;
 	}
 
 	/** Starts a game from a position, for tests: the player is white whatever side is to move. */
@@ -182,6 +248,7 @@ public final class Stalefish {
 			game.keys.add(board.key());
 		}
 
+		game.table = table(player.level(), pos);
 		GAMES.put(player.getUUID(), game);
 		send(player, game, pos);
 	}
@@ -231,7 +298,19 @@ public final class Stalefish {
 			return;
 		}
 
-		answer(player, level, pos, game);
+		reply(player, level, pos, game);
+	}
+
+	/** The fish will answer white's move after {@code chess_reply_ticks}; the move is shown meanwhile. */
+	private static void reply(ServerPlayer player, ServerLevel level, BlockPos pos, Game game) {
+		int ticks = ConfigManager.get().fish.chessReplyTicks;
+		if (ticks <= 0) {
+			answer(player, level, pos, game);
+			return;
+		}
+
+		game.replyAt = level.getGameTime() + ticks;
+		send(player, game, pos);
 	}
 
 	/** The fish's move after white's, and what it says. */
@@ -245,6 +324,7 @@ public final class Stalefish {
 
 		boolean took = game.board.captures(choice.move());
 		play(game, choice.move());
+		bubbles(level, pos);
 		level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
 		if (over(player, level, pos, game, false)) {
 			return;
@@ -264,9 +344,11 @@ public final class Stalefish {
 	 * none); it holds still, looks at the board and plays white's moves one by one; when it walks off, the player plays again.
 	 */
 	public static void serverTick(MinecraftServer server) {
-		if (GAMES.isEmpty() || server.getTickCount() % 10 != 0) {
+		if (GAMES.isEmpty()) {
 			return;
 		}
+
+		boolean catTime = server.getTickCount() % 10 == 0;
 
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
 		for (Map.Entry<UUID, Game> entry : GAMES.entrySet()) {
@@ -278,13 +360,29 @@ public final class Stalefish {
 
 			ServerLevel level = player.level();
 			BlockPos pos = game.fish.pos();
-			if (!enabled() || !config.chessCat || !level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof StalefishBlock)) {
+			if (!enabled() || !level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof StalefishBlock)) {
 				continue;
 			}
 
-			Cat cat = cat(level, pos, game, config.chessCatReach);
+			if (game.replyAt > 0) {
+				if (level.getGameTime() >= game.replyAt) {
+					game.replyAt = 0;
+					if (!game.board.whiteToMove()) {
+						answer(player, level, pos, game);
+					}
+				}
+
+				continue;
+			}
+
+			if (!catTime || !config.chessCat) {
+				continue;
+			}
+
+			Cat cat = cat(level, game.table != null ? game.table : pos, game, config.chessCatReach);
 			if (cat == null) {
 				if (game.cat != null) {
+					standUp(level, game);
 					game.cat = null;
 					game.catLine = Component.empty();
 					game.line = ServerText.tr("fairtrade.stalefish.say.cat_gone." + game.random.nextInt(2));
@@ -297,13 +395,16 @@ public final class Stalefish {
 			long now = level.getGameTime();
 			Vec3 at = Vec3.atCenterOf(pos);
 			cat.getNavigation().stop();
-			cat.getLookControl().setLookAt(at.x, at.y, at.z);
+			cat.setInSittingPose(true);
+			Vec3 board = game.table != null ? Vec3.atCenterOf(game.table) : at;
+			cat.getLookControl().setLookAt(board.x, board.y, board.z);
 			if (game.cat == null || !game.cat.equals(cat.getUUID())) {
 				if (!cat.hasCustomName()) {
 					cat.setCustomName(ServerText.tr("fairtrade.stalefish.cat.name"));
 				}
 
 				game.cat = cat.getUUID();
+				seat(level, game, cat);
 				game.catName = cat.getDisplayName();
 				game.catLine = catSays(game, "fairtrade.stalefish.cat.came." + game.random.nextInt(3));
 				game.line = ServerText.tr("fairtrade.stalefish.say.cat.0");
@@ -330,7 +431,7 @@ public final class Stalefish {
 			cat.playAmbientSound();
 			game.catLine = catSays(game, "fairtrade.stalefish.cat.say." + game.random.nextInt(6));
 			if (!over(player, level, pos, game, true)) {
-				answer(player, level, pos, game);
+				reply(player, level, pos, game);
 			}
 		}
 	}
@@ -340,15 +441,51 @@ public final class Stalefish {
 		return Component.empty().append(game.catName.copy().withStyle(net.minecraft.ChatFormatting.GOLD)).append(": ").append(ServerText.tr(key));
 	}
 
+	/** Puts the cat on white's side of the table, facing the board, if there is room to sit there. */
+	private static void seat(ServerLevel level, Game game, Cat cat) {
+		if (game.table == null || !(level.getBlockState(game.table).getBlock() instanceof ChessTableBlock)) {
+			return;
+		}
+
+		net.minecraft.core.Direction side = level.getBlockState(game.table).getValue(ChessTableBlock.FACING);
+		BlockPos seat = game.table.relative(side);
+		if (level.getBlockState(seat).getCollisionShape(level, seat).isEmpty() && !level.getBlockState(seat.below()).getCollisionShape(level, seat.below()).isEmpty()) {
+			cat.teleportTo(seat.getX() + 0.5, seat.getY(), seat.getZ() + 0.5);
+			float yaw = side.getOpposite().toYRot();
+			cat.setYRot(yaw);
+			cat.setYHeadRot(yaw);
+		}
+
+		cat.setInSittingPose(true);
+	}
+
+	/** The cat playing a game gets up (unless its owner told it to sit). */
+	private static void standUp(ServerLevel level, Game game) {
+		if (game.cat != null && level.getEntity(game.cat) instanceof Cat cat && !cat.isOrderedToSit()) {
+			cat.setInSittingPose(false);
+		}
+	}
+
+	/** A player near the cat holds something it likes: it goes after it, and the board can wait. */
+	private static boolean lured(ServerLevel level, Cat cat) {
+		for (ServerPlayer player : level.getPlayers(p -> p.distanceToSqr(cat) < 36.0)) {
+			if (cat.isFood(player.getMainHandItem()) || cat.isFood(player.getOffhandItem())) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	/** The cat playing this game if it is still near, or else the nearest ginger cat to the board; null with none. */
 	private static @Nullable Cat cat(ServerLevel level, BlockPos pos, Game game, double reach) {
 		Vec3 at = Vec3.atCenterOf(pos);
-		if (game.cat != null && level.getEntity(game.cat) instanceof Cat playing && playing.isAlive() && playing.distanceToSqr(at) <= reach * reach) {
+		if (game.cat != null && level.getEntity(game.cat) instanceof Cat playing && playing.isAlive() && playing.distanceToSqr(at) <= reach * reach && !lured(level, playing)) {
 			return playing;
 		}
 
 		Cat nearest = null;
-		for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(reach), c -> c.isAlive() && c.getVariant().is(CatVariants.RED))) {
+		for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(reach), c -> c.isAlive() && c.getVariant().is(CatVariants.RED) && !lured(level, c))) {
 			if (cat.distanceToSqr(at) <= reach * reach && (nearest == null || cat.distanceToSqr(at) < nearest.distanceToSqr(at))) {
 				nearest = cat;
 			}
@@ -357,6 +494,18 @@ public final class Stalefish {
 		return nearest;
 	}
 
+
+	/** A few bubbles from the fish's mouth: it is talking. */
+	private static void bubbles(ServerLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		if (!(state.getBlock() instanceof StalefishBlock)) {
+			return;
+		}
+
+		net.minecraft.core.Direction facing = state.getValue(StalefishBlock.FACING);
+		Vec3 at = Vec3.atCenterOf(pos).add(facing.getStepX() * 0.35, 0.1, facing.getStepZ() * 0.35);
+		level.sendParticles(ParticleTypes.BUBBLE_POP, at.x, at.y, at.z, 5, 0.08, 0.08, 0.08, 0.02);
+	}
 
 	private static void play(Game game, int move) {
 		game.board = game.board.play(move);
@@ -398,6 +547,8 @@ public final class Stalefish {
 
 	private static void end(ServerPlayer player, ServerLevel level, BlockPos pos, Game game, int result, String how) {
 		game.result = result;
+		game.replyAt = 0;
+		standUp(level, game);
 		boolean cat = result == ChessPayload.WON && game.catPlayed;
 		game.line = ServerText.tr("fairtrade.stalefish.say." + (cat ? "cat_won" : how) + "." + game.random.nextInt(3));
 		if (game.cat != null) {
@@ -452,12 +603,23 @@ public final class Stalefish {
 
 	private static void send(ServerPlayer player, Game game, BlockPos pos) {
 		Platform.INSTANCE.send(player, new ChessPayload(pos, game.board.fen(), game.lastMove, game.result, game.line, game.eval, game.catLine));
+		ServerLevel level = player.level();
+		if (game.table != null && level.getBlockEntity(game.table) instanceof ChessTableBlockEntity table && table.show(game.board.fen(), game.lastMove, level.getGameTime())) {
+			BlockState state = level.getBlockState(game.table);
+			level.sendBlockUpdated(game.table, state, state, 3);
+		}
 	}
 
 	/** The player's game, as the client sees it, for tests; null with none. */
 	public static @Nullable String fen(ServerPlayer player) {
 		Game game = GAMES.get(player.getUUID());
 		return game == null ? null : game.board.fen();
+	}
+
+	/** The table the player's game is played at; null with none. For tests. */
+	public static @Nullable BlockPos table(ServerPlayer player) {
+		Game game = GAMES.get(player.getUUID());
+		return game == null ? null : game.table;
 	}
 
 	/** Whether a cat plays the player's game now; for tests. */

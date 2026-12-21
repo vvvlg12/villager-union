@@ -30,7 +30,11 @@ import net.minecraft.sounds.SoundEvents;
 public class ChessScreen extends Screen {
 	private static final int CELL = 24;
 	private static final int BOARD = CELL * 8;
-	private static final int PANEL = 150;
+	private static final int PANEL = 160;
+	private static final long SLIDE_MS = 320;
+	/** How long a face talks after a new line, and how often it blinks. */
+	private static final long TALK_MS = 1400;
+	private static final long BLINK_EVERY_MS = 3300;
 	private static final int LIGHT = 0xFFE9DBB8;
 	private static final int DARK = 0xFF8E6B4C;
 	private static final int WHITE = 0xFFFFFFFF;
@@ -127,11 +131,22 @@ public class ChessScreen extends Screen {
 	private boolean waiting;
 	private Button resignButton;
 	private Button againButton;
+	/** The piece on its way: from, to, which piece, the one it takes, and when it set off. */
+	private int slideFrom = -1;
+	private int slideTo = -1;
+	private int slidePiece;
+	private int slideTaken;
+	private long slideStart;
+	/** When the fish, and the cat, last said something new: they talk for a moment after. */
+	private long fishSpoke;
+	private long catSpoke;
 
 	public ChessScreen(ChessPayload data) {
 		super(Component.translatable("fairtrade.chess.title"));
 		this.data = data;
 		this.board = board(data);
+		this.fishSpoke = System.currentTimeMillis();
+		this.catSpoke = this.fishSpoke;
 	}
 
 	private static ChessBoard board(ChessPayload data) {
@@ -147,8 +162,23 @@ public class ChessScreen extends Screen {
 	/** The game as the server sends it, after a move. */
 	public void update(ChessPayload payload) {
 		boolean moved = payload.lastMove() != this.data.lastMove() || !payload.fen().equals(this.data.fen());
+		ChessBoard next = board(payload);
+		// A move that follows from what is on the screen slides there; the player's own move already slid when clicked.
+		int last = payload.lastMove();
+		if (last >= 0 && !next.fen().equals(this.board.fen()) && this.board.legalMoves().contains(last) && this.board.play(last).fen().equals(next.fen())) {
+			this.slide(this.board, last);
+		}
+
+		if (!payload.line().getString().equals(this.data.line().getString())) {
+			this.fishSpoke = System.currentTimeMillis();
+		}
+
+		if (!payload.cat().getString().equals(this.data.cat().getString())) {
+			this.catSpoke = System.currentTimeMillis();
+		}
+
 		this.data = payload;
-		this.board = board(payload);
+		this.board = next;
 		this.selected = -1;
 		this.targets = new ArrayList<>();
 		this.waiting = false;
@@ -227,6 +257,7 @@ public class ChessScreen extends Screen {
 			if (this.board.legalMoves().contains(move)) {
 				this.send(move);
 				// Shown at once; the server's answer brings the fish's move (or puts it back if it was refused).
+				this.slide(this.board, move);
 				this.board = this.board.play(move);
 				this.waiting = true;
 				this.selected = -1;
@@ -247,6 +278,35 @@ public class ChessScreen extends Screen {
 		}
 
 		return false;
+	}
+
+	/** Starts a piece sliding: the move as played from {@code before}. */
+	private void slide(ChessBoard before, int move) {
+		this.slideFrom = ChessBoard.from(move);
+		this.slideTo = ChessBoard.to(move);
+		this.slidePiece = before.at(this.slideFrom);
+		this.slideTaken = before.at(this.slideTo);
+		this.slideStart = System.currentTimeMillis();
+	}
+
+	/** How far the sliding piece is, 0 to 1; 1 with none on its way. */
+	private double slid() {
+		if (this.slideFrom < 0) {
+			return 1.0;
+		}
+
+		double t = (System.currentTimeMillis() - this.slideStart) / (double) SLIDE_MS;
+		if (t >= 1.0) {
+			this.slideFrom = -1;
+			return 1.0;
+		}
+
+		return t;
+	}
+
+	/** Whether a piece is still sliding; for tests. */
+	public boolean sliding() {
+		return this.slid() < 1.0;
 	}
 
 	private int squareAt(double x, double y) {
@@ -283,6 +343,7 @@ public class ChessScreen extends Screen {
 		int last = this.data.lastMove();
 		int king = this.board.inCheck() ? this.board.king(this.board.whiteToMove()) : -1;
 		int hovered = this.squareAt(mouseX, mouseY);
+		double slid = this.slid();
 		for (int square = 0; square < 64; square++) {
 			int x = left + ChessBoard.file(square) * CELL;
 			int y = top + (7 - ChessBoard.rank(square)) * CELL;
@@ -302,12 +363,31 @@ public class ChessScreen extends Screen {
 				graphics.fill(x, y, x + CELL, y + CELL, 0x33FFFFFF);
 			}
 
-			this.piece(graphics, this.board.at(square), x, y);
+			if (slid < 1.0 && square == this.slideTo) {
+				// The piece taken stays till the one taking it is nearly there.
+				if (slid < 0.7) {
+					this.piece(graphics, this.slideTaken, x, y);
+				}
+			} else {
+				this.piece(graphics, this.board.at(square), x, y);
+			}
+
 			if (this.targets.contains(square)) {
 				int c = CELL / 2;
 				int r = this.board.at(square) != 0 ? 10 : 3;
 				graphics.fill(x + c - r, y + c - r, x + c + r, y + c + r, this.board.at(square) != 0 ? 0x55D23C2C : 0x8857B65A);
 			}
+		}
+
+		if (slid < 1.0) {
+			// Eased along the way, lifted a little in the middle, as a hand moves a piece.
+			double e = slid * slid * (3.0 - 2.0 * slid);
+			int fx = left + ChessBoard.file(this.slideFrom) * CELL;
+			int fy = top + (7 - ChessBoard.rank(this.slideFrom)) * CELL;
+			int tx = left + ChessBoard.file(this.slideTo) * CELL;
+			int ty = top + (7 - ChessBoard.rank(this.slideTo)) * CELL;
+			int lift = (int) Math.round(Math.sin(Math.PI * slid) * 4.0);
+			this.piece(graphics, this.slidePiece, (int) Math.round(fx + (tx - fx) * e), (int) Math.round(fy + (ty - fy) * e) - lift);
 		}
 
 		// The files and ranks along the board's edge.
@@ -321,22 +401,30 @@ public class ChessScreen extends Screen {
 
 	/** The fish's side: its name, what it says, how it sees the game, whose move it is. */
 	private void panel(GuiGraphicsExtractor graphics, int x, int top) {
-		graphics.text(this.font, Component.translatable("fairtrade.chess.fish"), x, top, GOLD);
-		int y = top + 14;
-		for (var line : this.font.split(this.data.line().copy().withStyle(Style.EMPTY.withItalic(true)), PANEL)) {
-			graphics.text(this.font, line, x, y, WHITE);
+		long now = System.currentTimeMillis();
+		int face = Portraits.SIZE * Portraits.SCALE;
+		int textX = x + face + 6;
+		int textWidth = PANEL - face - 6;
+		Portraits.fish(graphics, x, top, talking(now, this.fishSpoke), blinking(now, 0));
+		graphics.text(this.font, Component.translatable("fairtrade.chess.fish"), textX, top + 1, GOLD);
+		int y = top + 13;
+		for (var line : this.font.split(this.data.line().copy().withStyle(Style.EMPTY.withItalic(true)), textWidth)) {
+			graphics.text(this.font, line, textX, y, WHITE);
 			y += 10;
 		}
 
+		y = Math.max(y, top + face) + 6;
 		if (!this.data.cat().getString().isEmpty()) {
-			y += 4;
-			for (var line : this.font.split(this.data.cat(), PANEL)) {
-				graphics.text(this.font, line, x, y, 0xFFFFB060);
+			int catTop = y;
+			Portraits.cat(graphics, x, catTop, talking(now, this.catSpoke), blinking(now, 1700));
+			for (var line : this.font.split(this.data.cat(), textWidth)) {
+				graphics.text(this.font, line, textX, y + 1, 0xFFFFB060);
 				y += 10;
 			}
+
+			y = Math.max(y, catTop + face) + 6;
 		}
 
-		y += 6;
 		int eval = this.data.eval();
 		String number = Math.abs(eval) >= ChessEngine.MATE - 100 ? (eval > 0 ? "+M" : "-M") : String.format(Locale.ROOT, "%+.1f", eval / 100.0);
 		graphics.text(this.font, Component.translatable("fairtrade.chess.eval", number), x, y, GRAY);
@@ -357,6 +445,16 @@ public class ChessScreen extends Screen {
 		if (this.data.result() == ChessPayload.PLAYING && !this.catPlays()) {
 			graphics.text(this.font, Component.translatable("fairtrade.chess.hint"), x, y + 12, GRAY);
 		}
+	}
+
+	/** A face talks for a moment after a new line: its mouth opens and shuts. */
+	private static boolean talking(long now, long spoke) {
+		return now - spoke < TALK_MS && (now - spoke) / 130 % 2 == 0;
+	}
+
+	/** A face blinks now and then; {@code offset} keeps two faces from blinking together. */
+	private static boolean blinking(long now, long offset) {
+		return (now + offset) % BLINK_EVERY_MS < 140;
 	}
 
 	/** Draws a piece from its mask: its outline a pixel wider all round, then the piece. */

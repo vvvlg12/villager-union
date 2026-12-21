@@ -64,6 +64,9 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> BAND_MEMBER_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("band_member"));
 	public static final ResourceKey<Block> STALEFISH_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("stalefish"));
 	public static final ResourceKey<Item> STALEFISH_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("stalefish"));
+	public static final ResourceKey<Block> CHESS_TABLE_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("chess_table"));
+	public static final ResourceKey<Item> CHESS_TABLE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("chess_table"));
+	public static final ResourceKey<BlockEntityType<?>> CHESS_TABLE_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("chess_table"));
 	public static final ResourceKey<BlockEntityType<?>> SINGING_FISH_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("singing_fish"));
 	public static final ResourceKey<BlockEntityType<?>> STOCKING_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("stocking"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
@@ -93,6 +96,9 @@ public final class FairTradeContent {
 	private static @Nullable Item bandMemberItem;
 	private static @Nullable Block stalefish;
 	private static @Nullable Item stalefishItem;
+	private static @Nullable Block chessTable;
+	private static @Nullable Item chessTableItem;
+	private static @Nullable BlockEntityType<com.vvvlg.fairtrade.fish.ChessTableBlockEntity> chessTableEntity;
 	private static @Nullable BlockEntityType<SingingFishBlockEntity> singingFishEntity;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
@@ -207,6 +213,14 @@ public final class FairTradeContent {
 			.noCollision()
 			.ignitedByLava());
 		registry.accept(STALEFISH_BLOCK, stalefish);
+		chessTable = new com.vvvlg.fairtrade.fish.ChessTableBlock(BlockBehaviour.Properties.of()
+			.setId(CHESS_TABLE_BLOCK)
+			.mapColor(MapColor.WOOD)
+			.strength(1.5F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.ignitedByLava());
+		registry.accept(CHESS_TABLE_BLOCK, chessTable);
 		winterKeys.add(stockingKey);
 		showcase = counter;
 		calendar = wallCalendar;
@@ -259,6 +273,11 @@ public final class FairTradeContent {
 				stalefishItem = new BlockItem(stalefish, hint(new Item.Properties().setId(STALEFISH_ITEM).useBlockDescriptionPrefix().stacksTo(1),
 					"block.fairtrade.stalefish.hint"));
 				registry.accept(STALEFISH_ITEM, stalefishItem);
+			}
+
+			if (chessTable != null) {
+				chessTableItem = new BlockItem(chessTable, hint(new Item.Properties().setId(CHESS_TABLE_ITEM).useBlockDescriptionPrefix(), "block.fairtrade.chess_table.hint"));
+				registry.accept(CHESS_TABLE_ITEM, chessTableItem);
 			}
 		}
 
@@ -339,6 +358,11 @@ public final class FairTradeContent {
 			singingFishEntity = new BlockEntityType<>(SingingFishBlockEntity::new, Set.of(singingFish));
 			registry.accept(SINGING_FISH_ENTITY, singingFishEntity);
 		}
+
+		if (chessTable != null) {
+			chessTableEntity = new BlockEntityType<>(com.vvvlg.fairtrade.fish.ChessTableBlockEntity::new, Set.of(chessTable));
+			registry.accept(CHESS_TABLE_ENTITY, chessTableEntity);
+		}
 	}
 
 	/** The singing fish's block entity type, or null with the mod's content off. */
@@ -360,6 +384,16 @@ public final class FairTradeContent {
 		ItemStack stack = new ItemStack(bandMemberItem);
 		stack.set(DataComponents.BLOCK_STATE, new BlockItemStateProperties(Map.of(com.vvvlg.fairtrade.fish.BandMemberBlock.KIND.getName(), kind.getSerializedName())));
 		return stack;
+	}
+
+	/** The chess table block, or null with the mod's content off. */
+	public static @Nullable Block chessTable() {
+		return chessTable;
+	}
+
+	/** The chess table's block entity type, or null with the mod's content off. */
+	public static @Nullable BlockEntityType<com.vvvlg.fairtrade.fish.ChessTableBlockEntity> chessTableEntity() {
+		return chessTableEntity;
 	}
 
 	/** The Stalefish block, or null with the mod's content off. */
@@ -443,6 +477,10 @@ public final class FairTradeContent {
 
 		if (stalefishItem != null) {
 			stacks.add(new ItemStack(stalefishItem));
+		}
+
+		if (chessTableItem != null) {
+			stacks.add(new ItemStack(chessTableItem));
 		}
 
 		for (com.vvvlg.fairtrade.fish.BandKind kind : com.vvvlg.fairtrade.fish.BandKind.values()) {

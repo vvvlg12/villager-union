@@ -264,5 +264,6 @@ import net\.minecraft\.client\.renderer\.item\.properties\.numeric\.RangeSelectI
 net\.minecraft\.world\.entity\.animal\.feline\. => net.minecraft.world.entity.animal.
 {**/Stalefish.java} \bCatVariants\b => CatVariant
 new BlockEntityType<>\(SingingFishBlockEntity::new, Set\.of\(singingFish\)\) => BlockEntityType.Builder.of(SingingFishBlockEntity::new, singingFish).build(null)
+new BlockEntityType<>\(com\.vvvlg\.fairtrade\.fish\.ChessTableBlockEntity::new, Set\.of\(chessTable\)\) => BlockEntityType.Builder.of(com.vvvlg.fairtrade.fish.ChessTableBlockEntity::new, chessTable).build(null)
 {**/VillagerMixin.java} private void fairtrade\$singingFish\(ServerLevel level, CallbackInfo ci\) \{ => private void fairtrade\$singingFish(CallbackInfo ci) {
 new CustomModelData\(List\.of\(\(float\) p\), List\.of\(\), List\.of\(\), List\.of\(\)\) => new CustomModelData(p)

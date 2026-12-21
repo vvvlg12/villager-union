@@ -50,6 +50,10 @@ public final class FairTradeNeoForgeClient {
 			if (FairTradeContent.singingFishEntity() != null) {
 				event.registerBlockEntityRenderer(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 			}
+
+			if (FairTradeContent.chessTableEntity() != null) {
+				event.registerBlockEntityRenderer(FairTradeContent.chessTableEntity(), com.vvvlg.fairtrade.client.ChessTableRenderer::new);
+			}
 		});
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> FairTradeClient.tick(Minecraft.getInstance()));
 		NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> FairTradeClient.submitLevel(event.getSubmitNodeCollector(),

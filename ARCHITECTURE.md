@@ -3076,7 +3076,16 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   забирает партию: `Stalefish.serverTick` раз в полсекунды из `GameEvents.serverTick`, кот без имени получает имя
   Mewtens, стоит и смотрит на доску, ходит за белых раз в `fish.chess_cat_think_ticks` с глубиной `fish.chess_cat_depth`
   без небрежности. Ходы игрока сервер в это время не принимает. Победа с ходом кота даёт `stalefish_cat`, а не
-  `stalefish_win`. Реплика кота идёт в `ChessPayload.cat` (пусто, когда кота нет).
+  `stalefish_win`. Реплика кота идёт в `ChessPayload.cat` (пусто, когда кота нет). Кот садится на сторону белых у
+  стола (`seat`), рыба в руке игрока рядом его уводит (`lured`).
+  Шахматный стол `fish/ChessTableBlock` (белые с той стороны, куда смотрит блок) и `ChessTableBlockEntity` (FEN,
+  последний ход и когда он сделан, поле `format`; копия для 1.21.1 на CompoundTag). Партия идёт только за столом не
+  дальше `fish.chess_table_reach` от воблы (`Stalefish.table`, `openAtTable`), за одним столом одна партия. `send`
+  кладёт позицию и в стол, клиенты получают её обновлением блока. `ChessTableRenderer` (копия для 1.21.1) рисует
+  фигуры через общий `client/fish/ChessTable3D` (боксы вершинами, палитра `textures/block/chess_table.png`), фигура
+  последнего хода едет `SLIDE_TICKS`. Модель и текстуры стола: `tools/ChessTableModel.java`. Рыба отвечает через
+  `fish.chess_reply_ticks` (`replyAt`, в `serverTick`). На экране фигуры едут (`slide`), портреты рыбы и кота
+  рисуются в коде (`client/fish/Portraits`) и говорят и моргают.
 - Команда `/fairtrade fish protest [stop]` (оператор): `FishProtest.start(..., always=true)` у ближайшей рыбы в 48 блоках.
 
 ### Колокол деревни нужно заслужить (0.5.0, шаг 5)

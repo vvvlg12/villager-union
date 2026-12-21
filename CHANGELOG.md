@@ -97,7 +97,12 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   drying time are in the settings. `/fairtrade fish stalefish` dries the nearest fish at once.
 - **Mewtens.** A ginger cat that comes up to the Stalefish's board takes your game over: it gets a name, plays your
   moves far better than the fish and makes remarks, while the fish panics. You can't move while it plays; when it
-  walks off, the game is yours again. Its win is its own: a joke advancement, not the grandmaster's.
+  walks off, the game is yours again. Its win is its own: a joke advancement, not the grandmaster's. It sits down at
+  the table to play; tempt it with raw fish to take the game back.
+- **The chess table.** The Stalefish plays at a chess table set near it (crafted from planks, sticks and black and
+  white wool). The board on the table shows the game in 3D to everyone around, and the pieces slide as they move.
+  On the chess screen the pieces slide too, the fish takes a moment before its answer, and the fish and the cat have
+  faces that talk and blink.
 - **`/fairtrade fish protest`.** For operators: the villagers near the nearest singing fish come out against it now
   (`stop` ends it). The test zone has a wall band and blank sheets too.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the
