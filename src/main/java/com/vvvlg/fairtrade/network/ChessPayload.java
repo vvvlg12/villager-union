@@ -20,8 +20,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param result   {@link #PLAYING}, {@link #WON} (the player), {@link #LOST} or {@link #DRAWN}
  * @param line     what the fish says
  * @param eval     how the fish sees the position, in hundredths of a pawn for white
+ * @param cat      what the ginger cat playing for the player says; empty with no cat at the board
  */
-public record ChessPayload(BlockPos fish, String fen, int lastMove, int result, Component line, int eval) implements CustomPacketPayload {
+public record ChessPayload(BlockPos fish, String fen, int lastMove, int result, Component line, int eval, Component cat) implements CustomPacketPayload {
 	public static final int PLAYING = 0;
 	public static final int WON = 1;
 	public static final int LOST = 2;
@@ -35,6 +36,7 @@ public record ChessPayload(BlockPos fish, String fen, int lastMove, int result, 
 		ByteBufCodecs.VAR_INT, ChessPayload::result,
 		ComponentSerialization.TRUSTED_STREAM_CODEC, ChessPayload::line,
 		ByteBufCodecs.VAR_INT, ChessPayload::eval,
+		ComponentSerialization.TRUSTED_STREAM_CODEC, ChessPayload::cat,
 		ChessPayload::new
 	);
 

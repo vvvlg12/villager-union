@@ -914,6 +914,30 @@ public class SingingFishTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("fairtrade_stalefish_game");
+			// A ginger cat at the board takes the game over: the player's moves wait, the cat plays and its win is its own.
+			server.runOnServer(s -> Stalefish.openAt(player(s), fish, ChessBoard.START));
+			server.runCommand("summon minecraft:cat 0.5 200 15609.5 {variant:\"minecraft:red\",NoAI:1b,Tags:[\"fairtrade_chess_cat\"]}");
+			context.waitTicks(15);
+			server.runOnServer(s -> {
+				require(Stalefish.catPlays(player(s)), "the ginger cat didn't take the game over");
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessBoard.move(12, 28, 0)));
+				require(ChessBoard.START.equals(Stalefish.fen(player(s))), "the player moved while the cat plays: " + Stalefish.fen(player(s)));
+				Stalefish.openAt(player(s), fish, "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1");
+			});
+			context.waitTicks(80);
+			server.runOnServer(s -> {
+				require(Stalefish.result(player(s)) == ChessPayload.WON, "the cat didn't mate: " + Stalefish.fen(player(s)));
+				AdvancementHolder cat = s.getAdvancements().get(FairTradeAdvancements.STALEFISH_CAT);
+				require(cat != null && player(s).getAdvancements().getOrStartProgress(cat).isDone(), "no advancement for the cat's win");
+				AdvancementHolder win = s.getAdvancements().get(FairTradeAdvancements.STALEFISH_WIN);
+				require(win != null && !player(s).getAdvancements().getOrStartProgress(win).isDone(), "the cat's win counted as the player's");
+				var cats = s.overworld().getEntitiesOfClass(net.minecraft.world.entity.animal.feline.Cat.class, new AABB(fish).inflate(4), c -> c.entityTags().contains("fairtrade_chess_cat"));
+				require(cats.size() == 1 && cats.get(0).hasCustomName(), "the ginger cat got no name");
+			});
+			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen screen && !screen.data().cat().getString().isEmpty()), "the screen doesn't show the cat");
+			context.takeScreenshot("fairtrade_stalefish_cat");
+			server.runCommand("kill @e[tag=fairtrade_chess_cat]");
+			context.waitTicks(5);
 			// A mate in one for the player: the back rank.
 			server.runOnServer(s -> Stalefish.openAt(player(s), fish, "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"));
 			context.waitTicks(10);

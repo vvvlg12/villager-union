@@ -95,6 +95,9 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   comments on the game ("Evaluation +1.3 in my favour"). Full rules: castling, en passant, promotion, mate, stalemate,
   draws. The game runs on the server, every move is checked. Beat it for an advancement. Its strength, the rank and the
   drying time are in the settings. `/fairtrade fish stalefish` dries the nearest fish at once.
+- **Mewtens.** A ginger cat that comes up to the Stalefish's board takes your game over: it gets a name, plays your
+  moves far better than the fish and makes remarks, while the fish panics. You can't move while it plays; when it
+  walks off, the game is yours again. Its win is its own: a joke advancement, not the grandmaster's.
 - **`/fairtrade fish protest`.** For operators: the villagers near the nearest singing fish come out against it now
   (`stop` ends it). The test zone has a wall band and blank sheets too.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the

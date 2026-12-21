@@ -1,0 +1,20 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:stalefish"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:stalefish" }
+	],
+	"parent": "fairtrade:stalefish",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.stalefish_cat.description", "fallback": "Let a ginger cat beat the Stalefish for you" },
+		"icon": { "id": "fairtrade:stalefish" },
+		"title": { "translate": "advancements.fairtrade.stalefish_cat.title", "fallback": "It Was the Cat" },
+		"frame": "goal"
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 30 }
+}

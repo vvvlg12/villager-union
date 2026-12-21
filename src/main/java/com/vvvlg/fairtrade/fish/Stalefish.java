@@ -28,6 +28,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.feline.CatVariants;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -41,7 +44,8 @@ import org.jspecify.annotations.Nullable;
  * The Stalefish: a singing fish of rank {@code chess_rank} or more that hangs over a lit campfire dries in
  * {@code chess_dry_seconds} into a fish that plays chess ({@link StalefishBlock}). A player who clicks it plays white
  * against it, on the server: every move of the player's is checked, and the fish answers with {@link ChessEngine}.
- * Games live only while the server runs, one a player.
+ * Games live only while the server runs, one a player. A ginger cat that comes up to the board takes the game over:
+ * it plays the player's moves, better than the fish, and its win counts as the cat's, not the player's.
  */
 public final class Stalefish {
 	/** Players this close hear the end of a game; villagers this close cheer the player's win. */
@@ -61,6 +65,14 @@ public final class Stalefish {
 		int result = ChessPayload.PLAYING;
 		Component line;
 		int eval;
+		/** The ginger cat playing for the player, if one is at the board. */
+		@Nullable UUID cat;
+		Component catName = Component.empty();
+		/** What the cat said last; empty with no cat. */
+		Component catLine = Component.empty();
+		/** The cat made a move in this game: a win is the cat's then. */
+		boolean catPlayed;
+		long catNext;
 
 		Game(GlobalPos fish, long seed) {
 			this.fish = fish;
@@ -201,6 +213,12 @@ public final class Stalefish {
 			return;
 		}
 
+		if (game.cat != null) {
+			player.sendOverlayMessage(ServerText.tr("fairtrade.stalefish.cat.busy", game.catName));
+			send(player, game, pos);
+			return;
+		}
+
 		if (!game.board.whiteToMove() || !game.board.legalMoves().contains(payload.move())) {
 			// Out of step, or a move the rules don't allow: the client gets the game as it is.
 			send(player, game, pos);
@@ -213,6 +231,11 @@ public final class Stalefish {
 			return;
 		}
 
+		answer(player, level, pos, game);
+	}
+
+	/** The fish's move after white's, and what it says. */
+	private static void answer(ServerPlayer player, ServerLevel level, BlockPos pos, Game game) {
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
 		ChessEngine.Choice choice = ChessEngine.choose(game.board, config.chessDepth, config.chessSloppiness, game.random);
 		if (choice.move() < 0) {
@@ -229,9 +252,111 @@ public final class Stalefish {
 
 		// The fish's score is for itself (black); the screen's is for white.
 		game.eval = -choice.score();
-		game.line = talk(game, choice.score(), took);
+		game.line = game.cat != null && game.random.nextInt(3) > 0 ? ServerText.tr("fairtrade.stalefish.say.cat." + game.random.nextInt(4))
+			: talk(game, choice.score(), took);
 		send(player, game, pos);
 	}
+
+	// ---- The ginger cat ---------------------------------------------------------------------------------------------------
+
+	/**
+	 * Every half second: a ginger cat near the board of a game going on takes the player's side (and a name, if it had
+	 * none); it holds still, looks at the board and plays white's moves one by one; when it walks off, the player plays again.
+	 */
+	public static void serverTick(MinecraftServer server) {
+		if (GAMES.isEmpty() || server.getTickCount() % 10 != 0) {
+			return;
+		}
+
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		for (Map.Entry<UUID, Game> entry : GAMES.entrySet()) {
+			Game game = entry.getValue();
+			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+			if (game.result != ChessPayload.PLAYING || player == null || !player.level().dimension().equals(game.fish.dimension())) {
+				continue;
+			}
+
+			ServerLevel level = player.level();
+			BlockPos pos = game.fish.pos();
+			if (!enabled() || !config.chessCat || !level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof StalefishBlock)) {
+				continue;
+			}
+
+			Cat cat = cat(level, pos, game, config.chessCatReach);
+			if (cat == null) {
+				if (game.cat != null) {
+					game.cat = null;
+					game.catLine = Component.empty();
+					game.line = ServerText.tr("fairtrade.stalefish.say.cat_gone." + game.random.nextInt(2));
+					send(player, game, pos);
+				}
+
+				continue;
+			}
+
+			long now = level.getGameTime();
+			Vec3 at = Vec3.atCenterOf(pos);
+			cat.getNavigation().stop();
+			cat.getLookControl().setLookAt(at.x, at.y, at.z);
+			if (game.cat == null || !game.cat.equals(cat.getUUID())) {
+				if (!cat.hasCustomName()) {
+					cat.setCustomName(ServerText.tr("fairtrade.stalefish.cat.name"));
+				}
+
+				game.cat = cat.getUUID();
+				game.catName = cat.getDisplayName();
+				game.catLine = catSays(game, "fairtrade.stalefish.cat.came." + game.random.nextInt(3));
+				game.line = ServerText.tr("fairtrade.stalefish.say.cat.0");
+				game.catNext = now + config.chessCatThinkTicks;
+				player.sendSystemMessage(ServerText.tr("fairtrade.stalefish.cat.takes", game.catName));
+				cat.playAmbientSound();
+				send(player, game, pos);
+				continue;
+			}
+
+			if (!game.board.whiteToMove() || now < game.catNext) {
+				continue;
+			}
+
+			ChessEngine.Choice choice = ChessEngine.choose(game.board, config.chessCatDepth, 0, game.random);
+			if (choice.move() < 0) {
+				continue;
+			}
+
+			game.catPlayed = true;
+			game.catNext = now + config.chessCatThinkTicks;
+			play(game, choice.move());
+			level.playSound(null, pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.5F, 1.3F);
+			cat.playAmbientSound();
+			game.catLine = catSays(game, "fairtrade.stalefish.cat.say." + game.random.nextInt(6));
+			if (!over(player, level, pos, game, true)) {
+				answer(player, level, pos, game);
+			}
+		}
+	}
+
+	/** A line of the cat's, its name first. */
+	private static Component catSays(Game game, String key) {
+		return Component.empty().append(game.catName.copy().withStyle(net.minecraft.ChatFormatting.GOLD)).append(": ").append(ServerText.tr(key));
+	}
+
+	/** The cat playing this game if it is still near, or else the nearest ginger cat to the board; null with none. */
+	private static @Nullable Cat cat(ServerLevel level, BlockPos pos, Game game, double reach) {
+		Vec3 at = Vec3.atCenterOf(pos);
+		if (game.cat != null && level.getEntity(game.cat) instanceof Cat playing && playing.isAlive() && playing.distanceToSqr(at) <= reach * reach) {
+			return playing;
+		}
+
+		Cat nearest = null;
+		for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(reach), c -> c.isAlive() && c.getVariant().is(CatVariants.RED))) {
+			if (cat.distanceToSqr(at) <= reach * reach && (nearest == null || cat.distanceToSqr(at) < nearest.distanceToSqr(at))) {
+				nearest = cat;
+			}
+		}
+
+		return nearest;
+	}
+
 
 	private static void play(Game game, int move) {
 		game.board = game.board.play(move);
@@ -273,7 +398,12 @@ public final class Stalefish {
 
 	private static void end(ServerPlayer player, ServerLevel level, BlockPos pos, Game game, int result, String how) {
 		game.result = result;
-		game.line = ServerText.tr("fairtrade.stalefish.say." + how + "." + game.random.nextInt(3));
+		boolean cat = result == ChessPayload.WON && game.catPlayed;
+		game.line = ServerText.tr("fairtrade.stalefish.say." + (cat ? "cat_won" : how) + "." + game.random.nextInt(3));
+		if (game.cat != null) {
+			game.catLine = catSays(game, "fairtrade.stalefish.cat." + (result == ChessPayload.WON ? "won" : result == ChessPayload.LOST ? "lost" : "drew"));
+		}
+
 		game.eval = result == ChessPayload.WON ? ChessEngine.MATE : result == ChessPayload.LOST ? -ChessEngine.MATE : 0;
 		Vec3 at = Vec3.atCenterOf(pos);
 		if (result == ChessPayload.WON) {
@@ -285,8 +415,14 @@ public final class Stalefish {
 				level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 0.8F, 1.0F);
 			}
 
-			FairTradeAdvancements.award(player, FairTradeAdvancements.STALEFISH_WIN);
-			news(level, at, ServerText.tr("fairtrade.stalefish.news.won", player.getDisplayName()));
+			if (cat) {
+				// A win the cat played is the cat's: a joke advancement, not the grandmaster's.
+				FairTradeAdvancements.award(player, FairTradeAdvancements.STALEFISH_CAT);
+				news(level, at, ServerText.tr("fairtrade.stalefish.news.cat_won", game.catName, player.getDisplayName()));
+			} else {
+				FairTradeAdvancements.award(player, FairTradeAdvancements.STALEFISH_WIN);
+				news(level, at, ServerText.tr("fairtrade.stalefish.news.won", player.getDisplayName()));
+			}
 		} else if (result == ChessPayload.LOST) {
 			// A dried fish can't sing, but it can still play a little fanfare on its board.
 			int[] notes = {12, 16, 19, 24};
@@ -315,13 +451,19 @@ public final class Stalefish {
 	}
 
 	private static void send(ServerPlayer player, Game game, BlockPos pos) {
-		Platform.INSTANCE.send(player, new ChessPayload(pos, game.board.fen(), game.lastMove, game.result, game.line, game.eval));
+		Platform.INSTANCE.send(player, new ChessPayload(pos, game.board.fen(), game.lastMove, game.result, game.line, game.eval, game.catLine));
 	}
 
 	/** The player's game, as the client sees it, for tests; null with none. */
 	public static @Nullable String fen(ServerPlayer player) {
 		Game game = GAMES.get(player.getUUID());
 		return game == null ? null : game.board.fen();
+	}
+
+	/** Whether a cat plays the player's game now; for tests. */
+	public static boolean catPlays(ServerPlayer player) {
+		Game game = GAMES.get(player.getUUID());
+		return game != null && game.cat != null;
 	}
 
 	/** The result of the player's game ({@link ChessPayload#PLAYING} and the rest), -1 with none; for tests. */

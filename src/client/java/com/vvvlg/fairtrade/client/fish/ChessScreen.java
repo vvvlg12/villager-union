@@ -167,6 +167,11 @@ public class ChessScreen extends Screen {
 		return this.data;
 	}
 
+	/** A ginger cat plays the player's side: the board takes no clicks then. */
+	public boolean catPlays() {
+		return !this.data.cat().getString().isEmpty() && this.data.result() == ChessPayload.PLAYING;
+	}
+
 	@Override
 	protected void init() {
 		int left = this.boardLeft() + BOARD + 14;
@@ -212,7 +217,7 @@ public class ChessScreen extends Screen {
 
 	/** A click on a square: picks a piece of the player's, or moves the one picked there. Whether a move was sent. */
 	public boolean click(int square) {
-		if (this.waiting || this.data.result() != ChessPayload.PLAYING || !this.board.whiteToMove()) {
+		if (this.waiting || this.catPlays() || this.data.result() != ChessPayload.PLAYING || !this.board.whiteToMove()) {
 			return false;
 		}
 
@@ -293,7 +298,7 @@ public class ChessScreen extends Screen {
 
 			if (square == this.selected) {
 				graphics.fill(x, y, x + CELL, y + CELL, 0x8857B65A);
-			} else if (square == hovered && this.board.at(square) > 0 && !this.waiting) {
+			} else if (square == hovered && this.board.at(square) > 0 && !this.waiting && !this.catPlays()) {
 				graphics.fill(x, y, x + CELL, y + CELL, 0x33FFFFFF);
 			}
 
@@ -323,6 +328,14 @@ public class ChessScreen extends Screen {
 			y += 10;
 		}
 
+		if (!this.data.cat().getString().isEmpty()) {
+			y += 4;
+			for (var line : this.font.split(this.data.cat(), PANEL)) {
+				graphics.text(this.font, line, x, y, 0xFFFFB060);
+				y += 10;
+			}
+		}
+
 		y += 6;
 		int eval = this.data.eval();
 		String number = Math.abs(eval) >= ChessEngine.MATE - 100 ? (eval > 0 ? "+M" : "-M") : String.format(Locale.ROOT, "%+.1f", eval / 100.0);
@@ -334,14 +347,14 @@ public class ChessScreen extends Screen {
 		graphics.fill(x, y, x + (int) Math.round(PANEL * share), y + 6, 0xFFF4EEDC);
 		y += 14;
 		Component status = switch (this.data.result()) {
-			case ChessPayload.WON -> Component.translatable("fairtrade.chess.won");
+			case ChessPayload.WON -> Component.translatable(this.data.cat().getString().isEmpty() ? "fairtrade.chess.won" : "fairtrade.chess.cat_won");
 			case ChessPayload.LOST -> Component.translatable("fairtrade.chess.lost");
 			case ChessPayload.DRAWN -> Component.translatable("fairtrade.chess.drawn");
-			default -> Component.translatable(this.waiting || !this.board.whiteToMove() ? "fairtrade.chess.thinking" : "fairtrade.chess.your_move");
+			default -> Component.translatable(this.catPlays() ? "fairtrade.chess.cat" : this.waiting || !this.board.whiteToMove() ? "fairtrade.chess.thinking" : "fairtrade.chess.your_move");
 		};
 		int color = this.data.result() == ChessPayload.WON ? 0xFF55FF55 : this.data.result() == ChessPayload.LOST ? 0xFFFF5555 : WHITE;
 		graphics.text(this.font, status, x, y, color);
-		if (this.data.result() == ChessPayload.PLAYING) {
+		if (this.data.result() == ChessPayload.PLAYING && !this.catPlays()) {
 			graphics.text(this.font, Component.translatable("fairtrade.chess.hint"), x, y + 12, GRAY);
 		}
 	}

@@ -262,6 +262,7 @@ import net\.minecraft\.client\.renderer\.item\.properties\.numeric\.RangeSelectI
 # --- The singing fish (0.7.0): cats sat in their own package from 26.1, a block entity type built with a builder,
 # updateTrades without the level, and 1.21.1's custom model data is one number
 net\.minecraft\.world\.entity\.animal\.feline\. => net.minecraft.world.entity.animal.
+{**/Stalefish.java} \bCatVariants\b => CatVariant
 new BlockEntityType<>\(SingingFishBlockEntity::new, Set\.of\(singingFish\)\) => BlockEntityType.Builder.of(SingingFishBlockEntity::new, singingFish).build(null)
 {**/VillagerMixin.java} private void fairtrade\$singingFish\(ServerLevel level, CallbackInfo ci\) \{ => private void fairtrade\$singingFish(CallbackInfo ci) {
 new CustomModelData\(List\.of\(\(float\) p\), List\.of\(\), List\.of\(\), List\.of\(\)\) => new CustomModelData(p)

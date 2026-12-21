@@ -1029,6 +1029,11 @@ public final class FairTradeConfig {
 		public int chessDepth = 2;
 		public int chessSloppiness = 40;
 		public double chessReach = 8.0;
+		/** A ginger cat near the Stalefish plays the game for the player. */
+		public boolean chessCat = true;
+		public double chessCatReach = 3.0;
+		public int chessCatDepth = 3;
+		public int chessCatThinkTicks = 30;
 	}
 
 	/** Sounds and particles. */
@@ -1388,6 +1393,9 @@ public final class FairTradeConfig {
 		this.fish.chessDepth = Math.clamp(this.fish.chessDepth, 1, 4);
 		this.fish.chessSloppiness = Math.clamp(this.fish.chessSloppiness, 0, 500);
 		this.fish.chessReach = Math.clamp(this.fish.chessReach, 3.0, 32.0);
+		this.fish.chessCatReach = Math.clamp(this.fish.chessCatReach, 1.0, 16.0);
+		this.fish.chessCatDepth = Math.clamp(this.fish.chessCatDepth, 1, 4);
+		this.fish.chessCatThinkTicks = Math.clamp(this.fish.chessCatThinkTicks, 0, 400);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";

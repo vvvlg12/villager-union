@@ -3072,6 +3072,11 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   сервер (`fish.chess_depth`), троекратное повторение по `ChessBoard.key`. Победа: достижение `stalefish_win`, жители
   рядом радуются. Фигуры на экране рисуются из масок 12x12 в коде. Модель `tools/StalefishModel.java`. Команда
   `/fairtrade fish stalefish` вялит ближайшую рыбу сразу; в тест-зоне вобла и треска над костром.
+  Рыжий кот (`CatVariants.RED`, в 1.21.1 `CatVariant.RED` по правилу порта) не дальше `fish.chess_cat_reach` от воблы
+  забирает партию: `Stalefish.serverTick` раз в полсекунды из `GameEvents.serverTick`, кот без имени получает имя
+  Mewtens, стоит и смотрит на доску, ходит за белых раз в `fish.chess_cat_think_ticks` с глубиной `fish.chess_cat_depth`
+  без небрежности. Ходы игрока сервер в это время не принимает. Победа с ходом кота даёт `stalefish_cat`, а не
+  `stalefish_win`. Реплика кота идёт в `ChessPayload.cat` (пусто, когда кота нет).
 - Команда `/fairtrade fish protest [stop]` (оператор): `FishProtest.start(..., always=true)` у ближайшей рыбы в 48 блоках.
 
 ### Колокол деревни нужно заслужить (0.5.0, шаг 5)

@@ -230,6 +230,7 @@ public final class GameEvents {
 		BusyPlayers.tick(server);
 		Arrivals.serverTick(server);
 		RankFeast.serverTick(server);
+		com.vvvlg.fairtrade.fish.Stalefish.serverTick(server);
 		if (server.getTickCount() % 6000 == 0) {
 			// Every five minutes: unions, trust and names left where a bell is gone for good.
 			Union.forgetLostBells(server);
