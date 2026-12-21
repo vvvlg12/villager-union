@@ -90,6 +90,11 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
 - **The composer.** Craft a blank sheet of music (paper, black dye, a feather) and right-click it in the air: a piano roll
   opens. Write a song of up to 64 steps, listen to it, name it and save it on the sheet. A deluxe fish learns it like any
   sheet (up to 6 songs of its own) and sings it. Everything is checked on the server.
+- **The Stalefish.** Hang a legendary singing fish over a lit campfire: in a game day it dries into the Stalefish, a
+  dried cod in round glasses. It sings no more, it plays chess. Click it: you are white, it answers move by move and
+  comments on the game ("Evaluation +1.3 in my favour"). Full rules: castling, en passant, promotion, mate, stalemate,
+  draws. The game runs on the server, every move is checked. Beat it for an advancement. Its strength, the rank and the
+  drying time are in the settings. `/fairtrade fish stalefish` dries the nearest fish at once.
 - **`/fairtrade fish protest`.** For operators: the villagers near the nearest singing fish come out against it now
   (`stop` ends it). The test zone has a wall band and blank sheets too.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the

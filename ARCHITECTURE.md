@@ -3059,6 +3059,19 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   (чистый лист в руке, длина, ноты, название) и пишет песню в `fairtrade_song_custom` листа. Рыба люкс учит такой лист
   (`SingingFish.learnWritten`, до `fish.compose_songs` своих песен в `Memory.custom`), в `songs()` они добавляются
   записями с id `fairtrade:custom/<хеш>`, не местные, без группы. Достижение `fish_composer`.
+- Вобла Stalefish: шахматы в `core/ChessBoard` (позиция не меняется, `play` даёт новую; клетки 0..63 от a1, фигуры числами,
+  белые плюс; ход это `from | to << 6 | promotion << 12`; рокировка, взятие на проходе, превращение, мат, пат, 50 ходов,
+  нет материала; FEN; JUnit `ChessBoardTest` со стандартными perft-позициями) и `core/ChessEngine` (negamax с отсечением,
+  дальше только взятия, материал и таблицы клеток; из ходов не хуже лучшего на `fish.chess_sloppiness` берёт случайный,
+  мат не упускает; JUnit `ChessEngineTest`). `fish/Stalefish`: `dry` раз в секунду из `SingingFish.tick` (ранг от
+  `fish.chess_rank`, горящий костёр до 3 блоков ниже с воздухом между, `Memory.dried` до `fish.chess_dry_seconds`, потом
+  `turn` ставит `StalefishBlock` и даёт достижение `stalefish`). Партии только в памяти сервера, по игроку (`GAMES`,
+  чистятся с остановкой сервера); игрок белые. `ChessPayload` (сервер -> клиент: FEN, последний ход, итог, реплика,
+  оценка для белых) открывает или обновляет `client/fish/ChessScreen`; `ChessMovePayload` (ход, `RESIGN`, `NEW_GAME`)
+  сервер проверяет: своя партия у этой рыбы, игрок не дальше `fish.chess_reach`, ход в `legalMoves`. Ответ рыбы считает
+  сервер (`fish.chess_depth`), троекратное повторение по `ChessBoard.key`. Победа: достижение `stalefish_win`, жители
+  рядом радуются. Фигуры на экране рисуются из масок 12x12 в коде. Модель `tools/StalefishModel.java`. Команда
+  `/fairtrade fish stalefish` вялит ближайшую рыбу сразу; в тест-зоне вобла и треска над костром.
 - Команда `/fairtrade fish protest [stop]` (оператор): `FishProtest.start(..., always=true)` у ближайшей рыбы в 48 блоках.
 
 ### Колокол деревни нужно заслужить (0.5.0, шаг 5)

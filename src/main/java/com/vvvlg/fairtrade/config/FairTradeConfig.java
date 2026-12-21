@@ -1018,6 +1018,17 @@ public final class FairTradeConfig {
 		public boolean compose = true;
 		public int composeSteps = 64;
 		public int composeSongs = 6;
+		/**
+		 * The Stalefish: a fish of this rank (see FishFame) hung over a lit campfire for this many seconds dries into a fish
+		 * that plays chess; how far it looks ahead (plies), how much worse than its best a move may be (hundredths of a pawn),
+		 * and how near a player stays to play.
+		 */
+		public boolean chess = true;
+		public int chessRank = 4;
+		public int chessDrySeconds = 1200;
+		public int chessDepth = 2;
+		public int chessSloppiness = 40;
+		public double chessReach = 8.0;
 	}
 
 	/** Sounds and particles. */
@@ -1372,6 +1383,11 @@ public final class FairTradeConfig {
 		this.fish.bandRadius = Math.clamp(this.fish.bandRadius, 1, 16);
 		this.fish.composeSteps = Math.clamp(this.fish.composeSteps, 8, 128);
 		this.fish.composeSongs = Math.clamp(this.fish.composeSongs, 1, 32);
+		this.fish.chessRank = Math.clamp(this.fish.chessRank, 0, com.vvvlg.fairtrade.core.FishFame.MAX_RANK);
+		this.fish.chessDrySeconds = Math.clamp(this.fish.chessDrySeconds, 1, 240000);
+		this.fish.chessDepth = Math.clamp(this.fish.chessDepth, 1, 4);
+		this.fish.chessSloppiness = Math.clamp(this.fish.chessSloppiness, 0, 500);
+		this.fish.chessReach = Math.clamp(this.fish.chessReach, 3.0, 32.0);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";

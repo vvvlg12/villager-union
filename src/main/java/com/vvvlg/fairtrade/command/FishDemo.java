@@ -109,6 +109,16 @@ final class FishDemo {
 		fish(level, origin.offset(8, 3, WALL_Z + 1), FishKind.SALMON, true).memory().alarm = true;
 		// And a radio station: the whole wall sings along with it.
 		fish(level, origin.offset(10, 3, WALL_Z + 1), FishKind.TROPICAL, true).memory().radio = config.radioRadius > 0;
+		// The Stalefish in the middle of the bottom row, and next to it a legend over a campfire that dries in half a minute.
+		Block stalefish = FairTradeContent.stalefish();
+		if (stalefish != null) {
+			level.setBlockAndUpdate(origin.offset(0, 1, WALL_Z + 1), stalefish.defaultBlockState().setValue(com.vvvlg.fairtrade.fish.StalefishBlock.FACING, Direction.SOUTH));
+			SingingFishBlockEntity drying = fish(level, origin.offset(-2, 1, WALL_Z + 1), FishKind.COD, true);
+			drying.memory().fame = com.vvvlg.fairtrade.core.FishFame.fameFor(Math.max(1, config.chessRank), config.fameStep);
+			drying.memory().dried = Math.max(0, config.chessDrySeconds - 30);
+			level.setBlockAndUpdate(origin.offset(-2, 0, WALL_Z + 1), Blocks.CAMPFIRE.defaultBlockState());
+		}
+
 		// The wall band, in the middle: it plays along with the fish around it.
 		Block band = FairTradeContent.bandMember();
 		if (band != null) {

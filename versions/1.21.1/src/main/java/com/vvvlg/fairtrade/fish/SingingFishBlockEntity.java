@@ -68,6 +68,7 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		SingingFish.list(m.towns, tag.getString("towns"), ";");
 		m.lastFishDay = (tag.contains("last_fish_day") ? tag.getLong("last_fish_day") : -1L);
 		SingingFish.list(m.custom, tag.getString("custom"), "\n");
+		m.dried = tag.getInt("dried");
 		SingingFish.Show s = this.show;
 		s.start = tag.contains("start") ? tag.getLong("start") : -1L;
 		s.stepTicks = tag.contains("step") ? tag.getInt("step") : 3;
@@ -103,6 +104,7 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		tag.putString("towns", String.join(";", m.towns));
 		tag.putLong("last_fish_day", m.lastFishDay);
 		tag.putString("custom", String.join("\n", m.custom));
+		tag.putInt("dried", m.dried);
 	}
 
 	@Override

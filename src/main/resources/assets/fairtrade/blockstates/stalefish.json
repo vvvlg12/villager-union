@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"facing=north": { "model": "fairtrade:block/stalefish" },
+		"facing=east": { "model": "fairtrade:block/stalefish", "y": 90 },
+		"facing=south": { "model": "fairtrade:block/stalefish", "y": 180 },
+		"facing=west": { "model": "fairtrade:block/stalefish", "y": 270 }
+	}
+}

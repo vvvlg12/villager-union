@@ -78,6 +78,7 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		SingingFish.list(m.towns, input.getStringOr("towns", ""), ";");
 		m.lastFishDay = input.getLongOr("last_fish_day", -1L);
 		SingingFish.list(m.custom, input.getStringOr("custom", ""), "\n");
+		m.dried = input.getIntOr("dried", 0);
 		// Only the update a client gets has the show.
 		SingingFish.Show s = this.show;
 		s.start = input.getLongOr("start", -1L);
@@ -114,6 +115,7 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		output.putString("towns", String.join(";", m.towns));
 		output.putLong("last_fish_day", m.lastFishDay);
 		output.putString("custom", String.join("\n", m.custom));
+		output.putInt("dried", m.dried);
 	}
 
 	@Override

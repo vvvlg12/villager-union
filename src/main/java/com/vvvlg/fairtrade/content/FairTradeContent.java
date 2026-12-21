@@ -62,6 +62,8 @@ public final class FairTradeContent {
 	public static final ResourceKey<Item> SONG_SHEET_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("song_sheet"));
 	public static final ResourceKey<Block> BAND_MEMBER_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("band_member"));
 	public static final ResourceKey<Item> BAND_MEMBER_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("band_member"));
+	public static final ResourceKey<Block> STALEFISH_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("stalefish"));
+	public static final ResourceKey<Item> STALEFISH_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("stalefish"));
 	public static final ResourceKey<BlockEntityType<?>> SINGING_FISH_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("singing_fish"));
 	public static final ResourceKey<BlockEntityType<?>> STOCKING_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("stocking"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
@@ -89,6 +91,8 @@ public final class FairTradeContent {
 	private static @Nullable Item songSheet;
 	private static @Nullable Block bandMember;
 	private static @Nullable Item bandMemberItem;
+	private static @Nullable Block stalefish;
+	private static @Nullable Item stalefishItem;
 	private static @Nullable BlockEntityType<SingingFishBlockEntity> singingFishEntity;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
@@ -194,6 +198,15 @@ public final class FairTradeContent {
 			.noCollision()
 			.ignitedByLava());
 		registry.accept(BAND_MEMBER_BLOCK, bandMember);
+		stalefish = new com.vvvlg.fairtrade.fish.StalefishBlock(BlockBehaviour.Properties.of()
+			.setId(STALEFISH_BLOCK)
+			.mapColor(MapColor.WOOD)
+			.strength(0.8F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.noCollision()
+			.ignitedByLava());
+		registry.accept(STALEFISH_BLOCK, stalefish);
 		winterKeys.add(stockingKey);
 		showcase = counter;
 		calendar = wallCalendar;
@@ -240,6 +253,12 @@ public final class FairTradeContent {
 				bandMemberItem = new com.vvvlg.fairtrade.fish.BandMemberItem(bandMember, hint(new Item.Properties().setId(BAND_MEMBER_ITEM).useBlockDescriptionPrefix().stacksTo(16),
 					"block.fairtrade.band_member.hint"));
 				registry.accept(BAND_MEMBER_ITEM, bandMemberItem);
+			}
+
+			if (stalefish != null) {
+				stalefishItem = new BlockItem(stalefish, hint(new Item.Properties().setId(STALEFISH_ITEM).useBlockDescriptionPrefix().stacksTo(1),
+					"block.fairtrade.stalefish.hint"));
+				registry.accept(STALEFISH_ITEM, stalefishItem);
 			}
 		}
 
@@ -343,6 +362,11 @@ public final class FairTradeContent {
 		return stack;
 	}
 
+	/** The Stalefish block, or null with the mod's content off. */
+	public static @Nullable Block stalefish() {
+		return stalefish;
+	}
+
 	/** The wall band member block, or null with the mod's content off. */
 	public static @Nullable Block bandMember() {
 		return bandMember;
@@ -415,6 +439,10 @@ public final class FairTradeContent {
 					stacks.add(fish);
 				}
 			}
+		}
+
+		if (stalefishItem != null) {
+			stacks.add(new ItemStack(stalefishItem));
 		}
 
 		for (com.vvvlg.fairtrade.fish.BandKind kind : com.vvvlg.fairtrade.fish.BandKind.values()) {

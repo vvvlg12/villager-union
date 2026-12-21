@@ -13,6 +13,13 @@ import com.vvvlg.fairtrade.core.FishScore;
 import com.vvvlg.fairtrade.client.fish.ComposerScreen;
 import com.vvvlg.fairtrade.core.CustomSong;
 import com.vvvlg.fairtrade.network.SaveSongPayload;
+import com.vvvlg.fairtrade.client.fish.ChessScreen;
+import com.vvvlg.fairtrade.core.ChessBoard;
+import com.vvvlg.fairtrade.core.FishFame;
+import com.vvvlg.fairtrade.fish.Stalefish;
+import com.vvvlg.fairtrade.fish.StalefishBlock;
+import com.vvvlg.fairtrade.network.ChessMovePayload;
+import com.vvvlg.fairtrade.network.ChessPayload;
 import com.vvvlg.fairtrade.fish.BandKind;
 import com.vvvlg.fairtrade.fish.BandMemberBlock;
 import com.vvvlg.fairtrade.fish.BandMemberItem;
@@ -139,6 +146,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.fame(context, server, config);
 				this.band(context, server, config);
 				this.composer(context, server, config);
+				this.stalefish(context, server, config);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
@@ -483,7 +491,9 @@ public class SingingFishTest implements FabricClientGameTest {
 				}
 			}
 
-			require(fish == 19, "the test zone has " + fish + " fish, not 19");
+			// With the Stalefish on: the legend drying over its campfire too.
+			int expected = FairTradeContent.stalefish() != null ? 20 : 19;
+			require(fish == expected, "the test zone has " + fish + " fish, not " + expected);
 			require(level.getEntitiesOfClass(Villager.class, zone).size() == 10, "the test zone's villagers are missing");
 			require(level.getEntitiesOfClass(Cat.class, zone).size() == 2, "the test zone's cats are missing");
 			for (Entity entity : level.getEntitiesOfClass(Entity.class, zone, e -> !(e instanceof ServerPlayer))) {
@@ -838,6 +848,89 @@ public class SingingFishTest implements FabricClientGameTest {
 		});
 		context.waitTicks(ticks[0] + 20);
 		server.runOnServer(s -> player(s).getInventory().clearContent());
+	}
+
+	/**
+	 * The Stalefish: a legend over a lit campfire dries into it; a click opens a game of chess; the server answers a move
+	 * with the fish's, refuses an illegal one, and a mate by the player wins the game and the advancement.
+	 */
+	private static final long[] STARTED = new long[1];
+
+	private void stalefish(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
+		BlockPos wall = new BlockPos(-12, 200, 15606);
+		BlockPos fish = wall.offset(12, 1, 1);
+		// The composer step leaves its screen open, and a screen that pauses would stop the drying.
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.waitTicks(2);
+		int dry = config.chessDrySeconds;
+		config.chessDrySeconds = 2;
+		try {
+			server.runCommand("fill -3 199 15608 3 199 15614 minecraft:stone");
+			server.runCommand("tp @a -0.5 200 15611.5 180 10");
+			context.waitTicks(5);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				level.setBlockAndUpdate(fish.north(), Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(fish.below(), Blocks.CAMPFIRE.defaultBlockState());
+				level.setBlockAndUpdate(fish, FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH)
+					.setValue(SingingFishBlock.FANCY, true));
+				SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				entity.memory().fame = FishFame.fameFor(FishFame.MAX_RANK, config.fameStep);
+				entity.setChanged();
+				STARTED[0] = level.getGameTime();
+			});
+			context.waitTicks(80);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				require(level.getGameTime() - STARTED[0] >= 60, "the server stood still: " + (level.getGameTime() - STARTED[0]) + " ticks, paused " + s.isPaused()
+					+ ", band fish ticking " + (SingingFish.nearest(level, wall.offset(0, 1, 1), 1.0) != null));
+				require(level.getBlockState(fish).getBlock() instanceof StalefishBlock, "the legend over the fire didn't dry: " + level.getBlockState(fish) + ", fire " + level.getBlockState(fish.below())
+					+ (level.getBlockEntity(fish) instanceof SingingFishBlockEntity left ? ", dried " + left.memory().dried + ", fame " + left.memory().fame + ", rank " + FishFame.rank(left.memory().fame, config.fameStep) : "") + ", on " + Stalefish.enabled() + ", ticking " + (SingingFish.nearest(level, fish, 1.0) != null) + ", block " + FairTradeContent.stalefish() + ", time " + level.getGameTime() + ", hash " + fish.hashCode());
+				AdvancementHolder advancement = s.getAdvancements().get(FairTradeAdvancements.STALEFISH);
+				require(advancement != null && player(s).getAdvancements().getOrStartProgress(advancement).isDone(), "no advancement for the dried fish: " + advancement + ", player at " + player(s).position() + ", fish at " + fish + ", players " + level.players().size());
+				// A fish not yet a legend stays a singer over the same fire.
+				level.setBlockAndUpdate(fish.east(2).north(), Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(fish.east(2).below(), Blocks.CAMPFIRE.defaultBlockState());
+				level.setBlockAndUpdate(fish.east(2), FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH));
+				Stalefish.open(player(s), fish);
+			});
+			context.waitTicks(10);
+			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen), "the chess screen did not open over the network");
+			// e2-e4: the fish answers, and it is white's move again.
+			require(context.computeOnClient(mc -> ((ChessScreen) mc.gui.screen()).play(12, 28)), "the screen didn't send e2-e4");
+			context.waitTicks(10);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				require(level.getBlockState(fish.east(2)).getBlock() instanceof SingingFishBlock, "a fish that is no legend dried");
+				String fen = Stalefish.fen(player(s));
+				require(fen != null && fen.contains(" w ") && !fen.equals(ChessBoard.START), "the fish didn't answer: " + fen);
+				ChessBoard board = ChessBoard.fromFen(fen);
+				require(board.at(28) == ChessBoard.PAWN, "white's pawn isn't on e4: " + fen);
+				// Moves the rules don't allow, and a move from too far away, change nothing.
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessBoard.move(28, 44, 0)));
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessBoard.move(4, 20, 0)));
+				Stalefish.move(player(s), new ChessMovePayload(fish.east(2), ChessBoard.move(11, 27, 0)));
+				require(fen.equals(Stalefish.fen(player(s))), "an illegal move went through: " + Stalefish.fen(player(s)));
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("fairtrade_stalefish_game");
+			// A mate in one for the player: the back rank.
+			server.runOnServer(s -> Stalefish.openAt(player(s), fish, "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"));
+			context.waitTicks(10);
+			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen screen && screen.board().at(0) == ChessBoard.ROOK), "the screen missed the new position");
+			require(context.computeOnClient(mc -> ((ChessScreen) mc.gui.screen()).play(0, 56)), "the screen didn't send the mate");
+			context.waitTicks(10);
+			server.runOnServer(s -> {
+				require(Stalefish.result(player(s)) == ChessPayload.WON, "the mate didn't win the game: " + Stalefish.fen(player(s)));
+				AdvancementHolder advancement = s.getAdvancements().get(FairTradeAdvancements.STALEFISH_WIN);
+				require(advancement != null && player(s).getAdvancements().getOrStartProgress(advancement).isDone(), "no advancement for beating the fish");
+			});
+			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen screen && screen.data().result() == ChessPayload.WON), "the screen doesn't show the win");
+			context.takeScreenshot("fairtrade_stalefish_won");
+			context.runOnClient(mc -> mc.gui.setScreen(null));
+		} finally {
+			config.chessDrySeconds = dry;
+		}
 	}
 
 	/** The wall band: a crab, a frog and a turtle near a singing fish move and play while it sings, and rest when it is over. */

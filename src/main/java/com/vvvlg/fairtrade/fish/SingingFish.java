@@ -121,6 +121,8 @@ public final class SingingFish {
 		public long lastFishDay = -1;
 		/** The songs players wrote that it learned, each as {@link com.vvvlg.fairtrade.core.CustomSong} encodes it. */
 		public final List<String> custom = new ArrayList<>();
+		/** Seconds it has hung over a lit campfire as a legend: enough of them and it is a Stalefish. */
+		public int dried;
 	}
 
 	/** The song being sung: what the clients get, and what only the server keeps to play it. */
@@ -869,6 +871,7 @@ public final class SingingFish {
 			FishProtest.second(level, pos, fish, Math.floorDiv(level.getGameTime(), DAY));
 			wakeUp(level, pos, state, fish);
 			festival(level, pos, state, fish);
+			Stalefish.dry(level, pos, state, fish);
 		}
 
 		if (show.ended || show.song == null) {

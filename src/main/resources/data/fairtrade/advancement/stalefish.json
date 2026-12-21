@@ -1,0 +1,20 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:stalefish"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:stalefish" }
+	],
+	"parent": "fairtrade:fish_star",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.stalefish.description", "fallback": "Dry a legendary singing fish over a campfire" },
+		"icon": { "id": "fairtrade:stalefish" },
+		"title": { "translate": "advancements.fairtrade.stalefish.title", "fallback": "Stale but Smart" },
+		"frame": "goal"
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 30 }
+}
