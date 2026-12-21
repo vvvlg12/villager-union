@@ -57,6 +57,11 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SingingFish {
 	static final long DAY = 24000L;
+
+	/** The fish's day: the count of whole days of game time. */
+	public static long today(ServerLevel level) {
+		return Math.floorDiv(level.getGameTime(), DAY);
+	}
 	/** How far players read what the fish is singing, in blocks. */
 	private static final double TELL = 16.0;
 	/** Villagers this close to the fish dance; farther ones walk up. */

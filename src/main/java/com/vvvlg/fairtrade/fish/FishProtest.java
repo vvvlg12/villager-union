@@ -133,6 +133,10 @@ public final class FishProtest {
 	 * {@code always}: a test's or the test zone's protest, which starts with anybody near, at any hour.
 	 */
 	public static boolean start(ServerLevel level, BlockPos pos, @Nullable UUID culprit, boolean always) {
+		if (!Union.enabled()) {
+			return false;
+		}
+
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
 		Vec3 center = Vec3.atCenterOf(pos);
 		double radius = Math.max(config.wakeRadius, config.listenRadius);

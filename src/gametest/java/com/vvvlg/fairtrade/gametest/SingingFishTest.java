@@ -38,6 +38,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.feline.Cat;
@@ -111,6 +112,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.battery(context, server, config);
 				this.redstone(context, server);
 				this.protest(context, server);
+				this.testZone(context, server);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
@@ -356,6 +358,33 @@ public class SingingFishTest implements FabricClientGameTest {
 	 * The village's protest against a fish: villagers come out with placards of the fish struck through and stand round it;
 	 * the fish taken down, the protest is over and they cheer.
 	 */
+	/** The test zone: {@code /fairtrade demo fish} builds every fish, villagers and cats. */
+	private void testZone(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("tp @a 200.5 200 15600.5 180 20");
+		context.waitTicks(5);
+		server.runCommand("execute as @p at @p run fairtrade demo fish force");
+		context.waitTicks(40);
+		context.takeScreenshot("fairtrade_fish_test_zone");
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			AABB zone = new AABB(160, 190, 15540, 240, 210, 15640);
+			int fish = 0;
+			for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(zone.minX, zone.minY, zone.minZ), BlockPos.containing(zone.maxX, zone.maxY, zone.maxZ))) {
+				if (level.getBlockEntity(pos) instanceof SingingFishBlockEntity) {
+					fish++;
+				}
+			}
+
+			require(fish == 16, "the test zone has " + fish + " fish, not 16");
+			require(level.getEntitiesOfClass(Villager.class, zone).size() == 10, "the test zone's villagers are missing");
+			require(level.getEntitiesOfClass(Cat.class, zone).size() == 2, "the test zone's cats are missing");
+			for (Entity entity : level.getEntitiesOfClass(Entity.class, zone, e -> !(e instanceof ServerPlayer))) {
+				entity.discard();
+			}
+		});
+		server.runCommand("tp @a 6.5 200 15599.5 180 15");
+	}
+
 	private void protest(ClientGameTestContext context, TestServerContext server) {
 		BlockPos target = PLAIN[1];
 		List<UUID> ids = server.computeOnServer(s -> {
