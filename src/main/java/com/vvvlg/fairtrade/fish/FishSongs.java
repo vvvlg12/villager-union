@@ -4,15 +4,24 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.config.ConfigManager;
+import com.vvvlg.fairtrade.config.FairTradeConfig;
+import com.vvvlg.fairtrade.core.NbsReader;
 import com.vvvlg.fairtrade.holiday.HolidayManager;
 import com.vvvlg.fairtrade.holiday.Holidays;
+import com.vvvlg.fairtrade.platform.Platform;
 
+import java.io.IOException;
 import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
@@ -57,7 +66,60 @@ public final class FishSongs extends SimplePreparableReloadListener<Map<Identifi
 			}
 		}
 
+		files(loaded);
 		return loaded;
+	}
+
+	/**
+	 * Adds the Note Block Studio songs (.nbs) from the game's (or the server's) config/fairtrade/fish_songs folder: the
+	 * server plays them, so everyone near hears them. Only deluxe fish sing them, as any other song.
+	 */
+	private static void files(Map<Identifier, FishSong> loaded) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		if (!config.songFiles) {
+			return;
+		}
+
+		Path folder = Platform.INSTANCE.configDir().resolve(FairTrade.MOD_ID).resolve("fish_songs");
+		try {
+			Files.createDirectories(folder);
+		} catch (IOException e) {
+			FairTrade.LOGGER.warn("Could not make the fish songs folder {}", folder, e);
+			return;
+		}
+
+		List<Path> songs;
+		try (Stream<Path> listed = Files.list(folder)) {
+			songs = listed.filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".nbs")).sorted().toList();
+		} catch (IOException e) {
+			FairTrade.LOGGER.warn("Could not list the fish songs folder {}", folder, e);
+			return;
+		}
+
+		for (Path path : songs) {
+			String file = path.getFileName().toString();
+			try {
+				if (Files.size(path) > config.fileMaxKb * 1024L) {
+					FairTrade.LOGGER.warn("Fish song {} is bigger than {} KB, left out", file, config.fileMaxKb);
+					continue;
+				}
+
+				NbsReader.Score score = NbsReader.read(Files.readAllBytes(path), config.fileMaxSeconds * 20);
+				String name = file.substring(0, file.length() - 4);
+				String title = score.title().isEmpty() ? name : score.title();
+				List<FishSong.Part> parts = score.parts().stream().map(part -> new FishSong.Part(part.instrument(), part.notes(), 0.6F)).toList();
+				loaded.put(Identifier.fromNamespaceAndPath(FairTrade.MOD_ID, "nbs/" + id(name)),
+					new FishSong(title, score.stepTicks(), "", score.voice(), parts, List.of(), 1));
+			} catch (IOException e) {
+				FairTrade.LOGGER.warn("Could not read fish song {}: {}", file, e.getMessage());
+			}
+		}
+	}
+
+	/** A file name as an id's path: lower case, other signs as _. */
+	static String id(String name) {
+		String id = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+		return id.isEmpty() ? "song" : id;
 	}
 
 	@Override

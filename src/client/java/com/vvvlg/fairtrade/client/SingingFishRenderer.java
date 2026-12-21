@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
@@ -33,17 +34,22 @@ import org.jspecify.annotations.Nullable;
  */
 public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlockEntity, SingingFishRenderer.State> {
 	private final ItemModelResolver itemModelResolver;
+	private final VanillaFish vanilla;
 
 	public static class State extends BlockEntityRenderState {
 		Direction facing = Direction.NORTH;
 		FishKind kind = FishKind.COD;
 		FishPose pose = FishPose.REST;
 		boolean hat;
+		boolean fancy;
+		long place;
+		double time;
 		final Map<Integer, ItemStackRenderState> parts = new java.util.HashMap<>();
 	}
 
 	public SingingFishRenderer(BlockEntityRendererProvider.Context context) {
 		this.itemModelResolver = context.itemModelResolver();
+		this.vanilla = new VanillaFish(context::bakeLayer);
 	}
 
 	@Override
@@ -61,6 +67,9 @@ public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlock
 		double time = fish.getLevel() != null ? fish.getLevel().getGameTime() + partialTicks : 0.0;
 		state.pose = FishPose.of(fish.show(), time, state.kind);
 		state.hat = !HolidayHats.hat().isEmpty();
+		state.fancy = SingingFish.fancy(block);
+		state.place = fish.getBlockPos().asLong();
+		state.time = time;
 		for (int part : FishPose.PARTS) {
 			ItemStackRenderState item = state.parts.computeIfAbsent(part, p -> new ItemStackRenderState());
 			this.itemModelResolver.updateForTopItem(item, FishPose.part(state.kind, part), ItemDisplayContext.FIXED, fish.getLevel(), null, part);
@@ -76,6 +85,12 @@ public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlock
 		poseStack.translate(0.5F, 0.0F, 0.5F);
 		PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(SingingFish.yaw(state.facing)));
 		poseStack.translate(-0.5F, 0.0F, -0.5F);
+		if (!state.fancy) {
+			this.plain(state, poseStack, collector);
+			poseStack.popPose();
+			return;
+		}
+
 		// The whole fish turns out from the board about the root of its tail.
 		about(poseStack, kind.base(), 0.0F, FishPose.BACK, () -> PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(-pose.turn() * FishPose.TURN_DEGREES)));
 
@@ -97,6 +112,23 @@ public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlock
 		about(poseStack, kind.base(), 0.0F, 13.75F, () -> PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(FishPose.tailDegrees(pose))));
 		this.part(state, FishPose.TAIL, poseStack, collector);
 		poseStack.popPose();
+	}
+
+	/** A plain fish: the game's own, drawn layer by layer, its parts set as each layer is drawn (the drawing comes later). */
+	private void plain(State state, PoseStack poseStack, SubmitNodeCollector collector) {
+		VanillaFish.Model model = this.vanilla.model(state.kind, state.pose.puff(), state.place);
+		VanillaFish.place(poseStack, PoseBridge::rotate, model, state.pose);
+		FishPose pose = state.pose;
+		double time = state.time;
+		int light = state.lightCoords;
+		for (VanillaFish.Layer layer : model.layers()) {
+			collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(layer.texture()), (at, consumer) -> {
+				VanillaFish.pose(model, pose, time);
+				PoseStack drawn = new PoseStack();
+				drawn.last().set(at);
+				layer.root().render(drawn, consumer, light, OverlayTexture.NO_OVERLAY, layer.color());
+			});
+		}
 	}
 
 	/** Does a move about a point of the model, in sixteenths. */

@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -42,6 +43,8 @@ import org.jspecify.annotations.Nullable;
  */
 public class SingingFishBlock extends HorizontalDirectionalBlock implements EntityBlock {
 	public static final EnumProperty<FishKind> KIND = EnumProperty.create("kind", FishKind.class);
+	/** A fancy fish (sold by master fishermen) sings every song; a plain one (crafted) is the game's own fish and knows one. */
+	public static final BooleanProperty FANCY = BooleanProperty.create("fancy");
 	private static final VoxelShape SHAPE_NORTH = Block.box(0.5, 2.5, 11.0, 15.5, 14.0, 16.0);
 	private static final VoxelShape SHAPE_SOUTH = Block.box(0.5, 2.5, 0.0, 15.5, 14.0, 5.0);
 	private static final VoxelShape SHAPE_WEST = Block.box(11.0, 2.5, 0.5, 16.0, 14.0, 15.5);
@@ -49,7 +52,7 @@ public class SingingFishBlock extends HorizontalDirectionalBlock implements Enti
 
 	public SingingFishBlock(BlockBehaviour.Properties properties) {
 		super(properties);
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(KIND, FishKind.COD));
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(KIND, FishKind.COD).setValue(FANCY, false));
 	}
 
 	/** Minecraft 26.2 asks every block for a codec of its type; in 26.3 this overrides nothing. */
@@ -59,7 +62,7 @@ public class SingingFishBlock extends HorizontalDirectionalBlock implements Enti
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, KIND);
+		builder.add(FACING, KIND, FANCY);
 	}
 
 	/** On the side of a block, looking away from it. */
@@ -124,7 +127,7 @@ public class SingingFishBlock extends HorizontalDirectionalBlock implements Enti
 		}
 
 		if (player.isSecondaryUseActive()) {
-			SingingFish.cycle(serverLevel, pos, fish, serverPlayer);
+			SingingFish.cycle(serverLevel, pos, state, fish, serverPlayer);
 		} else {
 			SingingFish.press(serverLevel, pos, state, fish, serverPlayer);
 		}

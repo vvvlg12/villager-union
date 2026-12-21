@@ -39,7 +39,7 @@ public final class FishTrade {
 		RandomSource random = villager.getRandom();
 		FishKind kind = random.nextDouble() < config.fish.goldenChance ? FishKind.GOLDEN
 			: new FishKind[] {FishKind.COD, FishKind.SALMON, FishKind.TROPICAL, FishKind.PUFFERFISH}[random.nextInt(4)];
-		ItemStack fish = FairTradeContent.singingFish(kind);
+		ItemStack fish = FairTradeContent.singingFish(kind, true);
 		if (fish.isEmpty()) {
 			return;
 		}

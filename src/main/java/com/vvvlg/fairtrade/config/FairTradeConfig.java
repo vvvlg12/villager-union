@@ -933,6 +933,16 @@ public final class FairTradeConfig {
 		public double goldenChance = 0.15;
 		/** Songs from one fish for the advancement "That's Enough!". */
 		public int enoughSongs = 50;
+		/** The song a plain (crafted) fish knows, by its id: the only one it sings. */
+		public String plainSong = "fairtrade:glub_boogie";
+		/** Songs' worth of battery a plain fish uses up for one song. */
+		public int plainCost = 3;
+		/** A fancy fish also sings the songs (.nbs, Note Block Studio) in the folder config/fairtrade/fish_songs of the game or server. */
+		public boolean songFiles = true;
+		/** A song file longer than this, in seconds, is cut off there. */
+		public int fileMaxSeconds = 300;
+		/** A song file bigger than this, in kilobytes, is not read. */
+		public int fileMaxKb = 1024;
 	}
 
 	/** Sounds and particles. */
@@ -1249,6 +1259,12 @@ public final class FairTradeConfig {
 		this.fish.price = Math.clamp(this.fish.price, 1, 64);
 		this.fish.goldenChance = Math.clamp(this.fish.goldenChance, 0.0, 1.0);
 		this.fish.enoughSongs = Math.clamp(this.fish.enoughSongs, 1, 10000);
+		this.fish.plainCost = Math.clamp(this.fish.plainCost, 1, 100);
+		this.fish.fileMaxSeconds = Math.clamp(this.fish.fileMaxSeconds, 10, 1800);
+		this.fish.fileMaxKb = Math.clamp(this.fish.fileMaxKb, 16, 16384);
+		if (this.fish.plainSong == null) {
+			this.fish.plainSong = "fairtrade:glub_boogie";
+		}
 
 		if (this.repair == null) {
 			this.repair = new Repair();

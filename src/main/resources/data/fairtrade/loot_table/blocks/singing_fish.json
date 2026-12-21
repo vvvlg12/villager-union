@@ -11,7 +11,7 @@
 					"type": "minecraft:item",
 					"name": "fairtrade:singing_fish",
 					"modifier": [
-						{ "type": "minecraft:copy_state", "block": "fairtrade:singing_fish", "properties": ["kind"] },
+						{ "type": "minecraft:copy_state", "block": "fairtrade:singing_fish", "properties": ["kind", "fancy"] },
 						{ "type": "minecraft:copy_components", "source": "block_entity", "include": ["minecraft:custom_name", "minecraft:custom_data"] }
 					]
 				}

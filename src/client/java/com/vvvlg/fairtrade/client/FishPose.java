@@ -80,7 +80,7 @@ public record FishPose(float turn, float jaw, float tail, float puff) {
 	/** The stack that draws a part of a kind of fish (one of {@link #PARTS}); EMPTY with the mod's content off. */
 	public static ItemStack part(FishKind kind, int part) {
 		return STACKS.computeIfAbsent(kind, k -> new java.util.HashMap<>()).computeIfAbsent(part, p -> {
-			ItemStack stack = FairTradeContent.singingFish(kind);
+			ItemStack stack = FairTradeContent.singingFish(kind, true);
 			if (!stack.isEmpty()) {
 				stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of((float) p), List.of(), List.of(), List.of()));
 			}

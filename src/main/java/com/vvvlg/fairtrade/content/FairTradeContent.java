@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.fish.FishKind;
 import com.vvvlg.fairtrade.fish.SingingFishBlock;
 import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
+import com.vvvlg.fairtrade.fish.SingingFishItem;
 import com.vvvlg.fairtrade.version.VersionBridge;
 
 import java.util.ArrayList;
@@ -215,8 +216,8 @@ public final class FairTradeContent {
 		registry.accept(CALENDAR_ITEM, calendarItem);
 		registry.accept(SHOWCASE_ITEM, showcaseItem);
 		if (singingFish != null) {
-			singingFishItem = new BlockItem(singingFish, hint(new Item.Properties().setId(SINGING_FISH_ITEM).useBlockDescriptionPrefix().stacksTo(16),
-				"block.fairtrade.singing_fish.hint", "block.fairtrade.singing_fish.hint_use"));
+			singingFishItem = new SingingFishItem(singingFish, hint(new Item.Properties().setId(SINGING_FISH_ITEM).useBlockDescriptionPrefix().stacksTo(16),
+				"block.fairtrade.singing_fish.hint", "block.fairtrade.singing_fish.hint_use", "block.fairtrade.singing_fish.hint_kinds"));
 			registry.accept(SINGING_FISH_ITEM, singingFishItem);
 		}
 
@@ -310,13 +311,14 @@ public final class FairTradeContent {
 	}
 
 	/** A singing fish of this kind as an item; EMPTY with the mod's content off. */
-	public static ItemStack singingFish(FishKind kind) {
+	public static ItemStack singingFish(FishKind kind, boolean fancy) {
 		if (singingFishItem == null) {
 			return ItemStack.EMPTY;
 		}
 
 		ItemStack stack = new ItemStack(singingFishItem);
-		stack.set(DataComponents.BLOCK_STATE, new BlockItemStateProperties(Map.of(SingingFishBlock.KIND.getName(), kind.getSerializedName())));
+		stack.set(DataComponents.BLOCK_STATE, new BlockItemStateProperties(Map.of(SingingFishBlock.KIND.getName(), kind.getSerializedName(),
+			SingingFishBlock.FANCY.getName(), String.valueOf(fancy || kind == FishKind.GOLDEN))));
 		return stack;
 	}
 
@@ -362,10 +364,13 @@ public final class FairTradeContent {
 		}
 
 		winterItems.forEach(item -> stacks.add(new ItemStack(item)));
-		for (FishKind kind : FishKind.values()) {
-			ItemStack fish = singingFish(kind);
-			if (!fish.isEmpty()) {
-				stacks.add(fish);
+		// The plain (crafted) fish, then the fancy ones the master fishermen sell; no plain golden one.
+		for (boolean fancy : new boolean[] {false, true}) {
+			for (FishKind kind : FishKind.values()) {
+				ItemStack fish = singingFish(kind, fancy);
+				if (!fish.isEmpty() && (fancy || kind != FishKind.GOLDEN)) {
+					stacks.add(fish);
+				}
 			}
 		}
 

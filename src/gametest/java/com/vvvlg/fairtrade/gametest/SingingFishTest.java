@@ -12,7 +12,13 @@ import com.vvvlg.fairtrade.fish.FishSongs;
 import com.vvvlg.fairtrade.fish.SingingFish;
 import com.vvvlg.fairtrade.fish.SingingFishBlock;
 import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
+import com.vvvlg.fairtrade.platform.Platform;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -49,6 +55,9 @@ public class SingingFishTest implements FabricClientGameTest {
 	/** The fish on the north wall, looking south at the player; a comparator reading it in front. */
 	private static final BlockPos FISH = CENTER.offset(0, 0, -3);
 	private static final BlockPos COMPARATOR = FISH.south();
+	/** Plain (crafted) fish round it: the game's own fish. */
+	private static final BlockPos[] PLAIN = {FISH.west(2), FISH.east(2), FISH.west(2).above(2), FISH.east(2).above(2)};
+	private static final FishKind[] PLAIN_KINDS = {FishKind.COD, FishKind.PUFFERFISH, FishKind.SALMON, FishKind.TROPICAL};
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -62,6 +71,7 @@ public class SingingFishTest implements FabricClientGameTest {
 			config.pauseSeconds = 0;
 			try {
 				this.songs();
+				this.songFile(context, server);
 				server.runOnServer(s -> {
 					ServerLevel level = s.overworld();
 					Arena.build(level, CENTER, 6, false);
@@ -72,7 +82,11 @@ public class SingingFishTest implements FabricClientGameTest {
 					}
 
 					level.setBlockAndUpdate(FISH, FairTradeContent.singingFish().defaultBlockState()
-						.setValue(SingingFishBlock.FACING, Direction.SOUTH).setValue(SingingFishBlock.KIND, FishKind.TROPICAL));
+						.setValue(SingingFishBlock.FACING, Direction.SOUTH).setValue(SingingFishBlock.KIND, FishKind.TROPICAL).setValue(SingingFishBlock.FANCY, true));
+					for (int i = 0; i < PLAIN.length; i++) {
+						level.setBlockAndUpdate(PLAIN[i], FairTradeContent.singingFish().defaultBlockState()
+							.setValue(SingingFishBlock.FACING, Direction.SOUTH).setValue(SingingFishBlock.KIND, PLAIN_KINDS[i]));
+					}
 					level.setBlockAndUpdate(COMPARATOR, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.NORTH));
 					require(level.getBlockEntity(FISH) instanceof SingingFishBlockEntity, "the fish has no block entity");
 				});
@@ -82,6 +96,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				context.waitTicks(20);
 				context.takeScreenshot("fairtrade_fish_quiet");
 				this.press(context, server, config);
+				this.plain(context, server, config);
 				this.cycle(server);
 				this.battery(context, server, config);
 				this.redstone(context, server);
@@ -102,6 +117,75 @@ public class SingingFishTest implements FabricClientGameTest {
 
 		require(all.stream().anyMatch(entry -> "fairtrade:new_year".equals(entry.song().holiday())), "the holiday song is missing");
 		require(FishSongs.INSTANCE.now(false).stream().noneMatch(entry -> !entry.song().holiday().isEmpty()), "a holiday song is sung with holiday songs off");
+	}
+
+	/**
+	 * A Note Block Studio song put in the config folder loads on /reload as a deluxe fish's song; a plain fish keeps its one.
+	 * The file is the old format: a C major run on the harp over a bass.
+	 */
+	private void songFile(ClientGameTestContext context, TestServerContext server) {
+		Path file = Platform.INSTANCE.configDir().resolve("fairtrade/fish_songs/fish_test_tune.nbs");
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		int[] keys = {45, 47, 49, 50, 52, 54, 56, 57};
+		shortLe(out, keys.length);
+		shortLe(out, 2);
+		for (String text : new String[] {"Test Tune", "", "", ""}) {
+			string(out, text);
+		}
+
+		shortLe(out, 1000);
+		out.write(0);
+		out.write(10);
+		out.write(4);
+		for (int i = 0; i < 10; i++) {
+			shortLe(out, 0);
+		}
+
+		string(out, "");
+		for (int key : keys) {
+			shortLe(out, 1);
+			shortLe(out, 1);
+			out.write(0);
+			out.write(key);
+			shortLe(out, 1);
+			out.write(1);
+			out.write(key - 12);
+			shortLe(out, 0);
+		}
+
+		shortLe(out, 0);
+		try {
+			Files.createDirectories(file.getParent());
+			Files.write(file, out.toByteArray());
+			server.runCommand("reload");
+			context.waitTicks(40);
+			FishSongs.Entry song = FishSongs.INSTANCE.get("fairtrade:nbs/fish_test_tune");
+			require(song != null, "the song file didn't load");
+			require("Test Tune".equals(song.song().title()) && song.song().steps() == keys.length && song.song().parts().size() == 1,
+				"the song file read wrong: " + song.song());
+			BlockState plain = FairTradeContent.singingFish().defaultBlockState();
+			require(SingingFish.songs(plain).size() == 1 && SingingFish.songs(plain.setValue(SingingFishBlock.FANCY, true)).contains(song),
+				"only a deluxe fish sings song files");
+			Files.delete(file);
+		} catch (IOException e) {
+			throw new AssertionError("could not write the song file", e);
+		}
+
+		server.runCommand("reload");
+		context.waitTicks(40);
+		require(FishSongs.INSTANCE.get("fairtrade:nbs/fish_test_tune") == null, "a taken away song file stays");
+	}
+
+	private static void shortLe(ByteArrayOutputStream out, int value) {
+		out.write(value & 0xFF);
+		out.write(value >> 8 & 0xFF);
+	}
+
+	private static void string(ByteArrayOutputStream out, String text) {
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		shortLe(out, bytes.length);
+		shortLe(out, 0);
+		out.write(bytes, 0, bytes.length);
 	}
 
 	private static SingingFishBlockEntity fish(MinecraftServer server) {
@@ -146,6 +230,37 @@ public class SingingFishTest implements FabricClientGameTest {
 		server.runOnServer(s -> require(!fish(s).show().on(s.overworld().getGameTime()), "the fish didn't stop singing"));
 		context.waitTicks(4);
 		require(server.computeOnServer(SingingFishTest::comparator) == 0, "the comparator still reads a song when the fish is quiet");
+	}
+
+	/** A plain fish knows one song, a sneaking press doesn't change it, and a song costs it more battery. All of them sing at once for a look. */
+	private void plain(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
+		server.runCommand("tp @a 6.5 200.5 15601.5 180 5");
+		context.waitTicks(5);
+		context.takeScreenshot("fairtrade_fish_plain_quiet");
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			BlockPos cod = PLAIN[0];
+			BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(cod), Direction.SOUTH, cod, false);
+			player.setShiftKeyDown(true);
+			level.getBlockState(cod).useWithoutItem(level, player, hit);
+			player.setShiftKeyDown(false);
+			SingingFishBlockEntity fish = (SingingFishBlockEntity) level.getBlockEntity(cod);
+			require(fish != null && fish.memory().song.isEmpty(), "a plain fish picked another song");
+			for (BlockPos at : PLAIN) {
+				level.getBlockState(at).useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(at), Direction.SOUTH, at, false));
+			}
+
+			require(fish.show().on(level.getGameTime()), "a plain fish didn't sing");
+			require(fish.memory().charge == config.batterySongs - config.plainCost, "a plain fish's song didn't cost it more: " + fish.memory().charge);
+		});
+		server.runCommand("tp @a 6.5 200.5 15601.5 180 5");
+		context.waitTicks(30);
+		context.takeScreenshot("fairtrade_fish_plain");
+		context.waitTicks(52);
+		context.takeScreenshot("fairtrade_fish_plain_chorus");
+		context.waitTicks(200);
+		server.runCommand("tp @a 6.5 200 15599.5 180 15");
 	}
 
 	/** A sneaking press picks the next song without singing. */
@@ -204,7 +319,7 @@ public class SingingFishTest implements FabricClientGameTest {
 			require(drops.size() == 1, "the fish didn't drop itself: " + drops.size());
 			ItemStack stack = drops.getFirst().getItem();
 			BlockItemStateProperties props = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY);
-			require("tropical".equals(props.properties().get("kind")), "the fish lost its kind: " + props.properties());
+			require("tropical".equals(props.properties().get("kind")) && "true".equals(props.properties().get("fancy")), "the fish lost its kind: " + props.properties());
 			require(stack.has(DataComponents.CUSTOM_DATA) && stack.get(DataComponents.CUSTOM_DATA).copyTag().toString().contains(String.valueOf(charge)),
 				"the fish lost its charge");
 		});

@@ -151,7 +151,7 @@ public final class SingingFish {
 
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
 		Memory memory = fish.memory;
-		List<FishSongs.Entry> songs = FishSongs.INSTANCE.now(config.holidaySongs);
+		List<FishSongs.Entry> songs = songs(state);
 		if (songs.isEmpty() || full() > 0 && charge(memory) <= 0) {
 			twitch(level, pos, state, fish);
 			tell(player, ServerText.tr(songs.isEmpty() ? "fairtrade.fish.no_songs" : "fairtrade.fish.battery_dead"));
@@ -163,7 +163,8 @@ public final class SingingFish {
 		FishSong song = entry.song();
 		boolean low = full() > 0 && charge(memory) <= Math.ceil(full() * config.lowBattery);
 		if (full() > 0) {
-			memory.charge = charge(memory) - 1;
+			// A plain fish eats batteries: a song costs it more.
+			memory.charge = Math.max(0, charge(memory) - (fancy(state) ? 1 : config.plainCost));
 		}
 
 		long day = Math.floorDiv(level.getGameTime(), DAY);
@@ -217,10 +218,16 @@ public final class SingingFish {
 	}
 
 	/** A sneaking press: the next song, for the next press. */
-	public static void cycle(ServerLevel level, BlockPos pos, SingingFishBlockEntity fish, ServerPlayer player) {
-		List<FishSongs.Entry> songs = FishSongs.INSTANCE.now(ConfigManager.get().fish.holidaySongs);
+	public static void cycle(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, ServerPlayer player) {
+		List<FishSongs.Entry> songs = songs(state);
 		if (songs.isEmpty()) {
 			tell(player, ServerText.tr("fairtrade.fish.no_songs"));
+			return;
+		}
+
+		if (!fancy(state)) {
+			// A plain fish knows one song.
+			tell(player, ServerText.tr("fairtrade.fish.one_song", ServerText.tr(songs.getFirst().song().title()).withStyle(ChatFormatting.YELLOW)));
 			return;
 		}
 
@@ -427,6 +434,22 @@ public final class SingingFish {
 	}
 
 	// ---- Helpers ---------------------------------------------------------------------------------------------------------
+
+	/** The songs this fish sings in turn: a fancy one every song of the day, a plain one only its own. */
+	public static List<FishSongs.Entry> songs(BlockState state) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		List<FishSongs.Entry> all = FishSongs.INSTANCE.now(config.holidaySongs);
+		if (fancy(state) || all.isEmpty()) {
+			return all;
+		}
+
+		FishSongs.Entry own = FishSongs.INSTANCE.get(config.plainSong);
+		return List.of(own != null ? own : all.getFirst());
+	}
+
+	public static boolean fancy(BlockState state) {
+		return state.hasProperty(SingingFishBlock.FANCY) && state.getValue(SingingFishBlock.FANCY);
+	}
 
 	private static int index(List<FishSongs.Entry> songs, String id) {
 		for (int i = 0; i < songs.size(); i++) {

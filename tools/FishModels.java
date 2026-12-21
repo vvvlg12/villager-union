@@ -177,19 +177,48 @@ public class FishModels {
 			preview(kind, plaque, plaqueAtlas, fish, atlas);
 		}
 
+		// The plain (crafted) fish: in the world its renderer draws the game's own fish; as an item, the plaque with the
+		// game's own fish item on it (its texture by name, from the player's game: nothing of Mojang's in the mod).
+		// Two models, as one model may take its textures from one atlas only: the game's items are in their own.
+		write(ASSETS.resolve("models/item/singing_fish_plaque.json"), model(plaqueElements, textures(false, null), DISPLAY));
+		StringBuilder plainCases = new StringBuilder();
+		for (String[] plain : PLAIN) {
+			String sprite = "\t\t{ \"from\": [2, 3, 14.4], \"to\": [14, 15, 14.4], \"faces\": { \"north\": { \"uv\": [0, 0, 16, 16], \"texture\": \"#sprite\" } } }";
+			String textures = "{ \"sprite\": \"minecraft:item/" + plain[1] + "\", \"particle\": \"minecraft:item/" + plain[1] + "\" }";
+			write(ASSETS.resolve("models/item/singing_fish_plain_" + plain[0] + ".json"), model(sprite, textures, DISPLAY));
+			plainCases.append(String.format(Locale.ROOT, "%s\t\t\t\t\t{ \"when\": \"%s\", \"model\": { \"type\": \"minecraft:composite\", \"models\": [{ \"type\": \"minecraft:model\", \"model\": \"fairtrade:item/singing_fish_plaque\" }, { \"type\": \"minecraft:model\", \"model\": \"fairtrade:item/singing_fish_plain_%s\" }] } }",
+				plainCases.isEmpty() ? "" : ",\n", plain[0], plain[0]));
+		}
+
 		write(ASSETS.resolve("items/singing_fish.json"), """
 			{
 				"model": {
 					"type": "minecraft:select",
 					"property": "minecraft:block_state",
-					"block_state_property": "kind",
+					"block_state_property": "fancy",
 					"cases": [
+						{ "when": "true", "model": {
+							"type": "minecraft:select",
+							"property": "minecraft:block_state",
+							"block_state_property": "kind",
+							"cases": [
 			%s
+							],
+							"fallback": %s
+						} }
 					],
-					"fallback": %s
+					"fallback": {
+						"type": "minecraft:select",
+						"property": "minecraft:block_state",
+						"block_state_property": "kind",
+						"cases": [
+			%s
+						],
+						"fallback": %s
+					}
 				}
 			}
-			""".formatted(kindCases, parts(KINDS.get(0))));
+			""".formatted(kindCases, parts(KINDS.get(0)), plainCases, parts(KINDS.get(4))));
 		write(ASSETS_121.resolve("models/item/singing_fish.json"), "{\n\t\"parent\": \"fairtrade:item/singing_fish_cod\"\n}\n");
 		StringBuilder states = new StringBuilder("{\n\t\"variants\": {\n");
 		String[] facings = {"north", "east", "south", "west"};
@@ -217,6 +246,10 @@ public class FishModels {
 	// ---- Shapes -------------------------------------------------------------------------------------------------------
 
 	/** The plaque: a dark frame on the wall, a varnished board on it, a brass label and the red button under the fish. */
+	/** The plain fish: its kind and the game's item it shows as an item. A plain golden one isn't made: it falls back to the fancy. */
+	private static final List<String[]> PLAIN = List.of(new String[] {"cod", "cod"}, new String[] {"salmon", "salmon"},
+		new String[] {"tropical", "tropical_fish"}, new String[] {"pufferfish", "pufferfish"});
+
 	private static List<Box> plaque() {
 		List<Box> boxes = new ArrayList<>();
 		boxes.add(new Box(Part.PLAQUE, Stuff.FRAME, 0.25, 2.5, 15.25, 15.75, 14.0, 16.0));

@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.fish.SingingFishBlock;
 import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
 
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
@@ -22,9 +23,11 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlockEntity> {
 	private final ItemRenderer itemRenderer;
+	private final VanillaFish vanilla;
 
 	public SingingFishRenderer(BlockEntityRendererProvider.Context context) {
 		this.itemRenderer = context.getItemRenderer();
+		this.vanilla = new VanillaFish(context::bakeLayer);
 	}
 
 	@Override
@@ -39,6 +42,18 @@ public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlock
 		poseStack.translate(0.5F, 0.0F, 0.5F);
 		poseStack.mulPose(Axis.YP.rotationDegrees(SingingFish.yaw(facing)));
 		poseStack.translate(-0.5F, 0.0F, -0.5F);
+		if (!SingingFish.fancy(block)) {
+			VanillaFish.Model model = this.vanilla.model(kind, pose.puff(), fish.getBlockPos().asLong());
+			VanillaFish.place(poseStack, PoseStack::mulPose, model, pose);
+			VanillaFish.pose(model, pose, time);
+			for (VanillaFish.Layer layer : model.layers()) {
+				layer.root().render(poseStack, buffers.getBuffer(RenderType.entityCutout(layer.texture())), light, OverlayTexture.NO_OVERLAY, layer.color());
+			}
+
+			poseStack.popPose();
+			return;
+		}
+
 		about(poseStack, kind.base(), 0.0F, FishPose.BACK, () -> poseStack.mulPose(Axis.YP.rotationDegrees(-pose.turn() * FishPose.TURN_DEGREES)));
 
 		poseStack.pushPose();
