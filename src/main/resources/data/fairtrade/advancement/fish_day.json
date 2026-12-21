@@ -10,7 +10,7 @@
 		"fairtrade": { "trigger": "minecraft:impossible" }
 	},
 	"display": {
-		"description": { "translate": "advancements.fairtrade.fish_day.description", "fallback": "Sing on Fish Day, the festival of singing fish" },
+		"description": { "translate": "advancements.fairtrade.fish_day.description", "fallback": "Hear a singing fish on Fish Day, the festival of fish" },
 		"icon": { "id": "fairtrade:singing_fish" },
 		"title": { "translate": "advancements.fairtrade.fish_day.title", "fallback": "Fish Day" },
 		"frame": "goal"

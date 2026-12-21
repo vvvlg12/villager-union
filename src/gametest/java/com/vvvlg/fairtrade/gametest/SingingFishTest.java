@@ -10,6 +10,9 @@ import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.FishFame;
 import com.vvvlg.fairtrade.core.FishScore;
+import com.vvvlg.fairtrade.client.fish.ComposerScreen;
+import com.vvvlg.fairtrade.core.CustomSong;
+import com.vvvlg.fairtrade.network.SaveSongPayload;
 import com.vvvlg.fairtrade.fish.BandKind;
 import com.vvvlg.fairtrade.fish.BandMemberBlock;
 import com.vvvlg.fairtrade.fish.BandMemberItem;
@@ -45,6 +48,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -134,6 +138,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.medium(context, server, config);
 				this.fame(context, server, config);
 				this.band(context, server, config);
+				this.composer(context, server, config);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
@@ -740,6 +745,99 @@ public class SingingFishTest implements FabricClientGameTest {
 			config.choirRadius = choir;
 			config.fameStep = step;
 		}
+	}
+
+	/** The composer: a blank sheet opens the screen, a song written there lands on the sheet, a fish learns it and sings it; bad songs are refused. */
+	private void composer(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
+		BlockPos wall = new BlockPos(-12, 200, 15606);
+		BlockPos fish = wall.offset(0, 1, 1);
+		int[] ticks = new int[1];
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			player.getInventory().clearContent();
+			level.setBlockAndUpdate(fish, level.getBlockState(fish).setValue(SingingFishBlock.FANCY, true));
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FairTradeContent.songSheet(), 2));
+			require(SongSheet.blank(player.getMainHandItem()), "a new sheet is not blank");
+			require(SongSheet.onUseItem(player, level, InteractionHand.MAIN_HAND) == InteractionResult.SUCCESS, "a blank sheet in the air doesn't open the composer");
+			// Songs the screen would never send: no title, a note out of range, too long, no notes.
+			for (SaveSongPayload bad : new SaveSongPayload[] {new SaveSongPayload("", 4, "1 2 3"), new SaveSongPayload("Bad", 4, "1 99 3"),
+				new SaveSongPayload("Bad", 4, "1 ".repeat(config.composeSteps + 1).strip()), new SaveSongPayload("Bad", 4, ". . ."), new SaveSongPayload("Bad", 40, "1 2")}) {
+				SongSheet.save(player, bad);
+			}
+
+			require(player.getMainHandItem().getCount() == 2 && SongSheet.blank(player.getMainHandItem()), "a bad song went on the sheet");
+		});
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof ComposerScreen), "the composer did not open over the network");
+		context.runOnClient(mc -> {
+			ComposerScreen screen = (ComposerScreen) mc.gui.screen();
+			int[] tune = {12, 14, 16, 17, 19, 17, 16, 14, 12, -1, 7, 9, 12, 14, 12, 9, 7, 7, 9, 12, 16, 19, 24, 19};
+			for (int i = 0; i < tune.length; i++) {
+				if (tune[i] >= 0) {
+					screen.toggle(i, tune[i]);
+				}
+			}
+
+			screen.toggle(9, 5);
+			screen.toggle(9, 5);
+			screen.name("Wall Waltz");
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("fairtrade_fish_composer");
+		context.runOnClient(mc -> ((ComposerScreen) mc.gui.screen()).save());
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> !(mc.gui.screen() instanceof ComposerScreen)), "the composer stays open after saving");
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer player = player(s);
+			ItemStack written = ItemStack.EMPTY;
+			int blank = 0;
+			for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+				ItemStack held = player.getInventory().getItem(i);
+				if (SongSheet.blank(held)) {
+					blank += held.getCount();
+				} else if (SongSheet.custom(held) != null) {
+					written = held;
+				}
+			}
+
+			require(blank == 1, "the blank sheet was not used up (" + blank + ")");
+			CustomSong song = SongSheet.custom(written);
+			require(song != null && song.title().equals("Wall Waltz") && song.voice().startsWith("12 14 16 17"), "the sheet carries the wrong song: " + song);
+			require(!SongSheet.blank(written) && SongSheet.onUseItem(player, level, InteractionHand.MAIN_HAND) != null, "a written sheet counts as blank");
+			player.setItemInHand(InteractionHand.MAIN_HAND, written);
+			require(SongSheet.onUseItem(player, level, InteractionHand.MAIN_HAND) == InteractionResult.PASS, "a written sheet opens the composer");
+			SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+			BlockState state = level.getBlockState(fish);
+			entity.memory().custom.clear();
+			SingingFish.learn(level, fish, state, entity, player, written);
+			require(entity.memory().custom.size() == 1 && written.isEmpty(), "the fish didn't learn the written song");
+			FishSongs.Entry entry = SingingFish.songs(state, entity.memory()).stream().filter(e -> e.song().title().equals("Wall Waltz")).findFirst().orElse(null);
+			require(entry != null && entry.id().toString().equals(entity.memory().song), "the written song isn't among the fish's songs");
+			AdvancementHolder advancement = s.getAdvancements().get(FairTradeAdvancements.FISH_COMPOSER);
+			require(advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone(), "no advancement for the composer");
+			// Same song again: the fish knows it; and a fish keeps only so many.
+			ItemStack again = SongSheet.written(song);
+			SingingFish.learn(level, fish, state, entity, player, again);
+			require(entity.memory().custom.size() == 1 && !again.isEmpty(), "a fish learned the same song twice");
+			int most = config.composeSongs;
+			for (int i = 1; i < most; i++) {
+				entity.memory().custom.add((4 + i % 5) + "|1 2 3|Filler " + i);
+			}
+
+			ItemStack extra = SongSheet.written(new CustomSong("One Too Many", 4, "1 2 3"));
+			SingingFish.learn(level, fish, state, entity, player, extra);
+			require(entity.memory().custom.size() == most && !extra.isEmpty(), "a fish learned more songs than it keeps");
+			// The written song is sung.
+			entity.memory().custom.removeIf(line -> line.contains("Filler"));
+			entity.memory().song = entry.id().toString();
+			SingingFish.press(level, fish, state, entity, player);
+			require(entity.show().on(level.getGameTime()) && entry.id().equals(entity.show().songId), "the fish didn't sing the written song");
+			ticks[0] = FishScore.showTicks(entity.show().steps, entity.show().stepTicks);
+		});
+		context.waitTicks(ticks[0] + 20);
+		server.runOnServer(s -> player(s).getInventory().clearContent());
 	}
 
 	/** The wall band: a crab, a frog and a turtle near a singing fish move and play while it sings, and rest when it is over. */

@@ -3036,6 +3036,31 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   севшая, с именем, на рычаге) и слушатели, рыба, которая надоела (`playsToday` больше `annoy_after`), рыба с кошками и
   рыба с назначенным на сегодня митингом. Проверяет `SingingFishTest`.
 
+- Слава и гастроли (`core/FishFame`, JUnit `FishFameTest`): `gain` (база + за танцора, множители хита и Дня рыбы),
+  `rank` = min(4, floor(sqrt(fame / fame_step))), `reach`. В `Memory`: `fame`, `towns` (до 12 колоколов деревень, текст
+  `asLong`), `lastFishDay`, `custom`. `SingingFish.finish` в конце песни у ведущей рыбы: слава, остановка тура (колокол в
+  `fish.tour_radius`, бонус `tour_bonus`, один раз на деревню), повышение ранга; достижения `fish_tour`, `fish_star`.
+  `listen` берёт радиус `listen_radius * reach(rank) * (хит ? hit_reach : 1)`.
+- Хит недели (`core/FishCraze.hit`, JUnit `FishCrazeTest`): из песен мода (`pool`: свои, без праздничных и гимна) раунд за
+  раундом шагом, взаимно простым с числом песен, так что подряд не повторяется. `fish.craze_days`.
+- День рыбы (`FishCraze.fishDay`, `SingingFish.festival` раз в секунду): раз в `fish.fish_day_every` дней с
+  `fish_day_hour` на `fish_day_length` тиков рыба, ещё не певшая в этот день, поёт хит; `follow` тоже пишет
+  `lastFishDay`. Достижение `fish_day`.
+- Настенная группа (`fish/BandMemberBlock`, `BandKind` CRAB/FROG/TURTLE, `BandMemberItem`): блок на стене, как рыба,
+  свойства `facing`, `kind`, `pose` (0 покой, 1 и 2 такты), без блок-сущности. Модели и текстуру рисует
+  `tools/BandModels.java`. `SingingFish.gatherBand` в начале песни ведущей рыбы собирает музыкантов в
+  `fish.band_radius` (`Show.band`), `band` на каждом шаге играет партию (краб бас-бочка и малый барабан, лягушка бас под
+  мелодией, черепаха тарелки) и меняет позу, `bandRest` в конце всех в покой. Достижение `fish_band`. 1.21.1: `models/item`
+  от `band_crab` в `versions/1.21.1`.
+- Композитор (`core/CustomSong`, JUnit `CustomSongTest`): песня одной строкой `шаг|голос|название` (голос: нота 0..24 или
+  `.`, не длиннее `fish.compose_steps`). Чистый лист (`SongSheet.blank`, рецепт бумага + чёрный краситель + перо) по
+  правому клику в воздухе (`GameEvents.useItem` -> `SongSheet.onUseItem`) шлёт `OpenComposerPayload`; клиент открывает
+  `client/fish/ComposerScreen` (сетка нот), сохранение шлёт `SaveSongPayload`, сервер (`SongSheet.save`) всё проверяет заново
+  (чистый лист в руке, длина, ноты, название) и пишет песню в `fairtrade_song_custom` листа. Рыба люкс учит такой лист
+  (`SingingFish.learnWritten`, до `fish.compose_songs` своих песен в `Memory.custom`), в `songs()` они добавляются
+  записями с id `fairtrade:custom/<хеш>`, не местные, без группы. Достижение `fish_composer`.
+- Команда `/fairtrade fish protest [stop]` (оператор): `FishProtest.start(..., always=true)` у ближайшей рыбы в 48 блоках.
+
 ### Колокол деревни нужно заслужить (0.5.0, шаг 5)
 
 - Правило `core/OwnershipMath` (JUnit `OwnershipMathTest`): занять свободный колокол (сохранить законы, пока их никто

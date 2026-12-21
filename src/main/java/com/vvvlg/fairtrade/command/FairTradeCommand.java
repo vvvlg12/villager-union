@@ -54,7 +54,7 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 /**
- * /fairtrade inspect [target], config, reload, demo [fish] [force], laws release|clear &lt;bell&gt;, village name [&lt;name&gt;|reset],
+ * /fairtrade inspect [target], config, reload, demo [fish] [force], fish protest [stop], laws release|clear &lt;bell&gt;, village name [&lt;name&gt;|reset],
  * village rank [set &lt;rank&gt;], village fair, village title,
  * rally [bell] [start &lt;player&gt;|stop|debug|forgive &lt;player&gt;] (the nearest bell without one), rally petition &lt;player&gt;, rally thanks &lt;player&gt;, rally demo [force], blueprint save &lt;name&gt; [&lt;from&gt; &lt;to&gt;] (without them, the corners picked with a stick), blueprint clear,
  * debug village [radius], debug perf [seconds], and the debug panel's commands (see {@link DebugCommands}).
@@ -89,6 +89,12 @@ public final class FairTradeCommand {
 					.executes(ctx -> fishDemo(ctx.getSource(), false))
 					.then(Commands.literal("force")
 						.executes(ctx -> fishDemo(ctx.getSource(), true)))))
+			.then(Commands.literal("fish")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("protest")
+					.executes(ctx -> fishProtest(ctx.getSource(), true))
+					.then(Commands.literal("stop")
+						.executes(ctx -> fishProtest(ctx.getSource(), false)))))
 			.then(Commands.literal("laws")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("release")
@@ -520,6 +526,35 @@ public final class FairTradeCommand {
 
 		FishDemo.build(source.getLevel(), origin, player);
 		source.sendSuccess(() -> ServerText.tr("fairtrade.command.fish_demo.built"), true);
+		return 1;
+	}
+
+	/** /fairtrade fish protest: the villagers near the nearest singing fish come out against it now; "stop" ends it. */
+	private static int fishProtest(CommandSourceStack source, boolean start) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		BlockPos fish = com.vvvlg.fairtrade.fish.SingingFish.nearest(source.getLevel(), player.blockPosition(), 48.0);
+		if (fish == null) {
+			source.sendFailure(ServerText.tr("fairtrade.command.fish_protest.none"));
+			return 0;
+		}
+
+		if (!start) {
+			com.vvvlg.fairtrade.fish.FishProtest.end(source.getLevel(), fish, false);
+			source.sendSuccess(() -> ServerText.tr("fairtrade.command.fish_protest.stopped"), true);
+			return 1;
+		}
+
+		if (com.vvvlg.fairtrade.fish.FishProtest.on(source.getLevel(), fish)) {
+			source.sendFailure(ServerText.tr("fairtrade.command.fish_protest.already"));
+			return 0;
+		}
+
+		if (!com.vvvlg.fairtrade.fish.FishProtest.start(source.getLevel(), fish, player.getUUID(), true)) {
+			source.sendFailure(ServerText.tr("fairtrade.command.fish_protest.nobody"));
+			return 0;
+		}
+
+		source.sendSuccess(() -> ServerText.tr("fairtrade.command.fish_protest.started"), true);
 		return 1;
 	}
 

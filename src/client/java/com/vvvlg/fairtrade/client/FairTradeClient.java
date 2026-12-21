@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.client.blueprint.MaterialsPanel;
 import com.vvvlg.fairtrade.client.blueprint.SelectionFrame;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
 import com.vvvlg.fairtrade.client.debug.DebugPanelScreen;
+import com.vvvlg.fairtrade.client.fish.ComposerScreen;
 import com.vvvlg.fairtrade.client.laws.LawsScreen;
 import com.vvvlg.fairtrade.client.ledger.LedgerBookScreen;
 import com.vvvlg.fairtrade.client.market.MarketBoardScreen;
@@ -26,6 +27,7 @@ import com.vvvlg.fairtrade.network.HolidayPayload;
 import com.vvvlg.fairtrade.network.LawsScreenPayload;
 import com.vvvlg.fairtrade.network.LedgerBookPayload;
 import com.vvvlg.fairtrade.network.MarketBoardPayload;
+import com.vvvlg.fairtrade.network.OpenComposerPayload;
 import com.vvvlg.fairtrade.network.OpenConfigPayload;
 import com.vvvlg.fairtrade.network.OrderFormPayload;
 import com.vvvlg.fairtrade.network.OrderQuotePayload;
@@ -73,6 +75,7 @@ public final class FairTradeClient {
 		new Handler<>(LawsScreenPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new LawsScreen(payload,
 			Minecraft.getInstance().gui.screen() instanceof LawsScreen open && open.showsCouncilOf(payload)))),
 		new Handler<>(OpenConfigPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new ConfigScreen(null))),
+		new Handler<>(OpenComposerPayload.TYPE, payload -> Minecraft.getInstance().gui.setScreen(new ComposerScreen(payload.steps()))),
 		new Handler<>(LedgerBookPayload.TYPE, payload -> HandAnimations.showLedger(() -> new LedgerBookScreen(payload))),
 		new Handler<>(BlueprintPlanPayload.TYPE, payload -> {
 			if (Minecraft.getInstance().gui.screen() instanceof LedgerBookScreen book) {

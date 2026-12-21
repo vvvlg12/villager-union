@@ -3,6 +3,7 @@ package com.vvvlg.fairtrade.network;
 import com.vvvlg.fairtrade.blueprint.BlueprintBuilder;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.blueprint.SharedGhosts;
+import com.vvvlg.fairtrade.fish.SongSheet;
 import com.vvvlg.fairtrade.calendar.Calendars;
 import com.vvvlg.fairtrade.laws.LawActions;
 import com.vvvlg.fairtrade.market.MarketBoard;
@@ -31,6 +32,7 @@ public final class FairTradeNetwork {
 		new ToClient<>(MarketBoardPayload.TYPE, MarketBoardPayload.CODEC),
 		new ToClient<>(LawsScreenPayload.TYPE, LawsScreenPayload.CODEC),
 		new ToClient<>(OpenConfigPayload.TYPE, OpenConfigPayload.CODEC),
+		new ToClient<>(OpenComposerPayload.TYPE, OpenComposerPayload.CODEC),
 		new ToClient<>(LedgerBookPayload.TYPE, LedgerBookPayload.CODEC),
 		new ToClient<>(BlueprintPlanPayload.TYPE, BlueprintPlanPayload.CODEC),
 		new ToClient<>(SharedGhostPayload.TYPE, SharedGhostPayload.CODEC),
@@ -59,6 +61,7 @@ public final class FairTradeNetwork {
 		new ToServer<>(VoicePayload.TYPE, VoicePayload.CODEC, Speech::choose),
 		new ToServer<>(CalendarMarkPayload.TYPE, CalendarMarkPayload.CODEC, Calendars::mark),
 		new ToServer<>(SaveLawsPayload.TYPE, SaveLawsPayload.CODEC, LawActions::save),
+		new ToServer<>(SaveSongPayload.TYPE, SaveSongPayload.CODEC, SongSheet::save),
 		new ToServer<>(CouncilPayload.TYPE, CouncilPayload.CODEC, LawActions::council),
 		new ToServer<>(ElderAskPayload.TYPE, ElderAskPayload.CODEC, LawActions::elder),
 		new ToServer<>(BlueprintRequestPayload.TYPE, BlueprintRequestPayload.CODEC, BlueprintManager::sendPlan),

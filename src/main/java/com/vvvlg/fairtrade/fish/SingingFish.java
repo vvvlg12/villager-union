@@ -1,11 +1,13 @@
 package com.vvvlg.fairtrade.fish;
 
+import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.affinity.Affinity;
 import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.core.CustomSong;
 import com.vvvlg.fairtrade.core.FishCraze;
 import com.vvvlg.fairtrade.core.FishFame;
 import com.vvvlg.fairtrade.core.FishScore;
@@ -138,7 +140,7 @@ public final class SingingFish {
 		@Nullable int[] parsed;
 		// The server's own.
 		@Nullable FishSong song;
-		@Nullable Identifier songId;
+		public @Nullable Identifier songId;
 		/** Sung along with another fish (voice only, so many fish don't make a din), so many semitones off its tune. */
 		boolean follower;
 		int transpose;
@@ -442,6 +444,12 @@ public final class SingingFish {
 	/** Fish loaded now, by where they are, and when each last said so (every second, as it ticks): for the radio and the anthem. */
 	private static final java.util.Map<GlobalPos, Long> LOADED = new java.util.concurrent.ConcurrentHashMap<>();
 
+	/** The nearest singing fish loaded within so many blocks of a spot, or null. */
+	public static @Nullable BlockPos nearest(ServerLevel level, BlockPos center, double radius) {
+		List<BlockPos> found = loaded(level, center, radius);
+		return found.isEmpty() ? null : found.getFirst();
+	}
+
 	/** The fish loaded within so many blocks of a spot in this level, nearest first (gone ones are forgotten). */
 	private static List<BlockPos> loaded(ServerLevel level, BlockPos center, double radius) {
 		long now = level.getGameTime();
@@ -546,6 +554,11 @@ public final class SingingFish {
 
 	/** A sheet of music: a deluxe fish learns its song (the sheet is used up); a plain one knows its one song only. */
 	public static boolean learn(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, Player player, ItemStack sheet) {
+		CustomSong written = SongSheet.custom(sheet);
+		if (written != null && ConfigManager.get().fish.compose) {
+			return learnWritten(level, pos, state, fish, player, sheet, written);
+		}
+
 		FishSongs.Entry entry = FishSongs.INSTANCE.get(SongSheet.song(sheet));
 		if (entry == null) {
 			tell(player, ServerText.tr("fairtrade.fish.sheet.blank"));
@@ -576,6 +589,54 @@ public final class SingingFish {
 		level.sendParticles(ParticleTypes.NOTE, at.x, at.y + 0.4, at.z, 5, 0.4, 0.2, 0.4, 1.0);
 		tell(player, ServerText.tr("fairtrade.fish.sheet.learned", title));
 		return true;
+	}
+
+	/** A sheet a player wrote a song on: a deluxe fish learns it too, up to the number of songs it keeps (see {@code composeSongs}). */
+	private static boolean learnWritten(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, Player player, ItemStack sheet,
+		CustomSong written) {
+		Component title = Component.literal(written.title()).withStyle(ChatFormatting.YELLOW);
+		if (!fancy(state)) {
+			tell(player, ServerText.tr("fairtrade.fish.sheet.plain"));
+			return true;
+		}
+
+		String line = written.encode();
+		if (fish.memory.custom.contains(line)) {
+			tell(player, ServerText.tr("fairtrade.fish.sheet.known", title));
+			return true;
+		}
+
+		if (fish.memory.custom.size() >= ConfigManager.get().fish.composeSongs) {
+			tell(player, ServerText.tr("fairtrade.fish.sheet.full", ConfigManager.get().fish.composeSongs));
+			return true;
+		}
+
+		fish.memory.custom.add(line);
+		fish.memory.song = customId(written).toString();
+		fish.setChanged();
+		if (!player.getAbilities().instabuild) {
+			sheet.shrink(1);
+		}
+
+		level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
+		Vec3 at = Vec3.atCenterOf(pos);
+		level.sendParticles(ParticleTypes.NOTE, at.x, at.y + 0.4, at.z, 5, 0.4, 0.2, 0.4, 1.0);
+		tell(player, ServerText.tr("fairtrade.fish.sheet.learned", title));
+		if (player instanceof ServerPlayer serverPlayer) {
+			FairTradeAdvancements.award(serverPlayer, FairTradeAdvancements.FISH_COMPOSER);
+		}
+
+		return true;
+	}
+
+	/** The id a song a player wrote has among the fish's songs: the same tune, the same id. */
+	static Identifier customId(CustomSong song) {
+		return FairTrade.id("custom/" + song.id());
+	}
+
+	/** A song a player wrote, as a fish sings it: its own voice, no band, no chorus. */
+	static FishSongs.Entry customEntry(CustomSong song) {
+		return new FishSongs.Entry(customId(song), new FishSong(song.title(), song.step(), "", song.voice(), List.of(), List.of(), 1, "", false, false));
 	}
 
 	/** A lightning rod in hand: makes the fish a radio station (the fish around sing with it), or no longer. */
@@ -1374,6 +1435,15 @@ public final class SingingFish {
 		List<FishSongs.Entry> all = new ArrayList<>(FishSongs.INSTANCE.now(config.holidaySongs));
 		if (config.sheets) {
 			all.removeIf(entry -> entry.song().sheet() && (memory == null || !memory.learned.contains(entry.id().toString())));
+		}
+
+		if (memory != null && config.compose && fancy(state)) {
+			for (String line : memory.custom) {
+				CustomSong written = CustomSong.parse(line, config.composeSteps);
+				if (written != null) {
+					all.add(customEntry(written));
+				}
+			}
 		}
 
 		if (all.isEmpty()) {

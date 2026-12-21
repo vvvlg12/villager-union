@@ -78,6 +78,20 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   sheet.
 - **Quiet nights.** A new switch on the bell's laws screen: a fish that wakes the village at night costs whoever started
   it a fine in emeralds and counts double against them.
+- **Fame and tours.** A fish earns fame with every song it finishes, more with many dancers, the hit of the week and Fish
+  Day. Fame makes it Local, Regional, a Star, a Legend: a higher rank is heard from farther and
+  has more listeners. A song sung in a new village (another bell) is a tour stop with a bonus. Advancements for three
+  towns and for a legend.
+- **The hit of the week.** Every few days one song of the mod's is the hit: it is marked when you switch songs, heard from
+  farther and earns more fame. The hit changes and never repeats twice in a row.
+- **Fish Day.** Once a week, around midday, every fish that has not sung yet sings the hit of the week by itself, and the village gathers.
+- **The wall band.** A drummer crab, a bass frog and a cymbal turtle: hang them on a wall near a singing fish, and when it
+  sings they play along, each its own part, and move to the beat. Click one for a single hit. Three recipes.
+- **The composer.** Craft a blank sheet of music (paper, black dye, a feather) and right-click it in the air: a piano roll
+  opens. Write a song of up to 64 steps, listen to it, name it and save it on the sheet. A deluxe fish learns it like any
+  sheet (up to 6 songs of its own) and sings it. Everything is checked on the server.
+- **`/fairtrade fish protest`.** For operators: the villagers near the nearest singing fish come out against it now
+  (`stop` ends it). The test zone has a wall band and blank sheets too.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the
   village is sick of and one they protest against.
 - **It runs on a battery.** 30 songs, then it only twitches; low, it sings slower and lower. Redstone dust charges it.

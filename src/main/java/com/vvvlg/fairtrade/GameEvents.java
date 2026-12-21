@@ -157,6 +157,10 @@ public final class GameEvents {
 			result = HolidayGifts.onUseItem(player, level, hand);
 		}
 
+		if (result == InteractionResult.PASS) {
+			result = com.vvvlg.fairtrade.fish.SongSheet.onUseItem(player, level, hand);
+		}
+
 		return result != InteractionResult.PASS ? result : UnionTablet.onUseItem(player, level, hand);
 	}
 

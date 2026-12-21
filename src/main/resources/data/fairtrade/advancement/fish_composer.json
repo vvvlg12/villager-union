@@ -10,7 +10,7 @@
 		"fairtrade": { "trigger": "minecraft:impossible" }
 	},
 	"display": {
-		"description": { "translate": "advancements.fairtrade.fish_composer.description", "fallback": "Write a song of your own and let a fish sing it" },
+		"description": { "translate": "advancements.fairtrade.fish_composer.description", "fallback": "Write a song of your own and let a fish learn it" },
 		"icon": { "id": "fairtrade:song_sheet" },
 		"title": { "translate": "advancements.fairtrade.fish_composer.title", "fallback": "Composer on the Wall" },
 		"frame": "goal"

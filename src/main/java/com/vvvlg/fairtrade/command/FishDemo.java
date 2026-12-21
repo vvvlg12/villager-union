@@ -109,6 +109,16 @@ final class FishDemo {
 		fish(level, origin.offset(8, 3, WALL_Z + 1), FishKind.SALMON, true).memory().alarm = true;
 		// And a radio station: the whole wall sings along with it.
 		fish(level, origin.offset(10, 3, WALL_Z + 1), FishKind.TROPICAL, true).memory().radio = config.radioRadius > 0;
+		// The wall band, in the middle: it plays along with the fish around it.
+		Block band = FairTradeContent.bandMember();
+		if (band != null) {
+			com.vvvlg.fairtrade.fish.BandKind[] kinds = com.vvvlg.fairtrade.fish.BandKind.values();
+			for (int i = 0; i < kinds.length; i++) {
+				level.setBlockAndUpdate(origin.offset(-1 + i, 3, WALL_Z + 1), band.defaultBlockState()
+					.setValue(com.vvvlg.fairtrade.fish.BandMemberBlock.FACING, Direction.SOUTH).setValue(com.vvvlg.fairtrade.fish.BandMemberBlock.KIND, kinds[i]));
+			}
+		}
+
 		BlockPos levered = origin.offset(-4, 3, WALL_Z + 1);
 		fish(level, levered, FishKind.TROPICAL, false);
 		level.setBlockAndUpdate(levered.east(), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.WALL)
@@ -153,6 +163,15 @@ final class FishDemo {
 		player.getInventory().add(new ItemStack(Items.REDSTONE, 16));
 		player.getInventory().add(new ItemStack(Items.HONEY_BOTTLE, 2));
 		player.getInventory().add(new ItemStack(Items.CLOCK));
+		// A blank sheet of music to write a song on (right-click it in the air), and a band member of each kind.
+		if (FairTradeContent.songSheet() != null) {
+			player.getInventory().add(new ItemStack(FairTradeContent.songSheet(), 2));
+		}
+
+		for (com.vvvlg.fairtrade.fish.BandKind kind : com.vvvlg.fairtrade.fish.BandKind.values()) {
+			player.getInventory().add(FairTradeContent.bandMember(kind));
+		}
+
 		player.getInventory().add(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("lightning_rod"))));
 		for (FishSongs.Entry entry : FishSongs.INSTANCE.all()) {
 			if (entry.song().sheet()) {
