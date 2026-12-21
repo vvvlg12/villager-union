@@ -79,7 +79,9 @@ public record UnionJournal(List<Entry> entries) {
 		BOYCOTT_ENDED("boycott_ended"),
 		/** Everything forgiven: put right without a rally, or by an operator. */
 		FORGIVEN("forgiven"),
-		CURE("cure");
+		CURE("cure"),
+		/** Villagers woken at night by a singing fish. */
+		NOISE("noise");
 
 		public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
 
@@ -114,6 +116,7 @@ public record UnionJournal(List<Entry> entries) {
 				case HIT -> HIT;
 				case HOMES -> HOMES;
 				case CURE -> CURE;
+				case NOISE -> NOISE;
 			};
 		}
 	}

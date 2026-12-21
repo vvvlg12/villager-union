@@ -450,6 +450,23 @@ public final class Union {
 		}
 	}
 
+	/**
+	 * A singing fish woke villagers of the village at night: timed points against whoever started it, for these days
+	 * (another night's song renews them, see {@link UnionMath#fishNoise}).
+	 */
+	public static void fishNoise(ServerLevel level, BlockPos bell, Villager woken, UUID culprit, int days, int points) {
+		if (!enabled()) {
+			return;
+		}
+
+		UnionState state = atLoaded(level, bell);
+		if (state != null) {
+			ServerPlayer online = level.getServer().getPlayerList().getPlayer(culprit);
+			String name = online == null ? state.grievance(culprit).name() : online.getScoreboardName();
+			save(level, bell, UnionMath.fishNoise(state, culprit, name, Days.today(level) + days, points, tick(level), who(woken)));
+		}
+	}
+
 	private static void offend(ServerLevel level, BlockPos bell, UUID player, String name, UnionState.Reason reason, UnionState.Cause cause,
 		int points, String who, @Nullable UUID prisoner) {
 		UnionState state = at(level, bell);

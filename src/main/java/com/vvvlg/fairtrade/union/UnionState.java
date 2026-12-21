@@ -370,7 +370,9 @@ public record UnionState(long day, Map<UUID, Grievance> grievances, Optional<Ral
 		HIT("hit"),
 		/** A villager's bed or workstation broken. */
 		HOMES("homes"),
-		CURE("cure");
+		CURE("cure"),
+		/** Villagers woken at night by a singing fish (0.7.0): timed points, as a repeated cure's. */
+		NOISE("noise");
 
 		public static final Codec<Cause> CODEC = StringRepresentable.fromEnum(Cause::values);
 

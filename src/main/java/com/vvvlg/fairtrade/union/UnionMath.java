@@ -124,6 +124,22 @@ public final class UnionMath {
 		return recordOffence(state, player, changed, UnionState.Cause.CURE, who, state.day(), tick);
 	}
 
+	/**
+	 * The key of a singing fish's timed points among the cures: one entry per player and village, so another night's
+	 * song renews it rather than adding up (no villager has this id).
+	 */
+	public static final UUID NOISE = UUID.nameUUIDFromBytes("fairtrade:fish_noise".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+	/** Villagers woken by a singing fish: timed points like a repeated cure's, nothing a rally could demand. */
+	public static UnionState fishNoise(UnionState state, UUID player, String name, long until, int points, int tick, String who) {
+		UnionState.Grievance old = state.grievance(player);
+		Map<UUID, UnionState.Cure> cures = new LinkedHashMap<>(old.cures());
+		cures.put(NOISE, new UnionState.Cure(until, points));
+		UnionState.Grievance changed = new UnionState.Grievance(name, old.ordinaryPoints(), old.reasons(), old.lastDay(), old.ignored(),
+			old.boycottUntil(), old.golemDay(), old.causes(), old.prisoners(), old.wrecked(), cures);
+		return recordOffence(state, player, changed, UnionState.Cause.NOISE, who, state.day(), tick);
+	}
+
 	private static UnionState recordOffence(UnionState state, UUID player, UnionState.Grievance changed, UnionState.Cause cause, String who, long today, int tick) {
 		int after = changed.points();
 		UnionState offended = note(state.withGrievance(player, changed), player, UnionJournal.Kind.of(cause), who, state.grievance(player).points(), after, today, tick);
@@ -1110,7 +1126,17 @@ public final class UnionMath {
 		}
 
 		if (g.points() > g.ordinaryPoints()) {
-			shares.put(UnionState.Cause.CURE, g.points() - g.ordinaryPoints());
+			// The timed points: a singing fish's under its own key, the rest repeated cures.
+			int timed = g.points() - g.ordinaryPoints();
+			UnionState.Cure noise = g.cures().get(NOISE);
+			int noisy = noise != null ? Math.min(timed, noise.points()) : 0;
+			if (noisy > 0) {
+				shares.put(UnionState.Cause.NOISE, noisy);
+			}
+
+			if (timed > noisy) {
+				shares.put(UnionState.Cause.CURE, timed - noisy);
+			}
 		}
 		if (given <= 0 || g.ordinaryPoints() <= 0) {
 			return shares;

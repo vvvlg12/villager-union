@@ -123,7 +123,9 @@ public final class ChalkIcons {
 	/** An hourglass: from before the week the tablet shows. */
 	public static final List<Stroke> HOURGLASS = paths(new int[] {2, 1, 10, 1, 2, 11, 10, 11, 2, 1});
 	/** A crescent moon: a quiet night, the grudge fading. */
-	public static final List<Stroke> MOON = paths(new int[] {7, 1, 3, 3, 2, 6, 3, 9, 7, 11, 5, 8, 5, 4, 7, 1});
+	/** A note: villagers woken by a singing fish. */
+	public static final List<Stroke> NOTE = paths(new int[] {8, 9, 8, 1, 11, 3}, new int[] {8, 9, 6, 8, 4, 9, 4, 10, 6, 11, 8, 10, 8, 9});
+	public static final List<Stroke> MOON =paths(new int[] {7, 1, 3, 3, 2, 6, 3, 9, 7, 11, 5, 8, 5, 4, 7, 1});
 	/** A flag: a rally. */
 	public static final List<Stroke> FLAG = paths(new int[] {2, 11, 2, 1, 10, 3, 2, 6}, new int[] {1, 11, 4, 11});
 	/** A sheet with lines: the petition. */
@@ -169,6 +171,7 @@ public final class ChalkIcons {
 			case HIT -> FIST;
 			case HOMES -> BED;
 			case CURE -> APPLE;
+			case NOISE -> NOTE;
 			case DECAY -> MOON;
 			case RALLY_STARTED, RALLY_MET, RALLY_FREED, RALLY_PAID, RALLY_IGNORED -> FLAG;
 			case PROMISE_KEPT, PROMISE_BROKEN, PETITION_HANDED, PETITION_SIGNED, PETITION_REFUSED -> PAPER;
