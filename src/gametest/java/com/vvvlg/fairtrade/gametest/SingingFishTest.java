@@ -120,6 +120,16 @@ public class SingingFishTest implements FabricClientGameTest {
 
 		require(all.stream().anyMatch(entry -> "fairtrade:new_year".equals(entry.song().holiday())), "the holiday song is missing");
 		require(FishSongs.INSTANCE.now(false).stream().noneMatch(entry -> !entry.song().holiday().isEmpty()), "a holiday song is sung with holiday songs off");
+		// Every fish has its homeland's song: a crafted one sings only that, a deluxe one sings it first (after a holiday's).
+		for (FishKind kind : FishKind.values()) {
+			require(all.stream().anyMatch(entry -> entry.song().home().equals(kind.getSerializedName())), "no song of " + kind + "'s homeland");
+			BlockState plain = FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.KIND, kind);
+			List<FishSongs.Entry> one = SingingFish.songs(plain);
+			require(one.size() == 1 && one.getFirst().song().home().equals(kind.getSerializedName()), kind + ": a crafted fish sings " + one);
+			List<FishSongs.Entry> every = SingingFish.songs(plain.setValue(SingingFishBlock.FANCY, true));
+			require(every.stream().filter(entry -> entry.song().holiday().isEmpty()).findFirst().orElseThrow() == one.getFirst(),
+				kind + ": a deluxe fish doesn't start with its homeland's song");
+		}
 	}
 
 	/**
@@ -282,16 +292,17 @@ public class SingingFishTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		server.runOnServer(s -> {
 			Cat cat = cat(s);
-			require(cat.isInSittingPose(), "the cat didn't sit down to watch the fish");
+			require(cat.isInSittingPose(), "the cat didn't sit down to watch the fish: at " + cat.position() + ", " + cat.getNavigation().isDone());
 			double near = Double.MAX_VALUE;
 			for (BlockPos at : PLAIN) {
 				near = Math.min(near, cat.distanceToSqr(Vec3.atCenterOf(at)));
 			}
 
-			require(near < 3.0 * 3.0, "the cat sat away from the fish: " + Math.sqrt(near));
+			require(near < 4.0 * 4.0, "the cat sat away from the fish: " + Math.sqrt(near));
 		});
 		context.takeScreenshot("fairtrade_fish_plain_side");
-		context.waitTicks(200);
+		// Until every fish is quiet again (the longest song, then the fish lying flat).
+		context.waitTicks(260);
 		server.runOnServer(s -> {
 			Cat cat = cat(s);
 			require(!cat.isInSittingPose(), "the cat still sits after the song");

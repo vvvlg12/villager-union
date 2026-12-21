@@ -217,7 +217,7 @@ public final class FairTradeContent {
 		registry.accept(SHOWCASE_ITEM, showcaseItem);
 		if (singingFish != null) {
 			singingFishItem = new SingingFishItem(singingFish, hint(new Item.Properties().setId(SINGING_FISH_ITEM).useBlockDescriptionPrefix().stacksTo(16),
-				"block.fairtrade.singing_fish.hint", "block.fairtrade.singing_fish.hint_use", "block.fairtrade.singing_fish.hint_kinds"));
+				"block.fairtrade.singing_fish.hint", "block.fairtrade.singing_fish.hint_use"));
 			registry.accept(SINGING_FISH_ITEM, singingFishItem);
 		}
 

@@ -23,8 +23,11 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
  * @param parts   the band
  * @param chorus  the chorus, as ranges of steps [from, to): the tail beats hard and a pufferfish puffs up
  * @param repeat  how many times the whole song is sung through, 1 to 4
+ * @param home    the kind of fish whose homeland's song it is ("pufferfish"), or "": a crafted fish sings its own
+ * @param local   whether a fish plays it with its homeland's band (the mod's songs); a song file keeps its own instruments
  */
-public record FishSong(String title, int step, String holiday, String voice, List<Part> parts, List<List<Integer>> chorus, int repeat) {
+public record FishSong(String title, int step, String holiday, String voice, List<Part> parts, List<List<Integer>> chorus, int repeat, String home,
+	boolean local) {
 	/**
 	 * One instrument of the band.
 	 *
@@ -53,7 +56,9 @@ public record FishSong(String title, int step, String holiday, String voice, Lis
 		Codec.STRING.fieldOf("voice").forGetter(FishSong::voice),
 		Part.CODEC.listOf().optionalFieldOf("parts", List.of()).forGetter(FishSong::parts),
 		Codec.INT.listOf(2, 2).listOf().optionalFieldOf("chorus", List.of()).forGetter(FishSong::chorus),
-		Codec.intRange(1, 4).optionalFieldOf("repeat", 1).forGetter(FishSong::repeat)
+		Codec.intRange(1, 4).optionalFieldOf("repeat", 1).forGetter(FishSong::repeat),
+		Codec.STRING.optionalFieldOf("home", "").forGetter(FishSong::home),
+		Codec.BOOL.optionalFieldOf("local", true).forGetter(FishSong::local)
 	).apply(i, FishSong::new)).validate(song -> FishScore.valid(song.voice()) ? DataResult.success(song)
 		: DataResult.error(() -> "voice must be numbers 0 to 24, '.', '-' or '|': " + song.voice()));
 

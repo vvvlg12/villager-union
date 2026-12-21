@@ -61,8 +61,8 @@ public final class SingingFish {
 	private static final double TELL = 16.0;
 	/** Villagers this close to the fish dance; farther ones walk up. */
 	private static final double DANCE = 4.5;
-	/** A cat this near the fish sits down to watch it. */
-	private static final double CAT_NEAR = 2.5;
+	/** A cat this near the spot in front of the fish (two blocks out) sits down there to watch it. */
+	private static final double CAT_NEAR = 1.75;
 
 	private SingingFish() {
 	}
@@ -337,9 +337,20 @@ public final class SingingFish {
 		}
 
 		Vec3 middle = Vec3.atCenterOf(pos);
+		FishKind kind = kind(state);
+		boolean home = ConfigManager.get().fish.homeBands && song.local() && !song.home().equals(kind.getSerializedName());
+		int tuned = 0;
 		for (FishSong.Part part : song.parts()) {
-			int note = FishScore.noteAt(FishScore.parse(part.notes()), step % song.length());
 			Optional<NoteBlockInstrument> instrument = part.sound();
+			if (home && instrument.isPresent()) {
+				NoteBlockInstrument own = instrument.get();
+				instrument = Optional.of(kind.band(own, tuned));
+				if (FishKind.tuned(own)) {
+					tuned++;
+				}
+			}
+
+			int note = FishScore.noteAt(FishScore.parse(part.notes()), step % song.length());
 			if (note >= 0 && instrument.isPresent()) {
 				level.playSound(null, middle.x, middle.y, middle.z, instrument.get().getSoundEvent().value(), SoundSource.RECORDS, loud * part.volume(),
 					FishScore.pitch(note) * show.pitch);
@@ -422,8 +433,9 @@ public final class SingingFish {
 			}
 
 			cat.getLookControl().setLookAt(center.x, center.y, center.z, 30.0F, 30.0F);
-			if (cat.distanceToSqr(center) > CAT_NEAR * CAT_NEAR) {
-				if (walk) {
+			if (cat.distanceToSqr(front.x, cat.getY(), front.z) > CAT_NEAR * CAT_NEAR) {
+				// A wild cat shies away from players: the fish draws it back whenever that took its way, not only now and then.
+				if (walk || level.getGameTime() % 4 == 0 && !BlockPos.containing(front).equals(cat.getNavigation().getTargetPos())) {
 					cat.getNavigation().moveTo(front.x, front.y, front.z, 0.9);
 				}
 
@@ -499,16 +511,44 @@ public final class SingingFish {
 
 	// ---- Helpers ---------------------------------------------------------------------------------------------------------
 
-	/** The songs this fish sings in turn: a fancy one every song of the day, a plain one only its own. */
+	/**
+	 * The songs this fish sings in turn: a deluxe one every song of the day, its homeland's first (after a holiday's); a plain
+	 * one only its homeland's (or the one the settings name).
+	 */
 	public static List<FishSongs.Entry> songs(BlockState state) {
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
 		List<FishSongs.Entry> all = FishSongs.INSTANCE.now(config.holidaySongs);
-		if (fancy(state) || all.isEmpty()) {
+		if (all.isEmpty()) {
 			return all;
 		}
 
-		FishSongs.Entry own = FishSongs.INSTANCE.get(config.plainSong);
-		return List.of(own != null ? own : all.getFirst());
+		String kind = kind(state).getSerializedName();
+		FishSongs.Entry own = null;
+		for (FishSongs.Entry entry : all) {
+			if (entry.song().home().equals(kind)) {
+				own = entry;
+				break;
+			}
+		}
+
+		if (fancy(state)) {
+			if (own == null) {
+				return all;
+			}
+
+			List<FishSongs.Entry> sorted = new ArrayList<>(all);
+			sorted.remove(own);
+			int festive = 0;
+			while (festive < sorted.size() && !sorted.get(festive).song().holiday().isEmpty()) {
+				festive++;
+			}
+
+			sorted.add(festive, own);
+			return sorted;
+		}
+
+		FishSongs.Entry named = config.plainSong.equals("home") ? null : FishSongs.INSTANCE.get(config.plainSong);
+		return List.of(named != null ? named : own != null ? own : all.getFirst());
 	}
 
 	public static boolean fancy(BlockState state) {

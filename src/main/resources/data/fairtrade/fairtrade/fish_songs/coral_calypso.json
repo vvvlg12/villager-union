@@ -1,0 +1,13 @@
+{
+	"title": "fairtrade.fish.song.coral_calypso",
+	"home": "tropical",
+	"step": 3,
+	"repeat": 3,
+	"voice": "18 . 18 15 . 13 . 15 | 17 . 15 13 - . . . | 13 . 15 17 . 18 . 20 | 22 - 20 18 . . 18 .",
+	"parts": [
+		{ "instrument": "bass", "volume": 0.85, "notes": "6 . . 6 . 13 . . | 1 . . 1 . 8 . . | 11 . . 11 . 13 . . | 6 . . 13 . 6 . ." },
+		{ "instrument": "xylophone", "volume": 0.45, "notes": ". 10 . 13 . 10 . 13 | . 8 . 13 . 8 . 13 | . 11 . 15 . 13 . 17 | . 10 . 13 . 18 . ." },
+		{ "instrument": "cow_bell", "volume": 0.3, "notes": "6 . . 6 . . 6 . | 6 . . 6 . . 6 . | 6 . . 6 . . 6 . | 6 . . 6 . . 6 ." }
+	],
+	"chorus": [[16, 32]]
+}

@@ -933,10 +933,12 @@ public final class FairTradeConfig {
 		public double goldenChance = 0.15;
 		/** Songs from one fish for the advancement "That's Enough!". */
 		public int enoughSongs = 50;
-		/** The song a plain (crafted) fish knows, by its id: the only one it sings. */
-		public String plainSong = "fairtrade:glub_boogie";
+		/** The song a plain (crafted) fish knows, by its id: the only one it sings. "home": its homeland's song. */
+		public String plainSong = "home";
 		/** Songs' worth of battery a plain fish uses up for one song. */
 		public int plainCost = 3;
+		/** A fish plays the mod's songs with its homeland's folk instruments (a pufferfish with taiko drums, a salmon with a drone). */
+		public boolean homeBands = true;
 		/** A fancy fish also sings the songs (.nbs, Note Block Studio) in the folder config/fairtrade/fish_songs of the game or server. */
 		public boolean songFiles = true;
 		/** A song file longer than this, in seconds, is cut off there. */
@@ -1262,8 +1264,9 @@ public final class FairTradeConfig {
 		this.fish.plainCost = Math.clamp(this.fish.plainCost, 1, 100);
 		this.fish.fileMaxSeconds = Math.clamp(this.fish.fileMaxSeconds, 10, 1800);
 		this.fish.fileMaxKb = Math.clamp(this.fish.fileMaxKb, 16, 16384);
-		if (this.fish.plainSong == null) {
-			this.fish.plainSong = "fairtrade:glub_boogie";
+		// The 0.7.0 test builds' default, before fish had homelands.
+		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
+			this.fish.plainSong = "home";
 		}
 
 		if (this.repair == null) {

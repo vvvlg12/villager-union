@@ -1,0 +1,13 @@
+{
+	"title": "fairtrade.fish.song.fugu_lanterns",
+	"home": "pufferfish",
+	"step": 4,
+	"repeat": 2,
+	"voice": "22 - 18 17 | 15 - 17 . | 18 17 15 11 | 10 - - . | 15 17 18 22 | 23 - 22 18 | 17 15 17 11 | 10 - - .",
+	"parts": [
+		{ "instrument": "basedrum", "volume": 0.8, "notes": "6 . . . | . . 6 . | 6 . . . | 6 . 6 . | 6 . . . | . . 6 . | 6 . . . | 6 6 6 ." },
+		{ "instrument": "flute", "volume": 0.4, "notes": "10 . . . | 11 . . . | 15 . . . | 10 . . . | 15 . . . | 17 . . . | 15 . . . | 10 . . ." },
+		{ "instrument": "chime", "volume": 0.35, "notes": ". . . 22 | . . . . | . . . 23 | . . . . | . . . 22 | . . . . | . . . 18 | . . 22 ." }
+	],
+	"chorus": [[16, 32]]
+}
