@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ItemFrames {
 	private static final List<ResourceKey<Item>> ITEMS = List.of(FairTradeContent.LEDGER_ITEM, FairTradeContent.UNION_TABLET_ITEM,
-		FairTradeContent.SHOWCASE_ITEM);
+		FairTradeContent.SHOWCASE_ITEM, FairTradeContent.SINGING_FISH_ITEM);
 	/** The loader's extra models by their ids; set by the loader's client entry point. */
 	public static Function<ResourceLocation, @Nullable BakedModel> models = id -> null;
 	private static final Map<Item, Node> DEFINITIONS = new HashMap<>();

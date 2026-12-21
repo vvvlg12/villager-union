@@ -1,0 +1,23 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:block", "values": ["fairtrade:singing_fish"] }
+	],
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "fairtrade:singing_fish",
+					"modifier": [
+						{ "type": "minecraft:copy_state", "block": "fairtrade:singing_fish", "properties": ["kind"] },
+						{ "type": "minecraft:copy_components", "source": "block_entity", "include": ["minecraft:custom_name", "minecraft:custom_data"] }
+					]
+				}
+			],
+			"condition": { "type": "minecraft:survives_explosion" }
+		}
+	],
+	"random_sequence": "fairtrade:blocks/singing_fish"
+}

@@ -27,7 +27,7 @@ public final class ConfigValues {
 	private static final Set<String> CHANCES = Set.of("laws.confused_offer_chance", "laws.lose_job_chance", "laws.death_chance",
 		"leisure.gloomy_recovery", "affinity.off_shop_factor", "pricing.price_floor", "pricing.price_floor_mistreated", "pricing.repeat_cure_markup",
 		"calendar.wandering_trader_chance",
-		"shops.rival_discount", "shops.max_rival_discount");
+		"shops.rival_discount", "shops.max_rival_discount", "fish.low_battery", "fish.golden_chance");
 
 	private ConfigValues() {
 	}

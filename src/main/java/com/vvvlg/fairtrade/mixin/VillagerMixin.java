@@ -132,6 +132,12 @@ public abstract class VillagerMixin {
 		}
 	}
 
+	// A fisherman who has just become a master sells a singing fish too (FishTrade).
+	@Inject(method = "updateTrades", at = @At("TAIL"))
+	private void fairtrade$singingFish(ServerLevel level, CallbackInfo ci) {
+		com.vvvlg.fairtrade.fish.FishTrade.add((Villager) (Object) this);
+	}
+
 	// Counted for the restock schedule: two a day, half a working day apart (Restocks).
 	@Inject(method = "restock", at = @At("TAIL"))
 	private void fairtrade$countRestock(CallbackInfo ci) {

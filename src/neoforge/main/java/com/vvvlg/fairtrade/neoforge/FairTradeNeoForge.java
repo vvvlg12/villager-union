@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.GameEvents;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.holiday.FairManager;
 import com.vvvlg.fairtrade.holiday.HolidayManager;
+import com.vvvlg.fairtrade.fish.FishSongs;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.network.FairTradeNetwork;
@@ -64,6 +65,7 @@ public final class FairTradeNeoForge {
 			event.addListener(FairTrade.id("shop_rules"), ShopRuleManager.INSTANCE);
 			event.addListener(FairTrade.id("blueprints"), BlueprintManager.INSTANCE);
 			event.addListener(FairTrade.id("holidays"), HolidayManager.INSTANCE);
+			event.addListener(FairTrade.id("fish_songs"), FishSongs.INSTANCE);
 			event.addListener(FairTrade.id("village_names"), VillageNameManager.INSTANCE);
 			event.addListener(FairTrade.id("village_ranks"), RankManager.INSTANCE);
 			event.addListener(FairTrade.id("fairs"), FairManager.INSTANCE);

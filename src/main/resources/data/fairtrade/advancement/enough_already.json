@@ -1,0 +1,20 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:singing_fish"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:singing_fish" }
+	],
+	"parent": "fairtrade:singing_fish",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.enough_already.description", "fallback": "Hear one singing fish sing fifty songs" },
+		"icon": { "id": "fairtrade:singing_fish", "components": { "minecraft:block_state": { "kind": "golden" } } },
+		"title": { "translate": "advancements.fairtrade.enough_already.title", "fallback": "That's Enough!" },
+		"frame": "challenge"
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 50 }
+}

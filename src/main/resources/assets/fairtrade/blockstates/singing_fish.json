@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"facing=north": { "model": "fairtrade:block/singing_fish" },
+		"facing=east": { "model": "fairtrade:block/singing_fish", "y": 90 },
+		"facing=south": { "model": "fairtrade:block/singing_fish", "y": 180 },
+		"facing=west": { "model": "fairtrade:block/singing_fish", "y": 270 }
+	}
+}

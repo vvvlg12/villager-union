@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.HandAnimations;
 import com.vvvlg.fairtrade.client.ShowcaseRenderer;
+import com.vvvlg.fairtrade.client.SingingFishRenderer;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 import com.vvvlg.fairtrade.client.config.ConfigScreen;
@@ -44,6 +45,10 @@ public final class FairTradeNeoForgeClient {
 		modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> {
 			if (FairTradeContent.showcaseEntity() != null) {
 				event.registerBlockEntityRenderer(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
+			}
+
+			if (FairTradeContent.singingFishEntity() != null) {
+				event.registerBlockEntityRenderer(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 			}
 		});
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> FairTradeClient.tick(Minecraft.getInstance()));

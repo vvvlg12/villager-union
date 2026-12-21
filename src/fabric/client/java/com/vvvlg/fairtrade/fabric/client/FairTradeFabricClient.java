@@ -4,6 +4,7 @@ import com.vvvlg.fairtrade.FairTrade;
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.HandAnimations;
 import com.vvvlg.fairtrade.client.ShowcaseRenderer;
+import com.vvvlg.fairtrade.client.SingingFishRenderer;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
 
@@ -28,6 +29,10 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 		RangeSelectItemModelProperties.ID_MAPPER.put(HandAnimations.PROPERTY, HandAnimations.Property.CODEC);
 		if (FairTradeContent.showcaseEntity() != null) {
 			BlockEntityRenderers.register(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
+		}
+
+		if (FairTradeContent.singingFishEntity() != null) {
+			BlockEntityRenderers.register(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 		}
 
 		ClientTickEvents.START_CLIENT_TICK.register(FairTradeClient::tick);

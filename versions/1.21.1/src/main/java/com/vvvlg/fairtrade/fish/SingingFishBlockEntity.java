@@ -1,0 +1,129 @@
+package com.vvvlg.fairtrade.fish;
+
+import com.vvvlg.fairtrade.content.FairTradeContent;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What a singing fish remembers (1.21.1: block entities read and write NBT directly). See the shared class: the song
+ * picked, the battery, the songs sung, who hung it and its name are saved; the song being sung goes to the clients only.
+ */
+public class SingingFishBlockEntity extends BlockEntity implements Nameable {
+	static final int FORMAT = 1;
+	static final String CHARGE = "fairtrade_fish_charge";
+	final SingingFish.Memory memory = new SingingFish.Memory();
+	final SingingFish.Show show = new SingingFish.Show();
+
+	public SingingFishBlockEntity(BlockPos pos, BlockState state) {
+		super(FairTradeContent.singingFishEntity(), pos, state);
+	}
+
+	public SingingFish.Show show() {
+		return this.show;
+	}
+
+	public SingingFish.Memory memory() {
+		return this.memory;
+	}
+
+	@Override
+	protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+		super.loadAdditional(tag, registries);
+		SingingFish.Memory m = this.memory;
+		m.song = tag.getString("song");
+		m.charge = tag.contains("charge") ? tag.getInt("charge") : -1;
+		m.plays = tag.getInt("plays");
+		m.day = tag.contains("day") ? tag.getLong("day") : -1L;
+		m.playsToday = tag.getInt("plays_today");
+		m.owner = tag.getString("owner");
+		m.name = tag.getString("name");
+		SingingFish.Show s = this.show;
+		s.start = tag.contains("start") ? tag.getLong("start") : -1L;
+		s.stepTicks = tag.contains("step") ? tag.getInt("step") : 3;
+		s.steps = tag.getInt("steps");
+		s.voice = tag.getString("voice");
+		s.chorus = tag.getIntArray("chorus");
+		s.twitch = tag.contains("twitch") ? tag.getLong("twitch") : -1L;
+		s.parsed = null;
+	}
+
+	@Override
+	protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+		super.saveAdditional(tag, registries);
+		SingingFish.Memory m = this.memory;
+		tag.putInt("format", FORMAT);
+		tag.putString("song", m.song);
+		tag.putInt("charge", m.charge);
+		tag.putInt("plays", m.plays);
+		tag.putLong("day", m.day);
+		tag.putInt("plays_today", m.playsToday);
+		tag.putString("owner", m.owner);
+		tag.putString("name", m.name);
+	}
+
+	@Override
+	public ClientboundBlockEntityDataPacket getUpdatePacket() {
+		return ClientboundBlockEntityDataPacket.create(this);
+	}
+
+	@Override
+	public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+		CompoundTag tag = new CompoundTag();
+		SingingFish.Show s = this.show;
+		tag.putLong("start", s.start);
+		tag.putInt("step", s.stepTicks);
+		tag.putInt("steps", s.steps);
+		tag.putString("voice", s.voice);
+		tag.putIntArray("chorus", s.chorus);
+		tag.putLong("twitch", s.twitch);
+		return tag;
+	}
+
+	@Override
+	protected void applyImplicitComponents(BlockEntity.DataComponentInput components) {
+		super.applyImplicitComponents(components);
+		Component name = components.get(DataComponents.CUSTOM_NAME);
+		this.memory.name = name != null ? name.getString() : "";
+		CustomData data = components.get(DataComponents.CUSTOM_DATA);
+		if (data != null) {
+			CompoundTag tag = data.copyTag();
+			this.memory.charge = tag.contains(CHARGE) ? tag.getInt(CHARGE) : -1;
+		}
+	}
+
+	@Override
+	protected void collectImplicitComponents(DataComponentMap.Builder components) {
+		super.collectImplicitComponents(components);
+		if (!this.memory.name.isEmpty()) {
+			components.set(DataComponents.CUSTOM_NAME, Component.literal(this.memory.name));
+		}
+
+		if (this.memory.charge >= 0) {
+			CompoundTag tag = new CompoundTag();
+			tag.putInt(CHARGE, this.memory.charge);
+			components.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		}
+	}
+
+	@Override
+	public Component getName() {
+		Component custom = this.getCustomName();
+		return custom != null ? custom : this.getBlockState().getBlock().getName();
+	}
+
+	@Override
+	public @Nullable Component getCustomName() {
+		return this.memory.name.isEmpty() ? null : Component.literal(this.memory.name);
+	}
+}

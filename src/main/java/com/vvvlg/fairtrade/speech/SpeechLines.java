@@ -16,6 +16,9 @@ public final class SpeechLines {
 	}
 
 	public static final Family MASTERED = new Family("fairtrade.order.mastered.", 3);
+	/** The singing fish woke a villager up; sung too often for a villager's liking. */
+	public static final Family FISH_WOKEN = new Family("fairtrade.fish.woken.", 4);
+	public static final Family FISH_ANNOYED = new Family("fairtrade.fish.annoyed.", 4);
 	/** The elder handing a village's bell to a player. */
 	public static final Family HANDOVER = new Family("fairtrade.elder.handover.", 3);
 	public static final Family BUSY = new Family("fairtrade.order.busy.", 3);

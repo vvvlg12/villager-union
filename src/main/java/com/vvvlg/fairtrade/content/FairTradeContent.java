@@ -1,6 +1,9 @@
 package com.vvvlg.fairtrade.content;
 
 import com.vvvlg.fairtrade.FairTrade;
+import com.vvvlg.fairtrade.fish.FishKind;
+import com.vvvlg.fairtrade.fish.SingingFishBlock;
+import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
 import com.vvvlg.fairtrade.version.VersionBridge;
 
 import java.util.ArrayList;
@@ -53,6 +56,9 @@ public final class FairTradeContent {
 	public static final ResourceKey<Block> SHOWCASE_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("showcase"));
 	public static final ResourceKey<Item> SHOWCASE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("showcase"));
 	public static final ResourceKey<BlockEntityType<?>> SHOWCASE_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("showcase"));
+	public static final ResourceKey<Block> SINGING_FISH_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("singing_fish"));
+	public static final ResourceKey<Item> SINGING_FISH_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("singing_fish"));
+	public static final ResourceKey<BlockEntityType<?>> SINGING_FISH_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("singing_fish"));
 	public static final ResourceKey<BlockEntityType<?>> STOCKING_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("stocking"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
 	public static final ResourceKey<Item> WORK_SCHEDULE_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("work_schedule"));
@@ -74,6 +80,9 @@ public final class FairTradeContent {
 	private static @Nullable Item showcaseItem;
 	private static @Nullable BlockEntityType<ShowcaseBlockEntity> showcaseEntity;
 	private static @Nullable BlockEntityType<StockingBlockEntity> stockingEntity;
+	private static @Nullable Block singingFish;
+	private static @Nullable Item singingFishItem;
+	private static @Nullable BlockEntityType<SingingFishBlockEntity> singingFishEntity;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
 	private static @Nullable Item calendarItem;
@@ -160,6 +169,15 @@ public final class FairTradeContent {
 			.randomTicks()
 			.ignitedByLava());
 		registry.accept(stockingKey, stocking);
+		singingFish = new SingingFishBlock(BlockBehaviour.Properties.of()
+			.setId(SINGING_FISH_BLOCK)
+			.mapColor(MapColor.WOOD)
+			.strength(0.8F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.noCollision()
+			.ignitedByLava());
+		registry.accept(SINGING_FISH_BLOCK, singingFish);
 		winterKeys.add(stockingKey);
 		showcase = counter;
 		calendar = wallCalendar;
@@ -196,6 +214,12 @@ public final class FairTradeContent {
 		registry.accept(MARKET_BOARD_ITEM, boardItem);
 		registry.accept(CALENDAR_ITEM, calendarItem);
 		registry.accept(SHOWCASE_ITEM, showcaseItem);
+		if (singingFish != null) {
+			singingFishItem = new BlockItem(singingFish, hint(new Item.Properties().setId(SINGING_FISH_ITEM).useBlockDescriptionPrefix().stacksTo(16),
+				"block.fairtrade.singing_fish.hint", "block.fairtrade.singing_fish.hint_use"));
+			registry.accept(SINGING_FISH_ITEM, singingFishItem);
+		}
+
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
 		registry.accept(WORK_SCHEDULE_ITEM, workSchedule);
 		registry.accept(PLACARD_ITEM, placard);
@@ -268,6 +292,32 @@ public final class FairTradeContent {
 			stockingEntity = new BlockEntityType<>(StockingBlockEntity::new, Set.of(stocking));
 			registry.accept(STOCKING_ENTITY, stockingEntity);
 		}
+
+		if (singingFish != null) {
+			singingFishEntity = new BlockEntityType<>(SingingFishBlockEntity::new, Set.of(singingFish));
+			registry.accept(SINGING_FISH_ENTITY, singingFishEntity);
+		}
+	}
+
+	/** The singing fish's block entity type, or null with the mod's content off. */
+	public static @Nullable BlockEntityType<SingingFishBlockEntity> singingFishEntity() {
+		return singingFishEntity;
+	}
+
+	/** The singing fish block, or null with the mod's content off. */
+	public static @Nullable Block singingFish() {
+		return singingFish;
+	}
+
+	/** A singing fish of this kind as an item; EMPTY with the mod's content off. */
+	public static ItemStack singingFish(FishKind kind) {
+		if (singingFishItem == null) {
+			return ItemStack.EMPTY;
+		}
+
+		ItemStack stack = new ItemStack(singingFishItem);
+		stack.set(DataComponents.BLOCK_STATE, new BlockItemStateProperties(Map.of(SingingFishBlock.KIND.getName(), kind.getSerializedName())));
+		return stack;
 	}
 
 	/** The stocking's block entity type, or null with the mod's content off. */
@@ -312,6 +362,12 @@ public final class FairTradeContent {
 		}
 
 		winterItems.forEach(item -> stacks.add(new ItemStack(item)));
+		for (FishKind kind : FishKind.values()) {
+			ItemStack fish = singingFish(kind);
+			if (!fish.isEmpty()) {
+				stacks.add(fish);
+			}
+		}
 
 		for (ShowcaseTrade trade : ShowcaseTrade.values()) {
 			if (trade != ShowcaseTrade.NONE) {

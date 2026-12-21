@@ -60,6 +60,7 @@ public final class FairTradeConfig {
 	public Gifts gifts = new Gifts();
 	public Greetings greetings = new Greetings();
 	public Holidays holidays = new Holidays();
+	public Fish fish = new Fish();
 	public Repair repair = new Repair();
 	public Perks perks = new Perks();
 	public Contract contract = new Contract();
@@ -891,6 +892,49 @@ public final class FairTradeConfig {
 		public int villageFirRadius = 12;
 	}
 
+	/** The singing fish on its plaque. */
+	public static final class Fish {
+		/** A singing fish sings when its button is pressed or it gets a redstone signal; off, it only hangs there. */
+		public boolean enabled = true;
+		/** How loud it sings, 1 as loud as a note block; louder is heard further. */
+		public double volume = 1.0;
+		/** Seconds a fish rests after a song before it sings again. */
+		public int pauseSeconds = 2;
+		/** Villagers this many blocks around come to listen and dance; 0: nobody comes. */
+		public int listenRadius = 12;
+		/** How many villagers come at most. */
+		public int listeners = 4;
+		/** After this many songs from one fish in a day, villagers stop coming and grumble; 0: never. */
+		public int annoyAfter = 8;
+		/** Villagers asleep this many blocks around wake up when the fish sings; 0: they sleep on. */
+		public int wakeRadius = 16;
+		/**
+		 * Waking villagers is held against whoever started the song (for a redstone signal, whoever hung the fish), in the
+		 * union's grievance points; 0: not held against anyone.
+		 */
+		public int nightPoints = 1;
+		/** Days those points last. */
+		public int nightDays = 1;
+		/** Cats this many blocks around come and sit staring at the singing fish; 0: they pay it no mind. */
+		public int catRadius = 16;
+		/** The fish runs on a battery: it sings this many songs, then only twitches until it gets redstone dust. 0: no battery. */
+		public int batterySongs = 30;
+		/** Songs one redstone dust gives it. */
+		public int chargePerDust = 10;
+		/** Below this share of a full battery the fish sings slower and lower. */
+		public double lowBattery = 0.2;
+		/** On a holiday the fish knows a holiday song and sings it first, wearing a hat. */
+		public boolean holidaySongs = true;
+		/** A fisherman who becomes a master sells a singing fish. */
+		public boolean fishermanSells = true;
+		/** Its price in emeralds. */
+		public int price = 24;
+		/** How likely the fisherman's fish is a golden one. */
+		public double goldenChance = 0.15;
+		/** Songs from one fish for the advancement "That's Enough!". */
+		public int enoughSongs = 50;
+	}
+
 	/** Sounds and particles. */
 	public static final class Effects {
 		/** Tired villagers sigh and yawn now and then. */
@@ -1185,6 +1229,26 @@ public final class FairTradeConfig {
 		// The game's day starts at 6:00: the fair keeps to it, up to midnight.
 		this.holidays.fairFrom = Math.clamp(this.holidays.fairFrom, 6, 23);
 		this.holidays.fairUntil = Math.clamp(this.holidays.fairUntil, this.holidays.fairFrom + 1, 24);
+
+		if (this.fish == null) {
+			this.fish = new Fish();
+		}
+
+		this.fish.volume = Math.clamp(this.fish.volume, 0.1, 4.0);
+		this.fish.pauseSeconds = Math.clamp(this.fish.pauseSeconds, 0, 600);
+		this.fish.listenRadius = Math.clamp(this.fish.listenRadius, 0, 32);
+		this.fish.listeners = Math.clamp(this.fish.listeners, 0, 16);
+		this.fish.annoyAfter = Math.clamp(this.fish.annoyAfter, 0, 1000);
+		this.fish.wakeRadius = Math.clamp(this.fish.wakeRadius, 0, 32);
+		this.fish.nightPoints = Math.clamp(this.fish.nightPoints, 0, 5);
+		this.fish.nightDays = Math.clamp(this.fish.nightDays, 1, 30);
+		this.fish.catRadius = Math.clamp(this.fish.catRadius, 0, 32);
+		this.fish.batterySongs = Math.clamp(this.fish.batterySongs, 0, 1000);
+		this.fish.chargePerDust = Math.clamp(this.fish.chargePerDust, 1, 1000);
+		this.fish.lowBattery = Math.clamp(this.fish.lowBattery, 0.0, 1.0);
+		this.fish.price = Math.clamp(this.fish.price, 1, 64);
+		this.fish.goldenChance = Math.clamp(this.fish.goldenChance, 0.0, 1.0);
+		this.fish.enoughSongs = Math.clamp(this.fish.enoughSongs, 1, 10000);
 
 		if (this.repair == null) {
 			this.repair = new Repair();

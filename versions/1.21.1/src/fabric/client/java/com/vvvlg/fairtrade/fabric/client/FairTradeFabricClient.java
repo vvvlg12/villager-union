@@ -2,6 +2,7 @@ package com.vvvlg.fairtrade.fabric.client;
 
 import com.vvvlg.fairtrade.client.FairTradeClient;
 import com.vvvlg.fairtrade.client.ShowcaseRenderer;
+import com.vvvlg.fairtrade.client.SingingFishRenderer;
 import com.vvvlg.fairtrade.client.SpecialOrderButton;
 import com.vvvlg.fairtrade.client.TradeOverlay;
 import com.vvvlg.fairtrade.client.blueprint.GhostKeys;
@@ -55,6 +56,11 @@ public final class FairTradeFabricClient implements ClientModInitializer {
 		if (FairTradeContent.showcase() != null && FairTradeContent.showcaseEntity() != null) {
 			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.showcase(), RenderType.cutout());
 			BlockEntityRenderers.register(FairTradeContent.showcaseEntity(), ShowcaseRenderer::new);
+		}
+
+		if (FairTradeContent.singingFish() != null && FairTradeContent.singingFishEntity() != null) {
+			BlockRenderLayerMap.INSTANCE.putBlock(FairTradeContent.singingFish(), RenderType.cutout());
+			BlockEntityRenderers.register(FairTradeContent.singingFishEntity(), SingingFishRenderer::new);
 		}
 
 		// The frames of the ledger and the tablet in the hand and the tablet's modules, the models their 26.x item definitions name (ItemFrames).

@@ -1,0 +1,23 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:singing_fish"] }
+	],
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"group": "fairtrade:singing_fish",
+	"key": {
+		"B": "#minecraft:buttons",
+		"F": "minecraft:pufferfish",
+		"N": "minecraft:note_block",
+		"P": "#minecraft:planks"
+	},
+	"pattern": [
+		"PPP",
+		"PFB",
+		"PNP"
+	],
+	"result": {
+		"id": "fairtrade:singing_fish",
+		"components": { "minecraft:block_state": { "kind": "pufferfish" } }
+	}
+}

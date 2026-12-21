@@ -5,6 +5,7 @@ import com.vvvlg.fairtrade.GameEvents;
 import com.vvvlg.fairtrade.blueprint.BlueprintManager;
 import com.vvvlg.fairtrade.holiday.FairManager;
 import com.vvvlg.fairtrade.holiday.HolidayManager;
+import com.vvvlg.fairtrade.fish.FishSongs;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.network.FairTradeNetwork;
@@ -55,6 +56,7 @@ public final class FairTradeFabric implements ModInitializer {
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("shop_rules"), ShopRuleManager.INSTANCE);
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("blueprints"), BlueprintManager.INSTANCE);
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("holidays"), HolidayManager.INSTANCE);
+		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("fish_songs"), FishSongs.INSTANCE);
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("village_names"), VillageNameManager.INSTANCE);
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("village_ranks"), RankManager.INSTANCE);
 		ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(FairTrade.id("fairs"), FairManager.INSTANCE);
