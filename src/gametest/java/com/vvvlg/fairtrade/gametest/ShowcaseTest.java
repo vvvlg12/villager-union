@@ -221,7 +221,8 @@ public class ShowcaseTest implements FabricClientGameTest {
 				CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(FairTradeContent.TAB);
 				require(tab != null, "the mod has no creative tab");
 				tab.buildContents(new CreativeModeTab.ItemDisplayParameters(client.level.enabledFeatures(), true, client.level.registryAccess()));
-				require(tab.getDisplayItems().size() == 8 + TabletModule.values().length + FairTradeContent.firs().size() + 1 + Ornaments.Kind.values().length + SHOPS.size(),
+				require(tab.getDisplayItems().size() == 8 + TabletModule.values().length + FairTradeContent.firs().size() + 1 + Ornaments.Kind.values().length
+					+ com.vvvlg.fairtrade.fish.FishKind.values().length + SHOPS.size(),
 					"the creative tab holds " + tab.getDisplayItems());
 			});
 			BlockPos placed = LONELY.east(3);

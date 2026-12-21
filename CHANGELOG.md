@@ -42,6 +42,18 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   in the lang files, `fairtrade.village.name.<type>.<number>`. The ranks are in
   `data/<namespace>/fairtrade/village_ranks/`: what each asks for and gives, and a pack can add its own. A town's
   fair is `data/<namespace>/fairtrade/fairs/town.json`, its offers are written as a holiday's.
+- **The singing fish.** A fish on a wooden plaque with a red button. Press it: the fish turns out from the board, opens
+  its mouth in time with the notes, beats its tail and sings one of six songs of its own with a little band of note
+  block sounds. Sneak and press for the next song. A redstone signal starts it too, and a comparator reads the song's
+  number while it sings. Crafted from planks, a button, a note block and a cod, a salmon, a tropical fish or a
+  pufferfish: that is the fish you get, each with its own voice and colours, and the pufferfish puffs up in the chorus. A
+  master fisherman sells them, now and then a golden one that can't be crafted.
+- **The fish lives in the village.** Villagers come to listen and dance; after too many songs in a day they grumble
+  instead. At night it wakes the villagers around, and the union holds it against whoever pressed the button (or hung
+  the fish, for redstone). Cats come and stare. On the New Year it sings a holiday song and wears a hat.
+- **It runs on a battery.** 30 songs, then it only twitches; low, it sings slower and lower. Redstone dust charges it.
+  Name it on an anvil and it says its name when it sings. Two advancements, one for the first song and one for fifty.
+  Settings are under Singing fish. Songs are datapack files: `data/<namespace>/fairtrade/fish_songs/`.
 
 ### Fixed
 - **1.21.1: a village's bell taken down remembers its village again.** It came out as a plain bell: no cracks, no laws, no

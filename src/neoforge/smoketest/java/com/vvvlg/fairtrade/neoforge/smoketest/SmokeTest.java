@@ -144,6 +144,8 @@ public final class SmokeTest {
 				this.check(ShopRuleManager.INSTANCE.size() > 0, "shop rules are loaded");
 				this.check(BlueprintManager.INSTANCE.find(FairTrade.id("demo_library")).map(b -> b.workstation().isPresent()).orElse(false),
 					"the demo library blueprint is loaded, with its lectern");
+				this.check(BuiltInRegistries.BLOCK.containsKey(FairTrade.id("singing_fish")), "the singing fish is registered");
+				this.check(com.vvvlg.fairtrade.fish.FishSongs.INSTANCE.all().size() >= 7, "the singing fish's songs are loaded");
 				level.setChunkForced(0, 0, true);
 				for (int x = -8; x <= 8; x++) {
 					for (int z = -8; z <= 8; z++) {
