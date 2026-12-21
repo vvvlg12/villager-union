@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
+import com.vvvlg.fairtrade.core.FishFame;
 import com.vvvlg.fairtrade.core.FishScore;
 import com.vvvlg.fairtrade.fish.FishKind;
 import com.vvvlg.fairtrade.fish.FishProtest;
@@ -86,6 +87,8 @@ public class SingingFishTest implements FabricClientGameTest {
 			// The fish here hang close: each sings alone till the choir's turn.
 			int choir = config.choirRadius;
 			// No fans or haters while the old steps run: every villager the same.
+			boolean fishDay = config.fishDay;
+			config.fishDay = false;
 			double fans = config.fans;
 			double haters = config.haters;
 			config.fans = 0.0;
@@ -126,9 +129,11 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.testZone(context, server);
 				this.extras(context, server, config, choir);
 				this.medium(context, server, config);
+				this.fame(context, server, config);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
+				config.fishDay = fishDay;
 				config.fans = fans;
 				config.haters = haters;
 				config.choirRadius = choir;
@@ -599,6 +604,8 @@ public class SingingFishTest implements FabricClientGameTest {
 				long now = level.getGameTime();
 				require(SingingFish.signal(first, now) > 0, "the radio station doesn't sing");
 				require(SingingFish.signal((SingingFishBlockEntity) level.getBlockEntity(fish[1]), now) > 0, "the fish near the radio station don't sing along");
+				// Not a station any more: a station would lead the whole wall on Fish Day.
+				first.memory().radio = false;
 				player.getInventory().clearContent();
 
 				// Fans and haters, by the settings.
@@ -616,6 +623,113 @@ public class SingingFishTest implements FabricClientGameTest {
 			context.takeScreenshot("fairtrade_fish_radio");
 		} finally {
 			config.choirRadius = choir;
+		}
+	}
+
+	/**
+	 * Fame and tours, the hit of the week and Fish Day: a finished song earns fame, a village it never sang in earns a
+	 * bonus, the hit earns more, and on Fish Day every fish that did not sing yet strikes up by itself.
+	 */
+	private void fame(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
+		BlockPos wall = new BlockPos(-12, 200, 15606);
+		BlockPos fish = wall.offset(0, 1, 1);
+		BlockPos bell = wall.offset(5, 1, 3);
+		int choir = config.choirRadius;
+		config.choirRadius = 0;
+		int step = config.fameStep;
+		config.fameStep = 10;
+		try {
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (int x = -1; x <= 7; x++) {
+					for (int y = 0; y <= 2; y++) {
+						level.setBlockAndUpdate(wall.offset(x, y, 0), Blocks.SPRUCE_PLANKS.defaultBlockState());
+					}
+				}
+
+				level.setBlockAndUpdate(bell.below(), Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+				level.setBlockAndUpdate(fish, FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH)
+					.setValue(SingingFishBlock.KIND, FishKind.SALMON).setValue(SingingFishBlock.FANCY, true));
+				require(SingingFish.hit(level) != null, "no hit of the week");
+				require(SingingFish.fishDay(level) == false, "Fish Day on an ordinary day");
+			});
+			context.waitTicks(25);
+			int[] ticks = new int[1];
+			int[] before = new int[1];
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				FishSongs.Entry hit = SingingFish.hit(level);
+				// The hit of the week, sung by a fish that knows it: it is the hit, and it ends a rank higher.
+				entity.memory().learned.add(hit.id().toString());
+				entity.memory().song = hit.id().toString();
+				entity.memory().fame = FishFame.fameFor(1, config.fameStep) - 1;
+				before[0] = entity.memory().fame;
+				SingingFish.press(level, fish, level.getBlockState(fish), entity, player(s));
+				require(entity.show().hit, "the hit of the week isn't marked as the hit");
+				ticks[0] = FishScore.showTicks(entity.show().steps, entity.show().stepTicks);
+			});
+			context.waitTicks(ticks[0] + 20);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				SingingFish.Memory memory = entity.memory();
+				require(memory.towns.size() == 1, "the fish's tour has " + memory.towns.size() + " stops, not 1");
+				int gain = memory.fame - before[0];
+				require(gain >= config.tourBonus + (int) Math.round(config.fameBase * config.hitTimes), "the song earned " + gain + " fame, too little for the hit and a new village");
+				require(FishFame.rank(memory.fame, config.fameStep) >= 1, "the fish didn't rank up");
+			});
+			// Another song in the same village earns no more tour bonus.
+			context.waitTicks(10);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				before[0] = entity.memory().fame;
+				SingingFish.press(level, fish, level.getBlockState(fish), entity, player(s));
+				ticks[0] = FishScore.showTicks(entity.show().steps, entity.show().stepTicks);
+			});
+			context.waitTicks(ticks[0] + 20);
+			server.runOnServer(s -> {
+				SingingFishBlockEntity entity = (SingingFishBlockEntity) s.overworld().getBlockEntity(fish);
+				require(entity.memory().towns.size() == 1, "the same village counted twice");
+				require(entity.memory().fame - before[0] < config.tourBonus, "a second song in the same village earned the tour bonus again");
+			});
+
+			// Fish Day: always on for this test; a fish that has not sung today strikes up by itself, and the fish near it too.
+			boolean day = config.fishDay;
+			int every = config.fishDayEvery;
+			int hour = config.fishDayHour;
+			int length = config.fishDayLength;
+			config.fishDay = true;
+			config.fishDayEvery = 1;
+			config.fishDayHour = 0;
+			config.fishDayLength = 24000;
+			try {
+				server.runCommand("tp @a -9.5 200 15611.5 180 10");
+				server.runOnServer(s -> {
+					ServerLevel level = s.overworld();
+					require(SingingFish.fishDay(level), "no Fish Day when it is always one");
+					SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+				});
+				context.waitTicks(60);
+				server.runOnServer(s -> {
+					ServerLevel level = s.overworld();
+					SingingFishBlockEntity entity = (SingingFishBlockEntity) level.getBlockEntity(fish);
+					require(entity.memory().lastFishDay >= 0 && SingingFish.signal(entity, level.getGameTime()) > 0, "the fish didn't strike up on Fish Day (day " + entity.memory().lastFishDay + ", signal " + SingingFish.signal(entity, level.getGameTime()) + ", charge " + entity.memory().charge + ", on " + entity.show().on(level.getGameTime()) + ")");
+					AdvancementHolder advancement = s.getAdvancements().get(FairTradeAdvancements.FISH_DAY);
+					require(advancement != null && player(s).getAdvancements().getOrStartProgress(advancement).isDone(), "no advancement for Fish Day");
+				});
+				context.takeScreenshot("fairtrade_fish_day");
+			} finally {
+				config.fishDay = day;
+				config.fishDayEvery = every;
+				config.fishDayHour = hour;
+				config.fishDayLength = length;
+			}
+		} finally {
+			config.choirRadius = choir;
+			config.fameStep = step;
 		}
 	}
 

@@ -1,0 +1,20 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:band_member"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:band_member" }
+	],
+	"parent": "fairtrade:singing_fish",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.fish_band.description", "fallback": "Get a drummer crab, a bass frog or a turtle to play along with a singing fish" },
+		"icon": { "id": "fairtrade:band_member" },
+		"title": { "translate": "advancements.fairtrade.fish_band.title", "fallback": "The Wall Band" },
+		"frame": "goal"
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 20 }
+}

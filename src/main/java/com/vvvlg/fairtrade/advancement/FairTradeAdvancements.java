@@ -69,12 +69,17 @@ public final class FairTradeAdvancements {
 	public static final Identifier MUSIC_CRITICS = FairTrade.id("music_critics");
 	/** Three singing fish or more sang one song together. */
 	public static final Identifier FISH_CHOIR = FairTrade.id("fish_choir");
+	public static final Identifier FISH_TOUR = FairTrade.id("fish_tour");
+	public static final Identifier FISH_STAR = FairTrade.id("fish_star");
+	public static final Identifier FISH_DAY = FairTrade.id("fish_day");
+	public static final Identifier FISH_BAND = FairTrade.id("fish_band");
+	public static final Identifier FISH_COMPOSER = FairTrade.id("fish_composer");
 	/** Every advancement of the mod's but the root, for the tests. */
 	public static final List<Identifier> ALL = List.of(EXPLOITER, HONEST_BUSINESS, UNION_APPROVES, WHERE_IS_MY_LIBRARIAN, OPEN_STALL, PROPER_SHOP,
 		HIRED_HAND, SPECIAL_ORDER, MASTERPIECE, FIRST_RALLY, PAID_OFF, DEMANDS_MET, KEPT_WORD, BROKEN_PROMISE, BOYCOTT, GOLEM_LESSON, JAILBREAK, THANKED,
 		THREE_THANKS, UNION_TABLET, FINE_PRINT, BELL_LAW, COUNCIL, BY_THE_BLUEPRINT, QUIET_WEEK, GENEROUS, LUNCH_BREAK, IN_DEMAND, FIRST_FRIEND, CLOSE_FRIEND,
 		ACQUAINTANCE, REGULAR, ONE_OF_US, KEEPER, TWO_VILLAGES, BELL_GIVEN, OUTCAST, REDEEMED,
-		NAME_ON_THE_MAP, RANK_VILLAGE, RANK_MARKET_VILLAGE, RANK_TOWN, ALMOST_A_TOWN, SINGING_FISH, ENOUGH_ALREADY, MUSIC_CRITICS, FISH_CHOIR);
+		NAME_ON_THE_MAP, RANK_VILLAGE, RANK_MARKET_VILLAGE, RANK_TOWN, ALMOST_A_TOWN, SINGING_FISH, ENOUGH_ALREADY, MUSIC_CRITICS, FISH_CHOIR, FISH_TOUR, FISH_STAR, FISH_DAY, FISH_BAND, FISH_COMPOSER);
 
 	/** Criterion name used by every advancement granted from code at once. */
 	private static final String CRITERION = "fairtrade";

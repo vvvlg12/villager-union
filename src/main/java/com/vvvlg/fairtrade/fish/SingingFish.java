@@ -5,10 +5,13 @@ import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.contract.Contracts;
+import com.vvvlg.fairtrade.core.FishCraze;
+import com.vvvlg.fairtrade.core.FishFame;
 import com.vvvlg.fairtrade.core.FishScore;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
 import com.vvvlg.fairtrade.laws.VillageLaws;
+import com.vvvlg.fairtrade.market.Markets;
 import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -108,6 +111,13 @@ public final class SingingFish {
 		public final List<String> learned = new ArrayList<>();
 		/** A radio station: when it sings, the other fish around sing with it. */
 		public boolean radio;
+		/** Its fame (see FishFame), and the villages it sang in, by their bells (a bell's position as a long, in text). */
+		public int fame;
+		public final List<String> towns = new ArrayList<>();
+		/** The day of the Fish Day it sang at last. */
+		public long lastFishDay = -1;
+		/** The songs players wrote that it learned, each as {@link com.vvvlg.fairtrade.core.CustomSong} encodes it. */
+		public final List<String> custom = new ArrayList<>();
 	}
 
 	/** The song being sung: what the clients get, and what only the server keeps to play it. */
@@ -145,6 +155,9 @@ public final class SingingFish {
 		boolean grumbled;
 		/** A hater grumbled at this song. */
 		boolean hated;
+		/** The most villagers that danced to this song at once, and whether it was the hit of the week. */
+		public int dancers;
+		public boolean hit;
 		/** The cats that sat down to watch this song: they get up when it ends. */
 		final java.util.Set<UUID> cats = new java.util.HashSet<>();
 
@@ -249,6 +262,8 @@ public final class SingingFish {
 		show.grumbled = false;
 		show.follower = false;
 		show.hated = false;
+		show.dancers = 0;
+		show.hit = isHit(level, entry);
 		show.transpose = 0;
 		show.sour = thunder;
 		show.hoarse = hoarse;
@@ -262,7 +277,19 @@ public final class SingingFish {
 		level.playSound(null, mouth.x, mouth.y, mouth.z, flop(state), SoundSource.RECORDS, 0.6F, 1.0F);
 		Component title = ServerText.tr(song.title());
 		MutableComponent singer = fish.memory.name.isEmpty() ? ServerText.tr("block.fairtrade.singing_fish") : Component.literal(fish.memory.name);
-		MutableComponent line = ServerText.tr("fairtrade.fish.sings", singer.withStyle(ChatFormatting.AQUA), title.copy().withStyle(ChatFormatting.YELLOW));
+		int rank = config.fame ? FishFame.rank(memory.fame, config.fameStep) : 0;
+		MutableComponent named = rank > 0 ? Component.empty().append(ServerText.tr("fairtrade.fish.rank." + rank).withStyle(ChatFormatting.GOLD)).append(" ").append(singer.withStyle(ChatFormatting.AQUA))
+			: singer.withStyle(ChatFormatting.AQUA);
+		MutableComponent line = ServerText.tr("fairtrade.fish.sings", named, title.copy().withStyle(ChatFormatting.YELLOW));
+		boolean festival = fishDay(level);
+		if (show.hit) {
+			line.append(" ").append(ServerText.tr("fairtrade.fish.hit.line").withStyle(ChatFormatting.GOLD));
+		}
+
+		if (festival) {
+			line.append(" ").append(ServerText.tr("fairtrade.fish.day.line").withStyle(ChatFormatting.LIGHT_PURPLE));
+		}
+
 		if (low) {
 			line.append(" ").append(ServerText.tr("fairtrade.fish.battery_low").withStyle(ChatFormatting.RED));
 		}
@@ -302,6 +329,10 @@ public final class SingingFish {
 
 			if (choir >= 3) {
 				FairTradeAdvancements.award(credited, FairTradeAdvancements.FISH_CHOIR);
+			}
+
+			if (festival) {
+				FairTradeAdvancements.award(credited, FairTradeAdvancements.FISH_DAY);
 			}
 		}
 
@@ -371,6 +402,11 @@ public final class SingingFish {
 		show.hoarse = hoarse(memory, config);
 		memory.wear++;
 		other.setChanged();
+		if (fishDay(level)) {
+			// Singing along on Fish Day is its song for the day.
+			memory.lastFishDay = FishCraze.day(level.getOverworldClockTime());
+		}
+
 		show.start = now;
 		show.twitch = -1;
 		show.song = lead.song;
@@ -703,7 +739,12 @@ public final class SingingFish {
 		fish.memory.song = songs.get(next).id().toString();
 		fish.setChanged();
 		level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4F, 1.6F);
-		tell(player, ServerText.tr("fairtrade.fish.next", ServerText.tr(songs.get(next).song().title()).withStyle(ChatFormatting.YELLOW), next + 1, songs.size()));
+		MutableComponent nextTitle = ServerText.tr(songs.get(next).song().title()).withStyle(ChatFormatting.YELLOW);
+		if (isHit(level, songs.get(next))) {
+			nextTitle.append(" ").append(ServerText.tr("fairtrade.fish.hit.mark").withStyle(ChatFormatting.GOLD));
+		}
+
+		tell(player, ServerText.tr("fairtrade.fish.next", nextTitle, next + 1, songs.size()));
 	}
 
 	/** Redstone dust in hand: charges the battery. Whether it took the dust. */
@@ -758,6 +799,7 @@ public final class SingingFish {
 			LOADED.put(GlobalPos.of(level.dimension(), pos.immutable()), level.getGameTime());
 			FishProtest.second(level, pos, fish, Math.floorDiv(level.getGameTime(), DAY));
 			wakeUp(level, pos, state, fish);
+			festival(level, pos, state, fish);
 		}
 
 		if (show.ended || show.song == null) {
@@ -770,6 +812,10 @@ public final class SingingFish {
 			// The fish lies flat again: the comparator goes quiet, and the fish rests a little.
 			show.ended = true;
 			show.restUntil = now + ConfigManager.get().fish.pauseSeconds * 20L;
+			if (!show.follower) {
+				finish(level, pos, state, fish);
+			}
+
 			standUp(level, pos, show);
 			level.updateNeighbourForOutputSignal(pos, state.getBlock());
 			return;
@@ -878,14 +924,18 @@ public final class SingingFish {
 		}
 
 		// Fans come from farther off, and dance even to a fish the rest are sick of; haters never dance, they grumble.
-		double reach = config.listenRadius * Math.max(1.0, config.fanReach);
+		int rank = config.fame ? FishFame.rank(fish.memory.fame, config.fameStep) : 0;
+		// A famous fish, and the hit of the week, draw their audience from farther.
+		double near = config.listenRadius * FishFame.reach(rank, config.fameReach) * (fish.show.hit ? config.hitReach : 1.0);
+		double reach = near * Math.max(1.0, config.fanReach);
 		List<Villager> villagers = level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(reach), v -> v.isAlive() && !v.isBaby()
 			&& !v.isSleeping() && !v.getBrain().isActive(Activity.REST) && v.getTradingPlayer() == null && Union.rallying(v) == null && !Contracts.isHired(v)
-			&& (v.distanceToSqr(center) <= config.listenRadius * config.listenRadius || attitude(v) == Attitude.FAN));
+			&& (v.distanceToSqr(center) <= near * near || attitude(v) == Attitude.FAN));
 		villagers.sort(Comparator.comparingDouble(v -> v.distanceToSqr(center)));
 		Villager hater = null;
 		Villager grumbler = null;
 		int count = 0;
+		int dancing = 0;
 		for (Villager villager : villagers) {
 			Attitude attitude = attitude(villager);
 			if (attitude == Attitude.HATER) {
@@ -898,7 +948,7 @@ public final class SingingFish {
 				continue;
 			}
 
-			if (count++ >= config.listeners) {
+			if (count++ >= config.listeners + rank * 2) {
 				continue;
 			}
 
@@ -909,6 +959,7 @@ public final class SingingFish {
 			}
 
 			favorites(level, villager, fish.show, config);
+			dancing++;
 			// Dancing: a hop now and then, a note over its head; a fan's hearts.
 			villager.getLookControl().setLookAt(center.x, center.y, center.z);
 			if (villager.getRandom().nextInt(attitude == Attitude.FAN ? 2 : 3) == 0 && villager.onGround()) {
@@ -926,6 +977,7 @@ public final class SingingFish {
 			}
 		}
 
+		fish.show.dancers = Math.max(fish.show.dancers, dancing);
 		if (grumbler != null && !fish.show.grumbled) {
 			fish.show.grumbled = true;
 			grumbler.getLookControl().setLookAt(center.x, center.y, center.z);
@@ -1079,6 +1131,133 @@ public final class SingingFish {
 		}
 
 		player.sendSystemMessage(ServerText.tr(paid > 0 ? "fairtrade.fish.quiet.fined" : "fairtrade.fish.quiet.broken", paid).withStyle(ChatFormatting.RED));
+	}
+
+	// ---- Fame, the hit of the week and Fish Day ---------------------------------------------------------------------------
+
+	/** The villages a fish keeps in mind, at most: the oldest is forgotten. */
+	private static final int MAX_TOWNS = 12;
+
+	/** Splits a saved list (parts joined by a separator) into the list. */
+	static void list(List<String> into, String saved, String separator) {
+		into.clear();
+		for (String part : saved.split(java.util.regex.Pattern.quote(separator))) {
+			if (!part.isBlank()) {
+				into.add(part);
+			}
+		}
+	}
+
+	/** The songs the hit of the week is picked from: the mod's own, for always, not the union's anthem. */
+	private static List<FishSongs.Entry> pool() {
+		String anthem = ConfigManager.get().fish.anthem;
+		return FishSongs.INSTANCE.all().stream().filter(entry -> entry.song().holiday().isEmpty() && entry.song().local() && !entry.id().toString().equals(anthem))
+			.toList();
+	}
+
+	/** The song that is the village craze today; null with the craze off. */
+	public static FishSongs.@Nullable Entry hit(ServerLevel level) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		if (!config.craze) {
+			return null;
+		}
+
+		List<FishSongs.Entry> pool = pool();
+		int index = FishCraze.hit(level.getOverworldClockTime(), config.crazeDays, pool.size(), level.getSeed());
+		return index < 0 ? null : pool.get(index);
+	}
+
+	private static boolean isHit(ServerLevel level, FishSongs.Entry entry) {
+		FishSongs.Entry hit = hit(level);
+		return hit != null && hit.id().equals(entry.id());
+	}
+
+	/** Whether the Fish Day festival is on. */
+	public static boolean fishDay(ServerLevel level) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		return config.fishDay && FishCraze.fishDay(level.getOverworldClockTime(), config.fishDayEvery, config.fishDayHour, config.fishDayLength);
+	}
+
+	/** The end of a song the fish started: fame for it, a new stop on its tour, and a new rank. */
+	private static void finish(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		Show show = fish.show;
+		Memory memory = fish.memory;
+		if (!config.fame || show.song == null) {
+			return;
+		}
+
+		int before = FishFame.rank(memory.fame, config.fameStep);
+		int gain = FishFame.gain(config.fameBase, config.famePerDancer, show.dancers, show.hit, config.hitTimes, fishDay(level), config.fishDayTimes);
+		boolean stop = false;
+		BlockPos bell = config.tourBonus > 0 ? Markets.nearestBell(level, pos, config.tourRadius) : null;
+		if (bell != null) {
+			String key = Long.toString(bell.asLong());
+			if (!memory.towns.contains(key)) {
+				memory.towns.add(key);
+				while (memory.towns.size() > MAX_TOWNS) {
+					memory.towns.removeFirst();
+				}
+
+				gain += config.tourBonus;
+				stop = true;
+			}
+		}
+
+		memory.fame = (int) Math.min(1_000_000_000L, (long) memory.fame + gain);
+		fish.setChanged();
+		int after = FishFame.rank(memory.fame, config.fameStep);
+		ServerPlayer credited = show.culprit != null ? level.getServer().getPlayerList().getPlayer(show.culprit) : null;
+		if (credited == null) {
+			credited = nearest(level, pos);
+		}
+
+		Vec3 at = Vec3.atCenterOf(pos);
+		MutableComponent singer = memory.name.isEmpty() ? ServerText.tr("block.fairtrade.singing_fish") : Component.literal(memory.name);
+		if (stop) {
+			tellNear(level, pos, ServerText.tr("fairtrade.fish.tour.stop", singer.copy().withStyle(ChatFormatting.AQUA), memory.towns.size()).withStyle(ChatFormatting.GREEN));
+			level.sendParticles(ParticleTypes.HAPPY_VILLAGER, at.x, at.y + 0.5, at.z, 12, 0.5, 0.4, 0.5, 0.0);
+			if (credited != null && memory.towns.size() >= 3) {
+				FairTradeAdvancements.award(credited, FairTradeAdvancements.FISH_TOUR);
+			}
+		}
+
+		if (after > before) {
+			tellNear(level, pos, ServerText.tr("fairtrade.fish.rank.up", singer.copy().withStyle(ChatFormatting.AQUA),
+				ServerText.tr("fairtrade.fish.rank." + after).withStyle(ChatFormatting.GOLD)).withStyle(ChatFormatting.YELLOW));
+			level.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.8F, 1.2F);
+			level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 0.5, at.z, 20, 0.5, 0.5, 0.5, 0.05);
+			if (credited != null && after >= FishFame.MAX_RANK) {
+				FairTradeAdvancements.award(credited, FairTradeAdvancements.FISH_STAR);
+			}
+		}
+	}
+
+	/** Once a second: on Fish Day every fish that did not sing yet today strikes up, the hit of the week if it can. */
+	private static void festival(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish) {
+		if (!enabled() || !fishDay(level)) {
+			return;
+		}
+
+		Memory memory = fish.memory;
+		long day = FishCraze.day(level.getOverworldClockTime());
+		long now = level.getGameTime();
+		if (memory.lastFishDay == day || fish.show.on(now) || now < fish.show.restUntil) {
+			return;
+		}
+
+		memory.lastFishDay = day;
+		fish.setChanged();
+		tellNear(level, pos, ServerText.tr("fairtrade.fish.day.start").withStyle(ChatFormatting.LIGHT_PURPLE));
+		FishSongs.Entry hit = hit(level);
+		sing(level, pos, state, fish, null, false, hit);
+	}
+
+	/** Tells the players near a spot what happened there. */
+	private static void tellNear(ServerLevel level, BlockPos pos, Component message) {
+		for (ServerPlayer near : level.getPlayers(p -> p.distanceToSqr(Vec3.atCenterOf(pos)) < TELL * TELL)) {
+			near.sendOverlayMessage(message);
+		}
 	}
 
 	// ---- Helpers ---------------------------------------------------------------------------------------------------------

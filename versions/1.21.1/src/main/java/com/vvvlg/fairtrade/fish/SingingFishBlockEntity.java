@@ -26,6 +26,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 	static final String ALARM = "fairtrade_fish_alarm";
 	static final String LEARNED = "fairtrade_fish_learned";
 	static final String RADIO = "fairtrade_fish_radio";
+	static final String FAME = "fairtrade_fish_fame";
+	static final String TOWNS = "fairtrade_fish_towns";
+	static final String CUSTOM = "fairtrade_fish_custom";
 	final SingingFish.Memory memory = new SingingFish.Memory();
 	final SingingFish.Show show = new SingingFish.Show();
 
@@ -61,6 +64,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.wear = tag.getInt("wear");
 		SingingFish.learned(m, tag.getString("learned"));
 		m.radio = tag.getBoolean("radio");
+		m.fame = tag.getInt("fame");
+		SingingFish.list(m.towns, tag.getString("towns"), ";");
+		m.lastFishDay = (tag.contains("last_fish_day") ? tag.getLong("last_fish_day") : -1L);
+		SingingFish.list(m.custom, tag.getString("custom"), "\n");
 		SingingFish.Show s = this.show;
 		s.start = tag.contains("start") ? tag.getLong("start") : -1L;
 		s.stepTicks = tag.contains("step") ? tag.getInt("step") : 3;
@@ -92,6 +99,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		tag.putInt("wear", m.wear);
 		tag.putString("learned", String.join(";", m.learned));
 		tag.putBoolean("radio", m.radio);
+		tag.putInt("fame", m.fame);
+		tag.putString("towns", String.join(";", m.towns));
+		tag.putLong("last_fish_day", m.lastFishDay);
+		tag.putString("custom", String.join("\n", m.custom));
 	}
 
 	@Override
@@ -125,6 +136,9 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 			this.memory.alarm = tag.getBoolean(ALARM);
 			SingingFish.learned(this.memory, tag.getString(LEARNED));
 			this.memory.radio = tag.getBoolean(RADIO);
+			this.memory.fame = tag.getInt(FAME);
+			SingingFish.list(this.memory.towns, tag.getString(TOWNS), ";");
+			SingingFish.list(this.memory.custom, tag.getString(CUSTOM), "\n");
 		}
 	}
 
@@ -154,6 +168,18 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 
 		if (this.memory.radio) {
 			tag.putBoolean(RADIO, true);
+		}
+
+		if (this.memory.fame > 0) {
+			tag.putInt(FAME, this.memory.fame);
+		}
+
+		if (!this.memory.towns.isEmpty()) {
+			tag.putString(TOWNS, String.join(";", this.memory.towns));
+		}
+
+		if (!this.memory.custom.isEmpty()) {
+			tag.putString(CUSTOM, String.join("\n", this.memory.custom));
 		}
 
 		if (!tag.isEmpty()) {

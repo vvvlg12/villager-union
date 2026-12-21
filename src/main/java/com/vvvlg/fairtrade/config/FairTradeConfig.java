@@ -988,6 +988,36 @@ public final class FairTradeConfig {
 		 * whoever started it, and they pay the village so many emeralds. */
 		public double quietTimes = 2.0;
 		public int quietFine = 2;
+		/** Fame: every song a fish finishes earns it fame (a point, and some for each villager who danced); by it a fish ranks up
+		 * (Local, Regional, Star, Legend) and its audience comes from farther. */
+		public boolean fame = true;
+		public int fameBase = 1;
+		public int famePerDancer = 2;
+		/** Fame for the first rank: rank n needs n squared times this. */
+		public int fameStep = 30;
+		/** How much farther, in shares of the plain reach, a fish draws its audience for each rank. */
+		public double fameReach = 0.25;
+		/** A fish sung in a village it never sang in (its bell within this many blocks) is on tour: a bonus of fame for each new stop. */
+		public int tourRadius = 64;
+		public int tourBonus = 15;
+		/** The hit of the week: one song is the village craze for this many days (it changes by itself), and earns this many times the fame. */
+		public boolean craze = true;
+		public int crazeDays = 3;
+		public double hitTimes = 2.0;
+		/** The hit draws its audience from this many times farther. */
+		public double hitReach = 1.5;
+		/** Fish Day: every this many days, at this time of day (ticks), every fish sings; the fame is this many times. 0 days: never. */
+		public boolean fishDay = true;
+		public int fishDayEvery = 7;
+		public int fishDayHour = 6000;
+		public int fishDayLength = 3000;
+		public double fishDayTimes = 3.0;
+		/** Wall band members (crab, frog, turtle) within this many blocks of a singing fish play along. */
+		public int bandRadius = 5;
+		/** The composer: players write their own songs on a sheet of music; this many steps at most, and this many songs a fish keeps. */
+		public boolean compose = true;
+		public int composeSteps = 64;
+		public int composeSongs = 6;
 	}
 
 	/** Sounds and particles. */
@@ -1326,6 +1356,22 @@ public final class FairTradeConfig {
 		this.fish.anthemRadius = Math.clamp(this.fish.anthemRadius, 1, 64);
 		this.fish.quietTimes = Math.clamp(this.fish.quietTimes, 1.0, 10.0);
 		this.fish.quietFine = Math.clamp(this.fish.quietFine, 0, 64);
+		this.fish.fameBase = Math.clamp(this.fish.fameBase, 0, 100);
+		this.fish.famePerDancer = Math.clamp(this.fish.famePerDancer, 0, 100);
+		this.fish.fameStep = Math.clamp(this.fish.fameStep, 1, 100000);
+		this.fish.fameReach = Math.clamp(this.fish.fameReach, 0.0, 2.0);
+		this.fish.tourRadius = Math.clamp(this.fish.tourRadius, 8, 512);
+		this.fish.tourBonus = Math.clamp(this.fish.tourBonus, 0, 1000);
+		this.fish.crazeDays = Math.clamp(this.fish.crazeDays, 1, 100);
+		this.fish.hitTimes = Math.clamp(this.fish.hitTimes, 1.0, 10.0);
+		this.fish.hitReach = Math.clamp(this.fish.hitReach, 1.0, 4.0);
+		this.fish.fishDayEvery = Math.clamp(this.fish.fishDayEvery, 0, 1000);
+		this.fish.fishDayHour = Math.clamp(this.fish.fishDayHour, 0, 23999);
+		this.fish.fishDayLength = Math.clamp(this.fish.fishDayLength, 200, 24000);
+		this.fish.fishDayTimes = Math.clamp(this.fish.fishDayTimes, 1.0, 10.0);
+		this.fish.bandRadius = Math.clamp(this.fish.bandRadius, 1, 16);
+		this.fish.composeSteps = Math.clamp(this.fish.composeSteps, 8, 128);
+		this.fish.composeSongs = Math.clamp(this.fish.composeSongs, 1, 32);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";
