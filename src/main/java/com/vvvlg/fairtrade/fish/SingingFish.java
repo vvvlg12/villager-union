@@ -56,7 +56,7 @@ import org.jspecify.annotations.Nullable;
  * from them ({@link FishScore}), so all see it sing in time with what they hear.
  */
 public final class SingingFish {
-	private static final long DAY = 24000L;
+	static final long DAY = 24000L;
 	/** How far players read what the fish is singing, in blocks. */
 	private static final double TELL = 16.0;
 	/** Villagers this close to the fish dance; farther ones walk up. */
@@ -82,6 +82,12 @@ public final class SingingFish {
 		public String owner = "";
 		/** Its name from an anvil, or "". */
 		public String name = "";
+		/** Nights it woke the village (each counted once), the last of them, and the day of the protest that earned. */
+		public int wakeNights;
+		public long lastWake = -1;
+		public long protestDay = -1;
+		/** Who woke them the last time, as a UUID's text: the protest is against their fish. */
+		public String protestCulprit = "";
 	}
 
 	/** The song being sung: what the clients get, and what only the server keeps to play it. */
@@ -219,7 +225,7 @@ public final class SingingFish {
 			}
 		}
 
-		wake(level, pos, show, config);
+		wake(level, pos, fish, config);
 	}
 
 	/** A sneaking press: the next song, for the next press. */
@@ -291,6 +297,10 @@ public final class SingingFish {
 		}
 
 		show.powered = powered;
+		if ((level.getGameTime() + pos.hashCode()) % 20 == 0) {
+			FishProtest.second(level, pos, fish, Math.floorDiv(level.getGameTime(), DAY));
+		}
+
 		if (show.ended || show.song == null) {
 			return;
 		}
@@ -484,7 +494,8 @@ public final class SingingFish {
 	}
 
 	/** At the start of a song: villagers asleep near wake up, grumble, and the union holds it against whoever started it. */
-	private static void wake(ServerLevel level, BlockPos pos, Show show, FairTradeConfig.Fish config) {
+	private static void wake(ServerLevel level, BlockPos pos, SingingFishBlockEntity fish, FairTradeConfig.Fish config) {
+		Show show = fish.show;
 		if (config.wakeRadius <= 0) {
 			return;
 		}
@@ -506,6 +517,10 @@ public final class SingingFish {
 			if (bell != null) {
 				Union.fishNoise(level, bell, grumbler, show.culprit, config.nightDays, config.nightPoints);
 			}
+		}
+
+		if (!grumbler.isBaby()) {
+			FishProtest.woken(level, fish, show.culprit, grumbler, Math.floorDiv(level.getGameTime(), DAY));
 		}
 	}
 

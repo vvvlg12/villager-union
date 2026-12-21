@@ -19,6 +19,10 @@ public final class SpeechLines {
 	/** The singing fish woke a villager up; sung too often for a villager's liking. */
 	public static final Family FISH_WOKEN = new Family("fairtrade.fish.woken.", 4);
 	public static final Family FISH_ANNOYED = new Family("fairtrade.fish.annoyed.", 4);
+	/** The village's protest against a singing fish: the warning the night before, the chants, the cheer once it is gone. */
+	public static final Family FISH_PROTEST_TOMORROW = new Family("fairtrade.fish.protest.tomorrow.", 3);
+	public static final Family FISH_PROTEST = new Family("fairtrade.fish.protest.chant.", 6);
+	public static final Family FISH_PROTEST_WON = new Family("fairtrade.fish.protest.won.", 3);
 	/** The elder handing a village's bell to a player. */
 	public static final Family HANDOVER = new Family("fairtrade.elder.handover.", 3);
 	public static final Family BUSY = new Family("fairtrade.order.busy.", 3);

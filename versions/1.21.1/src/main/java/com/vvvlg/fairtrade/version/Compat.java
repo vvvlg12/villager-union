@@ -30,11 +30,11 @@ public final class Compat {
 	 * CrossedArmsItemLayerMixin.
 	 */
 	private static final java.util.List<String> PLACARD_PICTURES = java.util.List.of("prisoners", "overwork", "killing", "emerald", "children", "flag",
-		"culprit", "fist");
+		"culprit", "fist", "fish");
 
 	public static int placardModel(String picture) {
 		int index = PLACARD_PICTURES.indexOf(picture);
-		return index >= 0 ? index + 1 : PLACARD_PICTURES.size();
+		return (index >= 0 ? index : PLACARD_PICTURES.indexOf("fist")) + 1;
 	}
 
 	/** 1.21.1 has no codec for a Rotation. */

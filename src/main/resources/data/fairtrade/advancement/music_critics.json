@@ -1,0 +1,20 @@
+{
+	"fabric:load_conditions": [
+		{ "condition": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fairtrade:singing_fish"] }
+	],
+	"neoforge:conditions": [
+		{ "type": "neoforge:registered", "registry": "minecraft:item", "value": "fairtrade:singing_fish" }
+	],
+	"parent": "fairtrade:singing_fish",
+	"criteria": {
+		"fairtrade": { "trigger": "minecraft:impossible" }
+	},
+	"display": {
+		"description": { "translate": "advancements.fairtrade.music_critics.description", "fallback": "Get a village to protest against your singing fish" },
+		"icon": { "id": "fairtrade:placard" },
+		"title": { "translate": "advancements.fairtrade.music_critics.title", "fallback": "Music Critics" },
+		"frame": "goal"
+	},
+	"requirements": [["fairtrade"]],
+	"rewards": { "experience": 30 }
+}

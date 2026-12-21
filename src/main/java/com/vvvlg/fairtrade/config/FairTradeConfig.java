@@ -945,6 +945,12 @@ public final class FairTradeConfig {
 		public int fileMaxSeconds = 300;
 		/** A song file bigger than this, in kilobytes, is not read. */
 		public int fileMaxKb = 1024;
+		/** After a fish woke the village on this many nights, the villagers protest against it the next day; 0: never. */
+		public int protestNights = 3;
+		/** How long the protest goes on, in seconds. */
+		public int protestSeconds = 90;
+		/** How many villagers come out at most. */
+		public int protesters = 8;
 	}
 
 	/** Sounds and particles. */
@@ -1264,6 +1270,9 @@ public final class FairTradeConfig {
 		this.fish.plainCost = Math.clamp(this.fish.plainCost, 1, 100);
 		this.fish.fileMaxSeconds = Math.clamp(this.fish.fileMaxSeconds, 10, 1800);
 		this.fish.fileMaxKb = Math.clamp(this.fish.fileMaxKb, 16, 16384);
+		this.fish.protestNights = Math.clamp(this.fish.protestNights, 0, 100);
+		this.fish.protestSeconds = Math.clamp(this.fish.protestSeconds, 10, 600);
+		this.fish.protesters = Math.clamp(this.fish.protesters, 1, 32);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";

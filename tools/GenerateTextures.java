@@ -56,6 +56,7 @@ public class GenerateTextures {
 					write(signWord("block/shop_sign.png", "BUY", 0xFFF2C14E, 0xFFB8862A), "block/shop_sign_market.png");
 					write(signWord("block/shop_sign.png", "OFF", 0xFF8AB4FF, 0xFF5A7FC4), "block/shop_sign_day_off.png");
 				}
+				case "fish_board" -> write(fishBoard(), "block/placard/fish.png");
 				case "calendar" -> write(calendar(), "block/calendar.png");
 				default -> System.out.println("unknown texture " + name);
 			}
@@ -126,6 +127,33 @@ public class GenerateTextures {
 		}
 
 		fill(image, IRON, 1, 1, 16, 1);
+		return image;
+	}
+
+	/** A singing fish, a note out of its mouth, struck through in red: the villagers' protest against the fish. */
+	private static BufferedImage fishBoard() {
+		BufferedImage image = board(PAPER);
+		int scale = 0xFF6F8FA6;
+		int belly = 0xFFC9D6DE;
+		fill(image, scale, 5, 4, 11, 7);
+		fill(image, scale, 6, 3, 10, 3);
+		fill(image, belly, 6, 7, 10, 8);
+		fill(image, scale, 12, 5, 12, 6);
+		fill(image, scale, 13, 4, 14, 7);
+		fill(image, scale, 15, 3, 15, 8);
+		paint(image, INK, new int[][] {{6, 5}, {4, 6}});
+		paint(image, RED, new int[][] {{5, 6}});
+		// The note it sings, up and to the left.
+		fill(image, INK, 3, 1, 3, 3);
+		fill(image, INK, 2, 3, 2, 3);
+		paint(image, INK, new int[][] {{4, 1}});
+		// Struck through.
+		for (int i = 0; i <= 8; i++) {
+			int x = 4 + i;
+			int y = 9 - i;
+			fill(image, RED, x, Math.max(1, y), x + 1, Math.max(1, y));
+		}
+
 		return image;
 	}
 

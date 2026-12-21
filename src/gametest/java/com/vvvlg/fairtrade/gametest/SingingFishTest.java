@@ -3,28 +3,34 @@ package com.vvvlg.fairtrade.gametest;
 import static com.vvvlg.fairtrade.gametest.Arena.player;
 import static com.vvvlg.fairtrade.gametest.Arena.require;
 
+import com.vvvlg.fairtrade.advancement.FairTradeAdvancements;
 import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.core.FishScore;
 import com.vvvlg.fairtrade.fish.FishKind;
+import com.vvvlg.fairtrade.fish.FishProtest;
 import com.vvvlg.fairtrade.fish.FishSongs;
 import com.vvvlg.fairtrade.fish.SingingFish;
 import com.vvvlg.fairtrade.fish.SingingFishBlock;
 import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
 import com.vvvlg.fairtrade.platform.Platform;
+import com.vvvlg.fairtrade.union.Union;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -36,6 +42,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BlockItemStateProperties;
@@ -103,6 +110,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.cycle(server);
 				this.battery(context, server, config);
 				this.redstone(context, server);
+				this.protest(context, server);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
@@ -344,6 +352,53 @@ public class SingingFishTest implements FabricClientGameTest {
 	}
 
 	/** A redstone signal coming on starts a song. */
+	/**
+	 * The village's protest against a fish: villagers come out with placards of the fish struck through and stand round it;
+	 * the fish taken down, the protest is over and they cheer.
+	 */
+	private void protest(ClientGameTestContext context, TestServerContext server) {
+		BlockPos target = PLAIN[1];
+		List<UUID> ids = server.computeOnServer(s -> {
+			ServerLevel level = s.overworld();
+			List<UUID> spawned = new ArrayList<>();
+			for (int i = 0; i < 3; i++) {
+				Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+				require(villager != null, "no villager");
+				villager.snapTo(5.5 + i * 2, 200.0, 15603.5, 0.0F, 0.0F);
+				level.addFreshEntity(villager);
+				spawned.add(villager.getUUID());
+			}
+
+			require(FishProtest.start(level, target, player(s).getUUID(), true), "no protest started");
+			require(FishProtest.on(level, target), "the protest isn't on");
+			return spawned;
+		});
+		server.runCommand("tp @a 8.5 200 15605.5 180 10");
+		context.waitTicks(120);
+		context.takeScreenshot("fairtrade_fish_protest");
+		server.runOnServer(s -> {
+			for (UUID id : ids) {
+				Villager villager = Arena.villager(s, id);
+				require(Union.rallying(villager) != null, "a villager isn't out against the fish");
+				require(FishProtest.PICTURE.equals(Union.PLACARD_PICTURE.get(villager)), "a villager's placard doesn't show the fish");
+			}
+
+			AdvancementHolder critics = s.getAdvancements().get(FairTradeAdvancements.MUSIC_CRITICS);
+			require(critics != null && player(s).getAdvancements().getOrStartProgress(critics).isDone(), "no advancement for the protest");
+			s.overworld().removeBlock(target, false);
+		});
+		context.waitTicks(30);
+		server.runOnServer(s -> {
+			require(!FishProtest.on(s.overworld(), target), "the protest goes on with the fish gone");
+			for (UUID id : ids) {
+				Villager villager = Arena.villager(s, id);
+				require(Union.rallying(villager) == null, "a villager still protests");
+				villager.discard();
+			}
+		});
+		server.runCommand("tp @a 6.5 200 15599.5 180 15");
+	}
+
 	private void redstone(ClientGameTestContext context, TestServerContext server) {
 		context.waitTicks(2);
 		server.runOnServer(s -> s.overworld().setBlockAndUpdate(FISH.above(), Blocks.REDSTONE_BLOCK.defaultBlockState()));

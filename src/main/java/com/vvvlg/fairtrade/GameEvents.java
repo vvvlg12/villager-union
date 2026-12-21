@@ -246,6 +246,7 @@ public final class GameEvents {
 		BlueprintSelection.clear();
 		BlueprintBuilder.clear();
 		Union.clear();
+		com.vvvlg.fairtrade.fish.FishProtest.clear();
 		VillageTrust.clear();
 		Elders.clear();
 		ElderCall.clear();

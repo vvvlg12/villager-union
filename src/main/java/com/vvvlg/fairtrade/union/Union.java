@@ -719,6 +719,11 @@ public final class Union {
 			}
 		}
 
+		// Or out against a singing fish that keeps the village up at night.
+		if (now == null) {
+			now = com.vvvlg.fairtrade.fish.FishProtest.rallying(villager, level);
+		}
+
 		if (!Objects.equals(now, RALLYING.get(villager))) {
 			RALLYING.set(villager, now);
 		}

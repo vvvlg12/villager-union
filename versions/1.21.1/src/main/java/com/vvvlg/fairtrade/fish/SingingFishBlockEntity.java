@@ -48,6 +48,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.playsToday = tag.getInt("plays_today");
 		m.owner = tag.getString("owner");
 		m.name = tag.getString("name");
+		m.wakeNights = tag.getInt("wake_nights");
+		m.lastWake = tag.contains("last_wake") ? tag.getLong("last_wake") : -1L;
+		m.protestDay = tag.contains("protest_day") ? tag.getLong("protest_day") : -1L;
+		m.protestCulprit = tag.getString("protest_culprit");
 		SingingFish.Show s = this.show;
 		s.start = tag.contains("start") ? tag.getLong("start") : -1L;
 		s.stepTicks = tag.contains("step") ? tag.getInt("step") : 3;
@@ -70,6 +74,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		tag.putInt("plays_today", m.playsToday);
 		tag.putString("owner", m.owner);
 		tag.putString("name", m.name);
+		tag.putInt("wake_nights", m.wakeNights);
+		tag.putLong("last_wake", m.lastWake);
+		tag.putLong("protest_day", m.protestDay);
+		tag.putString("protest_culprit", m.protestCulprit);
 	}
 
 	@Override

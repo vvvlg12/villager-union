@@ -57,6 +57,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.playsToday = input.getIntOr("plays_today", 0);
 		m.owner = input.getStringOr("owner", "");
 		m.name = input.getStringOr("name", "");
+		m.wakeNights = input.getIntOr("wake_nights", 0);
+		m.lastWake = input.getLongOr("last_wake", -1L);
+		m.protestDay = input.getLongOr("protest_day", -1L);
+		m.protestCulprit = input.getStringOr("protest_culprit", "");
 		// Only the update a client gets has the show.
 		SingingFish.Show s = this.show;
 		s.start = input.getLongOr("start", -1L);
@@ -80,6 +84,10 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		output.putInt("plays_today", m.playsToday);
 		output.putString("owner", m.owner);
 		output.putString("name", m.name);
+		output.putInt("wake_nights", m.wakeNights);
+		output.putLong("last_wake", m.lastWake);
+		output.putLong("protest_day", m.protestDay);
+		output.putString("protest_culprit", m.protestCulprit);
 	}
 
 	@Override
