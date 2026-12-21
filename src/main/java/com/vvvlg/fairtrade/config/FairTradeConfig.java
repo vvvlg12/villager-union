@@ -969,6 +969,25 @@ public final class FairTradeConfig {
 		public double alarmRest = 10.0;
 		/** After this many songs the fish goes hoarse till it gets a honey bottle; 0: never. */
 		public int hoarseAfter = 150;
+		/** Some songs a deluxe fish only knows from a sheet of music (master fishermen and wandering traders sell them). */
+		public boolean sheets = true;
+		/** What a sheet of music costs, in emeralds. */
+		public int sheetPrice = 6;
+		/** A fish set as a radio station (a lightning rod on it) gets the fish this many blocks around to sing with it; 0: no radio. */
+		public int radioRadius = 48;
+		/** Shares of villagers that are fans of singing fish, and that hate them. */
+		public double fans = 0.2;
+		public double haters = 0.15;
+		/** Fans come from this many times farther than the others. */
+		public double fanReach = 1.5;
+		/** The union's anthem: a fish near the bell sings it when the union thanks a player, and the player gets its sheet; "": none. */
+		public String anthem = "fairtrade:union_anthem";
+		/** How far from the bell a fish sings the anthem. */
+		public int anthemRadius = 32;
+		/** The quiet nights law (a switch of the village laws): a fish waking the village at night counts so many times more against
+		 * whoever started it, and they pay the village so many emeralds. */
+		public double quietTimes = 2.0;
+		public int quietFine = 2;
 	}
 
 	/** Sounds and particles. */
@@ -1298,6 +1317,15 @@ public final class FairTradeConfig {
 		this.fish.alarmTime = Math.clamp(this.fish.alarmTime, 0, 23999);
 		this.fish.alarmRest = Math.clamp(this.fish.alarmRest, 0.0, 100.0);
 		this.fish.hoarseAfter = Math.clamp(this.fish.hoarseAfter, 0, 100000);
+		this.fish.sheetPrice = Math.clamp(this.fish.sheetPrice, 1, 64);
+		this.fish.radioRadius = Math.clamp(this.fish.radioRadius, 0, 128);
+		this.fish.fans = Math.clamp(this.fish.fans, 0.0, 1.0);
+		this.fish.haters = Math.clamp(this.fish.haters, 0.0, 1.0 - this.fish.fans);
+		this.fish.fanReach = Math.clamp(this.fish.fanReach, 1.0, 4.0);
+		this.fish.anthem = this.fish.anthem == null ? "" : this.fish.anthem.trim();
+		this.fish.anthemRadius = Math.clamp(this.fish.anthemRadius, 1, 64);
+		this.fish.quietTimes = Math.clamp(this.fish.quietTimes, 1.0, 10.0);
+		this.fish.quietFine = Math.clamp(this.fish.quietFine, 0, 64);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";

@@ -59,6 +59,7 @@ public final class FairTradeContent {
 	public static final ResourceKey<BlockEntityType<?>> SHOWCASE_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("showcase"));
 	public static final ResourceKey<Block> SINGING_FISH_BLOCK = ResourceKey.create(Registries.BLOCK, FairTrade.id("singing_fish"));
 	public static final ResourceKey<Item> SINGING_FISH_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("singing_fish"));
+	public static final ResourceKey<Item> SONG_SHEET_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("song_sheet"));
 	public static final ResourceKey<BlockEntityType<?>> SINGING_FISH_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("singing_fish"));
 	public static final ResourceKey<BlockEntityType<?>> STOCKING_ENTITY = ResourceKey.create(Registries.BLOCK_ENTITY_TYPE, FairTrade.id("stocking"));
 	public static final ResourceKey<Item> LABOR_CONTRACT_ITEM = ResourceKey.create(Registries.ITEM, FairTrade.id("labor_contract"));
@@ -83,6 +84,7 @@ public final class FairTradeContent {
 	private static @Nullable BlockEntityType<StockingBlockEntity> stockingEntity;
 	private static @Nullable Block singingFish;
 	private static @Nullable Item singingFishItem;
+	private static @Nullable Item songSheet;
 	private static @Nullable BlockEntityType<SingingFishBlockEntity> singingFishEntity;
 	private static @Nullable Item signItem;
 	private static @Nullable Item boardItem;
@@ -219,6 +221,8 @@ public final class FairTradeContent {
 			singingFishItem = new SingingFishItem(singingFish, hint(new Item.Properties().setId(SINGING_FISH_ITEM).useBlockDescriptionPrefix().stacksTo(16),
 				"block.fairtrade.singing_fish.hint", "block.fairtrade.singing_fish.hint_use"));
 			registry.accept(SINGING_FISH_ITEM, singingFishItem);
+			songSheet = new com.vvvlg.fairtrade.fish.SongSheet(hint(new Item.Properties().setId(SONG_SHEET_ITEM).stacksTo(16), "item.fairtrade.song_sheet.hint"));
+			registry.accept(SONG_SHEET_ITEM, songSheet);
 		}
 
 		registry.accept(LABOR_CONTRACT_ITEM, laborContract);
@@ -308,6 +312,11 @@ public final class FairTradeContent {
 	/** The singing fish block, or null with the mod's content off. */
 	public static @Nullable Block singingFish() {
 		return singingFish;
+	}
+
+	/** The sheet of music a deluxe singing fish learns a song from; null with the mod's content off. */
+	public static @Nullable Item songSheet() {
+		return songSheet;
 	}
 
 	/** A singing fish of this kind as an item; EMPTY with the mod's content off. */

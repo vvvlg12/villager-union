@@ -24,6 +24,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 	static final String CHARGE = "fairtrade_fish_charge";
 	static final String WEAR = "fairtrade_fish_wear";
 	static final String ALARM = "fairtrade_fish_alarm";
+	static final String LEARNED = "fairtrade_fish_learned";
+	static final String RADIO = "fairtrade_fish_radio";
 	final SingingFish.Memory memory = new SingingFish.Memory();
 	final SingingFish.Show show = new SingingFish.Show();
 
@@ -57,6 +59,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.alarm = tag.getBoolean("alarm");
 		m.lastAlarm = tag.contains("last_alarm") ? tag.getLong("last_alarm") : -1L;
 		m.wear = tag.getInt("wear");
+		SingingFish.learned(m, tag.getString("learned"));
+		m.radio = tag.getBoolean("radio");
 		SingingFish.Show s = this.show;
 		s.start = tag.contains("start") ? tag.getLong("start") : -1L;
 		s.stepTicks = tag.contains("step") ? tag.getInt("step") : 3;
@@ -86,6 +90,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		tag.putBoolean("alarm", m.alarm);
 		tag.putLong("last_alarm", m.lastAlarm);
 		tag.putInt("wear", m.wear);
+		tag.putString("learned", String.join(";", m.learned));
+		tag.putBoolean("radio", m.radio);
 	}
 
 	@Override
@@ -117,6 +123,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 			this.memory.charge = tag.contains(CHARGE) ? tag.getInt(CHARGE) : -1;
 			this.memory.wear = tag.getInt(WEAR);
 			this.memory.alarm = tag.getBoolean(ALARM);
+			SingingFish.learned(this.memory, tag.getString(LEARNED));
+			this.memory.radio = tag.getBoolean(RADIO);
 		}
 	}
 
@@ -138,6 +146,14 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 
 		if (this.memory.alarm) {
 			tag.putBoolean(ALARM, true);
+		}
+
+		if (!this.memory.learned.isEmpty()) {
+			tag.putString(LEARNED, String.join(";", this.memory.learned));
+		}
+
+		if (this.memory.radio) {
+			tag.putBoolean(RADIO, true);
 		}
 
 		if (!tag.isEmpty()) {

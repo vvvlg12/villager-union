@@ -143,11 +143,16 @@ public final class FishProtest {
 		List<Villager> near = new ArrayList<>(level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(radius), v -> v.isAlive() && !v.isBaby()
 			&& !v.isSleeping() && (always || !v.getBrain().isActive(Activity.REST)) && v.getTradingPlayer() == null && Union.rallying(v) == null
 			&& !Contracts.isHired(v)));
+		// The fish's fans stay home (but at a test's protest); its haters come out first.
+		if (!always) {
+			near.removeIf(v -> SingingFish.attitude(v) == SingingFish.Attitude.FAN);
+		}
+
 		if (near.size() < (always ? 1 : FEWEST)) {
 			return false;
 		}
 
-		near.sort(Comparator.comparingDouble(v -> v.distanceToSqr(center)));
+		near.sort(Comparator.comparing((Villager v) -> SingingFish.attitude(v) != SingingFish.Attitude.HATER).thenComparingDouble(v -> v.distanceToSqr(center)));
 		Set<UUID> villagers = new HashSet<>();
 		for (Villager villager : near.subList(0, Math.min(near.size(), config.protesters))) {
 			villagers.add(villager.getUUID());

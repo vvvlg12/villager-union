@@ -25,9 +25,10 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
  * @param repeat  how many times the whole song is sung through, 1 to 4
  * @param home    the kind of fish whose homeland's song it is ("pufferfish"), or "": a crafted fish sings its own
  * @param local   whether a fish plays it with its homeland's band (the mod's songs); a song file keeps its own instruments
+ * @param sheet   a song a deluxe fish only knows once it learned it from a sheet of music
  */
 public record FishSong(String title, int step, String holiday, String voice, List<Part> parts, List<List<Integer>> chorus, int repeat, String home,
-	boolean local) {
+	boolean local, boolean sheet) {
 	/**
 	 * One instrument of the band.
 	 *
@@ -58,7 +59,8 @@ public record FishSong(String title, int step, String holiday, String voice, Lis
 		Codec.INT.listOf(2, 2).listOf().optionalFieldOf("chorus", List.of()).forGetter(FishSong::chorus),
 		Codec.intRange(1, 4).optionalFieldOf("repeat", 1).forGetter(FishSong::repeat),
 		Codec.STRING.optionalFieldOf("home", "").forGetter(FishSong::home),
-		Codec.BOOL.optionalFieldOf("local", true).forGetter(FishSong::local)
+		Codec.BOOL.optionalFieldOf("local", true).forGetter(FishSong::local),
+		Codec.BOOL.optionalFieldOf("sheet", false).forGetter(FishSong::sheet)
 	).apply(i, FishSong::new)).validate(song -> FishScore.valid(song.voice()) ? DataResult.success(song)
 		: DataResult.error(() -> "voice must be numbers 0 to 24, '.', '-' or '|': " + song.voice()));
 

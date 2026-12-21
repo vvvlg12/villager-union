@@ -109,7 +109,7 @@ public final class FishSongs extends SimplePreparableReloadListener<Map<Identifi
 				String title = score.title().isEmpty() ? name : score.title();
 				List<FishSong.Part> parts = score.parts().stream().map(part -> new FishSong.Part(part.instrument(), part.notes(), 0.6F)).toList();
 				loaded.put(Identifier.fromNamespaceAndPath(FairTrade.MOD_ID, "nbs/" + id(name)),
-					new FishSong(title, score.stepTicks(), "", score.voice(), parts, List.of(), 1, "", false));
+					new FishSong(title, score.stepTicks(), "", score.voice(), parts, List.of(), 1, "", false, false));
 			} catch (IOException e) {
 				FairTrade.LOGGER.warn("Could not read fish song {}: {}", file, e.getMessage());
 			}

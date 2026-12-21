@@ -7,6 +7,7 @@ import com.vvvlg.fairtrade.content.FairTradeContent;
 import java.util.Optional;
 
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
@@ -28,6 +29,19 @@ public final class FishTrade {
 	private FishTrade() {
 	}
 
+	/** A sheet of music for sale, of a song only sheets teach: from a master fisherman, or a wandering trader at a market. */
+	public static void sheet(AbstractVillager merchant) {
+		FairTradeConfig config = ConfigManager.get();
+		if (!config.enabled || !config.fish.enabled || !config.fish.sheets) {
+			return;
+		}
+
+		ItemStack sheet = SongSheet.random(merchant.getRandom(), config.fish.anthem);
+		if (!sheet.isEmpty()) {
+			merchant.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, config.fish.sheetPrice), Optional.empty(), sheet, USES, XP / 3, 0.05F));
+		}
+	}
+
 	/** Right after the game gave the villager its offers for a new level. */
 	public static void add(Villager villager) {
 		FairTradeConfig config = ConfigManager.get();
@@ -45,5 +59,6 @@ public final class FishTrade {
 		}
 
 		villager.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, config.fish.price), Optional.empty(), fish, USES, XP, 0.05F));
+		sheet(villager);
 	}
 }

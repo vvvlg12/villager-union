@@ -57,6 +57,7 @@ public class GenerateTextures {
 					write(signWord("block/shop_sign.png", "OFF", 0xFF8AB4FF, 0xFF5A7FC4), "block/shop_sign_day_off.png");
 				}
 				case "fish_board" -> write(fishBoard(), "block/placard/fish.png");
+				case "song_sheet" -> write(songSheet(), "item/song_sheet.png");
 				case "calendar" -> write(calendar(), "block/calendar.png");
 				default -> System.out.println("unknown texture " + name);
 			}
@@ -429,6 +430,30 @@ public class GenerateTextures {
 	}
 
 	/** The work schedule: a calendar sheet on two rings with a red heading, crossed-out days and a gold clock. */
+	/** A sheet of music for the singing fish: a curled paper, a staff of five lines, notes on it and a little fish mark. */
+	private static BufferedImage songSheet() {
+		return art(new String[] {
+				"................",
+				"..oooooooooooo..",
+				"..oPppppppppso..",
+				"..oPllllllllso..",
+				"..oPpppxpppnso..",
+				"..oPllxlllnlso..",
+				"..oPpxxppnnpso..",
+				"..oPlxxllnnlso..",
+				"..oPppppppppso..",
+				"..oPllllllllso..",
+				"..oPppnppxppso..",
+				"..oPlnnlxxlbbo..",
+				"..oPpnnpxxbbbb..",
+				"..oPpppppppbbo..",
+				"..oooooooooo....",
+				"................",
+		},
+				'o', 0xFF4A3A2A, 'P', 0xFFFFF8E6, 'p', 0xFFF3E9CF, 's', 0xFFD9C9A3, 'l', 0xFFB9AA88,
+				'x', 0xFF2A2420, 'n', 0xFF3B3226, 'b', 0xFF5E9BC2);
+	}
+
 	private static BufferedImage workSchedule() {
 		return art(new String[] {
 				".....m....m.....",

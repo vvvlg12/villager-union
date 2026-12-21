@@ -1,0 +1,13 @@
+{
+	"title": "fairtrade.fish.song.union_anthem",
+	"sheet": true,
+	"step": 4,
+	"repeat": 2,
+	"voice": "7 - 12 12 | 12 - 16 14 | 12 - 14 16 | 19 - - . | 16 - 17 19 | 21 - 19 16 | 14 - 16 14 | 12 - - .",
+	"parts": [
+		{ "instrument": "bass", "volume": 0.8, "notes": "0 . 7 . | 0 . 7 . | 5 . 0 . | 7 . 7 . | 2 . 9 . | 5 . 0 . | 7 . 2 . | 0 . 0 ." },
+		{ "instrument": "bell", "volume": 0.35, "notes": "19 . . . | 16 . . . | 17 . . . | 19 . . . | 21 . . . | 24 . . . | 19 . . . | 19 . . ." },
+		{ "instrument": "basedrum", "volume": 0.5, "notes": "1 . . . | 1 . . . | 1 . . . | 1 . 1 . | 1 . . . | 1 . . . | 1 . . . | 1 . 1 1" }
+	],
+	"chorus": [[16, 32]]
+}

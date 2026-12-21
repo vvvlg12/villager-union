@@ -1625,6 +1625,9 @@ public final class Union {
 		}
 
 		gift(level, bell, giver, player);
+		// A singing fish near the bell strikes up the union's anthem, and the player gets its sheet of music.
+		com.vvvlg.fairtrade.fish.SingingFish.anthem(level, bell, player);
+		com.vvvlg.fairtrade.fish.SingingFish.anthemSheet(player);
 		FairTradeAdvancements.award(player, FairTradeAdvancements.THANKED);
 		FairTradeAdvancements.awardNext(player, FairTradeAdvancements.THREE_THANKS);
 		Component whose = Villages.whose(level, bell);

@@ -29,6 +29,8 @@ public final class SpeechLines {
 	public static final Family FISH_REQUEST_DONE = new Family("fairtrade.fish.request_done.", 3);
 	/** A villager woken by a fish's morning song that isn't its favourite. */
 	public static final Family FISH_ALARM = new Family("fairtrade.fish.alarm.grumble.", 3);
+	/** A villager who hates singing fish, at any song. */
+	public static final Family FISH_HATER = new Family("fairtrade.fish.hater.", 4);
 	/** The elder handing a village's bell to a player. */
 	public static final Family HANDOVER = new Family("fairtrade.elder.handover.", 3);
 	public static final Family BUSY = new Family("fairtrade.order.busy.", 3);

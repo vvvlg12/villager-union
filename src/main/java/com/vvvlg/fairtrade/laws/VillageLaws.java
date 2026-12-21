@@ -21,8 +21,9 @@ import net.minecraft.core.UUIDUtil;
  * @param council    players the owner trusts: they may change the laws and schedules too
  * @param calendar   the village keeps the calendar: days off and market days (see VillageCalendar); laws saved before
  *                   the calendar existed read without it
+ * @param quiet      the quiet nights: singing fish are against the law at night
  */
-public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName, List<Member> council, boolean calendar) {
+public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName, List<Member> council, boolean calendar, boolean quiet) {
 	/** Council size limit, so a bell's data stays small. */
 	public static final int MAX_COUNCIL = 16;
 
@@ -32,11 +33,17 @@ public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ow
 		UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(VillageLaws::owner),
 		Codec.STRING.optionalFieldOf("owner_name", "").forGetter(VillageLaws::ownerName),
 		Member.CODEC.listOf().optionalFieldOf("council", List.of()).forGetter(VillageLaws::council),
-		Codec.BOOL.optionalFieldOf("calendar", false).forGetter(VillageLaws::calendar)
-	).apply(i, (format, schedule, owner, ownerName, council, calendar) -> new VillageLaws(schedule, owner, ownerName, council, calendar)));
+		Codec.BOOL.optionalFieldOf("calendar", false).forGetter(VillageLaws::calendar),
+		Codec.BOOL.optionalFieldOf("quiet_nights", false).forGetter(VillageLaws::quiet)
+	).apply(i, (format, schedule, owner, ownerName, council, calendar, quiet) -> new VillageLaws(schedule, owner, ownerName, council, calendar, quiet)));
 
 	public VillageLaws {
 		council = List.copyOf(council);
+	}
+
+	/** Laws without the quiet nights. */
+	public VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ownerName, List<Member> council, boolean calendar) {
+		this(schedule, owner, ownerName, council, calendar, false);
 	}
 
 	/** Laws without the calendar. */
@@ -69,24 +76,29 @@ public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ow
 	}
 
 	public VillageLaws withSchedule(WorkSchedule newSchedule) {
-		return new VillageLaws(newSchedule, this.owner, this.ownerName, this.council, this.calendar);
+		return new VillageLaws(newSchedule, this.owner, this.ownerName, this.council, this.calendar, this.quiet);
+	}
+
+	/** The village forbids singing fish at night (see SingingFish). */
+	public VillageLaws withQuiet(boolean on) {
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, this.council, this.calendar, on);
 	}
 
 	public VillageLaws withCalendar(boolean on) {
-		return new VillageLaws(this.schedule, this.owner, this.ownerName, this.council, on);
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, this.council, on, this.quiet);
 	}
 
 	public VillageLaws withCouncilMember(Member member) {
 		List<Member> members = new ArrayList<>(this.council);
 		members.removeIf(m -> m.id().equals(member.id()));
 		members.add(member);
-		return new VillageLaws(this.schedule, this.owner, this.ownerName, members, this.calendar);
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, members, this.calendar, this.quiet);
 	}
 
 	public VillageLaws withoutCouncilMember(UUID id) {
 		List<Member> members = new ArrayList<>(this.council);
 		members.removeIf(m -> m.id().equals(id));
-		return new VillageLaws(this.schedule, this.owner, this.ownerName, members, this.calendar);
+		return new VillageLaws(this.schedule, this.owner, this.ownerName, members, this.calendar, this.quiet);
 	}
 
 	/** Hands the bell to another player; the old owner joins the council, the new one leaves it. */
@@ -94,11 +106,11 @@ public record VillageLaws(WorkSchedule schedule, Optional<UUID> owner, String ow
 		List<Member> members = new ArrayList<>(this.council);
 		members.removeIf(m -> m.id().equals(newOwner.id()));
 		this.owner.ifPresent(old -> members.add(new Member(old, this.ownerName)));
-		return new VillageLaws(this.schedule, Optional.of(newOwner.id()), newOwner.name(), members, this.calendar);
+		return new VillageLaws(this.schedule, Optional.of(newOwner.id()), newOwner.name(), members, this.calendar, this.quiet);
 	}
 
 	/** Nobody owns the bell any more; the laws stay. */
 	public VillageLaws released() {
-		return new VillageLaws(this.schedule, Optional.empty(), "", List.of(), this.calendar);
+		return new VillageLaws(this.schedule, Optional.empty(), "", List.of(), this.calendar, this.quiet);
 	}
 }

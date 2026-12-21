@@ -141,6 +141,8 @@ public final class VillageDays {
 		trader.setDespawnDelay(TRADER_STAYS);
 		trader.setWanderTarget(bell);
 		level.addFreshEntity(trader);
+		// A market's trader carries a sheet of music for the singing fish.
+		com.vvvlg.fairtrade.fish.FishTrade.sheet(trader);
 		return trader;
 	}
 }

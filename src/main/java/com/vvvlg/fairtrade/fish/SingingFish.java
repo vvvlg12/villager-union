@@ -8,6 +8,7 @@ import com.vvvlg.fairtrade.contract.Contracts;
 import com.vvvlg.fairtrade.core.FishScore;
 import com.vvvlg.fairtrade.laws.FatigueState;
 import com.vvvlg.fairtrade.laws.Laws;
+import com.vvvlg.fairtrade.laws.VillageLaws;
 import com.vvvlg.fairtrade.speech.Speech;
 import com.vvvlg.fairtrade.speech.SpeechLines;
 import com.vvvlg.fairtrade.text.ServerText;
@@ -22,6 +23,7 @@ import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -39,6 +41,7 @@ import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -101,6 +104,10 @@ public final class SingingFish {
 		public long lastAlarm = -1;
 		/** Songs since its last honey: past fish.hoarse_after it is hoarse. */
 		public int wear;
+		/** The songs it learned from sheets of music, by their ids. */
+		public final List<String> learned = new ArrayList<>();
+		/** A radio station: when it sings, the other fish around sing with it. */
+		public boolean radio;
 	}
 
 	/** The song being sung: what the clients get, and what only the server keeps to play it. */
@@ -136,6 +143,8 @@ public final class SingingFish {
 		boolean powered;
 		boolean ended = true;
 		boolean grumbled;
+		/** A hater grumbled at this song. */
+		boolean hated;
 		/** The cats that sat down to watch this song: they get up when it ends. */
 		final java.util.Set<UUID> cats = new java.util.HashSet<>();
 
@@ -171,11 +180,15 @@ public final class SingingFish {
 
 	/** The button: sings the song picked. A player, or null for a redstone signal. */
 	public static void press(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, @Nullable ServerPlayer player) {
-		sing(level, pos, state, fish, player, false);
+		sing(level, pos, state, fish, player, false, null);
 	}
 
-	/** Starts the song picked; {@code alarm}: the morning song of a fish set with a clock, which wakes nobody up. */
-	private static void sing(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, @Nullable ServerPlayer player, boolean alarm) {
+	/**
+	 * Starts the song picked, or {@code forced} (the anthem) whatever it knows; {@code alarm}: the morning song of a fish set
+	 * with a clock, which wakes nobody up.
+	 */
+	private static void sing(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, @Nullable ServerPlayer player, boolean alarm,
+		FishSongs.@Nullable Entry forced) {
 		if (!enabled()) {
 			tell(player, ServerText.tr("fairtrade.fish.off"));
 			return;
@@ -189,15 +202,15 @@ public final class SingingFish {
 
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
 		Memory memory = fish.memory;
-		List<FishSongs.Entry> songs = songs(state);
+		List<FishSongs.Entry> songs = songs(state, fish.memory);
 		if (songs.isEmpty() || full() > 0 && charge(memory) <= 0) {
 			twitch(level, pos, state, fish);
 			tell(player, ServerText.tr(songs.isEmpty() ? "fairtrade.fish.no_songs" : "fairtrade.fish.battery_dead"));
 			return;
 		}
 
-		int index = index(songs, memory.song);
-		FishSongs.Entry entry = songs.get(index);
+		int index = forced != null ? Math.max(0, songs.indexOf(forced)) : index(songs, memory.song);
+		FishSongs.Entry entry = forced != null ? forced : songs.get(index);
 		FishSong song = entry.song();
 		boolean low = full() > 0 && charge(memory) <= Math.ceil(full() * config.lowBattery);
 		if (full() > 0) {
@@ -235,6 +248,7 @@ public final class SingingFish {
 		show.ended = false;
 		show.grumbled = false;
 		show.follower = false;
+		show.hated = false;
 		show.transpose = 0;
 		show.sour = thunder;
 		show.hoarse = hoarse;
@@ -242,6 +256,7 @@ public final class SingingFish {
 		level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
 		level.updateNeighbourForOutputSignal(pos, state.getBlock());
 		int choir = 1 + choir(level, pos, entry, show, config);
+		int radio = memory.radio && config.radioRadius > 0 ? broadcast(level, pos, show, config) : 0;
 
 		Vec3 mouth = point(pos, state, 2.0, 8.5, 11.0);
 		level.playSound(null, mouth.x, mouth.y, mouth.z, flop(state), SoundSource.RECORDS, 0.6F, 1.0F);
@@ -254,6 +269,10 @@ public final class SingingFish {
 
 		if (choir > 1) {
 			line.append(" ").append(ServerText.tr("fairtrade.fish.choir", choir).withStyle(ChatFormatting.GREEN));
+		}
+
+		if (radio > 0) {
+			line.append(" ").append(ServerText.tr("fairtrade.fish.radio.on_air", radio).withStyle(ChatFormatting.AQUA));
 		}
 
 		if (thunder) {
@@ -314,7 +333,6 @@ public final class SingingFish {
 		}
 
 		near.sort(Comparator.comparingDouble(at -> at.distSqr(pos)));
-		long now = level.getGameTime();
 		int joined = 0;
 		for (BlockPos at : near) {
 			if (joined + 1 >= config.choirSize) {
@@ -322,46 +340,151 @@ public final class SingingFish {
 			}
 
 			BlockState state = level.getBlockState(at);
-			if (!(level.getBlockEntity(at) instanceof SingingFishBlockEntity other) || other.show.on(now) || now < other.show.restUntil
-				|| full() > 0 && charge(other.memory) <= 0 || songs(state).stream().noneMatch(song -> song.id().equals(entry.id()))) {
-				continue;
+			if (level.getBlockEntity(at) instanceof SingingFishBlockEntity other
+				&& songs(state, other.memory).stream().anyMatch(song -> song.id().equals(entry.id()))
+				&& follow(level, at, state, other, lead, HARMONY[joined % HARMONY.length], config)) {
+				joined++;
 			}
-
-			Memory memory = other.memory;
-			if (full() > 0) {
-				memory.charge = Math.max(0, charge(memory) - (fancy(state) ? 1 : config.plainCost));
-			}
-
-			memory.plays++;
-			Show show = other.show;
-			show.hoarse = hoarse(memory, config);
-			memory.wear++;
-			other.setChanged();
-			show.start = now;
-			show.twitch = -1;
-			show.song = lead.song;
-			show.songId = lead.songId;
-			show.stepTicks = lead.stepTicks;
-			show.voice = lead.voice;
-			show.chorus = lead.chorus;
-			show.parsed = null;
-			show.steps = lead.steps;
-			show.number = lead.number;
-			show.pitch = lead.pitch;
-			show.culprit = lead.culprit;
-			show.ended = false;
-			show.grumbled = true;
-			show.follower = true;
-			show.transpose = HARMONY[joined % HARMONY.length];
-			show.sour = lead.sour;
-			show.pleased.clear();
-			level.sendBlockUpdated(at, state, state, Block.UPDATE_ALL);
-			level.updateNeighbourForOutputSignal(at, state.getBlock());
-			level.playSound(null, at, flop(state), SoundSource.RECORDS, 0.5F, 1.1F);
-			joined++;
 		}
 
 		return joined;
+	}
+
+	/**
+	 * Starts a quiet, charged fish singing along with another, in time with it, the voice only, so many semitones off (a
+	 * battery's song paid). Whether it joined.
+	 */
+	private static boolean follow(ServerLevel level, BlockPos at, BlockState state, SingingFishBlockEntity other, Show lead, int transpose,
+		FairTradeConfig.Fish config) {
+		long now = level.getGameTime();
+		Show show = other.show;
+		Memory memory = other.memory;
+		if (show.on(now) || now < show.restUntil || full() > 0 && charge(memory) <= 0) {
+			return false;
+		}
+
+		if (full() > 0) {
+			memory.charge = Math.max(0, charge(memory) - (fancy(state) ? 1 : config.plainCost));
+		}
+
+		memory.plays++;
+		show.hoarse = hoarse(memory, config);
+		memory.wear++;
+		other.setChanged();
+		show.start = now;
+		show.twitch = -1;
+		show.song = lead.song;
+		show.songId = lead.songId;
+		show.stepTicks = lead.stepTicks;
+		show.voice = lead.voice;
+		show.chorus = lead.chorus;
+		show.parsed = null;
+		show.steps = lead.steps;
+		show.number = lead.number;
+		show.pitch = lead.pitch;
+		show.culprit = lead.culprit;
+		show.ended = false;
+		show.grumbled = true;
+		show.follower = true;
+		show.transpose = transpose;
+		show.sour = lead.sour;
+		show.pleased.clear();
+		level.sendBlockUpdated(at, state, state, Block.UPDATE_ALL);
+		level.updateNeighbourForOutputSignal(at, state.getBlock());
+		level.playSound(null, at, flop(state), SoundSource.RECORDS, 0.5F, 1.1F);
+		return true;
+	}
+
+	/** Fish loaded now, by where they are, and when each last said so (every second, as it ticks): for the radio and the anthem. */
+	private static final java.util.Map<GlobalPos, Long> LOADED = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** The fish loaded within so many blocks of a spot in this level, nearest first (gone ones are forgotten). */
+	private static List<BlockPos> loaded(ServerLevel level, BlockPos center, double radius) {
+		long now = level.getGameTime();
+		List<BlockPos> found = new ArrayList<>();
+		for (java.util.Map.Entry<GlobalPos, Long> entry : LOADED.entrySet()) {
+			GlobalPos at = entry.getKey();
+			if (!at.dimension().equals(level.dimension())) {
+				continue;
+			}
+
+			if (now - entry.getValue() > 100 || !level.isLoaded(at.pos()) || !(level.getBlockEntity(at.pos()) instanceof SingingFishBlockEntity)) {
+				LOADED.remove(at);
+				continue;
+			}
+
+			if (at.pos().distSqr(center) <= radius * radius) {
+				found.add(at.pos());
+			}
+		}
+
+		found.sort(Comparator.comparingDouble(at -> at.distSqr(center)));
+		return found;
+	}
+
+	/** The union's thanks: the player gets the anthem's sheet of music (if they have none yet), into the inventory or at their feet. */
+	public static void anthemSheet(ServerPlayer player) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		ItemStack sheet = config.anthem.isEmpty() || !enabled() ? ItemStack.EMPTY : SongSheet.of(FishSongs.INSTANCE.get(config.anthem));
+		if (sheet.isEmpty()) {
+			return;
+		}
+
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			ItemStack held = player.getInventory().getItem(i);
+			if (held.getItem() instanceof SongSheet && SongSheet.song(held).equals(config.anthem)) {
+				return;
+			}
+		}
+
+		com.vvvlg.fairtrade.order.Orders.give(player, (ServerLevel) player.level(), sheet);
+
+		player.sendSystemMessage(ServerText.tr("fairtrade.fish.sheet.anthem").withStyle(ChatFormatting.GOLD));
+	}
+
+	/** A radio station sings: every other quiet fish within the radio's reach sings along, in unison. How many did. */
+	private static int broadcast(ServerLevel level, BlockPos pos, Show lead, FairTradeConfig.Fish config) {
+		int joined = 0;
+		for (BlockPos at : loaded(level, pos, config.radioRadius)) {
+			BlockState state = level.getBlockState(at);
+			if (!at.equals(pos) && level.getBlockEntity(at) instanceof SingingFishBlockEntity other && follow(level, at, state, other, lead, 0, config)) {
+				joined++;
+			}
+		}
+
+		return joined;
+	}
+
+	/**
+	 * The union thanks a player at the bell: the fish nearest the bell sings the union's anthem (the fish around it join as
+	 * a choir, and a radio station among them carries it on), whatever it knows. Whether one sang.
+	 */
+	public static boolean anthem(ServerLevel level, BlockPos bell, @Nullable ServerPlayer player) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		FishSongs.Entry anthem = config.anthem.isEmpty() ? null : FishSongs.INSTANCE.get(config.anthem);
+		if (!enabled() || anthem == null) {
+			return false;
+		}
+
+		for (BlockPos at : loaded(level, bell, config.anthemRadius)) {
+			BlockState state = level.getBlockState(at);
+			if (level.getBlockEntity(at) instanceof SingingFishBlockEntity fish && !fish.show.on(level.getGameTime())) {
+				sing(level, at, state, fish, player, false, anthem);
+				return fish.show.on(level.getGameTime());
+			}
+		}
+
+		return false;
+	}
+
+	/** Reads the songs a fish learned, as saved (ids joined by ";"). */
+	static void learned(Memory memory, String saved) {
+		memory.learned.clear();
+		for (String id : saved.split(";")) {
+			if (!id.isBlank()) {
+				memory.learned.add(id.trim());
+			}
+		}
 	}
 
 	private static boolean hoarse(Memory memory, FairTradeConfig.Fish config) {
@@ -374,6 +497,53 @@ public final class SingingFish {
 		fish.setChanged();
 		level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.5F, fish.memory.alarm ? 1.8F : 1.2F);
 		tell(player, ServerText.tr(fish.memory.alarm ? "fairtrade.fish.alarm.on" : "fairtrade.fish.alarm.off"));
+		return true;
+	}
+
+	/** A sheet of music: a deluxe fish learns its song (the sheet is used up); a plain one knows its one song only. */
+	public static boolean learn(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, Player player, ItemStack sheet) {
+		FishSongs.Entry entry = FishSongs.INSTANCE.get(SongSheet.song(sheet));
+		if (entry == null) {
+			tell(player, ServerText.tr("fairtrade.fish.sheet.blank"));
+			return true;
+		}
+
+		Component title = ServerText.tr(entry.song().title()).withStyle(ChatFormatting.YELLOW);
+		if (!fancy(state)) {
+			tell(player, ServerText.tr("fairtrade.fish.sheet.plain"));
+			return true;
+		}
+
+		String id = entry.id().toString();
+		if (!entry.song().sheet() || fish.memory.learned.contains(id)) {
+			tell(player, ServerText.tr("fairtrade.fish.sheet.known", title));
+			return true;
+		}
+
+		fish.memory.learned.add(id);
+		fish.memory.song = id;
+		fish.setChanged();
+		if (!player.getAbilities().instabuild) {
+			sheet.shrink(1);
+		}
+
+		level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
+		Vec3 at = Vec3.atCenterOf(pos);
+		level.sendParticles(ParticleTypes.NOTE, at.x, at.y + 0.4, at.z, 5, 0.4, 0.2, 0.4, 1.0);
+		tell(player, ServerText.tr("fairtrade.fish.sheet.learned", title));
+		return true;
+	}
+
+	/** A lightning rod in hand: makes the fish a radio station (the fish around sing with it), or no longer. */
+	public static boolean radio(ServerLevel level, BlockPos pos, SingingFishBlockEntity fish, Player player) {
+		if (ConfigManager.get().fish.radioRadius <= 0) {
+			return false;
+		}
+
+		fish.memory.radio = !fish.memory.radio;
+		fish.setChanged();
+		level.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8F, fish.memory.radio ? 1.4F : 0.8F);
+		tell(player, ServerText.tr(fish.memory.radio ? "fairtrade.fish.radio.on" : "fairtrade.fish.radio.off", ConfigManager.get().fish.radioRadius));
 		return true;
 	}
 
@@ -418,7 +588,7 @@ public final class SingingFish {
 
 		memory.lastAlarm = day;
 		fish.setChanged();
-		sing(level, pos, state, fish, null, true);
+		sing(level, pos, state, fish, null, true, null);
 	}
 
 	/** The morning song: the villagers near whose favourite it is start the day rested; one of the rest grumbles. */
@@ -449,6 +619,7 @@ public final class SingingFish {
 	private static final java.util.Map<UUID, Request> REQUESTS = new java.util.concurrent.ConcurrentHashMap<>();
 
 	public static void clear() {
+		LOADED.clear();
 		REQUESTS.clear();
 		WATCHING.clear();
 	}
@@ -516,7 +687,7 @@ public final class SingingFish {
 
 	/** A sneaking press: the next song, for the next press. */
 	public static void cycle(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, ServerPlayer player) {
-		List<FishSongs.Entry> songs = songs(state);
+		List<FishSongs.Entry> songs = songs(state, fish.memory);
 		if (songs.isEmpty()) {
 			tell(player, ServerText.tr("fairtrade.fish.no_songs"));
 			return;
@@ -584,6 +755,7 @@ public final class SingingFish {
 
 		show.powered = powered;
 		if ((level.getGameTime() + pos.hashCode()) % 20 == 0) {
+			LOADED.put(GlobalPos.of(level.dimension(), pos.immutable()), level.getGameTime());
 			FishProtest.second(level, pos, fish, Math.floorDiv(level.getGameTime(), DAY));
 			wakeUp(level, pos, state, fish);
 		}
@@ -701,46 +873,88 @@ public final class SingingFish {
 		BlockPos spot = BlockPos.containing(front.x, pos.getY(), front.z);
 		Vec3 center = Vec3.atCenterOf(pos);
 		boolean annoyed = config.annoyAfter > 0 && fish.memory.playsToday > config.annoyAfter;
-		if (config.listenRadius > 0) {
-			List<Villager> villagers = level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(config.listenRadius), v -> v.isAlive() && !v.isBaby()
-				&& !v.isSleeping() && !v.getBrain().isActive(Activity.REST) && v.getTradingPlayer() == null && Union.rallying(v) == null && !Contracts.isHired(v));
-			villagers.sort(Comparator.comparingDouble(v -> v.distanceToSqr(center)));
-			if (annoyed) {
-				if (!fish.show.grumbled && !villagers.isEmpty()) {
-					fish.show.grumbled = true;
-					Villager grumbler = villagers.getFirst();
-					grumbler.getLookControl().setLookAt(center.x, center.y, center.z);
-					Speech.say(Speech.line(grumbler, Speech.pick(SpeechLines.FISH_ANNOYED, grumbler.getRandom())));
-				}
-			} else {
-				int count = 0;
-				for (Villager villager : villagers) {
-					if (count++ >= config.listeners) {
-						break;
-					}
+		if (config.listenRadius <= 0) {
+			return;
+		}
 
-					villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(pos));
-					if (villager.distanceToSqr(center) > DANCE * DANCE) {
-						villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(spot, 0.5F, 2));
-						continue;
-					}
+		// Fans come from farther off, and dance even to a fish the rest are sick of; haters never dance, they grumble.
+		double reach = config.listenRadius * Math.max(1.0, config.fanReach);
+		List<Villager> villagers = level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(reach), v -> v.isAlive() && !v.isBaby()
+			&& !v.isSleeping() && !v.getBrain().isActive(Activity.REST) && v.getTradingPlayer() == null && Union.rallying(v) == null && !Contracts.isHired(v)
+			&& (v.distanceToSqr(center) <= config.listenRadius * config.listenRadius || attitude(v) == Attitude.FAN));
+		villagers.sort(Comparator.comparingDouble(v -> v.distanceToSqr(center)));
+		Villager hater = null;
+		Villager grumbler = null;
+		int count = 0;
+		for (Villager villager : villagers) {
+			Attitude attitude = attitude(villager);
+			if (attitude == Attitude.HATER) {
+				hater = hater == null ? villager : hater;
+				continue;
+			}
 
-					favorites(level, villager, fish.show, config);
-					// Dancing: a hop now and then, a note over its head.
-					villager.getLookControl().setLookAt(center.x, center.y, center.z);
-					if (villager.getRandom().nextInt(3) == 0 && villager.onGround()) {
-						villager.getJumpControl().jump();
-					}
+			if (annoyed && attitude != Attitude.FAN) {
+				grumbler = grumbler == null ? villager : grumbler;
+				continue;
+			}
 
-					level.sendParticles(ParticleTypes.NOTE, villager.getX(), villager.getEyeY() + 0.6, villager.getZ(), 0, villager.getRandom().nextDouble(),
-						0.0, 0.0, 1.0);
-					if (villager.getRandom().nextInt(8) == 0) {
-						villager.playSound(SoundEvents.VILLAGER_CELEBRATE, 0.6F, 1.0F);
-					}
-				}
+			if (count++ >= config.listeners) {
+				continue;
+			}
+
+			villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(pos));
+			if (villager.distanceToSqr(center) > DANCE * DANCE) {
+				villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(spot, 0.5F, 2));
+				continue;
+			}
+
+			favorites(level, villager, fish.show, config);
+			// Dancing: a hop now and then, a note over its head; a fan's hearts.
+			villager.getLookControl().setLookAt(center.x, center.y, center.z);
+			if (villager.getRandom().nextInt(attitude == Attitude.FAN ? 2 : 3) == 0 && villager.onGround()) {
+				villager.getJumpControl().jump();
+			}
+
+			level.sendParticles(ParticleTypes.NOTE, villager.getX(), villager.getEyeY() + 0.6, villager.getZ(), 0, villager.getRandom().nextDouble(),
+				0.0, 0.0, 1.0);
+			if (attitude == Attitude.FAN && villager.getRandom().nextInt(4) == 0) {
+				level.sendParticles(ParticleTypes.HEART, villager.getX(), villager.getEyeY() + 0.5, villager.getZ(), 1, 0.2, 0.1, 0.2, 0.0);
+			}
+
+			if (villager.getRandom().nextInt(8) == 0) {
+				villager.playSound(SoundEvents.VILLAGER_CELEBRATE, 0.6F, 1.0F);
 			}
 		}
 
+		if (grumbler != null && !fish.show.grumbled) {
+			fish.show.grumbled = true;
+			grumbler.getLookControl().setLookAt(center.x, center.y, center.z);
+			Speech.say(Speech.line(grumbler, Speech.pick(SpeechLines.FISH_ANNOYED, grumbler.getRandom())));
+		}
+
+		if (hater != null && !fish.show.hated) {
+			fish.show.hated = true;
+			hater.getLookControl().setLookAt(center.x, center.y, center.z);
+			hater.playSound(SoundEvents.VILLAGER_NO, 1.0F, 1.0F);
+			level.sendParticles(ParticleTypes.ANGRY_VILLAGER, hater.getX(), hater.getEyeY() + 0.4, hater.getZ(), 1, 0.2, 0.1, 0.2, 0.0);
+			Speech.say(Speech.line(hater, Speech.pick(SpeechLines.FISH_HATER, hater.getRandom())));
+		}
+	}
+
+	/** How a villager takes to singing fish: the same always, by who it is. */
+	public enum Attitude {
+		FAN, NEUTRAL, HATER
+	}
+
+	/** A villager's taste for singing fish: a share of villagers are fans, a share haters (by its UUID, not saved). */
+	public static Attitude attitude(Villager villager) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		double roll = Math.floorMod(villager.getUUID().getLeastSignificantBits() >>> 7, 1000L) / 1000.0;
+		if (roll < config.fans) {
+			return Attitude.FAN;
+		}
+
+		return roll >= 1.0 - config.haters ? Attitude.HATER : Attitude.NEUTRAL;
 	}
 
 	/**
@@ -831,11 +1045,17 @@ public final class SingingFish {
 
 		Villager grumbler = woken.getFirst();
 		Speech.say(Speech.line(grumbler, Speech.pick(SpeechLines.FISH_WOKEN, grumbler.getRandom())).tone(ChatFormatting.RED));
-		if (config.nightPoints > 0 && show.culprit != null && !grumbler.isBaby()) {
-			BlockPos bell = Laws.bellOf(grumbler, level);
-			if (bell != null) {
-				Union.fishNoise(level, bell, grumbler, show.culprit, config.nightDays, config.nightPoints);
-			}
+		BlockPos bell = grumbler.isBaby() ? null : Laws.bellOf(grumbler, level);
+		VillageLaws laws = bell == null ? null : Laws.villageLaws(level, bell);
+		boolean quiet = laws != null && laws.quiet();
+		if (config.nightPoints > 0 && show.culprit != null && bell != null) {
+			// The quiet nights law: the village takes it harder.
+			int points = quiet ? (int) Math.round(config.nightPoints * config.quietTimes) : config.nightPoints;
+			Union.fishNoise(level, bell, grumbler, show.culprit, config.nightDays, points);
+		}
+
+		if (quiet && show.culprit != null) {
+			fine(level, show.culprit, config);
 		}
 
 		if (!grumbler.isBaby()) {
@@ -843,15 +1063,42 @@ public final class SingingFish {
 		}
 	}
 
+	/**
+	 * The quiet nights law broken: whoever started the fish pays the village a fine in emeralds, out of their inventory, as far
+	 * as they have them (not online: nothing).
+	 */
+	private static void fine(ServerLevel level, UUID culprit, FairTradeConfig.Fish config) {
+		ServerPlayer player = level.getServer().getPlayerList().getPlayer(culprit);
+		if (player == null || config.quietFine <= 0) {
+			return;
+		}
+
+		int paid = net.minecraft.world.ContainerHelper.clearOrCountMatchingItems(player.getInventory(), stack -> stack.is(Items.EMERALD), config.quietFine, false);
+		if (paid > 0) {
+			player.getInventory().setChanged();
+		}
+
+		player.sendSystemMessage(ServerText.tr(paid > 0 ? "fairtrade.fish.quiet.fined" : "fairtrade.fish.quiet.broken", paid).withStyle(ChatFormatting.RED));
+	}
+
 	// ---- Helpers ---------------------------------------------------------------------------------------------------------
 
 	/**
 	 * The songs this fish sings in turn: a deluxe one every song of the day, its homeland's first (after a holiday's); a plain
-	 * one only its homeland's (or the one the settings name).
+	 * one only its homeland's (or the one the settings name). A song only sheets teach a deluxe fish knows once it learned it.
 	 */
 	public static List<FishSongs.Entry> songs(BlockState state) {
+		return songs(state, null);
+	}
+
+	/** The songs this fish sings in turn, with the songs it learned from sheets ({@code memory} null: none). */
+	public static List<FishSongs.Entry> songs(BlockState state, @Nullable Memory memory) {
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
-		List<FishSongs.Entry> all = FishSongs.INSTANCE.now(config.holidaySongs);
+		List<FishSongs.Entry> all = new ArrayList<>(FishSongs.INSTANCE.now(config.holidaySongs));
+		if (config.sheets) {
+			all.removeIf(entry -> entry.song().sheet() && (memory == null || !memory.learned.contains(entry.id().toString())));
+		}
+
 		if (all.isEmpty()) {
 			return all;
 		}

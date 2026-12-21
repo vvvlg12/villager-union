@@ -58,6 +58,9 @@ public class LawsScreen extends Screen {
 	/** Bell screen: the village keeps the calendar. */
 	private boolean calendar;
 	private @Nullable Button calendarButton;
+	/** Bell screen: singing fish are against the law at night. */
+	private boolean quiet;
+	private @Nullable Button quietButton;
 	private boolean councilPage;
 	/** Where the reason the bell can't be taken is cut short (its whole text on hover); null where it fits. */
 	private int @Nullable [] locked;
@@ -85,6 +88,7 @@ public class LawsScreen extends Screen {
 		this.data = data;
 		this.schedule = data.schedule();
 		this.calendar = data.calendar();
+		this.quiet = data.quiet();
 		this.councilPage = councilPage && this.hasCouncil();
 	}
 
@@ -108,6 +112,7 @@ public class LawsScreen extends Screen {
 		this.painting = null;
 		this.save = null;
 		this.calendarButton = null;
+		this.quietButton = null;
 		this.nameBox = null;
 		this.confirming = null;
 		if (this.councilPage) {
@@ -134,7 +139,11 @@ public class LawsScreen extends Screen {
 			// Days off and market days: a switch of the village laws, kept by Save.
 			this.calendarButton = this.addRenderableWidget(Button.builder(this.calendarLabel(), button -> this.toggleCalendar())
 				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.calendar.tooltip")))
-				.bounds(left, buttonsY, (PANEL_WIDTH - 4) / 2, 20).build());
+				.bounds(left, buttonsY, (PANEL_WIDTH - 8) / 3, 20).build());
+			// Quiet nights: a singing fish that wakes the village at night breaks the law.
+			this.quietButton = this.addRenderableWidget(Button.builder(this.quietLabel(), button -> this.toggleQuiet())
+				.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.quiet.tooltip")))
+				.bounds(left + (PANEL_WIDTH - 8) / 3 + 4, buttonsY, (PANEL_WIDTH - 8) / 3, 20).build());
 		}
 
 		this.presets.clear();
@@ -146,8 +155,8 @@ public class LawsScreen extends Screen {
 			this.presets.add(new Preset("village", this.data.villageSchedule()));
 		}
 
-		int presetLeft = this.data.isBell() ? left + (PANEL_WIDTH + 4) / 2 : left;
-		int presetWidth = this.data.isBell() ? (PANEL_WIDTH - 4) / 2 : PANEL_WIDTH;
+		int presetLeft = this.data.isBell() ? left + 2 * ((PANEL_WIDTH - 8) / 3 + 4) : left;
+		int presetWidth = this.data.isBell() ? PANEL_WIDTH - 2 * ((PANEL_WIDTH - 8) / 3 + 4) : PANEL_WIDTH;
 		this.presetButton = this.addRenderableWidget(Button.builder(this.presetLabel(), button -> this.nextPreset())
 			.tooltip(Tooltip.create(Component.translatable("fairtrade.laws.preset.tooltip")))
 			.bounds(presetLeft, buttonsY, presetWidth, 20).build());
@@ -487,14 +496,39 @@ public class LawsScreen extends Screen {
 			this.calendarButton.active = this.data.rights().canEdit();
 			this.calendarButton.setMessage(this.calendarLabel());
 		}
+
+		if (this.quietButton != null) {
+			this.quietButton.active = this.data.rights().canEdit();
+			this.quietButton.setMessage(this.quietLabel());
+		}
 	}
 
 	private void send(boolean reset) {
 		if (ClientPlatform.INSTANCE.canSend(SaveLawsPayload.TYPE)) {
-			ClientPlatform.INSTANCE.send(new SaveLawsPayload(this.data.bell(), this.data.entityId(), this.schedule, reset, this.calendar));
+			ClientPlatform.INSTANCE.send(new SaveLawsPayload(this.data.bell(), this.data.entityId(), this.schedule, reset, this.calendar, this.quiet));
 		}
 
 		this.onClose();
+	}
+
+	private void toggleQuiet() {
+		this.quiet = !this.quiet;
+		this.updateButtons();
+	}
+
+	private Component quietLabel() {
+		return Component.translatable(this.quiet ? "fairtrade.laws.quiet.on" : "fairtrade.laws.quiet.off");
+	}
+
+	/** Whether the screen keeps the quiet nights, for tests. */
+	public boolean quiet() {
+		return this.quiet;
+	}
+
+	/** Turns the quiet nights on or off as its button would, for tests. */
+	public void setQuiet(boolean on) {
+		this.quiet = on;
+		this.updateButtons();
 	}
 
 	private void toggleCalendar() {

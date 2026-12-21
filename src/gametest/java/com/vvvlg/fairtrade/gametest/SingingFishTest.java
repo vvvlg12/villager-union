@@ -15,6 +15,7 @@ import com.vvvlg.fairtrade.fish.FishSongs;
 import com.vvvlg.fairtrade.fish.SingingFish;
 import com.vvvlg.fairtrade.fish.SingingFishBlock;
 import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
+import com.vvvlg.fairtrade.fish.SongSheet;
 import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.union.Union;
 
@@ -84,6 +85,11 @@ public class SingingFishTest implements FabricClientGameTest {
 			config.pauseSeconds = 0;
 			// The fish here hang close: each sings alone till the choir's turn.
 			int choir = config.choirRadius;
+			// No fans or haters while the old steps run: every villager the same.
+			double fans = config.fans;
+			double haters = config.haters;
+			config.fans = 0.0;
+			config.haters = 0.0;
 			config.choirRadius = 0;
 			try {
 				this.songs();
@@ -119,9 +125,12 @@ public class SingingFishTest implements FabricClientGameTest {
 				this.protest(context, server);
 				this.testZone(context, server);
 				this.extras(context, server, config, choir);
+				this.medium(context, server, config);
 				this.drops(server);
 			} finally {
 				config.pauseSeconds = pause;
+				config.fans = fans;
+				config.haters = haters;
 				config.choirRadius = choir;
 			}
 		}
@@ -393,6 +402,11 @@ public class SingingFishTest implements FabricClientGameTest {
 			level.addFreshEntity(villager);
 			Identifier favorite = SingingFish.favorite(villager);
 			require(favorite != null, "the villager has no favourite song");
+			// A favourite may be a song only sheets teach: the fish learned it.
+			for (BlockPos at : choir) {
+				((SingingFishBlockEntity) level.getBlockEntity(at)).memory().learned.add(favorite.toString());
+			}
+
 			((SingingFishBlockEntity) level.getBlockEntity(choir[0])).memory().song = favorite.toString();
 			return villager.getUUID();
 		});
@@ -455,7 +469,7 @@ public class SingingFishTest implements FabricClientGameTest {
 				}
 			}
 
-			require(fish == 18, "the test zone has " + fish + " fish, not 18");
+			require(fish == 19, "the test zone has " + fish + " fish, not 19");
 			require(level.getEntitiesOfClass(Villager.class, zone).size() == 10, "the test zone's villagers are missing");
 			require(level.getEntitiesOfClass(Cat.class, zone).size() == 2, "the test zone's cats are missing");
 			for (Entity entity : level.getEntitiesOfClass(Entity.class, zone, e -> !(e instanceof ServerPlayer))) {
@@ -521,6 +535,90 @@ public class SingingFishTest implements FabricClientGameTest {
 	}
 
 	/** Broken, it drops itself with its kind and what is left in its battery. */
+	/**
+	 * Sheets, the anthem, the radio, fans and haters: a deluxe fish learns a song from a sheet (a plain one can't), the
+	 * union's anthem is sung by the fish nearest the bell and its sheet given once, the fish around a radio station sing
+	 * with it, and villagers take to the fish as fans or haters by the settings.
+	 */
+	private void medium(ClientGameTestContext context, TestServerContext server, FairTradeConfig.Fish config) {
+		BlockPos wall = new BlockPos(0, 200, 15588);
+		BlockPos[] fish = {wall.offset(0, 1, 1), wall.offset(4, 1, 1), wall.offset(8, 1, 1)};
+		int choir = config.choirRadius;
+		config.choirRadius = 0;
+		try {
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (int x = -1; x <= 9; x++) {
+					for (int y = 0; y <= 2; y++) {
+						level.setBlockAndUpdate(wall.offset(x, y, 0), Blocks.SPRUCE_PLANKS.defaultBlockState());
+					}
+				}
+
+				for (BlockPos at : fish) {
+					level.setBlockAndUpdate(at, FairTradeContent.singingFish().defaultBlockState().setValue(SingingFishBlock.FACING, Direction.SOUTH)
+						.setValue(SingingFishBlock.KIND, FishKind.SALMON).setValue(SingingFishBlock.FANCY, true));
+				}
+			});
+			// A second or so: the new fish make themselves known to the radio.
+			context.waitTicks(30);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				ServerPlayer player = player(s);
+				player.getInventory().clearContent();
+				SingingFishBlockEntity first = (SingingFishBlockEntity) level.getBlockEntity(fish[0]);
+				BlockState state = level.getBlockState(fish[0]);
+				FishSongs.Entry blues = FishSongs.INSTANCE.get("fairtrade:lighthouse_blues");
+				require(blues != null && blues.song().sheet(), "the blues is not a sheet's song");
+				require(!SingingFish.songs(state, first.memory()).contains(blues), "a deluxe fish knows a sheet's song before it learned it");
+				ItemStack sheet = SongSheet.of(blues);
+				require(SongSheet.song(sheet).equals(blues.id().toString()), "the sheet doesn't carry its song");
+				SingingFishBlockEntity plain = (SingingFishBlockEntity) level.getBlockEntity(PLAIN[0]);
+				SingingFish.learn(level, PLAIN[0], level.getBlockState(PLAIN[0]), plain, player, sheet);
+				require(sheet.getCount() == 1 && plain.memory().learned.isEmpty(), "a plain fish learned from a sheet");
+				SingingFish.learn(level, fish[0], state, first, player, sheet);
+				require(sheet.isEmpty() && SingingFish.songs(state, first.memory()).contains(blues), "the deluxe fish didn't learn the sheet's song");
+
+				// The union thanks the player at a bell by the last fish: it sings the anthem, though it never learned it.
+				require(SingingFish.anthem(level, fish[2], player), "no fish sang the anthem");
+				require(SingingFish.signal((SingingFishBlockEntity) level.getBlockEntity(fish[2]), level.getGameTime()) > 0, "the anthem's fish is quiet");
+				SingingFish.anthemSheet(player);
+				SingingFish.anthemSheet(player);
+				int anthems = 0;
+				for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+					ItemStack held = player.getInventory().getItem(i);
+					if (held.getItem() instanceof SongSheet && SongSheet.song(held).equals(config.anthem)) {
+						anthems += held.getCount();
+					}
+				}
+
+				require(anthems == 1, "the anthem's sheet was given " + anthems + " times, not once");
+
+				// The first fish a radio station: the middle one, quiet, sings with it.
+				require(SingingFish.radio(level, fish[0], first, player) && first.memory().radio, "the lightning rod didn't make a radio station");
+				SingingFish.press(level, fish[0], state, first, player);
+				long now = level.getGameTime();
+				require(SingingFish.signal(first, now) > 0, "the radio station doesn't sing");
+				require(SingingFish.signal((SingingFishBlockEntity) level.getBlockEntity(fish[1]), now) > 0, "the fish near the radio station don't sing along");
+				player.getInventory().clearContent();
+
+				// Fans and haters, by the settings.
+				Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+				require(villager != null, "no villager");
+				config.fans = 1.0;
+				config.haters = 0.0;
+				require(SingingFish.attitude(villager) == SingingFish.Attitude.FAN, "with every villager a fan, one isn't");
+				config.fans = 0.0;
+				config.haters = 1.0;
+				require(SingingFish.attitude(villager) == SingingFish.Attitude.HATER, "with every villager a hater, one isn't");
+				config.haters = 0.0;
+			});
+			context.waitTicks(10);
+			context.takeScreenshot("fairtrade_fish_radio");
+		} finally {
+			config.choirRadius = choir;
+		}
+	}
+
 	private void drops(TestServerContext server) {
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();

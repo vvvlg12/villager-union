@@ -1,0 +1,13 @@
+{
+	"title": "fairtrade.fish.song.starfish_serenade",
+	"sheet": true,
+	"step": 4,
+	"repeat": 2,
+	"voice": "9 - 12 16 | 14 - 12 . | 11 - 12 14 | 9 - - . | 16 - 17 19 | 21 - 19 17 | 16 - 14 11 | 12 - - .",
+	"parts": [
+		{ "instrument": "bass", "volume": 0.75, "notes": "9 . . . | 5 . . . | 7 . . . | 9 . . . | 4 . . . | 5 . . . | 7 . . . | 9 . . ." },
+		{ "instrument": "flute", "volume": 0.35, "notes": ". . 21 . | . . 17 . | . . 19 . | . . 16 . | . . 21 . | . . 24 . | . . 19 . | . . 16 ." },
+		{ "instrument": "chime", "volume": 0.3, "notes": "21 . . . | . . . . | . . . . | . . . . | 21 . . . | . . . . | . . . . | . . . ." }
+	],
+	"chorus": [[16, 32]]
+}

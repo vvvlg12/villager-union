@@ -68,6 +68,16 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
 - **Weather, alarm, honey.** In the rain the fish sings slower and lower, in a thunderstorm off key. Click it with a clock
   and it sings at sunrise: the villagers whose favourite it is start the day rested, the rest grumble. After many songs
   it goes hoarse and coughs; a honey bottle cures it.
+- **Sheet music.** Four new songs a deluxe fish only learns from a sheet: master fishermen sell one, and so do
+  wandering traders on market days. A villager's favourite may be one of them.
+- **Village radio.** Click a fish with a lightning rod: it is a radio station, and every fish within 48 blocks sings
+  along with it.
+- **Fans and haters.** Some villagers love singing fish: they come from farther, dance even when the rest are fed up,
+  never protest. Some hate them: they grumble at every song and are the first at a protest.
+- **The union's anthem.** When the union thanks you at the bell, a fish nearby strikes up the anthem, and you get its
+  sheet.
+- **Quiet nights.** A new switch on the bell's laws screen: a fish that wakes the village at night costs whoever started
+  it a fine in emeralds and counts double against them.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the
   village is sick of and one they protest against.
 - **It runs on a battery.** 30 songs, then it only twitches; low, it sings slower and lower. Redstone dust charges it.

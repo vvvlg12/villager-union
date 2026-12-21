@@ -4,9 +4,11 @@ import com.vvvlg.fairtrade.config.ConfigManager;
 import com.vvvlg.fairtrade.config.FairTradeConfig;
 import com.vvvlg.fairtrade.content.FairTradeContent;
 import com.vvvlg.fairtrade.fish.FishKind;
+import com.vvvlg.fairtrade.fish.FishSongs;
 import com.vvvlg.fairtrade.fish.SingingFish;
 import com.vvvlg.fairtrade.fish.SingingFishBlock;
 import com.vvvlg.fairtrade.fish.SingingFishBlockEntity;
+import com.vvvlg.fairtrade.fish.SongSheet;
 
 import java.util.List;
 
@@ -105,6 +107,8 @@ final class FishDemo {
 		// On the right, above the deluxe fish: a hoarse one (honey cures it) and one set with a clock.
 		fish(level, origin.offset(4, 3, WALL_Z + 1), FishKind.PUFFERFISH, true).memory().wear = Math.max(1, config.hoarseAfter);
 		fish(level, origin.offset(8, 3, WALL_Z + 1), FishKind.SALMON, true).memory().alarm = true;
+		// And a radio station: the whole wall sings along with it.
+		fish(level, origin.offset(10, 3, WALL_Z + 1), FishKind.TROPICAL, true).memory().radio = config.radioRadius > 0;
 		BlockPos levered = origin.offset(-4, 3, WALL_Z + 1);
 		fish(level, levered, FishKind.TROPICAL, false);
 		level.setBlockAndUpdate(levered.east(), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.WALL)
@@ -149,6 +153,12 @@ final class FishDemo {
 		player.getInventory().add(new ItemStack(Items.REDSTONE, 16));
 		player.getInventory().add(new ItemStack(Items.HONEY_BOTTLE, 2));
 		player.getInventory().add(new ItemStack(Items.CLOCK));
+		player.getInventory().add(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("lightning_rod"))));
+		for (FishSongs.Entry entry : FishSongs.INSTANCE.all()) {
+			if (entry.song().sheet()) {
+				player.getInventory().add(SongSheet.of(entry));
+			}
+		}
 	}
 
 	private static void wall(ServerLevel level, BlockPos from, BlockPos to) {

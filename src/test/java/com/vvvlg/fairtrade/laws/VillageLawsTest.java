@@ -68,6 +68,16 @@ class VillageLawsTest {
 	}
 
 	@Test
+	void quietNightsAreKeptThroughChangesAndSaves() {
+		VillageLaws laws = LAWS.withQuiet(true).withCalendar(true).withCouncilMember(new VillageLaws.Member(FRIEND, "Friend"))
+			.transferTo(new VillageLaws.Member(FRIEND, "Friend"));
+		assertTrue(laws.quiet(), "the quiet nights law outlasts other changes");
+		JsonElement json = VillageLaws.CODEC.encodeStart(JsonOps.INSTANCE, laws).getOrThrow();
+		assertEquals(laws, VillageLaws.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+		assertFalse(LAWS.quiet(), "laws saved before the quiet nights read without them");
+	}
+
+	@Test
 	void personalSchedulesSavedBeforeSetByStillLoad() {
 		JsonElement old = JsonParser.parseString("""
 			{"format": 1, "wake_up": 7, "work_start": 9, "work_end": 13, "bedtime": 21}""");

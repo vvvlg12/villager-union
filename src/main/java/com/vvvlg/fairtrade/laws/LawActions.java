@@ -113,7 +113,8 @@ public final class LawActions {
 			LawsScreenPayload.Fatigue.NONE,
 			config.laws.fatigue(),
 			// A bell without laws gets the calendar when they are saved.
-			laws == null || laws.calendar()
+			laws == null || laws.calendar(),
+			laws != null && laws.quiet()
 		));
 		return true;
 	}
@@ -154,7 +155,8 @@ public final class LawActions {
 				fatigue.collapsed() && Laws.hasCleric(villager, level, config.laws)
 			),
 			config.laws.fatigue(),
-			village != null && village.calendar()
+			village != null && village.calendar(),
+			village != null && village.quiet()
 		));
 	}
 
@@ -255,7 +257,7 @@ public final class LawActions {
 		}
 
 		if (payload.entityId() < 0) {
-			saveBell(player, payload.bell(), payload.schedule(), payload.calendar());
+			saveBell(player, payload.bell(), payload.schedule(), payload.calendar(), payload.quiet());
 		} else if (player.level().getEntity(payload.entityId()) instanceof Villager villager) {
 			saveVillager(player, villager, payload);
 		}
@@ -274,7 +276,7 @@ public final class LawActions {
 		return player.distanceToSqr(Vec3.atCenterOf(bell)) <= REACH * REACH && player.level().getBlockEntity(bell) instanceof BellBlockEntity;
 	}
 
-	private static void saveBell(ServerPlayer player, BlockPos bell, WorkSchedule schedule, boolean calendar) {
+	private static void saveBell(ServerPlayer player, BlockPos bell, WorkSchedule schedule, boolean calendar, boolean quiet) {
 		ServerLevel level = player.level();
 		if (!nearBell(player, bell)) {
 			return;
@@ -302,8 +304,8 @@ public final class LawActions {
 		}
 
 		VillageLaws laws = claims
-			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(), calendar)
-			: old.withSchedule(schedule).withCalendar(calendar);
+			? new VillageLaws(schedule, Optional.of(player.getUUID()), player.getScoreboardName(), old != null ? old.council() : List.of(), calendar, quiet)
+			: old.withSchedule(schedule).withCalendar(calendar).withQuiet(quiet);
 		Laws.setVillageLaws(level, bell, laws);
 		FairTradeAdvancements.award(player, FairTradeAdvancements.BELL_LAW);
 		if (schedule.breakHours() > 0) {

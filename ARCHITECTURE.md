@@ -3017,6 +3017,21 @@ Mod Menu / Cloth Config — пока не сделано, опционально
   у жителей, чья это любимая, усталость минус `fish.alarm_rest`, один из остальных ворчит.
 - Хрипота: `Memory.wear` (песни с последнего мёда) от `fish.hoarse_after`: голос плавает, иногда кашель вместо ноты.
   Бутылочка мёда (`SingingFish.honey`) обнуляет. `wear` и `alarm` уходят в предмет (`custom_data`).
+- Ноты (`fish/SongSheet`, предмет `song_sheet`, песня в `custom_data` `fairtrade_song`): песни с `"sheet": true` люкс
+  знает, только выучив (`Memory.learned`, сохраняется строкой через `;`, уходит в предмет); при `fish.sheets` выкл знает
+  все. Клик нотами: `SingingFish.learn`. Продают рыбак-мастер (`FishTrade.sheet` из `FishTrade.add`) и странствующий
+  торговец рынка (`VillageDays.wanderingTrader`), цена `fish.sheet_price`; случайная песня без гимна.
+- Радио: клик громоотводом (любым медным) переключает `Memory.radio`. Рыбы отмечаются раз в секунду в `LOADED`
+  (`GlobalPos` → тик, чистится при остановке сервера и на лету); станция при нажатии зовёт всех тихих заряженных в
+  `fish.radio_radius` петь в унисон (`follow`, общий с хором; песню знать не нужно).
+- Фанаты и ненавистники (`SingingFish.attitude`, по младшим битам UUID, доли `fish.fans`/`fish.haters`): фанаты приходят
+  с `listen_radius * fan_reach`, танцуют и надоевшей рыбе, не идут на митинг; ненавистник не танцует, раз за песню ворчит
+  (`FISH_HATER`, `Show.hated`) и на митинг идёт первым.
+- Гимн: `Union.endThanks` с подарком зовёт `SingingFish.anthem` (ближайшая тихая рыба в `fish.anthem_radius` от колокола
+  поёт `fish.anthem`, даже не зная, с хором и радио) и `anthemSheet` (ноты гимна, если их ещё нет).
+- Тихие ночи: `VillageLaws.quiet` (`quiet_nights`, старые законы без него), переключатель на экране законов колокола
+  (`LawsScreenPayload`/`SaveLawsPayload.quiet`). В `wake` обида умножается на `fish.quiet_times`, нажавший платит
+  `fish.quiet_fine` изумрудов из инвентаря (`fine`).
 - Тест-зона `/fairtrade demo fish [force]` (`command/FishDemo`): стена со всеми рыбами (простые, люкс, севшая, почти
   севшая, с именем, на рычаге) и слушатели, рыба, которая надоела (`playsToday` больше `annoy_after`), рыба с кошками и
   рыба с назначенным на сегодня митингом. Проверяет `SingingFishTest`.

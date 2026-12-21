@@ -34,6 +34,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 	/** In the item's custom data: songs since its last honey, and whether it is set with a clock. */
 	static final String WEAR = "fairtrade_fish_wear";
 	static final String ALARM = "fairtrade_fish_alarm";
+	static final String LEARNED = "fairtrade_fish_learned";
+	static final String RADIO = "fairtrade_fish_radio";
 	final SingingFish.Memory memory = new SingingFish.Memory();
 	final SingingFish.Show show = new SingingFish.Show();
 
@@ -67,6 +69,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		m.alarm = input.getBooleanOr("alarm", false);
 		m.lastAlarm = input.getLongOr("last_alarm", -1L);
 		m.wear = input.getIntOr("wear", 0);
+		SingingFish.learned(m, input.getStringOr("learned", ""));
+		m.radio = input.getBooleanOr("radio", false);
 		// Only the update a client gets has the show.
 		SingingFish.Show s = this.show;
 		s.start = input.getLongOr("start", -1L);
@@ -97,6 +101,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 		output.putBoolean("alarm", m.alarm);
 		output.putLong("last_alarm", m.lastAlarm);
 		output.putInt("wear", m.wear);
+		output.putString("learned", String.join(";", m.learned));
+		output.putBoolean("radio", m.radio);
 	}
 
 	@Override
@@ -131,6 +137,8 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 			this.memory.charge = tag.getIntOr(CHARGE, -1);
 			this.memory.wear = tag.getIntOr(WEAR, 0);
 			this.memory.alarm = tag.getBooleanOr(ALARM, false);
+			SingingFish.learned(this.memory, tag.getStringOr(LEARNED, ""));
+			this.memory.radio = tag.getBooleanOr(RADIO, false);
 		}
 	}
 
@@ -153,6 +161,14 @@ public class SingingFishBlockEntity extends BlockEntity implements Nameable {
 
 		if (this.memory.alarm) {
 			tag.putBoolean(ALARM, true);
+		}
+
+		if (!this.memory.learned.isEmpty()) {
+			tag.putString(LEARNED, String.join(";", this.memory.learned));
+		}
+
+		if (this.memory.radio) {
+			tag.putBoolean(RADIO, true);
 		}
 
 		if (!tag.isEmpty()) {

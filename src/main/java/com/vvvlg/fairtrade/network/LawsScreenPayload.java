@@ -31,6 +31,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param fatigueMath      the server's fatigue rates, to show what a schedule will do while it is being edited
 
  * @param calendar         the village keeps the calendar (days off, market days); a bell without laws would get it
+ * @param quiet            the village forbids singing fish at night
  */
 public record LawsScreenPayload(
 	BlockPos bell,
@@ -42,7 +43,8 @@ public record LawsScreenPayload(
 	Rights rights,
 	Fatigue fatigue,
 	FatigueMath fatigueMath,
-	boolean calendar
+	boolean calendar,
+	boolean quiet
 ) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<LawsScreenPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("laws_screen"));
 
@@ -121,6 +123,7 @@ public record LawsScreenPayload(
 		Fatigue.CODEC, LawsScreenPayload::fatigue,
 		FATIGUE_MATH_CODEC, LawsScreenPayload::fatigueMath,
 		ByteBufCodecs.BOOL, LawsScreenPayload::calendar,
+		ByteBufCodecs.BOOL, LawsScreenPayload::quiet,
 		LawsScreenPayload::new
 	);
 

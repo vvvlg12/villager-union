@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 
 class FishScoreTest {
 	private static final String[] SONGS = {"reed_waltz", "glub_boogie", "old_pier_shanty", "bucket_lullaby", "shiny_scales_twist",
-		"fishermans_morning", "snowy_scales", "cod_fado", "salmon_leap_jig", "coral_calypso", "fugu_lanterns", "golden_lantern"};
+		"fishermans_morning", "snowy_scales", "cod_fado", "salmon_leap_jig", "coral_calypso", "fugu_lanterns", "golden_lantern",
+		"lighthouse_blues", "sunken_bell_waltz", "kelp_forest_polka", "starfish_serenade", "union_anthem"};
 
 	@Test
 	void readsNotesRestsAndHolds() {

@@ -134,6 +134,15 @@ public class SingingFishBlock extends HorizontalDirectionalBlock implements Enti
 			return InteractionResult.SUCCESS;
 		}
 
+		if (held.getItem() instanceof SongSheet && SingingFish.learn(serverLevel, pos, state, fish, player, held)) {
+			return InteractionResult.SUCCESS;
+		}
+
+		// Any lightning rod, copper of whatever age: an antenna.
+		if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).getPath().endsWith("lightning_rod") && SingingFish.radio(serverLevel, pos, fish, player)) {
+			return InteractionResult.SUCCESS;
+		}
+
 		if (player.isSecondaryUseActive()) {
 			SingingFish.cycle(serverLevel, pos, state, fish, serverPlayer);
 		} else {
