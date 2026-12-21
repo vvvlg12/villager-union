@@ -1037,6 +1037,12 @@ public final class FairTradeConfig {
 		/** How near the Stalefish its chess table must stand, and how long the fish thinks before it moves (ticks). */
 		public double chessTableReach = 4.0;
 		public int chessReplyTicks = 16;
+		/** How long an idle game keeps its table from other players (seconds). */
+		public int chessTableHoldSeconds = 120;
+		/** How far behind (hundredths of a pawn) the fish must be to take a draw. */
+		public int chessDrawAccept = 150;
+		/** A ginger cat that loses sweeps the pieces off the table. */
+		public boolean chessCatSweeps = true;
 	}
 
 	/** Sounds and particles. */
@@ -1401,6 +1407,8 @@ public final class FairTradeConfig {
 		this.fish.chessCatThinkTicks = Math.clamp(this.fish.chessCatThinkTicks, 0, 400);
 		this.fish.chessTableReach = Math.clamp(this.fish.chessTableReach, 1.5, 8.0);
 		this.fish.chessReplyTicks = Math.clamp(this.fish.chessReplyTicks, 0, 200);
+		this.fish.chessTableHoldSeconds = Math.clamp(this.fish.chessTableHoldSeconds, 10, 3600);
+		this.fish.chessDrawAccept = Math.clamp(this.fish.chessDrawAccept, 0, 2000);
 		// The 0.7.0 test builds' default, before fish had homelands.
 		if (this.fish.plainSong == null || this.fish.plainSong.equals("fairtrade:glub_boogie")) {
 			this.fish.plainSong = "home";

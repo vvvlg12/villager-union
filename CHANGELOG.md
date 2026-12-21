@@ -103,6 +103,14 @@ For Minecraft **26.2**, **26.3** and **1.21.1**, on Fabric and NeoForge. Worlds 
   white wool). The board on the table shows the game in 3D to everyone around, and the pieces slide as they move.
   On the chess screen the pieces slide too, the fish takes a moment before its answer, and the fish and the cat have
   faces that talk and blink.
+- **More real chess with the Stalefish.** A pawn at the far end becomes the piece you pick, not always a queen. You
+  can offer the fish a draw: it agrees only when it is losing. A ginger cat that loses sweeps the pieces off the table,
+  all but the kings.
+- **Chess fixes.** The chess screen no longer opens again by itself after you close it while the fish or the cat is
+  moving. A move made too far from the board is taken back with a message instead of hanging the board. A cat no
+  longer stays sitting at the board after its player leaves, and plays one game at a time. When the Stalefish is taken
+  down mid-game, the game ends instead of waiting for it. A game nobody moves in no longer keeps the table from other
+  players for ever.
 - **`/fairtrade fish protest`.** For operators: the villagers near the nearest singing fish come out against it now
   (`stop` ends it). The test zone has a wall band and blank sheets too.
 - **A test zone.** `/fairtrade demo fish` builds every fish, a flat one, a named one, villagers, cats, a fish the

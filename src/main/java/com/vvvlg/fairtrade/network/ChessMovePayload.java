@@ -15,6 +15,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record ChessMovePayload(BlockPos fish, int move) implements CustomPacketPayload {
 	public static final int RESIGN = -1;
 	public static final int NEW_GAME = -2;
+	/** The player closed the chess screen: no more updates till it opens again. */
+	public static final int CLOSED = -3;
+	public static final int OFFER_DRAW = -4;
 	public static final CustomPacketPayload.Type<ChessMovePayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("chess_move"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, ChessMovePayload> CODEC = StreamCodec.composite(

@@ -81,7 +81,7 @@ public final class FairTradeClient {
 		new Handler<>(ChessPayload.TYPE, payload -> {
 			if (Minecraft.getInstance().gui.screen() instanceof ChessScreen open && open.shows(payload)) {
 				open.update(payload);
-			} else {
+			} else if (!ChessScreen.justClosed(payload.fish())) {
 				Minecraft.getInstance().gui.setScreen(new ChessScreen(payload));
 			}
 		}),

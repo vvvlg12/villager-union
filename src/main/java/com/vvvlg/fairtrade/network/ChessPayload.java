@@ -27,6 +27,8 @@ public record ChessPayload(BlockPos fish, String fen, int lastMove, int result, 
 	public static final int WON = 1;
 	public static final int LOST = 2;
 	public static final int DRAWN = 3;
+	/** The fish was taken down: the game is off. */
+	public static final int GONE = 4;
 	public static final CustomPacketPayload.Type<ChessPayload> TYPE = new CustomPacketPayload.Type<>(FairTrade.id("chess"));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, ChessPayload> CODEC = StreamCodec.composite(

@@ -925,6 +925,8 @@ public class SingingFishTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("fairtrade_stalefish_game");
+			// A move, and the screen shut while the fish thinks: the answer comes, but the screen stays shut.
+			require(context.computeOnClient(mc -> ((ChessScreen) mc.gui.screen()).play(11, 27)), "the screen didn't send d2-d4");
 			// The game on the table, as everyone around sees it.
 			context.runOnClient(mc -> mc.gui.setScreen(null));
 			server.runCommand("setblock 0 200 15607 minecraft:air");
@@ -932,6 +934,8 @@ public class SingingFishTest implements FabricClientGameTest {
 			server.runCommand("kill @e[type=minecraft:item]");
 			server.runCommand("tp @a 0.5 200 15610.2 180 32");
 			context.waitTicks(60);
+			require(context.computeOnClient(mc -> mc.gui.screen() == null), "the fish's answer opened the shut screen again");
+			server.runOnServer(s -> require(!Stalefish.watching(player(s)) && Stalefish.fen(player(s)).contains(" w "), "the fish didn't answer: " + Stalefish.fen(player(s))));
 			context.takeScreenshot("fairtrade_chess_table");
 			server.runCommand("tp @a -0.5 200 15611.5 180 10");
 			server.runOnServer(s -> Stalefish.open(player(s), fish));
@@ -973,6 +977,49 @@ public class SingingFishTest implements FabricClientGameTest {
 			});
 			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen screen && screen.data().result() == ChessPayload.WON), "the screen doesn't show the win");
 			context.takeScreenshot("fairtrade_stalefish_won");
+			// A pawn at the far end: the screen offers what it becomes, and the server gets the knight picked.
+			server.runOnServer(s -> Stalefish.openAt(player(s), fish, "7k/1P6/8/8/8/8/8/K7 w - - 0 1"));
+			context.waitTicks(10);
+			require(context.computeOnClient(mc -> {
+				ChessScreen screen = (ChessScreen) mc.gui.screen();
+				screen.click(49);
+				return !screen.click(57) && screen.promoting();
+			}), "the screen didn't offer a choice for the pawn");
+			context.takeScreenshot("fairtrade_chess_promotion");
+			require(context.computeOnClient(mc -> ((ChessScreen) mc.gui.screen()).click(49)), "the screen didn't send the knight");
+			context.waitTicks(30);
+			server.runOnServer(s -> require(ChessBoard.fromFen(Stalefish.fen(player(s))).at(57) == ChessBoard.KNIGHT, "the pawn didn't become a knight: " + Stalefish.fen(player(s))));
+			// A draw offered: no at the start, yes two queens behind.
+			server.runOnServer(s -> {
+				Stalefish.openAt(player(s), fish, ChessBoard.START);
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessMovePayload.OFFER_DRAW));
+				require(Stalefish.result(player(s)) == ChessPayload.PLAYING, "the fish took a draw at the start");
+				Stalefish.openAt(player(s), fish, "7k/8/8/8/8/8/Q7/KQ6 w - - 0 1");
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessBoard.move(0, 9, 0)));
+			});
+			context.waitTicks(30);
+			server.runOnServer(s -> {
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessMovePayload.OFFER_DRAW));
+				require(Stalefish.result(player(s)) == ChessPayload.DRAWN, "the fish two queens behind didn't take a draw: " + Stalefish.fen(player(s)));
+			});
+			// A game lost with the ginger cat at the board: it sweeps the pieces off the table, all but the kings.
+			server.runOnServer(s -> Stalefish.openAt(player(s), fish, ChessBoard.START));
+			server.runCommand("summon minecraft:cat 0.5 200 15609.5 {variant:\"minecraft:red\",NoAI:1b,Tags:[\"fairtrade_chess_cat\"]}");
+			context.waitTicks(15);
+			server.runOnServer(s -> {
+				require(Stalefish.catPlays(player(s)), "the ginger cat didn't come to the board");
+				Stalefish.move(player(s), new ChessMovePayload(fish, ChessMovePayload.RESIGN));
+				require(s.overworld().getBlockEntity(TABLE) instanceof com.vvvlg.fairtrade.fish.ChessTableBlockEntity table && table.board().fen().startsWith("4k3/8/8/8/8/8/8/4K3"),
+					"the cat didn't sweep the board");
+			});
+			server.runCommand("kill @e[tag=fairtrade_chess_cat]");
+			// The fish taken down mid-game: the game is off, and the screen says so instead of waiting.
+			server.runOnServer(s -> Stalefish.openAt(player(s), fish, ChessBoard.START));
+			context.waitTicks(5);
+			server.runOnServer(s -> s.overworld().setBlockAndUpdate(fish, Blocks.AIR.defaultBlockState()));
+			context.waitTicks(5);
+			server.runOnServer(s -> require(Stalefish.result(player(s)) == ChessPayload.GONE, "the game went on without its fish"));
+			require(context.computeOnClient(mc -> mc.gui.screen() instanceof ChessScreen screen && screen.data().result() == ChessPayload.GONE), "the screen still waits for the fish");
 			context.runOnClient(mc -> mc.gui.setScreen(null));
 		} finally {
 			config.chessDrySeconds = dry;

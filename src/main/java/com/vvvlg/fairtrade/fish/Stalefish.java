@@ -13,6 +13,7 @@ import com.vvvlg.fairtrade.platform.Platform;
 import com.vvvlg.fairtrade.text.ServerText;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,6 +78,10 @@ public final class Stalefish {
 		@Nullable BlockPos table;
 		/** When the fish answers white's last move (it takes a moment to think); 0 when it is not to move. */
 		long replyAt;
+		/** The player has the chess screen open: updates go to it. Closing the screen stops them, so it doesn't pop up again. */
+		boolean watching = true;
+		/** When the player last did something in this game: an idle game doesn't keep the table from others. */
+		long active;
 
 		Game(GlobalPos fish, long seed) {
 			this.fish = fish;
@@ -202,7 +207,7 @@ public final class Stalefish {
 			Game other = entry.getValue();
 			ServerPlayer rival = level.getServer().getPlayerList().getPlayer(entry.getKey());
 			if (!entry.getKey().equals(player.getUUID()) && other.result == ChessPayload.PLAYING && table.equals(other.table) && rival != null
-				&& rival.level() == level && near(rival, other.fish.pos())) {
+				&& rival.level() == level && near(rival, other.fish.pos()) && level.getGameTime() - other.active < ConfigManager.get().fish.chessTableHoldSeconds * 20L) {
 				player.sendOverlayMessage(ServerText.tr("fairtrade.chess_table.busy", rival.getDisplayName()));
 				return;
 			}
@@ -211,11 +216,17 @@ public final class Stalefish {
 		GlobalPos at = GlobalPos.of(level.dimension(), pos.immutable());
 		Game game = GAMES.get(player.getUUID());
 		if (game == null || !game.fish.equals(at) || game.result != ChessPayload.PLAYING) {
+			if (game != null) {
+				letCatGo(level.getServer().getLevel(game.fish.dimension()), game);
+			}
+
 			game = new Game(at, level.getGameTime() ^ player.getUUID().getLeastSignificantBits());
 			GAMES.put(player.getUUID(), game);
 		}
 
 		game.table = table.immutable();
+		game.watching = true;
+		game.active = level.getGameTime();
 		level.playSound(null, table, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.7F, 0.8F);
 		send(player, game, pos);
 	}
@@ -258,16 +269,37 @@ public final class Stalefish {
 		Game game = GAMES.get(player.getUUID());
 		ServerLevel level = player.level();
 		BlockPos pos = payload.fish();
-		if (!enabled() || game == null || !game.fish.equals(GlobalPos.of(level.dimension(), pos)) || !near(player, pos)) {
+		if (game == null || !game.fish.equals(GlobalPos.of(level.dimension(), pos))) {
 			return;
 		}
 
+		if (payload.move() == ChessMovePayload.CLOSED) {
+			game.watching = false;
+			return;
+		}
+
+		game.watching = true;
+		if (!enabled() || !near(player, pos)) {
+			player.sendOverlayMessage(ServerText.tr(enabled() ? "fairtrade.stalefish.too_far" : "fairtrade.stalefish.off"));
+			send(player, game, pos);
+			return;
+		}
+
+		game.active = level.getGameTime();
 		if (payload.move() == ChessMovePayload.NEW_GAME) {
-			if (game.result != ChessPayload.PLAYING) {
-				GAMES.remove(player.getUUID());
-				open(player, pos);
+			if (game.result == ChessPayload.PLAYING) {
+				send(player, game, pos);
+				return;
 			}
 
+			// The new game is at the same table, if it still stands.
+			BlockPos table = game.table != null && level.getBlockState(game.table).getBlock() instanceof ChessTableBlock ? game.table : table(level, pos);
+			if (table == null) {
+				player.sendOverlayMessage(ServerText.tr("fairtrade.stalefish.need_table"));
+				return;
+			}
+
+			start(player, pos, table);
 			return;
 		}
 
@@ -277,6 +309,11 @@ public final class Stalefish {
 
 		if (payload.move() == ChessMovePayload.RESIGN) {
 			end(player, level, pos, game, ChessPayload.LOST, "resign");
+			return;
+		}
+
+		if (payload.move() == ChessMovePayload.OFFER_DRAW) {
+			offer(player, level, pos, game);
 			return;
 		}
 
@@ -299,6 +336,26 @@ public final class Stalefish {
 		}
 
 		reply(player, level, pos, game);
+	}
+
+	/**
+	 * A draw offered: the fish agrees only when it stands worse by {@code chess_draw_accept} or more (by its own last look
+	 * at the board); otherwise it says no and the game goes on.
+	 */
+	private static void offer(ServerPlayer player, ServerLevel level, BlockPos pos, Game game) {
+		if (!game.board.whiteToMove() || game.replyAt > 0) {
+			send(player, game, pos);
+			return;
+		}
+
+		if (game.eval >= ConfigManager.get().fish.chessDrawAccept) {
+			end(player, level, pos, game, ChessPayload.DRAWN, "agreed");
+			return;
+		}
+
+		game.line = ServerText.tr("fairtrade.stalefish.say.no_draw." + game.random.nextInt(3));
+		bubbles(level, pos);
+		send(player, game, pos);
 	}
 
 	/** The fish will answer white's move after {@code chess_reply_ticks}; the move is shown meanwhile. */
@@ -351,16 +408,40 @@ public final class Stalefish {
 		boolean catTime = server.getTickCount() % 10 == 0;
 
 		FairTradeConfig.Fish config = ConfigManager.get().fish;
-		for (Map.Entry<UUID, Game> entry : GAMES.entrySet()) {
+		for (Iterator<Map.Entry<UUID, Game>> it = GAMES.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<UUID, Game> entry = it.next();
 			Game game = entry.getValue();
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-			if (game.result != ChessPayload.PLAYING || player == null || !player.level().dimension().equals(game.fish.dimension())) {
+			ServerLevel level = server.getLevel(game.fish.dimension());
+			if (game.result != ChessPayload.PLAYING) {
+				if (player == null) {
+					// A finished game of a player who left: nothing to come back to.
+					it.remove();
+				}
+
 				continue;
 			}
 
-			ServerLevel level = player.level();
+			if (level == null) {
+				continue;
+			}
+
 			BlockPos pos = game.fish.pos();
-			if (!enabled() || !level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof StalefishBlock)) {
+			if (level.isLoaded(pos) && !(level.getBlockState(pos).getBlock() instanceof StalefishBlock)) {
+				// The fish was taken down: the game is off, and the screen says so instead of waiting for an answer.
+				letCatGo(level, game);
+				game.result = ChessPayload.GONE;
+				game.replyAt = 0;
+				if (player != null && player.level() == level) {
+					send(player, game, pos);
+				}
+
+				continue;
+			}
+
+			if (player == null || player.level() != level || !enabled() || !level.isLoaded(pos)) {
+				// The player is away: the cat doesn't sit at the board for nobody.
+				letCatGo(level, game);
 				continue;
 			}
 
@@ -375,11 +456,11 @@ public final class Stalefish {
 				continue;
 			}
 
-			if (!catTime || !config.chessCat) {
+			if (!catTime) {
 				continue;
 			}
 
-			Cat cat = cat(level, game.table != null ? game.table : pos, game, config.chessCatReach);
+			Cat cat = config.chessCat ? cat(level, game.table != null ? game.table : pos, game, config.chessCatReach) : null;
 			if (cat == null) {
 				if (game.cat != null) {
 					standUp(level, game);
@@ -459,6 +540,20 @@ public final class Stalefish {
 		cat.setInSittingPose(true);
 	}
 
+	/** The game's cat, if any, gets up and is no longer the player's. */
+	private static void letCatGo(@Nullable ServerLevel level, Game game) {
+		if (game.cat == null) {
+			return;
+		}
+
+		if (level != null) {
+			standUp(level, game);
+		}
+
+		game.cat = null;
+		game.catLine = Component.empty();
+	}
+
 	/** The cat playing a game gets up (unless its owner told it to sit). */
 	private static void standUp(ServerLevel level, Game game) {
 		if (game.cat != null && level.getEntity(game.cat) instanceof Cat cat && !cat.isOrderedToSit()) {
@@ -477,6 +572,17 @@ public final class Stalefish {
 		return false;
 	}
 
+	/** The cat plays another game already. */
+	private static boolean busy(Cat cat, Game game) {
+		for (Game other : GAMES.values()) {
+			if (other != game && other.result == ChessPayload.PLAYING && cat.getUUID().equals(other.cat)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	/** The cat playing this game if it is still near, or else the nearest ginger cat to the board; null with none. */
 	private static @Nullable Cat cat(ServerLevel level, BlockPos pos, Game game, double reach) {
 		Vec3 at = Vec3.atCenterOf(pos);
@@ -485,7 +591,7 @@ public final class Stalefish {
 		}
 
 		Cat nearest = null;
-		for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(reach), c -> c.isAlive() && c.getVariant().is(CatVariants.RED) && !lured(level, c))) {
+		for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(reach), c -> c.isAlive() && c.getVariant().is(CatVariants.RED) && !lured(level, c) && !busy(c, game))) {
 			if (cat.distanceToSqr(at) <= reach * reach && (nearest == null || cat.distanceToSqr(at) < nearest.distanceToSqr(at))) {
 				nearest = cat;
 			}
@@ -551,8 +657,9 @@ public final class Stalefish {
 		standUp(level, game);
 		boolean cat = result == ChessPayload.WON && game.catPlayed;
 		game.line = ServerText.tr("fairtrade.stalefish.say." + (cat ? "cat_won" : how) + "." + game.random.nextInt(3));
+		boolean sweep = game.cat != null && result == ChessPayload.LOST && game.table != null && ConfigManager.get().fish.chessCatSweeps;
 		if (game.cat != null) {
-			game.catLine = catSays(game, "fairtrade.stalefish.cat." + (result == ChessPayload.WON ? "won" : result == ChessPayload.LOST ? "lost" : "drew"));
+			game.catLine = catSays(game, "fairtrade.stalefish.cat." + (sweep ? "swept" : result == ChessPayload.WON ? "won" : result == ChessPayload.LOST ? "lost" : "drew"));
 		}
 
 		game.eval = result == ChessPayload.WON ? ChessEngine.MATE : result == ChessPayload.LOST ? -ChessEngine.MATE : 0;
@@ -588,6 +695,59 @@ public final class Stalefish {
 		}
 
 		send(player, game, pos);
+		if (sweep) {
+			sweep(level, game);
+		}
+	}
+
+	/** The cat lost and swipes the pieces off the table, as cats do with things on tables. The kings it leaves: it likes kings. */
+	private static void sweep(ServerLevel level, Game game) {
+		if (!(level.getBlockEntity(game.table) instanceof ChessTableBlockEntity table)) {
+			return;
+		}
+
+		StringBuilder fen = new StringBuilder();
+		for (int rank = 7; rank >= 0; rank--) {
+			int empty = 0;
+			for (int file = 0; file < 8; file++) {
+				int piece = game.board.at(rank * 8 + file);
+				if (Math.abs(piece) == ChessBoard.KING) {
+					if (empty > 0) {
+						fen.append(empty);
+						empty = 0;
+					}
+
+					fen.append(piece > 0 ? 'K' : 'k');
+				} else {
+					empty++;
+				}
+			}
+
+			if (empty > 0) {
+				fen.append(empty);
+			}
+
+			if (rank > 0) {
+				fen.append('/');
+			}
+		}
+
+		if (table.show(fen + " w - - 0 1", -1, level.getGameTime())) {
+			BlockState state = level.getBlockState(game.table);
+			level.sendBlockUpdated(game.table, state, state, 3);
+		}
+
+		Vec3 top = Vec3.atCenterOf(game.table).add(0.0, 0.3, 0.0);
+		level.sendParticles(ParticleTypes.POOF, top.x, top.y, top.z, 10, 0.35, 0.05, 0.35, 0.02);
+		for (int i = 0; i < 4; i++) {
+			level.playSound(null, game.table, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 0.8F + 0.25F * i);
+		}
+
+		if (level.getEntity(game.cat) instanceof Cat cat) {
+			cat.playAmbientSound();
+		}
+
+		news(level, top, ServerText.tr("fairtrade.stalefish.news.swept", game.catName));
 	}
 
 	private static void news(ServerLevel level, Vec3 at, Component line) {
@@ -602,7 +762,10 @@ public final class Stalefish {
 	}
 
 	private static void send(ServerPlayer player, Game game, BlockPos pos) {
-		Platform.INSTANCE.send(player, new ChessPayload(pos, game.board.fen(), game.lastMove, game.result, game.line, game.eval, game.catLine));
+		if (game.watching) {
+			Platform.INSTANCE.send(player, new ChessPayload(pos, game.board.fen(), game.lastMove, game.result, game.line, game.eval, game.catLine));
+		}
+
 		ServerLevel level = player.level();
 		if (game.table != null && level.getBlockEntity(game.table) instanceof ChessTableBlockEntity table && table.show(game.board.fen(), game.lastMove, level.getGameTime())) {
 			BlockState state = level.getBlockState(game.table);
@@ -620,6 +783,12 @@ public final class Stalefish {
 	public static @Nullable BlockPos table(ServerPlayer player) {
 		Game game = GAMES.get(player.getUUID());
 		return game == null ? null : game.table;
+	}
+
+	/** Whether the player's screen gets the game's updates; for tests. */
+	public static boolean watching(ServerPlayer player) {
+		Game game = GAMES.get(player.getUUID());
+		return game != null && game.watching;
 	}
 
 	/** Whether a cat plays the player's game now; for tests. */

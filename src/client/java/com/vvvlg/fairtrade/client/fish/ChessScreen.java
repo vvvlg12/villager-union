@@ -32,6 +32,13 @@ public class ChessScreen extends Screen {
 	private static final int BOARD = CELL * 8;
 	private static final int PANEL = 160;
 	private static final long SLIDE_MS = 320;
+	/** A move the server never answered is taken back after this long, so the board can't hang. */
+	private static final long WAIT_MS = 5000;
+	/** What a pawn may become, top to bottom in the chooser. */
+	private static final int[] PROMOTIONS = {ChessBoard.QUEEN, ChessBoard.KNIGHT, ChessBoard.ROOK, ChessBoard.BISHOP};
+	/** The fish of the screen closed last, and when: an update already on its way doesn't open it again. */
+	private static net.minecraft.core.BlockPos closedFish;
+	private static long closedAt;
 	/** How long a face talks after a new line, and how often it blinks. */
 	private static final long TALK_MS = 1400;
 	private static final long BLINK_EVERY_MS = 3300;
@@ -129,7 +136,12 @@ public class ChessScreen extends Screen {
 	private List<Integer> targets = new ArrayList<>();
 	/** Waiting for the fish's answer: no move may be sent till it comes. */
 	private boolean waiting;
+	private long waitingSince;
+	/** A pawn's move to the last rank, waiting for the player to pick what it becomes; -1 with none. */
+	private int promoteFrom = -1;
+	private int promoteTo = -1;
 	private Button resignButton;
+	private Button drawButton;
 	private Button againButton;
 	/** The piece on its way: from, to, which piece, the one it takes, and when it set off. */
 	private int slideFrom = -1;
@@ -182,6 +194,8 @@ public class ChessScreen extends Screen {
 		this.selected = -1;
 		this.targets = new ArrayList<>();
 		this.waiting = false;
+		this.promoteFrom = -1;
+		this.promoteTo = -1;
 		if (moved) {
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WOOD_PLACE, 1.1F, 0.6F));
 		}
@@ -206,8 +220,11 @@ public class ChessScreen extends Screen {
 	protected void init() {
 		int left = this.boardLeft() + BOARD + 14;
 		int top = this.boardTop();
+		int half = (PANEL - 4) / 2;
+		this.drawButton = this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.chess.offer_draw"), button -> this.send(ChessMovePayload.OFFER_DRAW))
+			.bounds(left, top + BOARD - 44, half, 20).build());
 		this.resignButton = this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.chess.resign"), button -> this.send(ChessMovePayload.RESIGN))
-			.bounds(left, top + BOARD - 44, PANEL, 20).build());
+			.bounds(left + PANEL - half, top + BOARD - 44, half, 20).build());
 		this.againButton = this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.chess.again"), button -> this.send(ChessMovePayload.NEW_GAME))
 			.bounds(left, top + BOARD - 44, PANEL, 20).build());
 		this.addRenderableWidget(Button.builder(Component.translatable("fairtrade.chess.close"), button -> this.onClose())
@@ -222,7 +239,8 @@ public class ChessScreen extends Screen {
 
 		boolean over = this.data.result() != ChessPayload.PLAYING;
 		this.resignButton.visible = !over;
-		this.againButton.visible = over;
+		this.drawButton.visible = !over;
+		this.againButton.visible = over && this.data.result() != ChessPayload.GONE;
 	}
 
 	private int boardLeft() {
@@ -242,7 +260,18 @@ public class ChessScreen extends Screen {
 	/** Plays a move as clicks do: picks the piece on {@code from}, then the square {@code to}. Public for tests. */
 	public boolean play(int from, int to) {
 		this.click(from);
-		return this.click(to);
+		boolean sent = this.click(to);
+		if (!sent && this.promoteTo >= 0) {
+			// The queen stands on the square itself in the chooser.
+			sent = this.click(to);
+		}
+
+		return sent;
+	}
+
+	/** Whether the chooser of what a pawn becomes is up; for tests. */
+	public boolean promoting() {
+		return this.promoteTo >= 0;
 	}
 
 	/** A click on a square: picks a piece of the player's, or moves the one picked there. Whether a move was sent. */
@@ -251,17 +280,26 @@ public class ChessScreen extends Screen {
 			return false;
 		}
 
+		if (this.promoteTo >= 0) {
+			// The chooser is up: a piece in it makes the move, any other square puts the pawn back.
+			int piece = this.promotionAt(square);
+			int from = this.promoteFrom;
+			int to = this.promoteTo;
+			this.promoteFrom = -1;
+			this.promoteTo = -1;
+			this.selected = -1;
+			this.targets = new ArrayList<>();
+			return piece > 0 && this.sendMove(ChessBoard.move(from, to, piece));
+		}
+
 		if (this.selected >= 0 && this.targets.contains(square)) {
-			int promotion = Math.abs(this.board.at(this.selected)) == ChessBoard.PAWN && ChessBoard.rank(square) == 7 ? ChessBoard.QUEEN : 0;
-			int move = ChessBoard.move(this.selected, square, promotion);
-			if (this.board.legalMoves().contains(move)) {
-				this.send(move);
-				// Shown at once; the server's answer brings the fish's move (or puts it back if it was refused).
-				this.slide(this.board, move);
-				this.board = this.board.play(move);
-				this.waiting = true;
-				this.selected = -1;
-				this.targets = new ArrayList<>();
+			if (Math.abs(this.board.at(this.selected)) == ChessBoard.PAWN && ChessBoard.rank(square) == 7) {
+				this.promoteFrom = this.selected;
+				this.promoteTo = square;
+				return false;
+			}
+
+			if (this.sendMove(ChessBoard.move(this.selected, square, 0))) {
 				return true;
 			}
 		}
@@ -278,6 +316,46 @@ public class ChessScreen extends Screen {
 		}
 
 		return false;
+	}
+
+	/** Sends a move if the rules allow it and shows it at once; the server's answer brings the fish's (or puts it back). */
+	private boolean sendMove(int move) {
+		if (!this.board.legalMoves().contains(move)) {
+			return false;
+		}
+
+		this.send(move);
+		this.slide(this.board, move);
+		this.board = this.board.play(move);
+		this.waiting = true;
+		this.waitingSince = System.currentTimeMillis();
+		this.selected = -1;
+		this.targets = new ArrayList<>();
+		return true;
+	}
+
+	/** The piece the chooser offers on a square; 0 off it. */
+	private int promotionAt(int square) {
+		if (square < 0 || ChessBoard.file(square) != ChessBoard.file(this.promoteTo)) {
+			return 0;
+		}
+
+		int i = 7 - ChessBoard.rank(square);
+		return i < PROMOTIONS.length ? PROMOTIONS[i] : 0;
+	}
+
+	/** The fish of this screen hears it is closed, so its updates stop till the player opens it again. */
+	@Override
+	public void removed() {
+		this.send(ChessMovePayload.CLOSED);
+		closedFish = this.data.fish();
+		closedAt = System.currentTimeMillis();
+		super.removed();
+	}
+
+	/** The screen of that fish was closed a moment ago: an update that crossed the closing doesn't open it again. */
+	public static boolean justClosed(net.minecraft.core.BlockPos fish) {
+		return fish.equals(closedFish) && System.currentTimeMillis() - closedAt < 400;
 	}
 
 	/** Starts a piece sliding: the move as played from {@code before}. */
@@ -338,6 +416,12 @@ public class ChessScreen extends Screen {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 		int left = this.boardLeft();
 		int top = this.boardTop();
+		if (this.waiting && System.currentTimeMillis() - this.waitingSince > WAIT_MS) {
+			// No answer came: the board goes back to the game as the server last sent it.
+			this.waiting = false;
+			this.board = board(this.data);
+		}
+
 		graphics.centeredText(this.font, this.title, this.width / 2, top - 14, WHITE);
 		graphics.fill(left - 3, top - 3, left + BOARD + 3, top + BOARD + 3, 0xFF3A2618);
 		int last = this.data.lastMove();
@@ -390,6 +474,18 @@ public class ChessScreen extends Screen {
 			this.piece(graphics, this.slidePiece, (int) Math.round(fx + (tx - fx) * e), (int) Math.round(fy + (ty - fy) * e) - lift);
 		}
 
+		if (this.promoteTo >= 0) {
+			// What the pawn may become, down from the square it goes to.
+			graphics.fill(left, top, left + BOARD, top + BOARD, 0x88000000);
+			int file = ChessBoard.file(this.promoteTo);
+			for (int i = 0; i < PROMOTIONS.length; i++) {
+				int x = left + file * CELL;
+				int y = top + i * CELL;
+				graphics.fill(x, y, x + CELL, y + CELL, hovered == (7 - i) * 8 + file ? 0xFFFFF4CC : LIGHT);
+				this.piece(graphics, PROMOTIONS[i], x, y);
+			}
+		}
+
 		// The files and ranks along the board's edge.
 		for (int i = 0; i < 8; i++) {
 			graphics.text(this.font, String.valueOf((char) ('a' + i)), left + i * CELL + CELL / 2 - 2, top + BOARD + 5, GRAY, false);
@@ -438,6 +534,7 @@ public class ChessScreen extends Screen {
 			case ChessPayload.WON -> Component.translatable(this.data.cat().getString().isEmpty() ? "fairtrade.chess.won" : "fairtrade.chess.cat_won");
 			case ChessPayload.LOST -> Component.translatable("fairtrade.chess.lost");
 			case ChessPayload.DRAWN -> Component.translatable("fairtrade.chess.drawn");
+			case ChessPayload.GONE -> Component.translatable("fairtrade.chess.gone");
 			default -> Component.translatable(this.catPlays() ? "fairtrade.chess.cat" : this.waiting || !this.board.whiteToMove() ? "fairtrade.chess.thinking" : "fairtrade.chess.your_move");
 		};
 		int color = this.data.result() == ChessPayload.WON ? 0xFF55FF55 : this.data.result() == ChessPayload.LOST ? 0xFFFF5555 : WHITE;
