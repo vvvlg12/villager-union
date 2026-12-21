@@ -32,6 +32,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -188,6 +191,12 @@ public class SingingFishTest implements FabricClientGameTest {
 		out.write(bytes, 0, bytes.length);
 	}
 
+	private static Cat cat(MinecraftServer server) {
+		List<Cat> cats = server.overworld().getEntitiesOfClass(Cat.class, new AABB(CENTER).inflate(16));
+		require(cats.size() == 1, "the cat is gone: " + cats.size());
+		return cats.getFirst();
+	}
+
 	private static SingingFishBlockEntity fish(MinecraftServer server) {
 		if (server.overworld().getBlockEntity(FISH) instanceof SingingFishBlockEntity fish) {
 			return fish;
@@ -222,6 +231,11 @@ public class SingingFishTest implements FabricClientGameTest {
 		context.takeScreenshot("fairtrade_fish_singing");
 		context.waitTicks(3);
 		context.takeScreenshot("fairtrade_fish_singing_2");
+		// From the side: the body stays on the board, the head turns out from it.
+		server.runCommand("tp @a 4.9 200 15598.7 facing 6.3 198.6 15597.4");
+		context.waitTicks(3);
+		context.takeScreenshot("fairtrade_fish_side");
+		server.runCommand("tp @a 6.5 200 15599.5 180 15");
 		int ticks = server.computeOnServer(s -> {
 			SingingFishBlockEntity fish = fish(s);
 			return FishScore.showTicks(fish.show().steps, fish.show().stepTicks);
@@ -240,6 +254,11 @@ public class SingingFishTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
 			ServerPlayer player = player(s);
+			Cat cat = EntityTypes.CAT.create(level, EntitySpawnReason.COMMAND);
+			require(cat != null, "no cat");
+			cat.snapTo(6.5, 200.0, 15602.5, 0.0F, 0.0F);
+			cat.setPersistenceRequired();
+			level.addFreshEntity(cat);
 			BlockPos cod = PLAIN[0];
 			BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(cod), Direction.SOUTH, cod, false);
 			player.setShiftKeyDown(true);
@@ -259,7 +278,25 @@ public class SingingFishTest implements FabricClientGameTest {
 		context.takeScreenshot("fairtrade_fish_plain");
 		context.waitTicks(52);
 		context.takeScreenshot("fairtrade_fish_plain_chorus");
+		server.runCommand("tp @a 2.9 200 15598.7 facing 4.3 198.6 15597.4");
+		context.waitTicks(3);
+		server.runOnServer(s -> {
+			Cat cat = cat(s);
+			require(cat.isInSittingPose(), "the cat didn't sit down to watch the fish");
+			double near = Double.MAX_VALUE;
+			for (BlockPos at : PLAIN) {
+				near = Math.min(near, cat.distanceToSqr(Vec3.atCenterOf(at)));
+			}
+
+			require(near < 3.0 * 3.0, "the cat sat away from the fish: " + Math.sqrt(near));
+		});
+		context.takeScreenshot("fairtrade_fish_plain_side");
 		context.waitTicks(200);
+		server.runOnServer(s -> {
+			Cat cat = cat(s);
+			require(!cat.isInSittingPose(), "the cat still sits after the song");
+			cat.discard();
+		});
 		server.runCommand("tp @a 6.5 200 15599.5 180 15");
 	}
 

@@ -60,12 +60,13 @@ public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlock
 		float swell = 1.0F + pose.puff() * FishPose.PUFF_SCALE;
 		about(poseStack, kind.middle(), 8.75F, FishPose.BACK, () -> poseStack.scale(swell, swell, swell));
 		this.part(fish, kind, FishPose.BODY, poseStack, buffers, light);
+		poseStack.pushPose();
+		about(poseStack, kind.neck(), 0.0F, FishPose.NECK, () -> poseStack.mulPose(Axis.YP.rotationDegrees(-FishPose.headDegrees(pose))));
 		this.part(fish, kind, FishPose.HEAD, poseStack, buffers, light);
 		if (hat) {
 			this.part(fish, kind, FishPose.HAT, poseStack, buffers, light);
 		}
 
-		poseStack.pushPose();
 		about(poseStack, kind.hinge(), kind.mouth(), 0.0F, () -> poseStack.mulPose(Axis.ZP.rotationDegrees(pose.jaw() * FishPose.JAW_DEGREES)));
 		this.part(fish, kind, FishPose.JAW, poseStack, buffers, light);
 		poseStack.popPose();

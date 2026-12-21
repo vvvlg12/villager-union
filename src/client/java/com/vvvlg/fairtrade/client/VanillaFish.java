@@ -21,10 +21,11 @@ import org.joml.Quaternionf;
  * when scared, through its three sizes. Each game version's renderer draws the layers this gives; this part they share.
  */
 public final class VanillaFish {
-	/** How far the fish turns out from the board, its body rolls as it flops, its head shakes and its tail beats, in degrees. */
-	private static final float TURN = 24.0F;
-	private static final float ROLL = 7.0F;
-	private static final float SHAKE = 28.0F;
+	/** How far the body stirs on the board (it stays on it), rolls as it flops, its head shakes and turns out and its tail beats, in degrees. */
+	private static final float TURN = 5.0F;
+	private static final float ROLL = 2.0F;
+	private static final float SHAKE = 18.0F;
+	private static final float HEAD_OUT = 26.0F;
 	private static final float BEAT = 35.0F;
 	/** The fish's middle on the plaque, in sixteenths, and the board's face. */
 	private static final float MIDDLE_X = 8.0F;
@@ -118,8 +119,9 @@ public final class VanillaFish {
 
 	/** Sets the moving parts of every layer for this moment: the head shakes with the notes, the tail beats outwards. */
 	public static void pose(Model model, FishPose pose, double time) {
-		float shake = (float) Math.toRadians(pose.jaw() * SHAKE * Math.sin(time * 1.3));
-		float beat = (float) Math.toRadians(-Math.abs(pose.tail()) * BEAT);
+		// Out from the board (the model's +x is out), never into it: turned out while it sings, shaking further with the notes.
+		float shake = (float) -Math.toRadians(pose.turn() * HEAD_OUT + pose.jaw() * SHAKE * (0.5 + 0.5 * Math.sin(time * 1.3)));
+		float beat = (float) Math.toRadians(Math.abs(pose.tail()) * BEAT);
 		for (Layer layer : model.layers()) {
 			ModelPart root = layer.root();
 			for (String name : model.head()) {

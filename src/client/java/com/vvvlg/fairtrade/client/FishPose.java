@@ -24,14 +24,21 @@ import net.minecraft.world.item.component.CustomModelData;
  * @param puff  0 to 1
  */
 public record FishPose(float turn, float jaw, float tail, float puff) {
-	/** How far each move goes, in degrees: the fish turns out, the jaw drops, the tail beats. */
-	public static final float TURN_DEGREES = 32.0F;
+	/**
+	 * How far each move goes, in degrees: the body stirs on the board (it stays on it), the head turns out from it, the jaw
+	 * drops, the tail beats.
+	 */
+	public static final float TURN_DEGREES = 5.0F;
+	public static final float HEAD_DEGREES = 30.0F;
+	public static final float NOD_DEGREES = 8.0F;
 	public static final float JAW_DEGREES = 32.0F;
 	public static final float TAIL_DEGREES = 30.0F;
 	/** A pufferfish at its fullest, as a scale. */
 	public static final float PUFF_SCALE = 0.3F;
 	/** The fish's back on the board, in sixteenths: it turns out about there. */
 	public static final float BACK = 14.5F;
+	/** How far out from the board the head turns about (its back corner sinks into the board, its seam stays shut). */
+	public static final float NECK = 12.75F;
 	/** Its parts in the item model's custom model data (items/singing_fish.json). */
 	public static final int BODY = 1;
 	public static final int HEAD = 2;
@@ -73,6 +80,11 @@ public record FishPose(float turn, float jaw, float tail, float puff) {
 	 * The tail's turn about its root, in degrees: it keeps level with the board while the fish is turned out (or it
 	 * would sink into the board), and beats outwards, away from it.
 	 */
+	/** The head's turn out from the board, in degrees: out while it sings, a little further with each note. */
+	public static float headDegrees(FishPose pose) {
+		return pose.turn() * HEAD_DEGREES + pose.jaw() * NOD_DEGREES;
+	}
+
 	public static float tailDegrees(FishPose pose) {
 		return pose.turn() * TURN_DEGREES + Math.abs(pose.tail()) * TAIL_DEGREES;
 	}

@@ -91,19 +91,20 @@ public class SingingFishRenderer implements BlockEntityRenderer<SingingFishBlock
 			return;
 		}
 
-		// The whole fish turns out from the board about the root of its tail.
+		// The body stirs a little on the board, about the root of its tail; the head turns out on its own.
 		about(poseStack, kind.base(), 0.0F, FishPose.BACK, () -> PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(-pose.turn() * FishPose.TURN_DEGREES)));
 
 		poseStack.pushPose();
 		float swell = 1.0F + pose.puff() * FishPose.PUFF_SCALE;
 		about(poseStack, kind.middle(), 8.75F, FishPose.BACK, () -> poseStack.scale(swell, swell, swell));
 		this.part(state, FishPose.BODY, poseStack, collector);
+		poseStack.pushPose();
+		about(poseStack, kind.neck(), 0.0F, FishPose.NECK, () -> PoseBridge.rotate(poseStack, Axis.YP.rotationDegrees(-FishPose.headDegrees(pose))));
 		this.part(state, FishPose.HEAD, poseStack, collector);
 		if (state.hat) {
 			this.part(state, FishPose.HAT, poseStack, collector);
 		}
 
-		poseStack.pushPose();
 		about(poseStack, kind.hinge(), kind.mouth(), 0.0F, () -> PoseBridge.rotate(poseStack, Axis.ZP.rotationDegrees(pose.jaw() * FishPose.JAW_DEGREES)));
 		this.part(state, FishPose.JAW, poseStack, collector);
 		poseStack.popPose();

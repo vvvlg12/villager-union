@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -60,6 +61,8 @@ public final class SingingFish {
 	private static final double TELL = 16.0;
 	/** Villagers this close to the fish dance; farther ones walk up. */
 	private static final double DANCE = 4.5;
+	/** A cat this near the fish sits down to watch it. */
+	private static final double CAT_NEAR = 2.5;
 
 	private SingingFish() {
 	}
@@ -105,6 +108,8 @@ public final class SingingFish {
 		boolean powered;
 		boolean ended = true;
 		boolean grumbled;
+		/** The cats that sat down to watch this song: they get up when it ends. */
+		final java.util.Set<UUID> cats = new java.util.HashSet<>();
 
 		public int[] voiceSteps() {
 			if (this.parsed == null) {
@@ -296,6 +301,7 @@ public final class SingingFish {
 			// The fish lies flat again: the comparator goes quiet, and the fish rests a little.
 			show.ended = true;
 			show.restUntil = now + ConfigManager.get().fish.pauseSeconds * 20L;
+			standUp(level, pos, show);
 			level.updateNeighbourForOutputSignal(pos, state.getBlock());
 			return;
 		}
@@ -306,6 +312,10 @@ public final class SingingFish {
 
 		if (sung >= 0 && sung % 20 == 0 && sung / show.stepTicks < show.steps) {
 			listen(level, pos, state, fish);
+		}
+
+		if (sung >= 0 && sung / show.stepTicks < show.steps) {
+			watch(level, pos, state, fish, sung % 10 == 0);
 		}
 	}
 
@@ -354,7 +364,7 @@ public final class SingingFish {
 		boolean annoyed = config.annoyAfter > 0 && fish.memory.playsToday > config.annoyAfter;
 		if (config.listenRadius > 0) {
 			List<Villager> villagers = level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(config.listenRadius), v -> v.isAlive() && !v.isBaby()
-				&& !v.isSleeping() && v.getTradingPlayer() == null && Union.rallying(v) == null && !Contracts.isHired(v));
+				&& !v.isSleeping() && !v.getBrain().isActive(Activity.REST) && v.getTradingPlayer() == null && Union.rallying(v) == null && !Contracts.isHired(v));
 			villagers.sort(Comparator.comparingDouble(v -> v.distanceToSqr(center)));
 			if (annoyed) {
 				if (!fish.show.grumbled && !villagers.isEmpty()) {
@@ -391,20 +401,74 @@ public final class SingingFish {
 			}
 		}
 
-		if (config.catRadius > 0) {
-			for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(config.catRadius), c -> c.isAlive() && !c.isOrderedToSit()
-				&& !c.isLeashed() && !c.isPassenger())) {
-				cat.getLookControl().setLookAt(center.x, center.y, center.z);
-				if (cat.distanceToSqr(center) > 2.5 * 2.5) {
-					cat.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.9);
-				} else {
-					cat.getNavigation().stop();
-					if (cat.getRandom().nextInt(5) == 0) {
-						cat.playAmbientSound();
-					}
+	}
+
+	/**
+	 * Every tick while it sings: cats near come up to the fish, sit down in front of it and stare until the song ends (their
+	 * own wandering would take them off again, so they are held). The way there is looked up now and then, not every tick.
+	 */
+	private static void watch(ServerLevel level, BlockPos pos, BlockState state, SingingFishBlockEntity fish, boolean walk) {
+		FairTradeConfig.Fish config = ConfigManager.get().fish;
+		if (config.catRadius <= 0) {
+			return;
+		}
+
+		Vec3 center = Vec3.atCenterOf(pos);
+		Vec3 front = point(pos, state, 8.0, 0.0, -24.0);
+		for (Cat cat : level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(config.catRadius), c -> c.isAlive() && !c.isOrderedToSit()
+			&& !c.isLeashed() && !c.isPassenger() && !c.isBaby())) {
+			if (!claim(cat, pos, level.getGameTime())) {
+				continue;
+			}
+
+			cat.getLookControl().setLookAt(center.x, center.y, center.z, 30.0F, 30.0F);
+			if (cat.distanceToSqr(center) > CAT_NEAR * CAT_NEAR) {
+				if (walk) {
+					cat.getNavigation().moveTo(front.x, front.y, front.z, 0.9);
 				}
+
+				continue;
+			}
+
+			cat.getNavigation().stop();
+			cat.setInSittingPose(true);
+			if (fish.show.cats.add(cat.getUUID())) {
+				cat.playAmbientSound();
+			} else if (walk && cat.getRandom().nextInt(8) == 0) {
+				cat.playAmbientSound();
 			}
 		}
+	}
+
+	/** Which fish each cat watches (and when it last did): one cat, one fish, the nearest singing one. */
+	private static final java.util.Map<UUID, Watching> WATCHING = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private record Watching(BlockPos fish, long time) {
+	}
+
+	/** Whether this fish has the cat: it had it, or the cat watches none now, or this one is nearer. */
+	private static boolean claim(Cat cat, BlockPos pos, long now) {
+		Watching had = WATCHING.get(cat.getUUID());
+		boolean mine = had == null || had.fish().equals(pos) || now - had.time() > 5
+			|| cat.distanceToSqr(Vec3.atCenterOf(pos)) < cat.distanceToSqr(Vec3.atCenterOf(had.fish())) - 1.0;
+		if (mine) {
+			WATCHING.put(cat.getUUID(), new Watching(pos.immutable(), now));
+		}
+
+		return mine;
+	}
+
+	/** The song is over: the cats that sat to watch it get up and go about their day. */
+	private static void standUp(ServerLevel level, BlockPos pos, Show show) {
+		for (UUID id : show.cats) {
+			WATCHING.remove(id);
+			if (level.getEntity(id) instanceof Cat cat && !cat.isOrderedToSit()) {
+				cat.setInSittingPose(false);
+			}
+		}
+
+		show.cats.clear();
+		WATCHING.values().removeIf(watching -> watching.fish().equals(pos));
 	}
 
 	/** At the start of a song: villagers asleep near wake up, grumble, and the union holds it against whoever started it. */
